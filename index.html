@@ -1,4 +1,5 @@
-<!doctype html><html lang="fr"><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<!doctype html><html lang="fr"><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}.tvgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:16px;align-items:start}@media(max-width:900px){.tvgrid{grid-template-columns:minmax(0,1fr)}}
+</style></head><body>
 <title>Le Desk</title>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#06222e">
@@ -150,7 +151,7 @@ details.lesson dt{font-weight:600;color:var(--mute);font-size:13.5px}details.les
 <header><div class="band">
   <div class="htop"><h1>Le Desk</h1><p id="hdr">Macro, graphiques, fondamentaux et thèses de ta watchlist, expliqués.</p></div>
   <nav aria-label="Vues">
-    <a href="#jour">Tableau de bord</a><a href="#agenda">Agenda</a><a href="#watchlist">Watchlist</a><a href="#titre">Analyse titre</a><a href="#biblio">Bibliothèque</a><a href="#portefeuille">Portefeuille</a><a href="#apprendre">Apprendre</a><a href="#reglages">Réglages</a><a href="tradingview.html" target="_blank" rel="noopener">TradingView ↗</a>
+    <a href="#jour">Tableau de bord</a><a href="#agenda">Agenda</a><a href="#watchlist">Watchlist</a><a href="#titre">Analyse titre</a><a href="#biblio">Bibliothèque</a><a href="#portefeuille">Portefeuille</a><a href="#apprendre">Apprendre</a><a href="#reglages">Réglages</a>
   </nav>
 </div></header>
 
@@ -197,9 +198,18 @@ details.lesson dt{font-weight:600;color:var(--mute);font-size:13.5px}details.les
 <!-- ============ WATCHLIST ============ -->
 <section class="view band" id="v-watchlist">
   <div class="row sp"><h2 style="margin:0">Watchlist</h2><button class="ghost" id="wl-edit">Modifier</button></div>
-  <p class="muted">Pastille « zone » : titres que tu as marqués en zone d'achat. « Mise à jour » indique l'âge du cours affiché. Les actions US bougent en direct à chaque transaction (Finnhub) quand l'appli est ouverte. Les autres lignes s'actualisent seules (Twelve Data) : balayage complet à 10h00, 12h30 et 22h30, puis le reste du quota du jour réparti de 7h à minuit, plus soutenu pendant la séance américaine. Le bouton ↻ fait passer un titre en tête de la file. Tendance : position du cours par rapport à ses moyennes 50 jours et 40 semaines. Touche une ligne pour l'analyse complète.</p>
+  <p class="muted">Cours TradingView en direct (temps réel ou différé de 15 min selon la Bourse), rangés comme ta watchlist. Touche une ligne pour ouvrir le titre chez TradingView. Le graphique suit le titre choisi dans la liste au-dessus, et « Analyse Desk » ouvre l'analyse complète.</p>
+  <div class="card" id="wl-tape" style="padding:0;overflow:hidden;min-height:46px;margin:8px 0"></div>
+  <div class="tvgrid">
+    <div class="card" id="wl-quotes" style="padding:0;overflow:hidden"></div>
+    <div><div class="row" style="margin-bottom:8px;gap:8px"><select id="wl-chsel" aria-label="Titre du graphique" style="flex:1;min-width:0"></select><button class="ghost" id="wl-chgo">Analyse Desk</button></div>
+      <div class="card" id="wl-chart" style="padding:0;overflow:hidden;height:min(75vh,660px)"></div></div>
+  </div>
+  <details id="wl-desk" style="margin-top:16px"><summary><b>Vue Desk</b> : tendance, RSI, prochains résultats, modification de la liste</summary>
+  <p class="small muted">Pastille « zone » : titres que tu as marqués en zone d'achat. Les actions US bougent en direct (Finnhub), les autres lignes s'actualisent seules (Twelve Data). Tendance : position du cours par rapport à ses moyennes 50 jours et 40 semaines. Touche une ligne pour l'analyse complète.</p>
   <div class="row sp" style="margin:4px 0"><label class="small row" style="gap:6px">Actualisation automatique <select id="td-speed" aria-label="Vitesse d'actualisation"><option value="auto">Programmée et adaptative</option><option value="rapide">Rapide (8 par minute, épuise vite le quota)</option><option value="pause">Pause</option></select></label><span class="small mono" id="td-count"></span></div><p class="small" id="fh-state"></p><p class="small" id="live-msg"></p><div class="wl"><table><thead><tr><th>Titre</th><th class="num">Cours</th><th class="num">Séance</th><th class="num">1 mois</th><th>Tendance</th><th class="num">RSI</th><th>Résultats</th><th class="num">Mise à jour</th></tr></thead><tbody id="wl"></tbody></table></div>
   <div id="wl-add"></div>
+  </details>
 </section>
 
 <!-- ============ ANALYSE TITRE ============ -->
@@ -727,6 +737,7 @@ async function autoTick(){
 setTimeout(autoTick,5000);setInterval(syncUsage,1800000);
 setInterval(()=>{document.querySelectorAll('.age[data-at]').forEach(el=>{el.textContent=ago(el.dataset.at)})},30000);
 function renderWL(){
+  try{renderTVWL()}catch(e){}
   const tb=$('#wl');if(!wl){tb.innerHTML='<tr><td colspan="8" class="muted">Chargement…</td></tr>';return}
   const nxt={};(cal?cal.rows:[]).forEach(r=>{const d=days(r.d);if(d>=0&&!(r.s in nxt))nxt[r.s]=d});
   tb.innerHTML=wl.sections.map((s,si)=>`<tr class="sec"><td colspan="8">${esc(s.name)}</td></tr>`+s.items.map((i,ii)=>{const x=bestRow(i);
@@ -1190,6 +1201,28 @@ function renderTV(t){const box=$('#sub-tv');if(!box||tvFor===t&&box.firstChild)r
   s.textContent=JSON.stringify({autosize:true,symbol:tvSym(t),interval:'D',timezone:'Europe/Paris',theme:dark?'dark':'light',style:'1',locale:'fr',allow_symbol_change:true,withdateranges:true,studies:['STD;RSI'],support_host:'https://www.tradingview.com'});
   c.appendChild(s);$('#tvw').appendChild(c);
 }
+
+/* ---------- WATCHLIST TRADINGVIEW ---------- */
+let tvwlSig='',tvChartT=null;
+function tvWidget(el,name,conf){el.innerHTML='';const c=document.createElement('div');c.className='tradingview-widget-container';c.style.height='100%';const w=document.createElement('div');w.className='tradingview-widget-container__widget';w.style.height='100%';c.appendChild(w);const sc=document.createElement('script');sc.src='https://s3.tradingview.com/external-embedding/embed-widget-'+name+'.js';sc.async=true;sc.textContent=JSON.stringify(conf);c.appendChild(sc);el.appendChild(c)}
+function tvTheme(){return matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'}
+function tvChart(t){tvChartT=t;const el=$('#wl-chart');if(!el)return;tvWidget(el,'advanced-chart',{autosize:true,symbol:tvSym(t),interval:'D',timezone:'Europe/Paris',theme:tvTheme(),style:'1',locale:'fr',allow_symbol_change:true,withdateranges:true,studies:['STD;RSI'],support_host:'https://www.tradingview.com'})}
+function renderTVWL(){
+  if(!wl||location.hash!=='#watchlist')return;
+  const groups=wl.sections.map(sc=>({name:sc.name,originalName:sc.name,symbols:sc.items.map(i=>({name:tvSym(i.t),displayName:(i.n||i.t)}))})).filter(g=>g.symbols.length);
+  const sig=JSON.stringify(groups)+tvTheme();if(sig===tvwlSig)return;tvwlSig=sig;
+  const n=groups.reduce((a,g)=>a+g.symbols.length,0);
+  const q=$('#wl-quotes');q.style.height=Math.max(420,Math.min(2600,n*44+groups.length*46+60))+'px';
+  tvWidget(q,'market-quotes',{width:'100%',height:'100%',symbolsGroups:groups,showSymbolLogo:true,isTransparent:false,colorTheme:tvTheme(),locale:'fr'});
+  const first=groups[0]?groups[0].symbols.slice(0,12):[];
+  tvWidget($('#wl-tape'),'ticker-tape',{symbols:first.map(x=>({proName:x.name,title:x.displayName})),showSymbolLogo:true,isTransparent:false,displayMode:'adaptive',colorTheme:tvTheme(),locale:'fr'});
+  const sel=$('#wl-chsel');const all=wl.sections.flatMap(sc=>sc.items.map(i=>[sc.name,i]));
+  sel.innerHTML=wl.sections.map(sc=>'<optgroup label="'+esc(sc.name)+'">'+sc.items.map(i=>'<option value="'+esc(i.t)+'">'+esc(i.t+(i.n?' · '+i.n:''))+'</option>').join('')+'</optgroup>').join('');
+  const keep=tvChartT&&all.some(([,i])=>i.t===tvChartT)?tvChartT:(all.find(([,i])=>i.k==='stock')||all[0]||[])[1]?.t;
+  if(keep){sel.value=keep;if(keep!==tvChartT||!$('#wl-chart').firstChild)tvChart(keep)}
+}
+$('#wl-chsel').onchange=e=>tvChart(e.target.value);
+$('#wl-chgo').onclick=()=>{const t=$('#wl-chsel').value;if(t)openTicker(t)};
 /* ---------- FINNHUB : cours en direct des actions US (websocket) ---------- */
 let fh=null,fhTimer=null,fhN=0,fhRetry=null;
 function fhTickers(){return[...new Set(allItems().filter(i=>(i.k==='stock'||i.k==='etf')&&!i.eu&&!TDSYM[i.t]).map(i=>i.t))].slice(0,50)}
@@ -1235,7 +1268,7 @@ $('#lessons').innerHTML=groupsL.map(g=>`<h3>${esc(g)}</h3>`+ALL_L.map((L,i)=>L.g
 
 /* ---------- navigation ---------- */
 const VIEWS=['jour','agenda','watchlist','titre','biblio','portefeuille','apprendre','reglages'];
-function route(){let v=location.hash.slice(1);if(v==='aujourdhui')v='jour';if(!VIEWS.includes(v))v='jour';for(const x of VIEWS)$('#v-'+x).classList.toggle('on',x===v);document.querySelectorAll('nav a').forEach(a=>a.toggleAttribute('aria-current',a.getAttribute('href')==='#'+v));if(v==='reglages')fillCfg();if(v==='titre'&&current&&chartObj)setTimeout(()=>chartObj&&chartObj.timeScale().fitContent(),50)}
+function route(){let v=location.hash.slice(1);if(v==='aujourdhui')v='jour';if(!VIEWS.includes(v))v='jour';for(const x of VIEWS)$('#v-'+x).classList.toggle('on',x===v);document.querySelectorAll('nav a').forEach(a=>a.toggleAttribute('aria-current',a.getAttribute('href')==='#'+v));if(v==='reglages')fillCfg();if(v==='watchlist')renderTVWL();if(v==='titre'&&current&&chartObj)setTimeout(()=>chartObj&&chartObj.timeScale().fitContent(),50)}
 window.addEventListener('hashchange',route);route();showQuota();
 document.addEventListener('click',e=>{
   const evb=e.target.closest('[data-ev]');if(evb&&!e.target.closest('a,button')){const x=evb.querySelector('.evx');x.hidden=!x.hidden;evb.setAttribute('aria-expanded',!x.hidden);return}
@@ -1253,7 +1286,7 @@ document.addEventListener('click',e=>{
 });
 document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches('[data-ev]')){e.preventDefault();e.target.click();return}if((e.key==='Enter'||e.key===' ')&&e.target.matches('tr.r[data-t]')&&!editing){e.preventDefault();openTicker(e.target.dataset.t)}});
 document.addEventListener('submit',e=>{const f=e.target.closest('[data-add]');if(!f)return;e.preventDefault();const v=f.querySelector('input').value.trim().toUpperCase();if(!v)return;wl.sections[+f.dataset.add].items.push({t:v,k:'stock'});renderWL();saveWL()});
-$('#wl-edit').onclick=()=>{editing=!editing;$('#wl-edit').textContent=editing?'Terminer':'Modifier';renderWL()};
+$('#wl-edit').onclick=()=>{editing=!editing;if(editing)$('#wl-desk').open=true;$('#wl-edit').textContent=editing?'Terminer':'Modifier';renderWL()};
 $('#t-form').onsubmit=e=>{e.preventDefault();openTicker($('#t-in').value)};
 $('#cal-refresh').onclick=()=>loadCal(true);
 $('#lb-q').oninput=renderLib;
