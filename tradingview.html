@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Le Desk, cours en direct</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#dff1f7;--ink:#06222e;--card:#fff;--line:#b9dbe6;--mute:#3f6170;--hot:#ff2e7e}
+@media (prefers-color-scheme:dark){:root{--bg:#06222e;--ink:#dff1f7;--card:#0c3141;--line:#1c4d60;--mute:#9cc3d1}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif}
+header{background:#06222e;color:#dff1f7;padding:14px max(16px,4vw)}
+header .row{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:baseline;justify-content:space-between;max-width:1320px;margin:0 auto}
+h1{font:700 26px "Space Grotesk",Inter,sans-serif;margin:0}
+header a{color:#dff1f7;font-weight:600}
+header p{margin:0;color:#9cc3d1;font-size:13px}
+main{max-width:1320px;margin:0 auto;padding:16px max(16px,4vw);display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:16px}
+@media(max-width:900px){main{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+#quotes{height:1500px}#chart{height:640px}
+.note{font-size:13px;color:var(--mute);margin:8px 2px 0}
+.tape{min-height:46px}
+</style>
+</head>
+<body>
+<header><div class="row"><h1>Le Desk, cours en direct</h1><p>Cours fournis par TradingView (temps réel ou différé selon la Bourse). L'analyse reste sur <a id="desk" href="https://claude.ai/artifact/HR9yURNuzKhjCLiv389ijT" target="_blank" rel="noopener">Le Desk</a>.</p></div></header>
+<div class="tape" id="tape"></div>
+<main>
+  <section><div class="card" id="quotes"></div><p class="note">Touche une ligne pour ouvrir le titre sur TradingView. Le graphique à droite accepte aussi n'importe quel ticker (champ en haut à gauche du graphique).</p></section>
+  <section><div class="card" id="chart"></div></section>
+</main>
+<script>
+const CFG={"groups": [{"name": "Marchés et macro", "originalName": "Marchés et macro", "symbols": [{"name": "FOREXCOM:SPXUSD", "displayName": "S&P 500"}, {"name": "FOREXCOM:NSXUSD", "displayName": "Nasdaq 100"}, {"name": "EURONEXT:PX1", "displayName": "CAC 40"}, {"name": "OMXCOP:OMXC25", "displayName": "OMX Copenhague 25"}, {"name": "CAPITALCOM:VIX", "displayName": "Volatilité S&P 500"}, {"name": "TVC:US10Y", "displayName": "Taux 10 ans US"}, {"name": "CAPITALCOM:DXY", "displayName": "Indice dollar"}, {"name": "FX:EURUSD", "displayName": "Euro / dollar"}, {"name": "BITSTAMP:BTCUSD", "displayName": "Bitcoin"}, {"name": "BITSTAMP:ETHUSD", "displayName": "Ethereum"}]}, {"name": "Semi-conducteurs", "originalName": "Semi-conducteurs", "symbols": [{"name": "NASDAQ:NVDA", "displayName": "NVIDIA"}, {"name": "NASDAQ:AVGO", "displayName": "Broadcom"}, {"name": "NASDAQ:AMD", "displayName": "Advanced Micro Devices"}, {"name": "NASDAQ:QCOM", "displayName": "Qualcomm"}, {"name": "NASDAQ:MU", "displayName": "Micron"}, {"name": "NASDAQ:ASML", "displayName": "ASML (ADR)"}, {"name": "NYSE:TSM", "displayName": "Taiwan Semiconductor (ADR)"}, {"name": "NASDAQ:ADI", "displayName": "Analog Devices"}, {"name": "NASDAQ:TXN", "displayName": "Texas Instruments"}, {"name": "NASDAQ:NXPI", "displayName": "NXP Semiconductors"}, {"name": "NASDAQ:MCHP", "displayName": "Microchip"}, {"name": "NASDAQ:INTC", "displayName": "Intel"}, {"name": "NASDAQ:SWKS", "displayName": "Skyworks"}, {"name": "EURONEXT:SOI", "displayName": "Soitec"}, {"name": "NASDAQ:SMH", "displayName": "VanEck Semiconductor ETF"}]}, {"name": "Hyperscalers et big tech", "originalName": "Hyperscalers et big tech", "symbols": [{"name": "NASDAQ:MSFT", "displayName": "Microsoft"}, {"name": "NASDAQ:AMZN", "displayName": "Amazon"}, {"name": "NASDAQ:GOOG", "displayName": "Alphabet"}, {"name": "NASDAQ:META", "displayName": "Meta Platforms"}, {"name": "NASDAQ:AAPL", "displayName": "Apple"}, {"name": "NASDAQ:TSLA", "displayName": "Tesla"}, {"name": "NASDAQ:NFLX", "displayName": "Netflix"}, {"name": "NYSE:IBM", "displayName": "IBM"}]}, {"name": "Logiciels et infra IA", "originalName": "Logiciels et infra IA", "symbols": [{"name": "NASDAQ:PLTR", "displayName": "Palantir"}, {"name": "NASDAQ:SHOP", "displayName": "Shopify"}, {"name": "NASDAQ:WDAY", "displayName": "Workday"}, {"name": "NASDAQ:ADSK", "displayName": "Autodesk"}, {"name": "NASDAQ:ZS", "displayName": "Zscaler"}, {"name": "NYSE:RDDT", "displayName": "Reddit"}, {"name": "NASDAQ:CRWV", "displayName": "CoreWeave"}, {"name": "NASDAQ:IREN", "displayName": "IREN"}]}, {"name": "Quantique", "originalName": "Quantique", "symbols": [{"name": "NYSE:IONQ", "displayName": "IonQ"}, {"name": "NASDAQ:RGTI", "displayName": "Rigetti Computing"}, {"name": "NYSE:QBTS", "displayName": "D-Wave Quantum"}]}, {"name": "Santé et pharma", "originalName": "Santé et pharma", "symbols": [{"name": "NYSE:LLY", "displayName": "Eli Lilly"}, {"name": "NYSE:NVO", "displayName": "Novo Nordisk (ADR)"}, {"name": "OMXCOP:NOVO_B", "displayName": "Novo Nordisk B (Copenhague)"}, {"name": "NYSE:UNH", "displayName": "UnitedHealth"}, {"name": "NASDAQ:DXCM", "displayName": "DexCom"}, {"name": "NYSE:HIMS", "displayName": "Hims & Hers"}, {"name": "NASDAQ:DBVT", "displayName": "DBV Technologies (ADR)"}, {"name": "AMEX:XBI", "displayName": "SPDR S&P Biotech ETF"}]}, {"name": "Énergie de l'IA", "originalName": "Énergie de l'IA", "symbols": [{"name": "NYSE:CCJ", "displayName": "Cameco"}, {"name": "NASDAQ:CEG", "displayName": "Constellation Energy"}, {"name": "NYSE:VST", "displayName": "Vistra"}]}, {"name": "Matières premières", "originalName": "Matières premières", "symbols": [{"name": "OANDA:XAUUSD", "displayName": "Or"}, {"name": "OANDA:XAGUSD", "displayName": "Argent"}, {"name": "CAPITALCOM:COPPER", "displayName": "Cuivre"}, {"name": "OANDA:XPDUSD", "displayName": "Palladium"}, {"name": "NYSE:NEM", "displayName": "Newmont"}]}, {"name": "Industrie et autres", "originalName": "Industrie et autres", "symbols": [{"name": "NASDAQ:SYM", "displayName": "Symbotic"}, {"name": "NYSE:APD", "displayName": "Air Products"}, {"name": "NASDAQ:ADUR", "displayName": "Aduro Clean Technologies"}, {"name": "NASDAQ:ASTS", "displayName": "AST SpaceMobile"}, {"name": "NASDAQ:CELH", "displayName": "Celsius Holdings"}, {"name": "EURONEXT:STLAP", "displayName": "Stellantis (Paris)"}, {"name": "EURONEXT:NXI", "displayName": "Nexity"}]}], "tape": [{"proName": "FOREXCOM:SPXUSD", "title": "S&P 500"}, {"proName": "FOREXCOM:NSXUSD", "title": "Nasdaq 100"}, {"proName": "EURONEXT:PX1", "title": "CAC 40"}, {"proName": "CAPITALCOM:VIX", "title": "VIX"}, {"proName": "TVC:US10Y", "title": "Taux 10 ans US"}, {"proName": "FX:EURUSD", "title": "Euro / dollar"}, {"proName": "OANDA:XAUUSD", "title": "Or"}, {"proName": "NASDAQ:SMH", "title": "Semis (SMH)"}]};
+const dark=matchMedia('(prefers-color-scheme: dark)').matches;
+function widget(el,name,conf){
+  const box=document.createElement('div');box.className='tradingview-widget-container';box.style.height='100%';
+  const inner=document.createElement('div');inner.className='tradingview-widget-container__widget';inner.style.height='100%';box.appendChild(inner);
+  const s=document.createElement('script');s.src='https://s3.tradingview.com/external-embedding/embed-widget-'+name+'.js';s.async=true;s.textContent=JSON.stringify(conf);box.appendChild(s);
+  document.getElementById(el).appendChild(box);
+}
+const theme=dark?'dark':'light';
+widget('tape','ticker-tape',{symbols:CFG.tape,showSymbolLogo:true,isTransparent:false,displayMode:'adaptive',colorTheme:theme,locale:'fr'});
+widget('quotes','market-quotes',{width:'100%',height:'100%',symbolsGroups:CFG.groups,showSymbolLogo:true,isTransparent:false,colorTheme:theme,locale:'fr'});
+widget('chart','advanced-chart',{autosize:true,symbol:'NASDAQ:NVDA',interval:'D',timezone:'Europe/Paris',theme:theme,style:'1',locale:'fr',allow_symbol_change:true,withdateranges:true,hide_side_toolbar:false,studies:['STD;RSI'],support_host:'https://www.tradingview.com'});
+</script>
+</body>
+</html>
