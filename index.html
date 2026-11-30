@@ -321,7 +321,8 @@ details.lesson dt{font-weight:600;color:var(--mute);font-size:13.5px}details.les
         <label class="f">Clé Alpha Vantage (agenda, consensus, news, 25 requêtes par jour)<input id="cfg-avKey" type="password" spellcheck="false"></label>
         <label class="f">Clé Finnhub (cours en direct des actions US)<input id="cfg-fhKey" type="password" spellcheck="false"></label>
         <h3>Claude</h3>
-        <label class="f">Clé API Anthropic (facturée à l'usage)<input id="cfg-anKey" type="password" spellcheck="false"></label>
+        <p class="small" style="margin:0">Facultatif. Sans clé, chaque bouton Claude ouvre l'appli Claude avec la demande et tes données remplies : c'est ton abonnement qui répond. Avec une clé API (facturée à part), la réponse s'affiche dans le Desk.</p>
+        <label class="f">Clé API Anthropic (facultative)<input id="cfg-anKey" type="password" spellcheck="false"></label>
         <div class="row"><label class="f">Modèle<select id="cfg-model"><option value="claude-opus-5-5">Claude Opus 5.5 (le plus fin)</option><option value="claude-sonnet-5-5">Claude Sonnet 5.5 (environ 2 fois moins cher)</option><option value="claude-haiku-5-5">Claude Haiku 5.5 (très bon marché, plus sommaire)</option></select></label>
         <label class="f">Profondeur de réflexion<select id="cfg-effort"><option value="low">Rapide</option><option value="medium">Normale</option><option value="high">Approfondie</option></select></label></div>
         <div class="row"><button>Enregistrer</button><button type="button" class="ghost" id="cfg-test">Tester les connexions</button><button type="button" class="ghost" id="cfg-wipe">Effacer les clés de cet appareil</button></div>
@@ -336,7 +337,7 @@ details.lesson dt{font-weight:600;color:var(--mute);font-size:13.5px}details.les
           <li><b>Twelve Data</b> : <a href="https://twelvedata.com/register" target="_blank" rel="noopener">compte gratuit</a>, clé dans le tableau de bord.</li>
           <li><b>Alpha Vantage</b> : <a href="https://www.alphavantage.co/support/#api-key" target="_blank" rel="noopener">clé gratuite</a>.</li>
           <li><b>Finnhub</b> : <a href="https://finnhub.io/register" target="_blank" rel="noopener">compte gratuit</a>, clé sur le tableau de bord.</li>
-          <li><b>Claude</b> : <a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener">clé API</a>, puis fixe une limite de dépense mensuelle dans la console (Limits). Une fiche de décision coûte de l'ordre de quelques centimes avec Opus.</li>
+          <li><b>Claude</b> (facultatif) : sans clé, ton abonnement est utilisé via l'appli Claude. Pour des réponses dans le Desk : <a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener">clé API</a> facturée à part, avec une limite de dépense mensuelle (Limits).</li>
         </ol>
         <p class="small">Installer sur Android : dans Chrome, menu ⋮ puis « Installer l'application » (ou « Ajouter à l'écran d'accueil »).</p>
       </div>
@@ -414,6 +415,9 @@ function md(t){
 const STYLE="Réponds en français, directement, sans tirets cadratins ni demi-cadratins. Le lecteur est étudiant en master finance et investit lui-même (semis, tech, logiciel, biotech, quantique, énergie de l'IA). Il veut progresser vite : explique le sens et la logique de chaque mécanisme, chaque terme technique en une phrase simple, avec un exemple chiffré tiré des données fournies. Signale les raccourcis de raisonnement seulement quand ils s'appliquent vraiment. N'invente aucun chiffre : si une donnée manque, dis-le. Ce n'est pas un conseil en investissement : ne dis jamais d'acheter ou de vendre, explique les mécanismes et les scénarios.";
 async function ask(prompt,out,btn){
   if(!sample){out.innerHTML='<p class="err">Claude n\'est pas disponible dans cette vue. Ouvre la page sur claude.ai.</p>';return}
+  if(!DESK_CFG.get().anKey){const full=STYLE+'\n\n'+prompt;
+    out.innerHTML=`<div class="note"><b>Mode abonnement</b><p class="small" style="margin:4px 0">Pas de clé API : la demande, avec tes données, part dans l'appli Claude, où ton abonnement fait le travail. Elle est aussi copiée : si le champ arrive vide, colle-la.</p><div class="row"><a class="btn" target="_blank" rel="noopener" href="https://claude.ai/new?q=${encodeURIComponent(full.slice(0,12000))}" data-askcopy>Ouvrir dans Claude</a><button type="button" class="ghost" data-askcopy>Copier la demande</button><span class="small" data-askmsg></span></div></div>`;
+    out.querySelectorAll('[data-askcopy]').forEach(b=>b.addEventListener('click',()=>{try{navigator.clipboard.writeText(full).then(()=>{out.querySelector('[data-askmsg]').textContent='Demande copiée.'})}catch(e){}}));return}
   btn&&(btn.disabled=true);out.innerHTML='<p class="muted">Claude réfléchit…</p>';
   try{const r=await sample(STYLE+'\n\n'+prompt,{modelTier:'default',onText:({text})=>{out.innerHTML=md(text)}});out.innerHTML=md(r.text)}
   catch(e){out.innerHTML='<p class="err">'+(e.code==='rate_limited'?'Trop de demandes, réessaie dans une minute.':e.code==='not_granted'?'Clé API Claude manquante ou refusée : voir Réglages.':'Échec : '+esc(e.message||e.code))+'</p>'}
@@ -1217,7 +1221,7 @@ $('#cfg-test').onclick=async e=>{
   await run('Twelve Data',async()=>{if(!c.tdKey)throw new Error('clé manquante');const j=await (await fetch('https://api.twelvedata.com/api_usage?apikey='+encodeURIComponent(c.tdKey))).json();if(j.status==='error')throw new Error(j.message);return(j.current_usage??'?')+' requêtes utilisées sur '+(j.plan_limit??'?')+' aujourd\'hui'});
   await run('Alpha Vantage',async()=>{if(!c.avKey)throw new Error('clé manquante');const j=await (await fetch('https://www.alphavantage.co/query?function=GLOBAL_QUOTE&symbol=IBM&apikey='+encodeURIComponent(c.avKey))).json();if(!j['Global Quote'])throw new Error(j.Information||j.Note||j['Error Message']||'réponse inattendue');return'répond (1 requête utilisée sur 25)'});
   await run('Finnhub',async()=>{if(!c.fhKey)throw new Error('clé manquante');const r=await fetch('https://finnhub.io/api/v1/quote?symbol=AAPL&token='+encodeURIComponent(c.fhKey));if(!r.ok)throw new Error('clé refusée ('+r.status+')');const j=await r.json();return'AAPL '+j.c+' $'});
-  await run('Claude',async()=>{const r=await sample('Réponds seulement : OK',{});return'répond ('+c.model+') : '+r.text.slice(0,40)});
+  await run('Claude',async()=>{if(!c.anKey)return'mode abonnement : les demandes s\'ouvrent dans l\'appli Claude';const r=await sample('Réponds seulement : OK',{});return'répond ('+c.model+') : '+r.text.slice(0,40)});
   b.disabled=false;
 };
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
