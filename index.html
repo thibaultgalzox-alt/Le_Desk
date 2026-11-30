@@ -199,6 +199,7 @@ details.lesson dt{font-weight:600;color:var(--mute);font-size:13.5px}details.les
 <section class="view band" id="v-watchlist">
   <div class="row sp"><h2 style="margin:0">Watchlist</h2><button class="ghost" id="wl-edit">Modifier</button></div>
   <p class="muted">Cours TradingView en direct (temps réel ou différé de 15 min selon la Bourse), rangés comme ta watchlist. Touche une ligne pour ouvrir le titre chez TradingView. Le graphique suit le titre choisi dans la liste au-dessus, et « Analyse Desk » ouvre l'analyse complète.</p>
+  <p class="small warn" id="wl-tvmsg"></p>
   <div class="card" id="wl-tape" style="padding:0;overflow:hidden;min-height:46px;margin:8px 0"></div>
   <div class="tvgrid">
     <div class="card" id="wl-quotes" style="padding:0;overflow:hidden"></div>
@@ -1207,8 +1208,13 @@ let tvwlSig='',tvChartT=null;
 function tvWidget(el,name,conf){el.innerHTML='';const c=document.createElement('div');c.className='tradingview-widget-container';c.style.height='100%';const w=document.createElement('div');w.className='tradingview-widget-container__widget';w.style.height='100%';c.appendChild(w);const sc=document.createElement('script');sc.src='https://s3.tradingview.com/external-embedding/embed-widget-'+name+'.js';sc.async=true;sc.textContent=JSON.stringify(conf);c.appendChild(sc);el.appendChild(c)}
 function tvTheme(){return matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'}
 function tvChart(t){tvChartT=t;const el=$('#wl-chart');if(!el)return;tvWidget(el,'advanced-chart',{autosize:true,symbol:tvSym(t),interval:'D',timezone:'Europe/Paris',theme:tvTheme(),style:'1',locale:'fr',allow_symbol_change:true,withdateranges:true,studies:['STD;RSI'],support_host:'https://www.tradingview.com'})}
-function renderTVWL(){
-  if(!wl||location.hash!=='#watchlist')return;
+function renderTVWL(){try{renderTVWL0()}catch(e){const m=$('#wl-tvmsg');if(m)m.textContent='Affichage TradingView en erreur : '+(e&&e.message||e)}}
+function renderTVWL0(){
+  if(location.hash!=='#watchlist')return;
+  const m=$('#wl-tvmsg');
+  if(!wl){if(m)m.textContent=DESK_CFG.get().ghToken?'Chargement de ta watchlist depuis GitHub…':'Watchlist non chargée sur cet appareil : renseigne ton jeton GitHub dans Réglages (les clés sont propres à chaque appareil).';
+    if(!$('#wl-chart').firstChild)tvChart('NVDA');return}
+  if(m)m.textContent='';
   const groups=wl.sections.map(sc=>({name:sc.name,originalName:sc.name,symbols:sc.items.map(i=>({name:tvSym(i.t),displayName:(i.n||i.t)}))})).filter(g=>g.symbols.length);
   const sig=JSON.stringify(groups)+tvTheme();if(sig===tvwlSig)return;tvwlSig=sig;
   const n=groups.reduce((a,g)=>a+g.symbols.length,0);
