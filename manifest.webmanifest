@@ -1,0 +1,16 @@
+{
+  "name": "Le Desk",
+  "short_name": "Le Desk",
+  "description": "Veille, analyse et décisions d'investissement, avec plan de trade et cours en direct.",
+  "lang": "fr",
+  "start_url": "./#jour",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#06222e",
+  "theme_color": "#06222e",
+  "icons": [
+    {"src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png"},
+    {"src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png"},
+    {"src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ]
+}
