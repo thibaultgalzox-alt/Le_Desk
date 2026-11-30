@@ -199,6 +199,7 @@ details.lesson dt{font-weight:600;color:var(--mute);font-size:13.5px}details.les
 <section class="view band" id="v-watchlist">
   <div class="row sp"><h2 style="margin:0">Watchlist</h2><button class="ghost" id="wl-edit">Modifier</button></div>
   <p class="muted">Cours TradingView en direct (temps réel ou différé de 15 min selon la Bourse), rangés comme ta watchlist. Touche une ligne pour ouvrir le titre chez TradingView. Le graphique suit le titre choisi dans la liste au-dessus, et « Analyse Desk » ouvre l'analyse complète.</p>
+  <p class="small warn" id="wl-tvmsg"></p>
   <div class="card" id="wl-tape" style="padding:0;overflow:hidden;min-height:46px;margin:8px 0"></div>
   <div class="tvgrid">
     <div class="card" id="wl-quotes" style="padding:0;overflow:hidden"></div>
@@ -406,7 +407,7 @@ const LESSONS_PLUS=[
 ];
 
 let db=null,mcp=null,sample=null;
-let wl=null,brief=null,soir=null,macro=null,cal=null,pf=null,journal=null,editing=false,current=null,briefMode=null;
+let wlErr=null,wl=null,brief=null,soir=null,macro=null,cal=null,pf=null,journal=null,editing=false,current=null,briefMode=null;
 const charts={},fonds={};let cIdx=null;
 let quota=0;try{const q=JSON.parse(localStorage.getItem('desk-quota')||'{}');if(q.d===TODAY)quota=q.n}catch(e){}
 const bumpQuota=()=>{quota++;try{localStorage.setItem('desk-quota',JSON.stringify({d:TODAY,n:quota}))}catch(e){};showQuota()};
@@ -738,13 +739,13 @@ setTimeout(autoTick,5000);setInterval(syncUsage,1800000);
 setInterval(()=>{document.querySelectorAll('.age[data-at]').forEach(el=>{el.textContent=ago(el.dataset.at)})},30000);
 function renderWL(){
   try{renderTVWL()}catch(e){}
-  const tb=$('#wl');if(!wl){tb.innerHTML='<tr><td colspan="8" class="muted">Chargement…</td></tr>';return}
+  const tb=$('#wl');if(!wl){tb.innerHTML='<tr><td colspan="8" class="muted">'+(wlErr?'Watchlist non chargée : '+esc(wlErr):'Chargement…')+'</td></tr>';return}
   const nxt={};(cal?cal.rows:[]).forEach(r=>{const d=days(r.d);if(d>=0&&!(r.s in nxt))nxt[r.s]=d});
   tb.innerHTML=wl.sections.map((s,si)=>`<tr class="sec"><td colspan="8">${esc(s.name)}</td></tr>`+s.items.map((i,ii)=>{const x=bestRow(i);
     return`<tr class="r" tabindex="0" data-t="${esc(i.t)}"><td><span class="tk">${esc(i.t)}</span>${i.zone?' <span class="pill" style="color:var(--hot)" title="Zone d\'achat que tu as marquée">zone</span>':''}${i.eu?' <span class="small">hors US</span>':''}<span class="nm">${esc(i.n||KLAB[i.k]||'')}</span></td><td class="num mono">${x&&x.via?'<span class="pill" title="'+esc(PROXYLAB[x.via]||'')+'" style="font-size:10.5px;padding:1px 6px;margin-right:4px">'+esc(x.via)+'</span>':''}${x&&x.c!=null?fmt(x.c,x.c<10?3:2):'n.d.'}</td><td class="num mono ${cls(x&&x.ch)}">${x?pct(x.ch,2):''}</td><td class="num mono ${cls(x&&x.p1m)}">${x?pct(x.p1m,1):''}</td><td>${x&&x.tr?`<span class="pill ${esc(x.trc||'')}"><span class="dot"></span>${esc(x.tr)}</span>`:''}</td><td class="num mono ${x&&(x.rsi>70||x.rsi<30)?'warn':''}">${x&&x.rsi!=null?fmt(x.rsi,0):''}</td><td>${nxt[i.t]!=null?'<span class="pill'+(nxt[i.t]<=7?' warn':'')+'">J-'+nxt[i.t]+'</span>':''}</td><td class="num"><span class="upd">${x&&(x.fetched||x.at)?'<span class="age" data-at="'+esc(x.fetched||x.at)+'" title="'+esc((x.at?'Cours du '+new Date(x.at).toLocaleString('fr-FR',{weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})+'. ':'')+(x.src||''))+'">'+esc(ago(x.fetched||x.at))+'</span>':'<span class="age">jamais</span>'}${canLive(i)?`<button class="rl${liveQ.includes(i.t)?' wait':''}${liveBusy===i.t?' busy':''}" data-rl="${esc(i.t)}" aria-label="Mettre à jour ${esc(i.t)} en priorité" title="${liveBusy===i.t?'Mise à jour en cours':liveQ.includes(i.t)?'En file, position '+(liveQ.indexOf(i.t)+1):'Mettre à jour maintenant'}">↻</button>`:''}</span>${editing?` <button class="ghost" data-rm="${si}:${ii}" aria-label="Retirer ${esc(i.t)}">Retirer</button>`:''}</td></tr>`}).join('')+(editing?`<tr><td colspan="8"><form class="row" data-add="${si}"><input placeholder="Ticker" aria-label="Ajouter un ticker" style="width:120px" autocapitalize="characters"><button class="ghost">Ajouter à ${esc(s.name)}</button></form></td></tr>`:'')).join('');
 }
 function macroRow(t){const it=macro&&(macro.items||[]).find(m=>m.id===t);if(!it||typeof it.valeur!=='number')return null;const rate=it.unite==='%';const prev=it.var1j!=null?it.valeur-it.var1j:null;return{c:it.valeur,ch:!rate&&prev?it.var1j/prev*100:null,p1m:null,d:it.date,tr:null}}
-async function saveWL(){if(!db)return;try{await db.doc('watchlist/main').set(wl)}catch(e){}}
+async function saveWL(){if(!db||wlErr||!wl)return;try{await db.doc('watchlist/main').set(wl)}catch(e){}}
 
 /* ---------- ANALYSE TITRE ---------- */
 let chartObj=null,rsiObj=null,tf='d',sub='graph';
@@ -1207,8 +1208,13 @@ let tvwlSig='',tvChartT=null;
 function tvWidget(el,name,conf){el.innerHTML='';const c=document.createElement('div');c.className='tradingview-widget-container';c.style.height='100%';const w=document.createElement('div');w.className='tradingview-widget-container__widget';w.style.height='100%';c.appendChild(w);const sc=document.createElement('script');sc.src='https://s3.tradingview.com/external-embedding/embed-widget-'+name+'.js';sc.async=true;sc.textContent=JSON.stringify(conf);c.appendChild(sc);el.appendChild(c)}
 function tvTheme(){return matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'}
 function tvChart(t){tvChartT=t;const el=$('#wl-chart');if(!el)return;tvWidget(el,'advanced-chart',{autosize:true,symbol:tvSym(t),interval:'D',timezone:'Europe/Paris',theme:tvTheme(),style:'1',locale:'fr',allow_symbol_change:true,withdateranges:true,studies:['STD;RSI'],support_host:'https://www.tradingview.com'})}
-function renderTVWL(){
-  if(!wl||location.hash!=='#watchlist')return;
+function renderTVWL(){try{renderTVWL0()}catch(e){const m=$('#wl-tvmsg');if(m)m.textContent='Affichage TradingView en erreur : '+(e&&e.message||e)}}
+function renderTVWL0(){
+  if(location.hash!=='#watchlist')return;
+  const m=$('#wl-tvmsg');
+  if(!wl||wlErr){if(m)m.textContent=wlErr?'Watchlist non chargée : '+wlErr:DESK_CFG.get().ghToken?(window.DESK_LASTERR?'Watchlist non chargée : '+window.DESK_LASTERR:'Chargement de ta watchlist depuis GitHub…'):'Watchlist non chargée sur cet appareil : renseigne ton jeton GitHub dans Réglages (les clés sont propres à chaque appareil).';
+    if(!$('#wl-chart').firstChild)tvChart('NVDA');return}
+  if(m)m.textContent='';
   const groups=wl.sections.map(sc=>({name:sc.name,originalName:sc.name,symbols:sc.items.map(i=>({name:tvSym(i.t),displayName:(i.n||i.t)}))})).filter(g=>g.symbols.length);
   const sig=JSON.stringify(groups)+tvTheme();if(sig===tvwlSig)return;tvwlSig=sig;
   const n=groups.reduce((a,g)=>a+g.symbols.length,0);
@@ -1221,6 +1227,7 @@ function renderTVWL(){
   const keep=tvChartT&&all.some(([,i])=>i.t===tvChartT)?tvChartT:(all.find(([,i])=>i.k==='stock')||all[0]||[])[1]?.t;
   if(keep){sel.value=keep;if(keep!==tvChartT||!$('#wl-chart').firstChild)tvChart(keep)}
 }
+setInterval(()=>{if((!wl||wlErr)&&location.hash==='#watchlist')renderTVWL()},3000);
 $('#wl-chsel').onchange=e=>tvChart(e.target.value);
 $('#wl-chgo').onclick=()=>{const t=$('#wl-chsel').value;if(t)openTicker(t)};
 /* ---------- FINNHUB : cours en direct des actions US (websocket) ---------- */
@@ -1329,7 +1336,8 @@ renderWL();renderCal();renderJournal();
   db.doc('meta/libIndex').onSnapshot(s=>{libIdx=s.exists?s.data():null;renderLib()},()=>{});
   db.doc('meta/library').get().then(s=>{libMeta=s.exists?s.data():null;renderLib()}).catch(()=>{});
   db.doc('meta/chartsIndex').onSnapshot(s=>{cIdx=s.exists?JSON.parse(JSON.stringify(s.data().items||{})):{};renderWL();renderMovers()},()=>{});
-  try{const w=await db.doc('watchlist/main').get();wl=w.exists?JSON.parse(JSON.stringify(w.data())):{sections:[{name:'Ma liste',items:[]}]}}catch(e){wl={sections:[{name:'Ma liste',items:[]}]}}
+  const loadWL=async()=>{try{const w=await db.doc('watchlist/main').get();wl=w.exists?JSON.parse(JSON.stringify(w.data())):{sections:[{name:'Ma liste',items:[]}]};wlErr=null}catch(e){wlErr=(window.DESK_LASTERR||e.message||String(e));if(!wl)wl=null;setTimeout(()=>loadWL().then(()=>{renderWL()}),30000)}};
+  await loadWL();
   renderWL();setTimeout(fhStart,800);
   try{const c=await db.doc('cache/cal2').get();if(c.exists)cal=c.data()}catch(e){}
   setTimeout(syncUsage,1500);
