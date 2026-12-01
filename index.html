@@ -17,6 +17,7 @@
  .wl-sideh{display:flex;align-items:center;gap:12px;margin-bottom:10px}.wl-sideh button{white-space:nowrap;flex:none}.wl-sideh b{font-size:19px;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#wl-chart{height:62vh!important}#wl-intro{display:none}}.tvl .bell{font-size:11px;margin-left:5px;vertical-align:2px}
 .tvl .row{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;touch-action:pan-y}.tvl .row.pick{background:var(--soft);box-shadow:0 6px 20px rgba(0,0,0,.18);position:relative;z-index:3}.tvl .row.drag{transition:none;opacity:.95}.tvl .row.dropb{box-shadow:inset 0 3px 0 var(--hot)}.tvl .row.dropa{box-shadow:inset 0 -3px 0 var(--hot)}
 .tvl .pickbar{grid-column:1/5;display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:4px}.tvl .pickbar .danger{background:var(--down);color:#fff;border:0;border-radius:10px;padding:10px 16px;font-weight:700;font-size:15px}
+.sugg{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 10px;width:100%;text-align:left;background:var(--card);border:0;border-bottom:1px solid var(--line);border-radius:0;padding:12px 6px;font-size:16px;color:var(--ink)}.sugg b{grid-row:1/3}.sugg span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.sugg em{font-size:12.5px;color:var(--mute);font-style:normal}.sugg:disabled{opacity:.5}
 .al-it{display:flex;justify-content:space-between;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}.al-it:last-child{border-bottom:0}.al-hit{border-left:3px solid var(--hot);padding-left:10px}
 .tvl .fu .px{animation:fu 1s}.tvl .fd .px{animation:fd 1s}
 @keyframes fu{from{background:color-mix(in srgb,var(--up) 28%,transparent)}to{background:transparent}}@keyframes fd{from{background:color-mix(in srgb,var(--down) 28%,transparent)}to{background:transparent}}
@@ -225,7 +226,7 @@ details.lesson dt{font-weight:600;color:var(--mute);font-size:13.5px}details.les
   <p class="small warn" id="wl-tvmsg"></p>
   <div class="card" id="wl-tape" style="padding:0;overflow:hidden;min-height:46px;margin:8px 0"></div>
   <div class="tvgrid">
-    <form class="card row" id="wl-addp" hidden style="gap:8px;margin:8px 0"><input id="wl-addin" placeholder="Ticker, ex. PLTR" aria-label="Ticker à ajouter" autocapitalize="characters" autocomplete="off" style="flex:1;min-width:0;font-size:16px"><button>Ajouter</button><button type="button" class="ghost" id="wl-addx">Annuler</button><span class="small" id="wl-addmsg" style="flex-basis:100%"></span></form>
+    <form class="card row" id="wl-addp" hidden style="gap:8px;margin:8px 0"><input id="wl-addin" placeholder="Nom ou ticker, ex. Palantir" aria-label="Ticker à ajouter" autocapitalize="characters" autocomplete="off" style="flex:1;min-width:0;font-size:16px"><button>Ajouter</button><button type="button" class="ghost" id="wl-addx">Annuler</button><span class="small" id="wl-addmsg" style="flex-basis:100%"></span><div id="wl-sugg" style="flex-basis:100%"></div></form>
     <div class="card tvl" id="wl-native"></div>
     <div id="wl-side"><div class="wl-sideh"><button class="ghost" id="wl-back">← Watchlist</button><b id="wl-sidet"></b></div><div class="row" style="margin-bottom:8px;gap:8px"><select id="wl-chsel" aria-label="Titre du graphique" style="flex:1;min-width:0"></select><button class="ghost" id="wl-chgo">Analyse Desk</button><button class="ghost" id="wl-albtn" aria-label="Créer une alerte de prix" title="Alerte de prix">🔔</button></div>
       <div class="card" id="wl-chart" style="padding:0;overflow:hidden;height:min(75vh,660px)"></div>
@@ -1264,13 +1265,30 @@ $('#wl-chgo').onclick=()=>{const t=$('#wl-chsel').value;if(t)openTicker(t)};
 let wlDrag=false,wlPick=null,tvSort={k:null,d:1},tvPrev={},tvColl=(()=>{try{return JSON.parse(localStorage.getItem('desk-wl-coll')||'[]')}catch(e){return[]}})();
 /* Profils (nom complet, logo) et cotations Finnhub, avec pré-marché et après-Bourse */
 const FHP=(()=>{try{return JSON.parse(localStorage.getItem('desk-fhprof')||'{}')}catch(e){return{}}})();const fhQ={};let fhQBusy=false;
+/* logos et noms : gardés pour toujours dans le dépôt de données (profils/main), partagés entre appareils */
+let profT=null,profReady=false;function profSave(){if(!profReady)return;if(profT)return;profT=setTimeout(()=>{profT=null;if(db)db.doc('profils/main').set({maj:new Date().toISOString(),items:FHP}).catch(()=>{})},20000)}
+async function profLoad(){try{const d=await db.doc('profils/main').get();const it=d.exists&&d.data().items||{};let extra=false;
+  for(const t in it)if(!FHP[t]||(!FHP[t].logo&&it[t].logo))FHP[t]=it[t];for(const t in FHP)if(!it[t]||(FHP[t].logo&&!it[t].logo))extra=true;
+  try{localStorage.setItem('desk-fhprof',JSON.stringify(FHP))}catch(e){}profReady=true;if(extra)profSave();renderNative()}catch(e){}}
+/* recherche de titres pour le bouton + (Finnhub symbol search) */
+let wlSugg=[],wlSuggT=null,wlSuggQ='';
+async function wlSearch(q){const k=DESK_CFG.get().fhKey;const box=$('#wl-sugg');if(!q){box.innerHTML='';wlSugg=[];return}
+  if(!k){box.innerHTML='<p class="small warn" style="margin:6px 0">Ajoute ta clé Finnhub dans Réglages pour chercher un titre.</p>';return}
+  box.innerHTML='<p class="small muted" style="margin:6px 0">Recherche…</p>';wlSuggQ=q;
+  try{const j=await (await fetch('https://finnhub.io/api/v1/search?q='+encodeURIComponent(q)+'&token='+encodeURIComponent(k))).json();if(q!==wlSuggQ)return;
+    const Q=q.toUpperCase();let r=(j.result||[]).filter(x=>x.symbol&&x.description);
+    r.sort((a,b)=>((b.symbol===Q)-(a.symbol===Q))||((!a.symbol.includes('.'))?0:1)-((!b.symbol.includes('.'))?0:1)||(a.type==='Common Stock'?0:1)-(b.type==='Common Stock'?0:1));
+    wlSugg=r.slice(0,8);
+    box.innerHTML=wlSugg.length?wlSugg.map((x,n)=>{const have=allItems().some(i=>i.t===x.symbol);return'<button type="button" class="sugg" data-sg="'+n+'"'+(have?' disabled':'')+'><b>'+esc(x.symbol)+'</b><span>'+esc(x.description)+'</span><em>'+(have?'déjà dans ta liste':esc(x.type||''))+'</em></button>'}).join(''):'<p class="small muted" style="margin:6px 0">Aucun titre trouvé pour « '+esc(q)+' ».</p>'}
+  catch(e){box.innerHTML='<p class="small warn" style="margin:6px 0">Recherche impossible pour l\'instant (réseau ou limite Finnhub).</p>'}}
+
 function nySession(){const p=Object.fromEntries(new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',weekday:'short',hour:'numeric',minute:'numeric',hour12:false}).formatToParts(new Date()).map(x=>[x.type,x.value]));const m=(+p.hour%24)*60+(+p.minute);if(['Sat','Sun'].includes(p.weekday))return'closed';if(m>=240&&m<570)return'pre';if(m>=570&&m<960)return'reg';if(m>=960&&m<1200)return'post';return'closed'}
 function usStock(i){return(i.k==='stock'||i.k==='etf')&&!i.eu&&!TDSYM[i.t]}
 async function fhRefresh(){
   const k=DESK_CFG.get().fhKey;if(!k||!wl||fhQBusy||document.visibilityState!=='visible')return;fhQBusy=true;
   try{const T=[...new Set(allItems().filter(usStock).map(i=>i.t))];
     for(const t of T){
-      try{if(!FHP[t]||Date.now()-FHP[t].at>30*864e5){const r=await fetch('https://finnhub.io/api/v1/stock/profile2?symbol='+encodeURIComponent(t)+'&token='+encodeURIComponent(k));if(r.ok){const j=await r.json();FHP[t]={n:j.name||'',logo:j.logo||'',at:Date.now()};try{localStorage.setItem('desk-fhprof',JSON.stringify(FHP))}catch(e){}}await new Promise(z=>setTimeout(z,1100))}
+      try{if(!FHP[t]||(!FHP[t].logo&&Date.now()-FHP[t].at>30*864e5)){const r=await fetch('https://finnhub.io/api/v1/stock/profile2?symbol='+encodeURIComponent(t)+'&token='+encodeURIComponent(k));if(r.ok){const j=await r.json();FHP[t]={n:j.name||'',logo:j.logo||'',at:Date.now()};try{localStorage.setItem('desk-fhprof',JSON.stringify(FHP))}catch(e){}profSave()}await new Promise(z=>setTimeout(z,1100))}
         const r=await fetch('https://finnhub.io/api/v1/quote?symbol='+encodeURIComponent(t)+'&token='+encodeURIComponent(k));if(r.status===429){await new Promise(z=>setTimeout(z,20000));continue}
         if(r.ok){const j=await r.json();if(j&&j.c)fhQ[t]={c:j.c,pc:j.pc,d:j.d,dp:j.dp,t:j.t*1000}}}catch(e){}
       await new Promise(z=>setTimeout(z,1100))}
@@ -1316,15 +1334,18 @@ document.addEventListener('click',e=>{
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.closest&&e.target.closest('#wl-native [data-tvt]'))e.target.click()});
 
 /* ---------- WATCHLIST : ajout (+), appui long pour supprimer ou déplacer (comme TradingView) ---------- */
-function wlAddOpen(on){const f=$('#wl-addp');f.hidden=!on;$('#wl-addmsg').textContent='';if(on){$('#wl-addin').value='';setTimeout(()=>$('#wl-addin').focus(),50)}}
+function wlAddOpen(on){const f=$('#wl-addp');f.hidden=!on;$('#wl-addmsg').textContent='';$('#wl-sugg').innerHTML='';wlSugg=[];if(on){$('#wl-addin').value='';setTimeout(()=>$('#wl-addin').focus(),50)}}
 $('#wl-plus').onclick=()=>wlAddOpen($('#wl-addp').hidden);$('#wl-addx').onclick=()=>wlAddOpen(false);
-$('#wl-addp').onsubmit=e=>{e.preventDefault();if(!wl||wlErr){$('#wl-addmsg').textContent='Watchlist pas encore chargée, réessaie dans un instant.';return}
-  const v=$('#wl-addin').value.trim().toUpperCase().replace(/\s+/g,'');if(!v||!/^[A-Z0-9.^:\/=-]{1,20}$/.test(v)){$('#wl-addmsg').textContent='Tape un ticker, par exemple PLTR.';return}
-  if(allItems().some(i=>i.t===v)){$('#wl-addmsg').textContent=v+' est déjà dans ta watchlist.';return}
-  const sc=wl.sections[wl.sections.length-1];sc.items.push({t:v,k:'stock'});tvColl=tvColl.filter(x=>x!==sc.name);
+$('#wl-addin').oninput=e=>{clearTimeout(wlSuggT);const q=e.target.value.trim();$('#wl-addmsg').textContent='';wlSuggT=setTimeout(()=>wlSearch(q),350)};
+$('#wl-sugg').onclick=e=>{const b=e.target.closest('[data-sg]');if(b&&!b.disabled)wlAdd(wlSugg[+b.dataset.sg])};
+$('#wl-addp').onsubmit=e=>{e.preventDefault();const v=$('#wl-addin').value.trim().toUpperCase();const m=wlSugg.find(x=>x.symbol===v)||(wlSugg.length===1?wlSugg[0]:null);
+  if(m&&!allItems().some(i=>i.t===m.symbol))wlAdd(m);else $('#wl-addmsg').textContent='Choisis un titre dans la liste de suggestions pour être sûr qu\'il existe.'};
+function wlAdd(x){if(!wl||wlErr){$('#wl-addmsg').textContent='Watchlist pas encore chargée, réessaie dans un instant.';return}
+  const v=x.symbol;if(allItems().some(i=>i.t===v)){$('#wl-addmsg').textContent=v+' est déjà dans ta watchlist.';return}
+  const sc=wl.sections[wl.sections.length-1];sc.items.push({t:v,k:/ETF|ETP/i.test(x.type||'')?'etf':'stock',n:x.description});tvColl=tvColl.filter(x=>x!==sc.name);
   saveWL();renderWL();try{renderTVWL()}catch(x){}renderNative();wlAddOpen(false);
   try{if(fh&&fh.readyState===1)fh.send(JSON.stringify({type:'subscribe',symbol:v}))}catch(x){}setTimeout(fhRefresh,500);
-  const row=document.querySelector('#wl-native [data-tvt="'+v+'"]');if(row){row.scrollIntoView({behavior:'smooth',block:'center'});row.classList.add('fu')}};
+  const row=document.querySelector('#wl-native [data-tvt="'+v+'"]');if(row){row.scrollIntoView({behavior:'smooth',block:'center'});row.classList.add('fu')}}
 let lp=null,lpSkipClick=false;
 function wlRows(){return[...document.querySelectorAll('#wl-native .row[data-pos]')]}
 function lpEnd(){if(!lp)return;clearTimeout(lp.timer);wlRows().forEach(r=>r.classList.remove('dropa','dropb'));
@@ -1533,6 +1554,7 @@ renderWL();renderCal();renderJournal();
   db.doc('meta/chartsIndex').onSnapshot(s=>{cIdx=s.exists?JSON.parse(JSON.stringify(s.data().items||{})):{};renderWL();renderMovers()},()=>{});
   const loadWL=async()=>{try{const w=await db.doc('watchlist/main').get();wl=w.exists?JSON.parse(JSON.stringify(w.data())):{sections:[{name:'Ma liste',items:[]}]};wlErr=null}catch(e){wlErr=(window.DESK_LASTERR||e.message||String(e));if(!wl)wl=null;setTimeout(()=>loadWL().then(()=>{renderWL()}),30000)}};
   await loadWL();
+  profLoad();
   renderWL();setTimeout(fhStart,800);
   try{const c=await db.doc('cache/cal2').get();if(c.exists)cal=c.data()}catch(e){}
   setTimeout(syncUsage,1500);
