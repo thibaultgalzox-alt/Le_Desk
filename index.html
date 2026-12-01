@@ -24,6 +24,9 @@
 .tprice{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;margin:12px 0 4px}.tprice .p{font-size:clamp(30px,8vw,40px);font-weight:800;font-variant-numeric:tabular-nums}.tprice .c{font-size:17px;font-weight:700;font-variant-numeric:tabular-nums}
 .tact{display:flex;gap:8px;margin:12px 0 14px}.tact #dec-go{flex:1;min-height:48px;font-size:16px}.tact .btn,.tact button.ghost{flex:none;min-height:48px;display:inline-flex;align-items:center;justify-content:center;white-space:nowrap}.tact .tvb{width:52px;padding:0;font-weight:800}
 .sugg-t{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 12px;width:100%;text-align:left;background:transparent;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:12px 6px;font-size:16px;color:var(--ink);min-height:0}.sugg-t:last-child{border-bottom:0}.sugg-t b{grid-row:1/3;align-self:center;min-width:64px}.sugg-t span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.sugg-t em{font-size:12.5px;color:var(--mute);font-style:normal}
+.sv-k{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}.sv-k div{border:1px solid var(--line);border-radius:12px;padding:10px;text-align:center}.sv-k b{display:block;font-size:26px}.sv-k span{font-size:12.5px;color:var(--mute)}
+.sv-l{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:2px 12px;align-items:center;padding:9px 2px;border-bottom:1px solid var(--line);cursor:pointer}.sv-l:last-child{border-bottom:0}.sv-l b{font-size:15.5px}.sv-l .r{grid-column:2/4;font-size:12.5px;color:var(--mute)}.sv-l .nm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sv-h{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:14px 0 4px}.sv-h h4{margin:0}
 .al-it{display:flex;justify-content:space-between;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}.al-it:last-child{border-bottom:0}.al-hit{border-left:3px solid var(--hot);padding-left:10px}
 .tvl .fu .px{animation:fu 1s}.tvl .fd .px{animation:fd 1s}
 @keyframes fu{from{background:color-mix(in srgb,var(--up) 28%,transparent)}to{background:transparent}}@keyframes fd{from{background:color-mix(in srgb,var(--down) 28%,transparent)}to{background:transparent}}
@@ -261,6 +264,7 @@ details.lesson dt{font-weight:600;color:var(--mute);font-size:13.5px}details.les
   <div class="seg big" role="tablist" style="margin-bottom:14px"><a role="tab" class="segb" href="#titre">Un titre</a><a role="tab" class="segb on" href="#biblio">Bibliothèque</a></div>
   <div class="row sp"><h2 style="margin:0">Bibliothèque Nasdaq-100</h2><span class="small" id="lb-meta">Chargement…</span></div>
   <div class="prog" aria-hidden="true"><span id="lb-bar"></span></div>
+  <details class="card" id="suivi" open style="margin-top:12px"><summary style="cursor:pointer"><b style="font-size:18px">Suivi de la collecte</b> <span class="small" id="sv-sum"></span></summary><div id="sv-body" style="margin-top:10px"></div></details>
   <p class="muted">Une fiche par société : cours mensuels depuis le début des données, bénéfices par action trimestriels depuis les années 1990 pour les plus anciennes, comptes annuels récents, profil et chronologie. Le radar repère les sociétés qui méritent d'être étudiées selon des critères fixes et expliqués.</p>
   <div class="grid">
     <div>
@@ -970,7 +974,7 @@ function verifCard(L){
   const rows=(V&&V.checks||[]).map(c=>`<tr><td>${esc(c.nom)}${c.critique?' <span class="small">(clé)</span>':''}</td><td class="small">${esc(c.s1||'')}${c.v1!=null?'<br><b>'+fmtV(c.v1,c.unite)+'</b>':''}</td><td class="small">${esc(c.s2||'')}${c.v2!=null?'<br><b>'+fmtV(c.v2,c.unite)+'</b>':''}</td><td class="num">${c.ecart!=null?pct(c.ecart,1):''}</td><td>${c.ok===true?'<span class="pill up">OK</span>':c.cause==='decalage'?'<span class="pill warn">Décalage</span>':c.ok===false?'<span class="pill down">Écart</span>':'<span class="pill">n.d.</span>'}</td></tr>${c.note?`<tr><td colspan="5" class="small" style="border-top:0;padding-top:0">${esc(c.note)}</td></tr>`:''}`).join('');
   return`<div class="card"><div class="row sp"><h3 style="margin:0">Vérification des sources</h3>${vBadge(V)}</div>${V&&V.note?'<p class="note">'+esc(V.note)+'</p>':''}<p class="small">Chaque chiffre clé est comparé entre deux sources indépendantes. Tolérance : 1 % sur le cours, 2 à 6 % sur les comptes (arrondis, retraitements).</p>${rows?`<div class="scroll"><table class="tbl"><thead><tr><th>Contrôle</th><th>Source 1</th><th>Source 2</th><th class="num">Écart</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`:''}${A?`<p class="note">3e source : ${esc(A.source)} le ${esc(shortD(A.date))}, ${A.ok} chiffres sur ${A.total} identiques (chiffre d'affaires et résultat net des 4 derniers trimestres).</p>`:''}<p class="small">Vérifié le ${esc(shortD((V&&V.date)||(A&&A.date)))}.</p></div>`;
 }
-function renderLib(){
+function renderLib(){try{renderSuivi()}catch(e){}
   const items=(libIdx&&libIdx.items)||{};const U=(libMeta&&libMeta.univers)||[];const done=Object.keys(items);
   $('#lb-meta').textContent=done.length+' fiche'+(done.length>1?'s':'')+' sur '+(U.length||100);
   $('#lb-bar').style.width=(U.length?done.length/U.length*100:0)+'%';
@@ -1353,6 +1357,41 @@ document.addEventListener('click',e=>{
 });
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.closest&&e.target.closest('#wl-native [data-tvt]'))e.target.click()});
 
+
+/* ---------- SUIVI DE LA COLLECTE (script PC desk_collect.py) ---------- */
+const ETF_PRIO=['SPY','VOO','QQQ','DIA','IWM','VTI','URTH','ACWI','EFA','EEM','SMH','SOXX','XLK','XLF','XLE','XLV','GLD','SLV','TLT','IEF','ARKK','SCHD','VIG','CAC.PA','C40.PA','CW8.PA','ESE.PA','PANX.PA','IWDA.AS','EUNL.DE'];
+let etfIdx=null;
+function svData(){
+  const L=(libIdx&&libIdx.items)||{},E=(etfIdx&&etfIdx.items)||{},now=Date.now();const age=d=>d?Math.round((now-new Date(d))/864e5):null;
+  const done=Object.keys(L).map(t=>({t,n:L[t].nom,typ:'action',d:L[t].asOf,v:L[t].verif||{}})).concat(Object.keys(E).map(t=>({t,n:E[t].nom,typ:'ETF',d:E[t].asOf,v:{}})));
+  const redo=[];for(const x of done){const v=x.v,a=age(x.d);
+    if(v.statut==='rouge')redo.push(Object.assign({why:'Écarts entre sources ('+v.ok+' contrôles sur '+v.total+' concordants) : à recollecter et vérifier',lvl:2},x));
+    else if(v.statut==='orange')redo.push(Object.assign({why:'À surveiller ('+v.ok+' sur '+v.total+' concordants) : souvent un décalage de date SEC',lvl:1},x));
+    else if(a!=null&&a>100)redo.push(Object.assign({why:'Fiche de plus de '+a+' jours : à actualiser',lvl:1},x))}
+  redo.sort((a,b)=>b.lvl-a.lvl||a.t.localeCompare(b.t));
+  const have=new Set(done.map(x=>x.t)),todo=[],seen=new Set();
+  for(const i of allItems()){if(have.has(i.t)||seen.has(i.t))continue;
+    if(i.k==='etf'){seen.add(i.t);todo.push({t:i.t,n:fullName(i),typ:'ETF',why:'Dans ta watchlist, sans fiche'})}
+    else if(i.k==='stock'){seen.add(i.t);todo.push({t:i.t,n:fullName(i),typ:'action',why:usStock(i)?'Dans ta watchlist, sans fiche':'Hors États-Unis : pas de comptes SEC, fiche plus courte'})}}
+  for(const t of ETF_PRIO)if(!have.has(t)&&!seen.has(t)){seen.add(t);todo.push({t,n:'',typ:'ETF',why:'Liste ETF prioritaire du script'})}
+  return{done,redo,todo}}
+function renderSuivi(){const B=$('#sv-body');if(!B)return;const{done,redo,todo}=svData();
+  const nA=done.filter(x=>x.typ==='action').length,nE=done.filter(x=>x.typ==='ETF').length;
+  $('#sv-sum').textContent=done.length+' faits · '+redo.length+' à refaire · '+todo.length+' à faire';
+  const line=(x,extra)=>'<div class="sv-l" data-t="'+esc(x.t)+'"><b>'+esc(x.t)+'</b><span class="nm">'+esc(x.n||'')+'</span><span class="pill" style="font-size:11px">'+esc(x.typ)+'</span><span class="r">'+extra+'</span></div>';
+  const dot=l=>'<span style="color:'+(l===2?'var(--down)':'#f0a020')+'">●</span> ';
+  const actT=todo.filter(x=>x.typ==='action').map(x=>x.t),etfT=todo.filter(x=>x.typ==='ETF').map(x=>x.t),redoT=redo.map(x=>x.t);
+  const byDate={};done.forEach(x=>{byDate[x.d||'?']=(byDate[x.d||'?']||0)+1});
+  B.innerHTML='<div class="sv-k"><div><b>'+done.length+'</b><span>faits ('+nA+' actions, '+nE+' ETF)</span></div><div><b style="color:#f0a020">'+redo.length+'</b><span>à refaire</span></div><div><b>'+todo.length+'</b><span>à faire</span></div></div>'
+   +'<div class="sv-h"><h4>À refaire</h4>'+(redo.length?'<button class="ghost" data-svcopy="redo">Copier pour le script</button>':'')+'</div>'+(redo.length?redo.map(x=>line(x,dot(x.lvl)+esc(x.why))).join(''):'<p class="small muted">Rien à refaire.</p>')
+   +'<div class="sv-h"><h4>À faire</h4>'+(todo.length?'<button class="ghost" data-svcopy="todo">Copier pour le script</button>':'')+'</div>'+(todo.length?todo.map(x=>line(x,esc(x.why))).join(''):'<p class="small muted">Tout est fait.</p>')
+   +'<details style="margin-top:12px"><summary class="small" style="cursor:pointer">Faits : '+done.length+' fiches ('+Object.entries(byDate).sort().reverse().map(([d,n])=>n+' le '+esc(d)).join(', ')+')</summary>'+done.slice().sort((a,b)=>a.t.localeCompare(b.t)).map(x=>line(x,(x.v.statut?'Vérification '+esc(x.v.statut)+' ('+x.v.ok+'/'+x.v.total+') · ':'')+'collectée le '+esc(x.d||'?'))).join('')+'</details>'
+   +'<p class="small muted" style="margin-top:10px">Mode d\'emploi : « Copier pour le script » prépare les lignes à coller dans desk_collect.py (listes LIBRARY et ETF_LIST). Pour refaire une fiche, supprime aussi son fichier dans le dossier desk_export_v3 (lib_TICKER.json) avant de relancer. Puis envoie-moi le zip.</p>';
+  B.dataset.redo=JSON.stringify(redoT);B.dataset.act=JSON.stringify(actT);B.dataset.etf=JSON.stringify(etfT)}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-svcopy]');if(!b)return;const B=$('#sv-body');const q=a=>JSON.stringify(JSON.parse(a||'[]'));
+  const txt=b.dataset.svcopy==='redo'?'# À refaire : supprime ces fichiers de desk_export_v3 puis lance  python desk_collect.py\n# '+JSON.parse(B.dataset.redo).map(t=>'lib_'+t+'.json').join(' '):
+    '# À ajouter dans desk_collect.py, après les listes existantes :\nLIBRARY += '+q(B.dataset.act)+'\nETF_LIST += '+q(B.dataset.etf);
+  try{navigator.clipboard.writeText(txt).then(()=>{b.textContent='Copié ✓';setTimeout(()=>b.textContent='Copier pour le script',1800)})}catch(x){}});
 /* ---------- WATCHLIST : ajout (+), appui long pour supprimer ou déplacer (comme TradingView) ---------- */
 function wlAddOpen(on){const f=$('#wl-addp');f.hidden=!on;$('#wl-addmsg').textContent='';$('#wl-sugg').innerHTML='';wlSugg=[];if(on){$('#wl-addin').value='';setTimeout(()=>$('#wl-addin').focus(),50)}}
 $('#wl-plus').onclick=()=>wlAddOpen($('#wl-addp').hidden);$('#wl-addx').onclick=()=>wlAddOpen(false);
@@ -1607,6 +1646,7 @@ renderWL();renderCal();renderJournal();
   const loadWL=async()=>{try{const w=await db.doc('watchlist/main').get();wl=w.exists?JSON.parse(JSON.stringify(w.data())):{sections:[{name:'Ma liste',items:[]}]};wlErr=null}catch(e){wlErr=(window.DESK_LASTERR||e.message||String(e));if(!wl)wl=null;setTimeout(()=>loadWL().then(()=>{renderWL()}),30000)}};
   await loadWL();
   profLoad();yqLoad();
+  db.doc('meta/etfIndex').get().then(d=>{if(d.exists){etfIdx=d.data();renderLib()}}).catch(()=>{});try{renderSuivi()}catch(e){}
   renderWL();setTimeout(fhStart,800);
   try{const c=await db.doc('cache/cal2').get();if(c.exists)cal=c.data()}catch(e){}
   setTimeout(syncUsage,1500);
