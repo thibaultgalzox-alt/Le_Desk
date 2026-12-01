@@ -1292,7 +1292,7 @@ async function wlSearch(q){const k=DESK_CFG.get().fhKey;const box=$('#wl-sugg');
   catch(e){box.innerHTML='<p class="small warn" style="margin:6px 0">Recherche impossible pour l\'instant (réseau ou limite Finnhub).</p>'}}
 
 function nySession(){const p=Object.fromEntries(new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',weekday:'short',hour:'numeric',minute:'numeric',hour12:false}).formatToParts(new Date()).map(x=>[x.type,x.value]));const m=(+p.hour%24)*60+(+p.minute);if(['Sat','Sun'].includes(p.weekday))return'closed';if(m>=240&&m<570)return'pre';if(m>=570&&m<960)return'reg';if(m>=960&&m<1200)return'post';return'closed'}
-function usStock(i){return(i.k==='stock'||i.k==='etf')&&!i.eu&&!TDSYM[i.t]}
+function usStock(i){return(i.k==='stock'||i.k==='etf')&&!i.eu&&!TDSYM[i.t]&&!/\.[A-Z]{2,}$/.test(i.t)}
 async function fhRefresh(){
   const k=DESK_CFG.get().fhKey;if(!k||!wl||fhQBusy||document.visibilityState!=='visible')return;fhQBusy=true;
   try{const T=[...new Set(allItems().filter(usStock).map(i=>i.t))];
@@ -1304,7 +1304,16 @@ async function fhRefresh(){
   }finally{fhQBusy=false;renderNative()}
 }
 setTimeout(fhRefresh,2500);setInterval(()=>{const ss=nySession();if(ss!=='closed'||Object.keys(fhQ).length===0)fhRefresh()},180000);
-function fullName(i){const L=libIdx&&libIdx.items&&libIdx.items[i.t];return(FHP[i.t]&&FHP[i.t].n)||(L&&L.nom)||i.n||KLAB[i.k]||''}
+function fullName(i){const L=libIdx&&libIdx.items&&libIdx.items[i.t];return(FHP[i.t]&&FHP[i.t].n)||(L&&L.nom)||i.n||(YQ.q&&YQ.q[i.t]&&YQ.q[i.t].name)||KLAB[i.k]||''}
+/* cours de repli : Yahoo Finance relevé toutes les 10 min par GitHub Actions (cache/yahoo), crypto en direct par Binance */
+let YQ={q:{}};const BIN={};
+async function yqLoad(){if(!db||document.visibilityState!=='visible')return;try{const d=await db.doc('cache/yahoo').get();if(d.exists){YQ=JSON.parse(JSON.stringify(d.data()));renderNative()}}catch(e){}}
+setInterval(yqLoad,180000);
+function binSym(i){if(i.k!=='crypto'&&!/^(BTC|ETH|SOL|XRP|ADA|DOGE|BNB|AVAX|DOT|LINK|LTC)/.test(i.t))return null;const b=i.t.replace(/[-\/]/g,'').replace(/USDT?$/,'');return b&&b.length<=6?b+'USDT':null}
+async function binRefresh(){if(!wl||document.visibilityState!=='visible')return;const M={};for(const i of allItems()){const s=binSym(i);if(s)M[s]=i.t}const S=Object.keys(M);if(!S.length)return;
+  try{const r=await fetch('https://api.binance.com/api/v3/ticker/24hr?symbols='+encodeURIComponent(JSON.stringify(S)));if(!r.ok)return;const a=await r.json();
+    for(const x of a){const t=M[x.symbol];if(t)BIN[t]={p:+x.lastPrice,abs:+x.priceChange,chp:+x.priceChangePercent,at:Date.now()}}renderNative()}catch(e){}}
+setTimeout(binRefresh,1500);setInterval(binRefresh,30000);
 function nativeVals(i){
   const ss=nySession();
   if(usStock(i)){const q=fhQ[i.t],L=live[i.t];const fresh=L&&/finnhub/i.test(L.src||'')?L:null;
@@ -1315,6 +1324,8 @@ function nativeVals(i){
     const chp=c!=null&&base?(c/base-1)*100:null,abs=c!=null&&base?c-base:null;
     if(ss!=='reg'&&fresh&&q&&q.c&&new Date(fresh.at).getTime()>(q.t||0)+60000&&Date.now()-new Date(fresh.at)<16*36e5){ext={lab:ss==='pre'?'Pre-market':'After-market',p:fresh.p,abs:fresh.p-q.c,chp:(fresh.p/q.c-1)*100}}
     return{c,chp,abs,ext,base,liveNow:!!(fresh&&ss==='reg'&&Date.now()-new Date(fresh.at)<120000)}}
+  const B=BIN[i.t];if(B&&Date.now()-B.at<5*6e4)return{c:B.p,chp:B.chp,abs:B.abs,ext:null,base:B.p-B.abs,liveNow:true};
+  const Y=YQ.q&&YQ.q[i.t];if(Y&&Y.p!=null&&Y.pc){const abs=Y.p-Y.pc;return{c:Y.p,chp:abs/Y.pc*100,abs,ext:null,base:Y.pc,liveNow:false}}
   const x=bestRow(i);const c=x&&x.c!=null?+x.c:null,chp=x&&x.ch!=null?+x.ch:null;const abs=c!=null&&chp!=null&&chp>-100?c-c/(1+chp/100):null;return{c,chp,abs,ext:null,base:c!=null&&abs!=null?c-abs:null,liveNow:false}}
 function logoHtml(i){const f=FHP[i.t]&&FHP[i.t].logo;const ini=esc(i.t.replace(/[^A-Z0-9]/gi,'').slice(0,2));return'<span class="logo">'+(f?'<img src="'+esc(f)+'" alt="" loading="lazy" onerror="this.replaceWith(document.createTextNode(\''+ini+'\'))">':ini)+'</span>'}
 function renderNative(){
@@ -1351,7 +1362,7 @@ $('#wl-addp').onsubmit=e=>{e.preventDefault();const v=$('#wl-addin').value.trim(
   if(m&&!allItems().some(i=>i.t===m.symbol))wlAdd(m);else $('#wl-addmsg').textContent='Choisis un titre dans la liste de suggestions pour être sûr qu\'il existe.'};
 function wlAdd(x){if(!wl||wlErr){$('#wl-addmsg').textContent='Watchlist pas encore chargée, réessaie dans un instant.';return}
   const v=x.symbol;if(allItems().some(i=>i.t===v)){$('#wl-addmsg').textContent=v+' est déjà dans ta watchlist.';return}
-  const sc=wl.sections[wl.sections.length-1];sc.items.push({t:v,k:/ETF|ETP/i.test(x.type||'')?'etf':'stock',n:x.description});tvColl=tvColl.filter(x=>x!==sc.name);
+  const sc=wl.sections[wl.sections.length-1];sc.items.push(Object.assign({t:v,k:/ETF|ETP/i.test(x.type||'')?'etf':/crypto/i.test(x.type||'')?'crypto':'stock',n:x.description},/\.[A-Z]{2,}$/.test(v)?{eu:true}:{}));tvColl=tvColl.filter(x=>x!==sc.name);
   saveWL();renderWL();try{renderTVWL()}catch(x){}renderNative();wlAddOpen(false);
   try{if(fh&&fh.readyState===1)fh.send(JSON.stringify({type:'subscribe',symbol:v}))}catch(x){}setTimeout(fhRefresh,500);
   const row=document.querySelector('#wl-native [data-tvt="'+v+'"]');if(row){row.scrollIntoView({behavior:'smooth',block:'center'});row.classList.add('fu')}}
@@ -1417,7 +1428,7 @@ async function sparkRefresh(){
 }
 setInterval(sparkRefresh,15000);
 function sparkSvg(i,base){
-  const x=usStock(i)&&SPK[i.t];if(!x||!x.pts||x.pts.length<2)return'<span class="spk"></span>';
+  const YY=!usStock(i)&&YQ.q&&YQ.q[i.t];const x=usStock(i)?SPK[i.t]:(YY&&YY.pts?{pts:YY.pts,d:'',at:YY.t||0}:null);if(!x||!x.pts||x.pts.length<2)return'<span class="spk"></span>';
   const pts=x.pts.slice();const L=live[i.t];
   if(L&&/finnhub/i.test(L.src||'')&&x.d===nyToday()&&new Date(L.at).getTime()>x.at-6e5&&nySession()==='reg')pts.push(L.p);
   const ref=base!=null&&isFinite(base)?base:pts[0];const lo=Math.min(ref,...pts),hi=Math.max(ref,...pts),W=58,H=26,P=2;
@@ -1457,7 +1468,7 @@ document.addEventListener('click',e=>{const rm=e.target.closest('[data-alrm]');i
   const vu=e.target.closest('[data-alvu]');if(vu){const a=alerts.items.find(x=>x.id===vu.dataset.alvu);if(a){a.vu=true;saveAlerts();renderAlerts()}}});
 /* ---------- FINNHUB : cours en direct des actions US (websocket) ---------- */
 let fh=null,fhTimer=null,fhN=0,fhRetry=null;
-function fhTickers(){return[...new Set(allItems().filter(i=>(i.k==='stock'||i.k==='etf')&&!i.eu&&!TDSYM[i.t]).map(i=>i.t))].slice(0,50)}
+function fhTickers(){return[...new Set(allItems().filter(usStock).map(i=>i.t))].slice(0,50)}
 function nyToday(){return new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York'}).format(new Date())}
 function prevClose(t){const x=cIdx&&cIdx[t];if(!x||x.c==null)return null;if(x.d<nyToday())return x.c;return x.ch!=null?x.c/(1+x.ch/100):null}
 function fhState(m){const el=$('#fh-state');if(el)el.textContent=m}
@@ -1595,7 +1606,7 @@ renderWL();renderCal();renderJournal();
   db.doc('meta/chartsIndex').onSnapshot(s=>{cIdx=s.exists?JSON.parse(JSON.stringify(s.data().items||{})):{};renderWL();renderMovers()},()=>{});
   const loadWL=async()=>{try{const w=await db.doc('watchlist/main').get();wl=w.exists?JSON.parse(JSON.stringify(w.data())):{sections:[{name:'Ma liste',items:[]}]};wlErr=null}catch(e){wlErr=(window.DESK_LASTERR||e.message||String(e));if(!wl)wl=null;setTimeout(()=>loadWL().then(()=>{renderWL()}),30000)}};
   await loadWL();
-  profLoad();
+  profLoad();yqLoad();
   renderWL();setTimeout(fhStart,800);
   try{const c=await db.doc('cache/cal2').get();if(c.exists)cal=c.data()}catch(e){}
   setTimeout(syncUsage,1500);
