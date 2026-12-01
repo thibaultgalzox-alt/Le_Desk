@@ -3,13 +3,15 @@
 .tvl .h{display:flex;gap:6px;flex-wrap:wrap;align-items:center;padding:8px 12px;font-size:12px;color:var(--mute);border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--card);z-index:1}
 .tvl .h span{cursor:pointer;user-select:none;padding:3px 9px;border:1px solid var(--line);border-radius:999px}.tvl .h span.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .tvl .sec{display:flex;justify-content:space-between;padding:12px 14px 4px;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--mute);font-weight:700;cursor:pointer;user-select:none}
-.tvl .row{display:grid;grid-template-columns:40px minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px 14px;cursor:pointer;border-left:3px solid transparent;border-bottom:1px solid color-mix(in srgb,var(--line) 45%,transparent)}
+.tvl .row{display:grid;grid-template-columns:40px minmax(0,1fr) 58px auto;gap:10px;align-items:center;padding:10px 14px;cursor:pointer;border-left:3px solid transparent;border-bottom:1px solid color-mix(in srgb,var(--line) 45%,transparent)}
 .tvl .row:hover{background:var(--soft)}.tvl .row.sel{background:var(--soft);border-left-color:var(--hot)}
 .tvl .logo{width:40px;height:40px;border-radius:50%;overflow:hidden;display:grid;place-items:center;font-size:13px;font-weight:700;background:var(--soft);border:1px solid var(--line);color:var(--ink)}.tvl .logo img{width:100%;height:100%;object-fit:cover;background:#fff}
 .tvl .mid{min-width:0}.tvl .tk{display:block;font-weight:800;font-size:17px;line-height:1.2;color:var(--ink)}.tvl .nm{display:block;font-size:12.5px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tvl .rt{text-align:right;font-variant-numeric:tabular-nums}.tvl .px{display:block;font-weight:800;font-size:17px;line-height:1.2;color:var(--ink)}.tvl .ch{display:block;font-size:13px;white-space:nowrap}.tvl .ch b{font-weight:600;margin-left:8px}
-.tvl .ext{grid-column:2/4;display:flex;justify-content:space-between;gap:8px;font-size:12px;color:var(--mute);margin-top:-2px}.tvl .ext .v{font-variant-numeric:tabular-nums;white-space:nowrap}
+.tvl .ext{grid-column:2/5;display:flex;justify-content:space-between;gap:8px;font-size:12px;color:var(--mute);margin-top:-2px}.tvl .ext .v{font-variant-numeric:tabular-nums;white-space:nowrap}
 .tvl .live{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--up);margin-left:6px;vertical-align:middle}
+.tvl .spk{display:block;width:58px;height:26px}.tvl .bell{font-size:11px;margin-left:5px;vertical-align:2px}
+.al-it{display:flex;justify-content:space-between;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}.al-it:last-child{border-bottom:0}.al-hit{border-left:3px solid var(--hot);padding-left:10px}
 .tvl .fu .px{animation:fu 1s}.tvl .fd .px{animation:fd 1s}
 @keyframes fu{from{background:color-mix(in srgb,var(--up) 28%,transparent)}to{background:transparent}}@keyframes fd{from{background:color-mix(in srgb,var(--down) 28%,transparent)}to{background:transparent}}
 .seg a.segb{display:inline-flex;align-items:center;padding:6px 14px;min-height:36px;color:var(--ink);text-decoration:none;font-weight:600;font-size:14px}.seg a.segb.on{background:var(--ink);color:var(--bg)}
@@ -172,6 +174,7 @@ details.lesson dt{font-weight:600;color:var(--mute);font-size:13.5px}details.les
 <main>
 <!-- ============ TABLEAU DE BORD ============ -->
 <section class="view band" id="v-jour">
+  <div id="al-dash"></div>
   <div class="row sp"><h2 style="margin:0">Macro en un coup d'oeil</h2><span class="small" id="m-meta">Chargement…</span></div>
   <p class="small" style="margin:2px 0 10px">Touche une tuile pour lire ce que le chiffre veut dire. Variations : sur la dernière séance, puis sur un mois.</p>
   <div id="m-regime"></div>
@@ -217,8 +220,12 @@ details.lesson dt{font-weight:600;color:var(--mute);font-size:13.5px}details.les
   <div class="card" id="wl-tape" style="padding:0;overflow:hidden;min-height:46px;margin:8px 0"></div>
   <div class="tvgrid">
     <div class="card tvl" id="wl-native" style="padding:0;overflow:auto;max-height:min(78vh,760px)"></div>
-    <div><div class="row" style="margin-bottom:8px;gap:8px"><select id="wl-chsel" aria-label="Titre du graphique" style="flex:1;min-width:0"></select><button class="ghost" id="wl-chgo">Analyse Desk</button></div>
-      <div class="card" id="wl-chart" style="padding:0;overflow:hidden;height:min(75vh,660px)"></div></div>
+    <div><div class="row" style="margin-bottom:8px;gap:8px"><select id="wl-chsel" aria-label="Titre du graphique" style="flex:1;min-width:0"></select><button class="ghost" id="wl-chgo">Analyse Desk</button><button class="ghost" id="wl-albtn" aria-label="Créer une alerte de prix" title="Alerte de prix">🔔</button></div>
+      <div class="card" id="wl-chart" style="padding:0;overflow:hidden;height:min(75vh,660px)"></div>
+      <div class="card" id="al-box" style="margin-top:12px"><h3 style="margin:0 0 6px">Alertes de prix</h3>
+        <form class="row" id="al-form" style="gap:8px;flex-wrap:wrap"><b id="al-t" style="min-width:52px"></b><input id="al-p" inputmode="decimal" placeholder="Prix" aria-label="Prix de l'alerte" style="width:100px"><input id="al-n" placeholder="Note (facultatif)" aria-label="Note" style="flex:1;min-width:120px"><button>Créer</button></form>
+        <p class="small muted" id="al-hint" style="margin:6px 0 0">Choisis un titre dans la liste, tape un prix : le Desk te prévient quand le cours l'atteint, à la hausse comme à la baisse, pré-marché et après-Bourse compris. Elle se déclenche seulement quand l'appli est ouverte.</p>
+        <div id="al-list" style="margin-top:8px"></div></div></div>
   </div>
   <details id="wl-desk" style="margin-top:16px"><summary><b>Vue Desk</b> : tendance, RSI, prochains résultats, modification de la liste</summary>
   <p class="small muted">Pastille « zone » : titres que tu as marqués en zone d'achat. Les actions US bougent en direct (Finnhub), les autres lignes s'actualisent seules (Twelve Data). Tendance : position du cours par rapport à ses moyennes 50 jours et 40 semaines. Touche une ligne pour l'analyse complète.</p>
@@ -1273,8 +1280,8 @@ function nativeVals(i){
     if(c==null){const x=bestRow(i);if(x&&x.c!=null){c=+x.c;if(x.ch!=null)base=c/(1+x.ch/100)}}
     const chp=c!=null&&base?(c/base-1)*100:null,abs=c!=null&&base?c-base:null;
     if(ss!=='reg'&&fresh&&q&&q.c&&new Date(fresh.at).getTime()>(q.t||0)+60000&&Date.now()-new Date(fresh.at)<16*36e5){ext={lab:ss==='pre'?'Pré-marché':'Après-Bourse',p:fresh.p,abs:fresh.p-q.c,chp:(fresh.p/q.c-1)*100}}
-    return{c,chp,abs,ext,liveNow:!!(fresh&&ss==='reg'&&Date.now()-new Date(fresh.at)<120000)}}
-  const x=bestRow(i);const c=x&&x.c!=null?+x.c:null,chp=x&&x.ch!=null?+x.ch:null;const abs=c!=null&&chp!=null&&chp>-100?c-c/(1+chp/100):null;return{c,chp,abs,ext:null,liveNow:false}}
+    return{c,chp,abs,ext,base,liveNow:!!(fresh&&ss==='reg'&&Date.now()-new Date(fresh.at)<120000)}}
+  const x=bestRow(i);const c=x&&x.c!=null?+x.c:null,chp=x&&x.ch!=null?+x.ch:null;const abs=c!=null&&chp!=null&&chp>-100?c-c/(1+chp/100):null;return{c,chp,abs,ext:null,base:c!=null&&abs!=null?c-abs:null,liveNow:false}}
 function logoHtml(i){const f=FHP[i.t]&&FHP[i.t].logo;const ini=esc(i.t.replace(/[^A-Z0-9]/gi,'').slice(0,2));return'<span class="logo">'+(f?'<img src="'+esc(f)+'" alt="" loading="lazy" onerror="this.replaceWith(document.createTextNode(\''+ini+'\'))">':ini)+'</span>'}
 function renderNative(){
   const box=$('#wl-native');if(!box||!wl||wlErr)return;if(location.hash!=='#watchlist')return;
@@ -1289,17 +1296,80 @@ function renderNative(){
     rows.forEach(r=>{const t=r.i.t;const pv=tvPrev[t];let fl='';if(pv!=null&&r.c!=null&&r.c!==pv)fl=r.c>pv?' fu':' fd';if(r.c!=null)tvPrev[t]=r.c;
       const cl=r.chp==null?'':r.chp>0?'up':r.chp<0?'down':'';const dec=r.c!=null&&Math.abs(r.c)<10?3:2;
       let ex='';if(r.ext){const ec=r.ext.chp>0?'up':r.ext.chp<0?'down':'';ex='<div class="ext"><span>'+(r.ext.lab==='Pré-marché'?'☀ ':'☾ ')+r.ext.lab+'</span><span class="v"><b style="color:var(--ink)">'+fmt(r.ext.p,dec)+'</b> <span class="'+ec+'">'+(r.ext.abs>0?'+':'')+fmt(r.ext.abs,dec)+' '+pct(r.ext.chp,2)+'</span></span></div>'}
-      h+='<div class="row'+(t===tvChartT?' sel':'')+fl+'" data-tvt="'+esc(t)+'" tabindex="0">'+logoHtml(r.i)+'<div class="mid"><span class="tk">'+esc(t)+(r.liveNow?'<span class="live" title="Direct (Finnhub)"></span>':'')+(r.i.zone?' <span class="pill" style="color:var(--hot);font-size:11px">zone</span>':'')+'</span><span class="nm">'+esc(fullName(r.i))+'</span></div>'
-        +'<div class="rt"><span class="px">'+fmt(r.c,dec)+'</span><span class="ch '+cl+'">'+(r.abs==null?'':(r.abs>0?'+':'')+fmt(r.abs,dec))+'<b>'+(r.chp==null?'':pct(r.chp,2))+'</b></span></div>'+ex+'</div>'})});
-  const st=box.scrollTop;box.innerHTML=h;box.scrollTop=st;
+      h+='<div class="row'+(t===tvChartT?' sel':'')+fl+'" data-tvt="'+esc(t)+'" tabindex="0">'+logoHtml(r.i)+'<div class="mid"><span class="tk">'+esc(t)+(r.liveNow?'<span class="live" title="Direct (Finnhub)"></span>':'')+(r.i.zone?' <span class="pill" style="color:var(--hot);font-size:11px">zone</span>':'')+(alActive(t)?'<span class="bell" title="Alerte de prix active">🔔</span>':'')+'</span><span class="nm">'+esc(fullName(r.i))+'</span></div>'
+        +sparkSvg(r.i,r.base)+'<div class="rt"><span class="px">'+fmt(r.c,dec)+'</span><span class="ch '+cl+'">'+(r.abs==null?'':(r.abs>0?'+':'')+fmt(r.abs,dec))+'<b>'+(r.chp==null?'':pct(r.chp,2))+'</b></span></div>'+ex+'</div>'})});
+  const st=box.scrollTop;box.innerHTML=h;box.scrollTop=st;try{alForm()}catch(e){}
 }
 document.addEventListener('click',e=>{
   const box=e.target.closest('#wl-native');if(!box)return;
   const so=e.target.closest('[data-sort]');if(so){const k=so.dataset.sort||null;tvSort=!k?{k:null,d:1}:tvSort.k===k&&k!=='t'?{k,d:-tvSort.d}:{k,d:k==='t'?1:-1};renderNative();return}
   const se=e.target.closest('[data-sec]');if(se){const n=se.dataset.sec;tvColl=tvColl.includes(n)?tvColl.filter(x=>x!==n):[...tvColl,n];try{localStorage.setItem('desk-wl-coll',JSON.stringify(tvColl))}catch(x){}renderNative();return}
-  const r=e.target.closest('[data-tvt]');if(r){const t=r.dataset.tvt;tvChart(t);const sel=$('#wl-chsel');if(sel)sel.value=t;renderNative();if(matchMedia('(max-width:900px)').matches)$('#wl-chart').scrollIntoView({behavior:'smooth',block:'start'})}
+  const r=e.target.closest('[data-tvt]');if(r){const t=r.dataset.tvt;tvChart(t);try{alForm()}catch(x){}const sel=$('#wl-chsel');if(sel)sel.value=t;renderNative();if(matchMedia('(max-width:900px)').matches)$('#wl-chart').scrollIntoView({behavior:'smooth',block:'start'})}
 });
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.closest&&e.target.closest('#wl-native [data-tvt]'))e.target.click()});
+
+/* ---------- MINI COURBES DE SEANCE (Twelve Data 15 min, complétées par le direct Finnhub) ----------
+   Une requête par titre et par séance (puis toutes les 2 h pendant la séance), seulement quand la Watchlist est ouverte,
+   au rythme partagé avec les autres appels Twelve Data et jamais quand le budget du jour est presque épuisé. */
+const SPK=(()=>{try{return JSON.parse(localStorage.getItem('desk-spark')||'{}')}catch(e){return{}}})();let spkBusy=false;
+function nyLastSession(){const ss=nySession();const f=d=>new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York'}).format(d);
+  const wd=d=>new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',weekday:'short'}).format(d);
+  let d=new Date();const h=+new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',hour:'numeric',hour12:false}).format(d)%24;
+  if(!['Sat','Sun'].includes(wd(d))&&(ss==='reg'||ss==='post'||h>=20))return f(d);
+  do{d=new Date(d.getTime()-864e5)}while(['Sat','Sun'].includes(wd(d)));return f(d)}
+function spkStale(t){const x=SPK[t];if(!x)return true;const age=Date.now()-x.at;if(age<2*36e5)return false;return x.d<nyLastSession()||nySession()==='reg'}
+async function sparkRefresh(){
+  const k=DESK_CFG.get().tdKey;if(!k||!wl||spkBusy||document.visibilityState!=='visible'||location.hash!=='#watchlist')return;
+  if(liveRun||liveQ.length||usedToday()>=DAY_LIMIT-RESERVE-60)return;
+  const t=[...new Set(allItems().filter(usStock).map(i=>i.t))].find(spkStale);if(!t)return;
+  spkBusy=true;
+  try{const wait=8600-(Date.now()-lastCall);if(wait>0)await new Promise(z=>setTimeout(z,wait));lastCall=Date.now();tdCount(1);if(tdUsage!=null)tdUsage++;
+    const j=await (await fetch('https://api.twelvedata.com/time_series?'+new URLSearchParams({symbol:t,interval:'15min',outputsize:'32',apikey:k}))).json();
+    if(j&&j.status==='error'){if(/minute/i.test(j.message||''))lastCall=Date.now()+30000;else SPK[t]={d:nyLastSession(),pts:[],at:Date.now()}}
+    else if(j&&Array.isArray(j.values)&&j.values.length){const v=j.values.slice().reverse();const d=v[v.length-1].datetime.slice(0,10);
+      SPK[t]={d,pts:v.filter(x=>x.datetime.startsWith(d)).map(x=>+x.close).filter(isFinite),at:Date.now()};try{localStorage.setItem('desk-spark',JSON.stringify(SPK))}catch(e){}renderNative()}
+  }catch(e){}finally{spkBusy=false}
+}
+setInterval(sparkRefresh,15000);
+function sparkSvg(i,base){
+  const x=usStock(i)&&SPK[i.t];if(!x||!x.pts||x.pts.length<2)return'<span class="spk"></span>';
+  const pts=x.pts.slice();const L=live[i.t];
+  if(L&&/finnhub/i.test(L.src||'')&&x.d===nyToday()&&new Date(L.at).getTime()>x.at-6e5&&nySession()==='reg')pts.push(L.p);
+  const ref=base!=null&&isFinite(base)?base:pts[0];const lo=Math.min(ref,...pts),hi=Math.max(ref,...pts),W=58,H=26,P=2;
+  const X=j=>(j/(Math.max(pts.length,27)-1))*W,Y=v=>hi===lo?H/2:P+(hi-v)/(hi-lo)*(H-2*P);
+  const col=pts[pts.length-1]>=ref?'var(--up)':'var(--down)';
+  return'<svg class="spk" viewBox="0 0 '+W+' '+H+'" aria-hidden="true"><line x1="0" x2="'+W+'" y1="'+Y(ref).toFixed(1)+'" y2="'+Y(ref).toFixed(1)+'" stroke="var(--mute)" stroke-width=".6" stroke-dasharray="2 2"/><polyline fill="none" stroke="'+col+'" stroke-width="1.4" stroke-linejoin="round" points="'+pts.map((v,j)=>X(j).toFixed(1)+','+Y(v).toFixed(1)).join(' ')+'"/></svg>'}
+
+/* ---------- ALERTES DE PRIX (alerts/main dans le dépôt de données) ---------- */
+let alerts={items:[]};
+function alActive(t){return alerts.items.some(a=>a.t===t&&!a.hit)}
+async function saveAlerts(){if(db)try{await db.doc('alerts/main').set(alerts)}catch(e){}}
+function alPrice(t){const i=allItems().find(x=>x.t===t);if(!i)return null;const v=nativeVals(i);return v.ext?v.ext.p:v.c}
+function alForm(){const t=tvChartT||'';$('#al-t').textContent=t||'?';const c=t?alPrice(t):null;const pi=$('#al-p');if(pi&&!pi.value&&c!=null)pi.placeholder='Cours '+fmt(c,c<10?3:2)}
+function alNotify(a){const title='🔔 '+a.t+(a.dir==='up'?' au-dessus de ':' sous ')+fmt(a.p,a.p<10?3:2);const body='Dernier cours '+fmt(a.hit.p,a.hit.p<10?3:2)+(a.note?' · '+a.note:'');
+  try{if('Notification' in window&&Notification.permission==='granted'){if(navigator.serviceWorker)navigator.serviceWorker.ready.then(r=>r.showNotification(title,{body,tag:'al-'+a.id,icon:'icons/icon-192.png'})).catch(()=>{});else new Notification(title,{body})}}catch(e){}}
+function checkAlerts(){if(!wl||!alerts.items.length)return;let ch=false;
+  for(const a of alerts.items){if(a.hit)continue;const c=alPrice(a.t);if(c==null)continue;
+    if(a.dir==='up'?c>=a.p:c<=a.p){a.hit={at:new Date().toISOString(),p:c};ch=true;alNotify(a)}}
+  if(ch){saveAlerts();renderAlerts();renderNative()}}
+setInterval(checkAlerts,5000);
+function renderAlerts(){
+  const d2=v=>fmt(v,v<10?3:2),dt=x=>new Date(x).toLocaleString('fr-FR',{weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
+  const line=a=>'<div class="al-it'+(a.hit?' al-hit':'')+'"><div><b>'+esc(a.t)+'</b> '+(a.dir==='up'?'au-dessus de ':'sous ')+'<b>'+d2(a.p)+'</b>'+(a.note?' <span class="muted">· '+esc(a.note)+'</span>':'')
+    +'<div class="small muted">'+(a.hit?'Déclenchée '+dt(a.hit.at)+' à '+d2(a.hit.p):'Active depuis '+dt(a.cree))+'</div></div><button class="ghost" data-alrm="'+esc(a.id)+'">Supprimer</button></div>';
+  const L=$('#al-list');if(L){const arr=alerts.items.slice().sort((a,b)=>(!!a.hit-!!b.hit)||a.t.localeCompare(b.t));L.innerHTML=arr.length?arr.map(line).join(''):'<p class="small muted" style="margin:0">Aucune alerte pour l\'instant.</p>'}
+  const D=$('#al-dash');if(D){const hit=alerts.items.filter(a=>a.hit&&!a.vu);D.innerHTML=hit.length?'<div class="card" style="margin-bottom:14px"><h3 style="margin:0 0 6px">🔔 Alertes déclenchées</h3>'+hit.map(a=>'<div class="al-it al-hit"><div><b>'+esc(a.t)+'</b> '+(a.dir==='up'?'est passé au-dessus de ':'est passé sous ')+'<b>'+d2(a.p)+'</b>'+(a.note?' <span class="muted">· '+esc(a.note)+'</span>':'')+'<div class="small muted">'+dt(a.hit.at)+', cours '+d2(a.hit.p)+'. Avant d\'agir, relis ton plan de trade.</div></div><div class="row" style="gap:6px"><button class="ghost" data-t="'+esc(a.t)+'">Analyse</button><button class="ghost" data-alvu="'+esc(a.id)+'">Vu</button></div></div>').join('')+'</div>':''}
+}
+$('#al-form').onsubmit=e=>{e.preventDefault();const t=tvChartT;const p=num($('#al-p').value);const h=$('#al-hint');
+  if(!t){h.textContent='Choisis d\'abord un titre dans la liste.';return}if(p==null||p<=0){h.textContent='Tape un prix, par exemple 120,50.';return}
+  const c=alPrice(t);const dir=c==null||p>c?'up':'down';
+  alerts.items.push({id:Date.now().toString(36),t,p,dir,note:$('#al-n').value.trim(),cree:new Date().toISOString(),hit:null});
+  $('#al-p').value='';$('#al-n').value='';h.textContent='Alerte créée : '+t+(dir==='up'?' au-dessus de ':' sous ')+fmt(p,p<10?3:2)+(c==null?' (cours inconnu pour l\'instant, je suppose une hausse).':'.');
+  try{if('Notification' in window&&Notification.permission==='default')Notification.requestPermission()}catch(x){}
+  saveAlerts();renderAlerts();renderNative()};
+$('#wl-albtn').onclick=()=>{alForm();$('#al-box').scrollIntoView({behavior:'smooth',block:'center'});setTimeout(()=>$('#al-p').focus(),300)};
+document.addEventListener('click',e=>{const rm=e.target.closest('[data-alrm]');if(rm){alerts.items=alerts.items.filter(a=>a.id!==rm.dataset.alrm);saveAlerts();renderAlerts();renderNative();return}
+  const vu=e.target.closest('[data-alvu]');if(vu){const a=alerts.items.find(x=>x.id===vu.dataset.alvu);if(a){a.vu=true;saveAlerts();renderAlerts()}}});
 /* ---------- FINNHUB : cours en direct des actions US (websocket) ---------- */
 let fh=null,fhTimer=null,fhN=0,fhRetry=null;
 function fhTickers(){return[...new Set(allItems().filter(i=>(i.k==='stock'||i.k==='etf')&&!i.eu&&!TDSYM[i.t]).map(i=>i.t))].slice(0,50)}
@@ -1416,6 +1486,7 @@ renderWL();renderCal();renderJournal();
   try{const j=await db.doc('journal/main').get();journal=j.exists?JSON.parse(JSON.stringify(j.data())):{entries:[]}}catch(e){journal={entries:[]}}
   try{const p=await db.doc('plans/main').get();plans=p.exists?JSON.parse(JSON.stringify(p.data())):{plans:[]}}catch(e){plans={plans:[]}}
   plans.plans=plans.plans||[];
+  try{const a=await db.doc('alerts/main').get();alerts=a.exists?JSON.parse(JSON.stringify(a.data())):{items:[]}}catch(e){alerts={items:[]}}alerts.items=alerts.items||[];renderAlerts();
   await Promise.all([...new Set(plans.plans.map(p=>p.t))].map(t=>getChart(t)));
   renderCal();renderPF();renderJournal();renderPlans();renderPlanCalc();
   // précharge les fondamentaux des pairs pour les comparaisons
