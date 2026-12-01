@@ -1,4 +1,15 @@
 <!doctype html><html lang="fr"><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}.tvgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:16px;align-items:start}@media(max-width:900px){.tvgrid{grid-template-columns:minmax(0,1fr)}}
+.tvl{font-variant-numeric:tabular-nums}
+.tvl .h,.tvl .row{display:grid;grid-template-columns:minmax(0,1fr) 78px 62px 64px;gap:6px;align-items:center;padding:7px 12px}
+.tvl .h{font-size:12px;color:var(--mute);border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--card);z-index:1}
+.tvl .h span{cursor:pointer;user-select:none}.tvl .h span:not(:first-child),.tvl .row .n{text-align:right}
+.tvl .sec{display:flex;justify-content:space-between;padding:10px 12px 4px;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--mute);font-weight:700;cursor:pointer;user-select:none}
+.tvl .row{cursor:pointer;border-left:3px solid transparent}.tvl .row:hover{background:var(--soft)}.tvl .row.sel{background:var(--soft);border-left-color:var(--hot)}
+.tvl .sym{display:flex;gap:8px;align-items:center;min-width:0}.tvl .av{flex:none;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-size:11px;font-weight:700;background:var(--soft);border:1px solid var(--line)}
+.tvl .tk{font-weight:700;font-size:14px}.tvl .nm{display:block;font-size:11px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.tvl .sym>div{min-width:0}
+.tvl .n{font-size:14px}.tvl .live{display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--up);margin-left:5px;vertical-align:middle}
+.tvl .fu{animation:fu 1s}.tvl .fd{animation:fd 1s}
+@keyframes fu{from{background:color-mix(in srgb,var(--up) 28%,transparent)}to{background:transparent}}@keyframes fd{from{background:color-mix(in srgb,var(--down) 28%,transparent)}to{background:transparent}}
 </style></head><body>
 <title>Le Desk</title>
 <link rel="manifest" href="manifest.webmanifest">
@@ -198,11 +209,11 @@ details.lesson dt{font-weight:600;color:var(--mute);font-size:13.5px}details.les
 <!-- ============ WATCHLIST ============ -->
 <section class="view band" id="v-watchlist">
   <div class="row sp"><h2 style="margin:0">Watchlist</h2><button class="ghost" id="wl-edit">Modifier</button></div>
-  <p class="muted">Cours TradingView en direct (temps réel ou différé de 15 min selon la Bourse), rangés comme ta watchlist. Touche une ligne pour ouvrir le titre chez TradingView. Le graphique suit le titre choisi dans la liste au-dessus, et « Analyse Desk » ouvre l'analyse complète.</p>
+  <p class="muted">Touche une ligne pour afficher son graphique TradingView. Les actions US bougent en direct à chaque transaction (point vert), les autres lignes s'actualisent régulièrement. Touche un en-tête de colonne pour trier, un nom de section pour la replier. « Analyse Desk » ouvre l'analyse complète du titre affiché.</p>
   <p class="small warn" id="wl-tvmsg"></p>
   <div class="card" id="wl-tape" style="padding:0;overflow:hidden;min-height:46px;margin:8px 0"></div>
   <div class="tvgrid">
-    <div class="card" id="wl-quotes" style="padding:0;overflow:hidden"></div>
+    <div class="card tvl" id="wl-native" style="padding:0;overflow:auto;max-height:min(78vh,760px)"></div>
     <div><div class="row" style="margin-bottom:8px;gap:8px"><select id="wl-chsel" aria-label="Titre du graphique" style="flex:1;min-width:0"></select><button class="ghost" id="wl-chgo">Analyse Desk</button></div>
       <div class="card" id="wl-chart" style="padding:0;overflow:hidden;height:min(75vh,660px)"></div></div>
   </div>
@@ -739,6 +750,7 @@ setTimeout(autoTick,5000);setInterval(syncUsage,1800000);
 setInterval(()=>{document.querySelectorAll('.age[data-at]').forEach(el=>{el.textContent=ago(el.dataset.at)})},30000);
 function renderWL(){
   try{renderTVWL()}catch(e){}
+  try{renderNative()}catch(e){}
   const tb=$('#wl');if(!wl){tb.innerHTML='<tr><td colspan="8" class="muted">'+(wlErr?'Watchlist non chargée : '+esc(wlErr):'Chargement…')+'</td></tr>';return}
   const nxt={};(cal?cal.rows:[]).forEach(r=>{const d=days(r.d);if(d>=0&&!(r.s in nxt))nxt[r.s]=d});
   tb.innerHTML=wl.sections.map((s,si)=>`<tr class="sec"><td colspan="8">${esc(s.name)}</td></tr>`+s.items.map((i,ii)=>{const x=bestRow(i);
@@ -1217,9 +1229,6 @@ function renderTVWL0(){
   if(m)m.textContent='';
   const groups=wl.sections.map(sc=>({name:sc.name,originalName:sc.name,symbols:sc.items.map(i=>({name:tvSym(i.t),displayName:(i.n||i.t)}))})).filter(g=>g.symbols.length);
   const sig=JSON.stringify(groups)+tvTheme();if(sig===tvwlSig)return;tvwlSig=sig;
-  const n=groups.reduce((a,g)=>a+g.symbols.length,0);
-  const q=$('#wl-quotes');q.style.height=Math.max(420,Math.min(2600,n*44+groups.length*46+60))+'px';
-  tvWidget(q,'market-quotes',{width:'100%',height:'100%',symbolsGroups:groups,showSymbolLogo:true,isTransparent:false,colorTheme:tvTheme(),locale:'fr'});
   const first=groups[0]?groups[0].symbols.slice(0,12):[];
   tvWidget($('#wl-tape'),'ticker-tape',{symbols:first.map(x=>({proName:x.name,title:x.displayName})),showSymbolLogo:true,isTransparent:false,displayMode:'adaptive',colorTheme:tvTheme(),locale:'fr'});
   const sel=$('#wl-chsel');const all=wl.sections.flatMap(sc=>sc.items.map(i=>[sc.name,i]));
@@ -1228,8 +1237,34 @@ function renderTVWL0(){
   if(keep){sel.value=keep;if(keep!==tvChartT||!$('#wl-chart').firstChild)tvChart(keep)}
 }
 setInterval(()=>{if((!wl||wlErr)&&location.hash==='#watchlist')renderTVWL()},3000);
-$('#wl-chsel').onchange=e=>tvChart(e.target.value);
+$('#wl-chsel').onchange=e=>{tvChart(e.target.value);try{renderNative()}catch(x){}};
 $('#wl-chgo').onclick=()=>{const t=$('#wl-chsel').value;if(t)openTicker(t)};
+
+/* ---------- WATCHLIST NATIVE (style TradingView) ---------- */
+let tvSort={k:null,d:1},tvPrev={},tvColl=(()=>{try{return JSON.parse(localStorage.getItem('desk-wl-coll')||'[]')}catch(e){return[]}})();
+function nativeVals(i){const x=bestRow(i);const c=x&&x.c!=null?+x.c:null,chp=x&&x.ch!=null?+x.ch:null;const abs=c!=null&&chp!=null&&chp>-100?c-c/(1+chp/100):null;const L=live[i.t];return{c,chp,abs,liveNow:!!(L&&L.src&&/finnhub/i.test(L.src)&&Date.now()-new Date(L.at)<120000)}}
+function renderNative(){
+  const box=$('#wl-native');if(!box||!wl||wlErr)return;if(location.hash!=='#watchlist')return;
+  const sortIc=k=>tvSort.k===k?(tvSort.d>0?' ▲':' ▼'):'';
+  let h='<div class="h"><span data-sort="t">Symbole'+sortIc('t')+'</span><span data-sort="c">Dernier'+sortIc('c')+'</span><span data-sort="abs">Var.'+sortIc('abs')+'</span><span data-sort="chp">Var. %'+sortIc('chp')+'</span></div>';
+  wl.sections.forEach((sc,si)=>{const closed=tvColl.includes(sc.name);
+    h+='<div class="sec" data-sec="'+esc(sc.name)+'"><span>'+(closed?'▸ ':'▾ ')+esc(sc.name)+'</span><span>'+sc.items.length+'</span></div>';
+    if(closed)return;
+    let rows=sc.items.map(i=>Object.assign({i},nativeVals(i)));
+    if(tvSort.k){const k=tvSort.k;rows.sort((a,b)=>{const va=k==='t'?a.i.t:a[k],vb=k==='t'?b.i.t:b[k];if(va==null)return 1;if(vb==null)return-1;return(va>vb?1:va<vb?-1:0)*tvSort.d})}
+    rows.forEach(r=>{const t=r.i.t;const pv=tvPrev[t];let fl='';if(pv!=null&&r.c!=null&&r.c!==pv)fl=r.c>pv?' fu':' fd';if(r.c!=null)tvPrev[t]=r.c;
+      const cl=r.chp==null?'':r.chp>0?'up':r.chp<0?'down':'';const dec=r.c!=null&&Math.abs(r.c)<10?3:2;
+      h+='<div class="row'+(t===tvChartT?' sel':'')+fl+'" data-tvt="'+esc(t)+'" tabindex="0"><div class="sym"><span class="av">'+esc(t.replace(/[^A-Z0-9]/gi,'').slice(0,2))+'</span><div><span class="tk">'+esc(t)+'</span>'+(r.liveNow?'<span class="live" title="Direct (Finnhub)"></span>':'')+(r.i.zone?' <span class="pill" style="color:var(--hot)">zone</span>':'')+'<span class="nm">'+esc(r.i.n||KLAB[r.i.k]||'')+'</span></div></div>'
+        +'<span class="n mono">'+fmt(r.c,dec)+'</span><span class="n mono '+cl+'">'+(r.abs==null?'n.d.':(r.abs>0?'+':'')+fmt(r.abs,dec))+'</span><span class="n mono '+cl+'">'+pct(r.chp,2)+'</span></div>'})});
+  const st=box.scrollTop;box.innerHTML=h;box.scrollTop=st;
+}
+document.addEventListener('click',e=>{
+  const box=e.target.closest('#wl-native');if(!box)return;
+  const so=e.target.closest('[data-sort]');if(so){const k=so.dataset.sort;tvSort=tvSort.k===k?(tvSort.d>0?{k,d:-1}:{k:null,d:1}):{k,d:k==='t'?1:-1};renderNative();return}
+  const se=e.target.closest('[data-sec]');if(se){const n=se.dataset.sec;tvColl=tvColl.includes(n)?tvColl.filter(x=>x!==n):[...tvColl,n];try{localStorage.setItem('desk-wl-coll',JSON.stringify(tvColl))}catch(x){}renderNative();return}
+  const r=e.target.closest('[data-tvt]');if(r){const t=r.dataset.tvt;tvChart(t);const sel=$('#wl-chsel');if(sel)sel.value=t;renderNative();if(matchMedia('(max-width:900px)').matches)$('#wl-chart').scrollIntoView({behavior:'smooth',block:'start'})}
+});
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.closest&&e.target.closest('#wl-native [data-tvt]'))e.target.click()});
 /* ---------- FINNHUB : cours en direct des actions US (websocket) ---------- */
 let fh=null,fhTimer=null,fhN=0,fhRetry=null;
 function fhTickers(){return[...new Set(allItems().filter(i=>(i.k==='stock'||i.k==='etf')&&!i.eu&&!TDSYM[i.t]).map(i=>i.t))].slice(0,50)}
@@ -1275,7 +1310,7 @@ $('#lessons').innerHTML=groupsL.map(g=>`<h3>${esc(g)}</h3>`+ALL_L.map((L,i)=>L.g
 
 /* ---------- navigation ---------- */
 const VIEWS=['jour','agenda','watchlist','titre','biblio','portefeuille','apprendre','reglages'];
-function route(){let v=location.hash.slice(1);if(v==='aujourdhui')v='jour';if(!VIEWS.includes(v))v='jour';for(const x of VIEWS)$('#v-'+x).classList.toggle('on',x===v);document.querySelectorAll('nav a').forEach(a=>a.toggleAttribute('aria-current',a.getAttribute('href')==='#'+v));if(v==='reglages')fillCfg();if(v==='watchlist')renderTVWL();if(v==='titre'&&current&&chartObj)setTimeout(()=>chartObj&&chartObj.timeScale().fitContent(),50)}
+function route(){let v=location.hash.slice(1);if(v==='aujourdhui')v='jour';if(!VIEWS.includes(v))v='jour';for(const x of VIEWS)$('#v-'+x).classList.toggle('on',x===v);document.querySelectorAll('nav a').forEach(a=>a.toggleAttribute('aria-current',a.getAttribute('href')==='#'+v));if(v==='reglages')fillCfg();if(v==='watchlist'){renderTVWL();try{renderNative()}catch(e){}}if(v==='titre'&&current&&chartObj)setTimeout(()=>chartObj&&chartObj.timeScale().fitContent(),50)}
 window.addEventListener('hashchange',route);route();showQuota();
 document.addEventListener('click',e=>{
   const evb=e.target.closest('[data-ev]');if(evb&&!e.target.closest('a,button')){const x=evb.querySelector('.evx');x.hidden=!x.hidden;evb.setAttribute('aria-expanded',!x.hidden);return}
