@@ -56,7 +56,7 @@ function doc(path){
     set:async v=>{await ghPut(path,JSON.parse(JSON.stringify(v)));(subs[path]||[]).forEach(f=>f(snap(mem[path])))},
     onSnapshot:(cb,err)=>{(subs[path]=subs[path]||[]).push(cb);
       const c=cacheGet(path);if(c!==undefined)try{cb(snap(c))}catch(e){}
-      const load=()=>ghGet(path).then(v=>{const s=JSON.stringify(v);if(s!==JSON.stringify(mem[path])||c===undefined){mem[path]=v;cb(snap(v))}}).catch(e=>{if(c===undefined&&err)err(e)});
+      const load=()=>ghGet(path).then(v=>{(window.DESK_READAT=window.DESK_READAT||{})[path]=Date.now();const s=JSON.stringify(v);if(s!==JSON.stringify(mem[path])||c===undefined){mem[path]=v;cb(snap(v))}}).catch(e=>{if(c===undefined&&err)err(e)});
       (LOADERS[path]=LOADERS[path]||[]).push(load);
       load();const t=setInterval(()=>{if(document.visibilityState==='visible')load()},300000);
       const vis=()=>{if(document.visibilityState==='visible')load()};document.addEventListener('visibilitychange',vis);

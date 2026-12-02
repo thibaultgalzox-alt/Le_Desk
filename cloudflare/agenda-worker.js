@@ -1,4 +1,5 @@
-// Le Desk : serveur « Agenda en direct » (Cloudflare Worker gratuit, déclenché chaque minute). AUCUNE API payante.
+// Le Desk : serveur « Agenda en direct » (Cloudflare Worker gratuit, déclenché chaque minute ; dans les 15 min qui suivent
+// une annonce sans chiffre, il relit toutes les 10 s). Seule dépense possible : l'analyse Claude (clé facultative, plafonnée).
 // Juste après l'heure de chaque annonce de l'agenda (briefs/latest du dépôt le_desk_data) :
 //  - macro : lit le chiffre publié, l'attendu et le précédent dans le calendrier économique public de TradingView ;
 //  - résultats d'entreprise de la watchlist : lit le BPA et le chiffre d'affaires publiés chez Finnhub (clé gratuite, facultative) ;
@@ -32,7 +33,16 @@ const MOTS = [
 ];
 
 export default {
-  async scheduled(event, env, ctx) { ctx.waitUntil(tour(env, Date.now(), true)); },
+  async scheduled(event, env, ctx) {
+    ctx.waitUntil((async () => {
+      // jusqu'à 5 tours dans la minute (toutes les 10 s) tant qu'une annonce récente attend son chiffre
+      for (let k = 0; k < 5; k++) {
+        const d = await tour(env, Date.now(), true);
+        if (!d.chaud) break;
+        await new Promise(z => setTimeout(z, 10000));
+      }
+    })());
+  },
   // Diagnostic : https://<worker>.workers.dev/?test=1 (aucune écriture)
   async fetch(req, env, ctx) {
     const url = new URL(req.url);
@@ -104,19 +114,23 @@ async function tour(env, now, ecrire, essaiClaude = false) {
     evenements: ev.map(e => ({ nom: e.nom, jour: e.jour, heure: e.heure, a: evAt(e, now) && new Date(evAt(e, now)).toISOString(), importance: e.importance, resultat: !!(e.resultat && e.resultat.valeur) })), essais: [] };
   // En diagnostic, on essaie aussi la dernière annonce passée, pour vérifier la correspondance avec le calendrier
   const essai = ecrire ? dus : ev.filter(e => evAt(e, now) && evAt(e, now) < now && (e.importance || 1) >= IMPORTANCE_MIN).slice(-3);
-  let cal = null;
+  let cal = null, nas = null;
   for (const e of essai) {
     try {
       const watch = /watchlist/i.test(e.zone || "");
       if (watch && !/r[ée]sultat/i.test(e.nom || "")) continue;   // une audition ou un salon n'a pas de chiffre à publier
       let r;
       if (watch) r = await resultatsEntreprise(env, e, doc, now);
-      else { cal = cal || await calendrier(now); r = macro(e, cal, now); }
+      else {
+        cal = cal || await calendrier(now);
+        if (nas === null) { try { nas = await nasdaqCal(now); } catch (x) { nas = []; diag.nasdaqErreur = String(x); } }
+        r = macro(e, cal, nas, now);
+      }
       const d = { nom: e.nom, trouve: r || null };
       diag.essais.push(d);
       if (r && ecrire) {
         await ecrireRes(env, e, r, now);
-        if (env.ANTHROPIC_KEY) {
+        if (env.ANTHROPIC_KEY && !r.divergence) {
           const a = await analyseSure(env, e, r, doc, "annonce");
           diag.claude = a;
           if (a.texte) await ecrireRes(env, e, Object.assign({}, r, { lecture: a.texte, source: r.source + " ; analyse Claude" }), Date.now(), "ia");
@@ -126,6 +140,9 @@ async function tour(env, now, ecrire, essaiClaude = false) {
       }
     } catch (err) { diag.essais.push({ nom: e.nom, erreur: String(err) }); }
   }
+  diag.nasdaq = nas ? nas.length : null;
+  // « chaud » : une annonce de moins de 15 min attend encore son chiffre
+  diag.chaud = ecrire && dus.some(e => { const t = evAt(e, now); const d = diag.essais.find(x => x.nom === e.nom); return t && now - t < 15 * 60000 && !(d && d.trouve); });
   return diag;
 }
 
@@ -158,51 +175,116 @@ function evAt(e, now) {
 
 // ---------- Macro : calendrier économique public de TradingView ----------
 async function calendrier(now) {
-  const f = new Date(now - 864e5).toISOString(), t = new Date(now + 864e5).toISOString();
+  const f = new Date(now - 4 * 36e5).toISOString(), t = new Date(now + 36e5).toISOString();
   const r = await fetch(`https://economic-calendar.tradingview.com/events?from=${f}&to=${t}&countries=US,EU,FR,DE,GB,CN,JP,CA,CH,IT,ES,AU`, {
     headers: { Origin: "https://www.tradingview.com", Referer: "https://www.tradingview.com/", "User-Agent": "Mozilla/5.0" } });
   if (!r.ok) throw new Error("Calendrier " + r.status);
   const j = await r.json(); return j.result || j;
 }
 const nf = (v, u, sc) => v == null ? null : String(v).replace(".", ",") + (sc ? " " + sc : "") + (u === "%" ? " %" : u ? " " + u : "");
-function macro(e, cal, now) {
+// 2e source : calendrier économique public de Nasdaq (heure de New York, gratuit, sans clé).
+// Particularité constatée le 2 déc. 2026 : la page « date=J+1 » contient les annonces du jour J. On ne lit que celle-là,
+// et seulement les lignes déjà publiées (chiffre présent), pour ne jamais prendre une annonce d'un autre jour.
+const PAYS_NAS = { US: "United States", EU: "Euro Zone", FR: "France", DE: "Germany", GB: "United Kingdom", CN: "China", JP: "Japan", CA: "Canada", CH: "Switzerland", IT: "Italy", ES: "Spain", AU: "Australia" };
+function nyJour(t) { return new Date(t).toLocaleDateString("en-CA", { timeZone: "America/New_York" }); }
+function nyVersUtc(jour, hm) {
+  const [y, mo, d] = jour.split("-").map(Number), [h, mi] = hm.split(":").map(Number);
+  const guess = Date.UTC(y, mo - 1, d, h, mi);
+  const off = new Date(guess).toLocaleString("en-US", { timeZone: "America/New_York", hour12: false, hour: "2-digit", minute: "2-digit" });
+  const [oh, om] = off.split(":").map(Number); const diff = (oh % 24) * 60 + om - (h * 60 + mi);
+  return guess - ((((diff + 720) % 1440) + 1440) % 1440 - 720) * 60000;
+}
+async function nasdaqCal(now) {
+  const jour = nyJour(now), demain = nyJour(now + 864e5);
+  const r = await fetch("https://api.nasdaq.com/api/calendar/economicevents?date=" + demain, {
+    headers: { "User-Agent": UA, Accept: "application/json, text/plain, */*", Origin: "https://www.nasdaq.com", Referer: "https://www.nasdaq.com/" } });
+  if (!r.ok) throw new Error("Nasdaq " + r.status);
+  const rows = ((await r.json()).data || {}).rows || [];
+  const propre = v => { const x = String(v == null ? "" : v).replace(/&nbsp;/g, "").trim(); return x || null; };
+  return rows.filter(x => /^\d{1,2}:\d{2}$/.test(x.gmt || "")).map(x => ({ date: nyVersUtc(jour, x.gmt), pays: x.country, titre: x.eventName,
+    actual: propre(x.actual), consensus: propre(x.consensus), previous: propre(x.previous) })).filter(x => x.actual);
+}
+const num = v => { if (v == null) return null; const m = String(v).replace(",", ".").match(/-?\d+(\.\d+)?/); return m ? parseFloat(m[0]) : null; };
+const proches = (a, b) => a != null && b != null && Math.abs(a - b) <= Math.max(Math.abs(a), Math.abs(b)) * 0.005 + 0.051;
+function macro(e, cal, nas, now) {
   const t = evAt(e, now); const zone = String(e.zone || "").toLowerCase();
   const pays = Object.keys(PAYS).filter(k => zone.includes(k)).map(k => PAYS[k]);
-  let cands = cal.filter(x => Math.abs(Date.parse(x.date) - t) <= 5 * 60000 && (!pays.length || pays.includes(x.country)));
   const regle = MOTS.find(([fr]) => fr.test((e.nom || "") + " " + (e.tv || "")));
-  if (e.tv) { const tv = String(e.tv).toLowerCase(); const exact = cands.filter(x => String(x.title).toLowerCase().includes(tv)); if (exact.length) cands = exact; }
-  else if (regle) cands = cands.filter(x => regle[1].test(x.title));
-  cands = cands.filter(x => x.actual != null);
-  if (!cands.length) return null;
-  cands.sort((a, b) => (b.importance || 0) - (a.importance || 0));
-  const p = cands[0];
-  const valeur = cands.slice(0, 3).map(x => `${x.title} : ${nf(x.actual, x.unit, x.scale)}${x.forecast != null ? " (attendu " + nf(x.forecast, x.unit, x.scale) + ")" : ""}${x.previous != null ? ", précédent " + nf(x.previous, x.unit, x.scale) : ""}`).join(" ; ");
-  let sens = null;
-  if (p.forecast != null) { const d = p.actual - p.forecast; const tol = Math.max(Math.abs(p.forecast) * 0.005, 1e-9); sens = Math.abs(d) <= tol ? "conforme" : d > 0 ? "haut" : "bas"; }
-  return { valeur, sens, lecture: lecture(e, sens), source: "Calendrier économique TradingView" };
+  const filtre = (liste, titre) => {
+    if (e.tv) { const tv = String(e.tv).toLowerCase(); const exact = liste.filter(x => titre(x).toLowerCase().includes(tv)); if (exact.length) return exact; return regle ? liste.filter(x => regle[1].test(titre(x))) : liste; }
+    return regle ? liste.filter(x => regle[1].test(titre(x))) : liste;
+  };
+  // TradingView
+  let cands = filtre(cal.filter(x => Math.abs(Date.parse(x.date) - t) <= 5 * 60000 && (!pays.length || pays.includes(x.country))), x => String(x.title));
+  cands = cands.filter(x => x.actual != null).sort((a, b) => (b.importance || 0) - (a.importance || 0));
+  // Nasdaq
+  const nomsPays = pays.map(p => PAYS_NAS[p]).filter(Boolean);
+  const nq = regle || e.tv ? filtre((nas || []).filter(x => Math.abs(x.date - t) <= 5 * 60000 && (!nomsPays.length || nomsPays.includes(x.pays))), x => String(x.titre)) : [];
+  if (!cands.length && !nq.length) return null;
+  if (cands.length) {
+    const p = cands[0];
+    const valeur = cands.slice(0, 3).map(x => `${x.title} : ${nf(x.actual, x.unit, x.scale)}${x.forecast != null ? " (attendu " + nf(x.forecast, x.unit, x.scale) + ")" : ""}${x.previous != null ? ", précédent " + nf(x.previous, x.unit, x.scale) : ""}`).join(" ; ");
+    let sens = null;
+    if (p.forecast != null) { const d = p.actual - p.forecast; const tol = Math.max(Math.abs(p.forecast) * 0.005, 1e-9); sens = Math.abs(d) <= tol ? "conforme" : d > 0 ? "haut" : "bas"; }
+    let source = "Calendrier économique TradingView", divergence = false;
+    if (nq.length) {
+      if (nq.some(x => proches(num(x.actual), p.actual))) source += ", confirmé par Nasdaq";
+      else { divergence = true; source += " ; Nasdaq indique " + nq[0].actual + " : sources en désaccord, à vérifier"; }
+    } else source += " (non recoupé)";
+    return { valeur, sens, lecture: divergence ? "Les deux sources ne donnent pas le même chiffre : prudence, l'analyse attend une vérification." : lecture(e, sens), source, divergence };
+  }
+  const p = nq[0];
+  const valeur = nq.slice(0, 3).map(x => `${x.titre} : ${x.actual}${x.consensus ? " (attendu " + x.consensus + ")" : ""}${x.previous ? ", précédent " + x.previous : ""}`).join(" ; ").replace(/(\d)\.(\d)/g, "$1,$2");
+  let sens = null; const a = num(p.actual), f = num(p.consensus);
+  if (a != null && f != null) { const d = a - f; sens = Math.abs(d) <= Math.max(Math.abs(f) * 0.005, 1e-9) ? "conforme" : d > 0 ? "haut" : "bas"; }
+  return { valeur, sens, lecture: lecture(e, sens), source: "Calendrier économique Nasdaq (TradingView pas encore à jour, non recoupé)" };
 }
 function lecture(e, sens) {
   const base = sens === "haut" ? e.siPlusHaut : sens === "bas" ? e.siPlusBas : null;
   if (sens === "conforme") return "Conforme aux attentes : pas de surprise sur le chiffre principal, le marché regarde alors les détails et les autres données du jour. Analyse détaillée plus tard dans la journée.";
-  if (base) return base + " (Lecture préparée ce matin pour ce cas ; analyse détaillée et réaction du marché plus tard dans la journée.)";
+  if (base) return base + " (Lecture préparée ce matin pour ce cas ; l'analyse écrite à partir du chiffre suit en général dans la minute.)";
   return "Pas d'attendu publié pour comparer. Analyse détaillée plus tard dans la journée.";
 }
 
 // ---------- Résultats d'entreprise : Finnhub (clé gratuite) ----------
 async function resultatsEntreprise(env, e, doc, now) {
-  if (!env.FINNHUB_KEY) return null;
   const tick = ((doc.resultats || []).map(r => r.ticker).filter(Boolean).find(t => new RegExp("\\b" + t.replace(".", "\\.") + "\\b").test(e.nom || ""))) || ((e.nom || "").match(/\b[A-Z]{2,5}\b/) || [])[0];
   if (!tick) return null;
   const d = new Date(evAt(e, now)).toISOString().slice(0, 10), d0 = new Date(evAt(e, now) - 2 * 864e5).toISOString().slice(0, 10), d1 = new Date(evAt(e, now) + 864e5).toISOString().slice(0, 10);
-  const r = await fetch(`https://finnhub.io/api/v1/calendar/earnings?symbol=${encodeURIComponent(tick)}&from=${d0}&to=${d1}&token=${env.FINNHUB_KEY}`);
-  if (!r.ok) throw new Error("Finnhub " + r.status);
-  const x = ((await r.json()).earningsCalendar || []).find(z => z.epsActual != null);
-  if (!x) return null;
+  let x = null;
+  if (env.FINNHUB_KEY) {
+    try {
+      const r = await fetch(`https://finnhub.io/api/v1/calendar/earnings?symbol=${encodeURIComponent(tick)}&from=${d0}&to=${d1}&token=${env.FINNHUB_KEY}`);
+      if (r.ok) x = ((await r.json()).earningsCalendar || []).find(z => z.epsActual != null) || null;
+    } catch (err) {}
+  }
+  // 2e source : tableau « earnings surprise » de Nasdaq (BPA publié et consensus), ligne datée du jour de l'annonce (heure de New York)
+  let nq = null;
+  try {
+    const r2 = await fetch("https://api.nasdaq.com/api/company/" + encodeURIComponent(tick) + "/earnings-surprise",
+      { headers: { "User-Agent": UA, Accept: "application/json, text/plain, */*", Origin: "https://www.nasdaq.com", Referer: "https://www.nasdaq.com/" } });
+    if (r2.ok) {
+      const rows = ((((await r2.json()).data || {}).earningsSurpriseTable) || {}).rows || [];
+      const [y, m, dd] = nyJour(evAt(e, now)).split("-").map(Number);
+      const ok = d => { const [mm, j, yy] = String(d || "").split("/").map(Number); return yy === y && mm === m && Math.abs(j - dd) <= 1; };
+      const z = rows.find(q => ok(q.dateReported) && q.eps != null && q.eps !== "");
+      if (z) nq = { eps: num(z.eps), est: num(z.consensusForecast) };
+    }
+  } catch (err) {}
+  if (!x && !nq) return null;
+  if (!x) {
+    const valeur = `${tick} : BPA ${String(nq.eps).replace(".", ",")} $` + (nq.est != null ? ` (attendu ${String(nq.est).replace(".", ",")} $)` : "");
+    let sens = null; if (nq.est != null) { const dd2 = nq.eps - nq.est; sens = Math.abs(dd2) <= Math.abs(nq.est) * 0.01 ? "conforme" : dd2 > 0 ? "haut" : "bas"; }
+    return { valeur, sens, lecture: lecture(e, sens), source: "Nasdaq (non recoupé, chiffre d'affaires non disponible)" };
+  }
   const md = v => v == null ? null : (v / 1e9).toFixed(2).replace(".", ",") + " Md$";
   const valeur = `${tick} : BPA ${String(x.epsActual).replace(".", ",")} $` + (x.epsEstimate != null ? ` (attendu ${String(x.epsEstimate).replace(".", ",")} $)` : "") + (x.revenueActual != null ? `, CA ${md(x.revenueActual)}` + (x.revenueEstimate != null ? ` (attendu ${md(x.revenueEstimate)})` : "") : "");
   let sens = null;
   if (x.epsEstimate != null) { const dd = x.epsActual - x.epsEstimate; sens = Math.abs(dd) <= Math.abs(x.epsEstimate) * 0.01 ? "conforme" : dd > 0 ? "haut" : "bas"; }
-  return { valeur, sens, lecture: lecture(e, sens), source: "Finnhub" };
+  let source = "Finnhub", divergence = false;
+  if (nq && nq.eps != null) { if (Math.abs(nq.eps - x.epsActual) <= Math.max(0.02, Math.abs(x.epsActual) * 0.03)) source += ", BPA confirmé par Nasdaq"; else { divergence = true; source += " ; Nasdaq indique un BPA de " + nq.eps + " $ : sources en désaccord, à vérifier"; } }
+  else source += " (non recoupé)";
+  return { valeur, sens, lecture: divergence ? "Les deux sources ne donnent pas le même chiffre : prudence, l'analyse attend une vérification." : lecture(e, sens), source, divergence };
 }
 
 // ---------- GitHub (dépôt de données) ----------
@@ -283,8 +365,9 @@ async function analyseSure(env, e, r, doc, genre) {
   if ((c.dollarsMois || 0) >= PLAF.dollarsMois) return { bloque: "dépense du mois atteinte (" + PLAF.dollarsMois + " $)" };
   if (genre === "essai") c.essaisJour++; else { c.nJour++; c.nMois++; c.annonces[cle] = new Date(now).toISOString(); }
   if (!(await ecrireCompteur(env, c, sha))) return { bloque: "réservation refusée (un autre tour s'en occupe)" };
-  // Appel
-  const a = await appelClaude(env, e, r, doc);
+  // Appel (un 2e essai seulement si le texte a été rejeté par le contrôle : trop long, coupé, chiffre absent...)
+  let a = await appelClaude(env, e, r, doc);
+  if (a.rejet) { const b = await appelClaude(env, e, r, doc, a.rejet); b.jetons = cumul(a.jetons, b.jetons); b.premierRejet = a.rejet; a = b; }
   // Bilan dans le compteur (relu, car il a pu changer)
   for (let k = 0; k < 3; k++) {
     try {
@@ -297,7 +380,8 @@ async function analyseSure(env, e, r, doc, genre) {
   }
   return a;
 }
-async function appelClaude(env, e, r, doc) {
+const cumul = (x, y) => x || y ? { entree: (x ? x.entree : 0) + (y ? y.entree : 0), sortie: (x ? x.sortie : 0) + (y ? y.sortie : 0) } : null;
+async function appelClaude(env, e, r, doc, rejetPrecedent) {
   let tickers = [];
   try { const w = await gh(env, "data/watchlist/main.json"); if (w.ok) { const j = JSON.parse(b64d((await w.json()).content)); tickers = (j.sections || []).flatMap(s => (s.items || []).map(i => i.t)).slice(0, 120); } } catch (x) {}
   const ctx = [].concat((doc && (doc.contexte || doc.titre)) || []).map(x => typeof x === "string" ? x : JSON.stringify(x)).join(" ").slice(0, 2000);
@@ -306,7 +390,8 @@ async function appelClaude(env, e, r, doc) {
     "Écris 3 à 5 phrases simples en français, dans cet ordre : 1) ce que dit le chiffre, comparé à l'attendu et au précédent, et si l'écart est grand ou petit ; 2) la logique économique (taux, dollar, inflation, valorisation, marges) ; 3) l'effet POSSIBLE sur les secteurs et titres concernés de la watchlist, au conditionnel ; 4) la limite de cette lecture (un seul chiffre ne fait pas une tendance, révisions fréquentes, réaction du marché inconnue, autre annonce à venir qui peut confirmer ou contredire).",
     "Règles strictes : n'utilise que les chiffres fournis dans les données, n'en invente aucun ; ne décris pas la réaction du marché (tu ne la connais pas) ; explique chaque terme technique en quelques mots ;",
     "jamais de conseil d'achat, de vente, de renforcement ou d'allègement, ni d'objectif de cours : tu expliques des mécanismes, la décision appartient au lecteur ; si l'écart avec l'attendu est faible, dis que l'annonce change peu de choses.",
-    "Aucun tiret cadratin ni demi-cadratin. Réponds uniquement par le texte, sans titre ni liste."
+    "Longueur : 700 à 1 000 caractères au total, pas plus. Aucun tiret cadratin ni demi-cadratin. Réponds uniquement par le texte, sans titre ni liste.",
+    rejetPrecedent ? "Ta réponse précédente a été refusée pour cette raison : " + rejetPrecedent + ". Corrige ce point." : ""
   ].join(" ");
   const donnees = { annonce: e.nom, zone: e.zone, heure: e.heure, attendu: e.consensus || null, precedent: e.precedent || null,
     publie: r.valeur, sens: r.sens, pourquoiCestSuivi: e.pourquoi || null, scenarioSiPlusHaut: e.siPlusHaut || null, scenarioSiPlusBas: e.siPlusBas || null,
@@ -337,7 +422,7 @@ async function appelClaude(env, e, r, doc) {
 // Contrôle du texte avant affichage
 function controle(t, donnees) {
   if (!t || t.length < 120) return "texte trop court";
-  if (t.length > 1400) return "texte trop long";
+  if (t.length > 1600) return "texte trop long (" + t.length + " caractères)";
   if (/(^|[^\p{L}])(ach[eè]te[rz]?|vendre|vendez|vends|renforcer|all[ée]ger|objectif de cours|point d'entr[ée]e)(?![\p{L}])|recommand|conseill|opportunit[ée] d'achat/iu.test(t)) return "formule de conseil";
   // chaque nombre avec décimale ou pourcentage doit apparaître dans les données fournies
   const source = JSON.stringify(donnees).replace(/\s/g, "");

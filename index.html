@@ -609,9 +609,12 @@ function evAt(e){const m=String(e.jour||'').toLowerCase().match(/(\d{1,2})\s+([a
   const guess=Date.UTC(y,mo,+m[1],+h[1],+h[2]);const off=new Date(guess).toLocaleString('en-US',{timeZone:'Europe/Paris',hour12:false,hour:'2-digit',minute:'2-digit'});
   const [oh,om]=off.split(':').map(Number);const diff=((oh*60+om)-(+h[1]*60+ +h[2]));return guess-((((diff+720)%1440)+1440)%1440-720)*6e4}
 /* Autour de l'heure de chaque annonce (de 1 min avant à 20 min après), relit l'agenda toutes les 30 s tant que le résultat manque */
-let evLast=0;function evWatch(){setInterval(()=>{if(document.visibilityState!=='visible')return;const now=Date.now();
-  const hot=((brief&&brief.semaine)||[]).some(e=>{if(R(e))return false;const t=evAt(e);return t&&now>=t-6e4&&now<=t+20*6e4});
-  if(hot&&now-evLast>=3e4){evLast=now;window.deskReload&&window.deskReload('briefs/latest')}},5e3)}
+/* Autour de chaque annonce (1 min avant à 20 min après sans chiffre, puis jusqu'à 30 min tant que l'analyse n'est pas écrite) :
+   relecture toutes les 5 s. Sinon toutes les minutes quand l'appli est ouverte. */
+let evLast=0,evOkAt=0;function evWatch(){setInterval(()=>{if(document.visibilityState!=='visible')return;const now=Date.now();
+  const hot=((brief&&brief.semaine)||[]).some(e=>{const t=evAt(e);if(!t)return false;const r=R(e);if(!r)return now>=t-6e4&&now<=t+20*6e4;return r.par==='serveur'&&now>=t&&now<=t+30*6e4});
+  if(now-evLast>=(hot?5e3:6e4)){evLast=now;window.deskReload&&window.deskReload('briefs/latest')}
+  const ra=window.DESK_READAT&&window.DESK_READAT['briefs/latest'];if(ra){evOkAt=ra;document.querySelectorAll('.ev-at').forEach(x=>x.textContent=new Date(ra).toLocaleTimeString('fr-FR'))}},2500)}
 const SENS={haut:'Plus haut que prévu',bas:'Plus bas que prévu',conforme:'Conforme aux attentes'};
 function resBox(e){const r=R(e);if(!r)return'';return`<div class="res"><b>Résultat : ${esc(r.valeur)}</b>${r.sens?'<span class="small"> · '+esc(SENS[r.sens]||r.sens)+'</span>':''}<p style="margin:6px 0 0">${esc(r.lecture||'')}</p>${r.reaction?'<p class="small" style="margin:4px 0 0">Réaction du marché : '+esc(r.reaction)+'</p>':''}<p class="small" style="margin:4px 0 0">${r.par==='serveur'?'Chiffre en direct. Lecture provisoire tirée du scénario du matin : l\'analyse écrite après le chiffre arrive en général dans la minute (sinon vers 22h40).':r.par==='ia'?'Analyse écrite après le chiffre'+(r.majA?' · '+esc(new Date(r.majA).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})):''):''}</p></div>`}
 function evHtml(ev){return ev.map(e=>`<div class="ev" role="button" tabindex="0" aria-expanded="false" data-ev><div><div class="t">${esc(e.heure||'')}</div><div class="d">${esc(e.jour||'')}<br>${esc(e.zone||'')}</div></div><div><h3>${esc(e.nom)}</h3><div class="small">${[1,2,3].map(i=>'<span class="imp'+(i<=(e.importance||1)?' on':'')+'"></span>').join('')} ${e.consensus?'Attendu : <b>'+esc(e.consensus)+'</b>':''}${e.precedent?' · Précédent : '+esc(e.precedent):''}</div><div class="evx" hidden><p style="margin:6px 0 0">${esc(e.pourquoi||'')}</p>${e.siPlusHaut||e.siPlusBas?`<div class="ifs"><div class="${R(e)&&R(e).sens==='haut'?'hit':''}"><b class="down">Si plus haut que prévu</b>${esc(e.siPlusHaut||'')}</div><div class="${R(e)&&R(e).sens==='bas'?'hit':''}"><b class="up">Si plus bas que prévu</b>${esc(e.siPlusBas||'')}</div>${resBox(e)}</div>`:(R(e)?`<div class="ifs">${resBox(e)}</div>`:'')}</div></div></div>`).join('')}
@@ -621,7 +624,7 @@ function renderBrief(){
   const B=briefMode==='soir'?soir:brief;
   const ev=(brief&&brief.semaine)||[];
   $('#b-events').innerHTML=evHtml(ev)||'<p class="muted">Aucun événement.</p>';
-  $('#a-macro').innerHTML=evHtml(ev)||'<p class="muted">Aucun événement.</p>';
+  $('#a-macro').innerHTML='<p class="small muted" style="margin:0 0 6px">Agenda relu à <span class="ev-at">'+(evOkAt?new Date(evOkAt).toLocaleTimeString('fr-FR'):'…')+'</span> · toutes les 5 s autour des annonces</p>'+(evHtml(ev)||'<p class="muted">Aucun événement.</p>');
   if(!B){$('#b-title').textContent=briefMode==='soir'?'Bilan du soir':'Brief du matin';$('#b-meta').textContent=briefMode==='soir'?'Le bilan du soir arrive chaque jour de semaine vers 22h40, après la clôture de Wall Street.':'Le brief arrive chaque jour de semaine à 7h45.';$('#b-context').innerHTML='';renderAttention();return}
   $('#b-title').textContent=B.titre||(briefMode==='soir'?'Bilan du soir':'Brief du matin');
   $('#b-meta').textContent=(briefMode==='soir'?'Bilan du ':'Brief du ')+new Date(B.generatedAt||B.date).toLocaleString('fr-FR',{weekday:'long',day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'})+(B.date!==TODAY?' · pas encore mis à jour aujourd\'hui':'');
@@ -1692,7 +1695,7 @@ renderWL();renderCal();renderJournal();
   if(!DESK_CFG.get().ghToken){$('#b-meta').textContent='Renseigne ton jeton GitHub et tes clés dans Réglages pour charger tes données.';$('#m-meta').textContent='Données non configurées';renderWL();if(!location.hash||location.hash==='#jour')location.hash='reglages';return}
   if(!db){$('#b-meta').textContent='Données indisponibles.';$('#m-meta').textContent='Données indisponibles';return}
   const timer=setTimeout(()=>{if(!brief)$('#b-meta').textContent='Le brief ne répond pas encore, il s\'affichera dès que possible.'},10000);
-  db.doc('briefs/latest').onSnapshot(s=>{clearTimeout(timer);brief=s.exists?s.data():null;renderBrief()},()=>{clearTimeout(timer);$('#b-meta').textContent='Brief illisible pour le moment.'});
+  db.doc('briefs/latest').onSnapshot(s=>{clearTimeout(timer);evOkAt=Date.now();brief=s.exists?s.data():null;renderBrief()},()=>{clearTimeout(timer);$('#b-meta').textContent='Brief illisible pour le moment.'});
   evWatch();
   db.doc('briefs/soir').onSnapshot(s=>{soir=s.exists?s.data():null;renderBrief()},()=>{});
   db.doc('macro/latest').onSnapshot(s=>{macro=s.exists?s.data():null;renderMacro();renderAttention();renderWL()},()=>{$('#m-meta').textContent='Macro illisible pour le moment'});
