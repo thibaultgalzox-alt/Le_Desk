@@ -52,6 +52,8 @@ export default {
         if (!d.chaud || Date.now() - t0 > 51000 || NREQ > 38) break;
         await new Promise(z => setTimeout(z, 3000));
       }
+      // Alertes personnalisées : toutes les 2 min, seulement quand l'agenda n'occupe pas la minute
+      if (st.k <= 1 && NREQ < 12) { try { await alertes(env, Date.now()); } catch (x) {} }
     })());
   },
   // Diagnostic : https://<worker>.workers.dev/?test=1 (aucune écriture)
@@ -61,6 +63,7 @@ export default {
     if (url.pathname === "/yq") return coursYahoo(url);
     if (url.pathname === "/ys") return rechercheYahoo(url);
     if (url.pathname === "/vapid") { try { const c = await clesVapid(env); return Response.json({ cle: c.pub }, { headers: CORS }); } catch (e) { return Response.json({ erreur: String(e) }, { status: 500, headers: CORS }); } }
+    if (url.pathname === "/alertes-test") { try { return Response.json(await alertes(env, Date.now(), true), { headers: CORS }); } catch (e) { return Response.json({ erreur: String(e) }, { status: 500, headers: CORS }); } }
     if (url.pathname === "/push-test") {
       // n'envoie qu'à l'appareil qui le demande (identifiant connu), avec un texte fixe
       try { const err = []; const n = await pousser(env, { title: "Le Desk", body: "Notifications activées : tu seras prévenu à chaque chiffre de l'Agenda, puis à chaque analyse.", tag: "desk-test" }, url.searchParams.get("id") || "-", err);
@@ -739,5 +742,112 @@ async function envoiFcm(env, token, msg) {
   if (r.ok) return true;
   let m = ""; try { const e = await r.json(); m = (e.error && (e.error.message || e.error.status)) || ""; } catch (x) {}
   return "Firebase " + r.status + " : " + m.slice(0, 300);
+}
+
+// ---------- Alertes personnalisées (data/alerts/main.json) et plans de trade (data/plans/main.json) ----------
+// Toutes les 2 min en semaine (7 h à 2 h, heure de Paris), même quand l'appli est fermée : cours Yahoo, calculs, notification.
+// Types : prix (au-dessus / sous), var (variation du jour en %), mm (croise la moyenne 50 ou 200 jours), rsi (sous 30 / au-dessus de 70),
+// vol (volume du jour au moins 2 fois la moyenne de 20 séances), res (résultats dans 3 jours ou moins).
+// Plans : « ouvert » -> stop touché, objectif atteint ; « prevu » -> cours à moins de 1 % du prix d'entrée.
+const fmtP = v => v == null ? "?" : (Math.abs(v) < 10 ? v.toFixed(3) : v.toFixed(2)).replace(".", ",");
+async function lireJson(env, P) { const r = await gh(env, P); if (r.status === 404) return { v: null, sha: undefined }; if (!r.ok) throw new Error(P + " " + r.status); const j = await r.json(); return { v: JSON.parse(b64d(j.content)), sha: j.sha }; }
+function rsi14(c) {
+  if (c.length < 16) return null;
+  let g = 0, l = 0;
+  for (let i = 1; i <= 14; i++) { const d = c[i] - c[i - 1]; if (d > 0) g += d; else l -= d; }
+  g /= 14; l /= 14;
+  for (let i = 15; i < c.length; i++) { const d = c[i] - c[i - 1]; g = (g * 13 + Math.max(d, 0)) / 14; l = (l * 13 + Math.max(-d, 0)) / 14; }
+  return l === 0 ? 100 : 100 - 100 / (1 + g / l);
+}
+async function coursAlerte(y, tech) {
+  NREQ++;
+  const u = "https://query1.finance.yahoo.com/v8/finance/chart/" + encodeURIComponent(y) + (tech ? "?range=1y&interval=1d" : "?range=1d&interval=5m&includePrePost=true");
+  const r = await fetch(u, { headers: { "User-Agent": UA, Accept: "application/json" }, cf: { cacheTtl: 30, cacheEverything: true } });
+  if (!r.ok) return null;
+  const res = (((await r.json()).chart || {}).result || [])[0]; if (!res) return null;
+  const m = res.meta || {}, q = ((res.indicators || {}).quote || [])[0] || {};
+  const cl = (q.close || []).map((v, i) => [v, (q.volume || [])[i]]).filter(x => x[0] != null);
+  if (!tech) {
+    const dernier = cl.length ? cl[cl.length - 1][0] : m.regularMarketPrice;
+    return { c: dernier, prev: m.chartPreviousClose ?? m.previousClose ?? null, vol: m.regularMarketVolume ?? null };
+  }
+  const closes = cl.map(x => x[0]), vols = cl.map(x => x[1] || 0);
+  const c = m.regularMarketPrice ?? closes[closes.length - 1];
+  const moy = n => closes.length >= n ? closes.slice(-n).reduce((a, b) => a + b, 0) / n : null;
+  return { c, prev: closes.length > 1 ? closes[closes.length - 2] : null, vol: m.regularMarketVolume ?? vols[vols.length - 1],
+    ma50: moy(50), ma200: moy(200), rsi: rsi14(closes), vol20: vols.length > 21 ? vols.slice(-21, -1).reduce((a, b) => a + b, 0) / 20 : null };
+}
+function evalAlerte(a, q, cal, jour) {
+  const c = q && q.c; if (c == null && a.type !== "res") return null;
+  const t = a.type || "prix";
+  if (t === "prix") return (a.dir === "up" ? c >= a.p : c <= a.p) ? { titre: a.t + (a.dir === "up" ? " au-dessus de " : " sous ") + fmtP(a.p), corps: "Cours " + fmtP(c) } : null;
+  if (t === "var") { if (q.prev == null) return null; const ch = (c / q.prev - 1) * 100;
+    return (a.p >= 0 ? ch >= a.p : ch <= a.p) ? { titre: a.t + (ch >= 0 ? " +" : " ") + ch.toFixed(1).replace(".", ",") + " % aujourd'hui", corps: "Cours " + fmtP(c) + " (seuil " + (a.p > 0 ? "+" : "") + String(a.p).replace(".", ",") + " %)" } : null; }
+  if (t === "mm") { const ma = a.mm === 200 ? q.ma200 : q.ma50; if (ma == null) return null;
+    return (a.dir === "up" ? c > ma : c < ma) ? { titre: a.t + (a.dir === "up" ? " repasse au-dessus" : " passe sous") + " sa moyenne " + a.mm + " jours", corps: "Cours " + fmtP(c) + ", moyenne " + a.mm + " j " + fmtP(ma) + ". Un croisement en séance peut s'annuler à la clôture." } : null; }
+  if (t === "rsi") { if (q.rsi == null) return null;
+    return (a.dir === "up" ? q.rsi >= 70 : q.rsi <= 30) ? { titre: a.t + " : RSI à " + Math.round(q.rsi) + (a.dir === "up" ? " (zone de surachat)" : " (zone de survente)"), corps: "Le RSI mesure la vitesse des dernières hausses et baisses. " + (a.dir === "up" ? "Au-dessus de 70 : la hausse a été rapide, un essoufflement devient plus probable, sans être certain." : "Sous 30 : la baisse a été rapide, un rebond devient plus probable, sans être certain.") } : null; }
+  if (t === "vol") { if (!q.vol20 || !q.vol) return null;
+    return q.vol >= 2 * q.vol20 ? { titre: a.t + " : volume " + (q.vol / q.vol20).toFixed(1).replace(".", ",") + " fois la normale", corps: "Beaucoup plus d'échanges que d'habitude : souvent une nouvelle ou un gros acteur qui achète ou vend. Cours " + fmtP(c) + "." } : null; }
+  if (t === "res") { const row = ((cal && cal.rows) || []).find(r => r.s === a.t && r.d >= jour); if (!row) return null;
+    const j = Math.round((Date.parse(row.d) - Date.parse(jour)) / 864e5);
+    return j <= 3 ? { titre: a.t + " publie ses résultats " + (j === 0 ? "aujourd'hui" : j === 1 ? "demain" : "dans " + j + " jours"), corps: "Date : " + row.d + (row.tm === "post-market" ? ", après la clôture" : row.tm === "pre-market" ? ", avant l'ouverture" : "") + (row.est ? ". BPA attendu : " + row.est + " $" : "") + ". Relis ta thèse et ton plan avant." } : null; }
+  return null;
+}
+async function alertes(env, now, diag = false) {
+  const h = +new Date(now).toLocaleString("en-US", { timeZone: "Europe/Paris", hour: "2-digit", hour12: false }) % 24;
+  const wd = new Date(now).toLocaleString("en-US", { timeZone: "Europe/Paris", weekday: "short" });
+  const ouvert = !["Sun"].includes(wd) && !(wd === "Sat" && h >= 2) && !(wd === "Mon" && h < 7) && (h >= 7 || h < 2);
+  if (!diag && (!ouvert || Math.floor(now / 60000) % 2)) return { saute: true };
+  NREQ += 2;
+  const [A, Pl] = await Promise.all([lireJson(env, "data/alerts/main.json"), lireJson(env, "data/plans/main.json")]);
+  const items = ((A.v && A.v.items) || []).filter(a => !a.hit);
+  const plans = ((Pl.v && Pl.v.plans) || []).filter(p => p.statut === "ouvert" || p.statut === "prevu");
+  const etat = (A.v && A.v.plansVus) || {};
+  if (!items.length && !plans.length) return { rien: true };
+  const jour = parisJour(now);
+  let cal = null;
+  if (items.some(a => a.type === "res")) { NREQ++; try { cal = (await lireJson(env, "data/cache/cal2.json")).v; } catch (x) {} }
+  // un appel par titre (15 au plus) ; les alertes techniques demandent l'historique d'un an
+  const besoin = {};
+  for (const a of items) if (a.type !== "res") { const k = a.y || a.t; besoin[k] = besoin[k] || (["mm", "rsi", "vol"].includes(a.type)); }
+  for (const p of plans) { const k = p.y || p.t; besoin[k] = besoin[k] || false; }
+  const Q = {};
+  for (const y of Object.keys(besoin).slice(0, 15)) { try { Q[y] = await coursAlerte(y, besoin[y]); } catch (x) { Q[y] = null; } }
+  const coups = [], plansCoups = [];
+  const sens = [];   // croisement de moyenne : le sens se fixe au premier passage, selon le côté où se trouve le cours
+  for (const a of items) {
+    const q = Q[a.y || a.t];
+    if (a.type === "mm" && !a.dir) { const ma = q && (a.mm === 200 ? q.ma200 : q.ma50); if (q && q.c != null && ma != null) sens.push({ id: a.id, dir: q.c > ma ? "down" : "up" }); continue; }
+    const r = evalAlerte(a, q, cal, jour); if (r) coups.push({ id: a.id, a, r, c: (q || {}).c });
+  }
+  for (const p of plans) {
+    const q = Q[p.y || p.t]; if (!q || q.c == null) continue; const c = q.c, vus = etat[p.id] || {};
+    const f = (k, cond, titre, corps) => { if (cond && !vus[k]) plansCoups.push({ id: p.id, k, r: { titre, corps }, c }); };
+    if (p.statut === "ouvert") {
+      f("stop:" + p.stop, p.stop != null && c <= p.stop, "Stop touché : " + p.t + " à " + fmtP(c), "Ton stop était à " + fmtP(p.stop) + ". Ton plan prévoyait de sortir ici : c'est la règle que tu t'étais fixée avant, à froid.");
+      f("objectif:" + p.objectif, p.objectif != null && c >= p.objectif, "Objectif atteint : " + p.t + " à " + fmtP(c), "Ton objectif était à " + fmtP(p.objectif) + ". Relis ton plan : sortir, alléger ou relever le stop, selon ce que tu avais décidé.");
+    } else if (p.entree != null) f("entree:" + p.entree, Math.abs(c / p.entree - 1) <= 0.01, p.t + " proche de ton prix d'entrée", "Cours " + fmtP(c) + ", entrée prévue " + fmtP(p.entree) + ". Vérifie que la raison de ton plan tient toujours.");
+  }
+  const out = { titres: Object.keys(Q).length, alertes: items.length, plans: plans.length, declenchees: coups.map(x => x.r.titre).concat(plansCoups.map(x => x.r.titre)),
+    cours: Object.fromEntries(Object.entries(Q).map(([k, v]) => [k, v ? { c: v.c, ma50: v.ma50 && +v.ma50.toFixed(2), ma200: v.ma200 && +v.ma200.toFixed(2), rsi: v.rsi && Math.round(v.rsi) } : null])) };
+  out.sensFixes = sens.length;
+  if (diag || (!coups.length && !plansCoups.length && !sens.length)) return out;
+  // Écriture (relue si l'appli a écrit entre-temps), puis notifications
+  for (let k = 0; k < 3; k++) {
+    NREQ += 2;
+    const { v, sha } = await lireJson(env, "data/alerts/main.json");
+    const doc = v || { items: [] }; doc.items = doc.items || []; doc.plansVus = doc.plansVus || {};
+    const at = new Date(now).toISOString();
+    for (const x of coups) { const a = doc.items.find(i => i.id === x.id); if (a && !a.hit) a.hit = { at, p: x.c, titre: x.r.titre, texte: x.r.corps }; }
+    for (const x of sens) { const a = doc.items.find(i => i.id === x.id); if (a && !a.dir) a.dir = x.dir; }
+    doc.recents = (doc.recents || []).slice(-19);
+    for (const x of plansCoups) { (doc.plansVus[x.id] = doc.plansVus[x.id] || {})[x.k] = at; doc.recents.push({ at, titre: x.r.titre, texte: x.r.corps, plan: x.id }); }
+    const w = await gh(env, "data/alerts/main.json", { method: "PUT", body: JSON.stringify({ message: "Alertes déclenchées", content: b64e(JSON.stringify(doc) + "\n"), sha }) });
+    if (w.ok) break;
+    if (w.status !== 409 && w.status !== 422) return out;
+  }
+  for (const x of coups.concat(plansCoups).slice(0, 5)) await pousser(env, { title: "🔔 " + x.r.titre, body: x.r.corps, tag: "al-" + x.id + (x.k || ""), url: "./#jour" });
+  return out;
 }
 

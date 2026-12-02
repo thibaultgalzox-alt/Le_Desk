@@ -241,8 +241,8 @@ details.lesson dt{font-weight:600;color:var(--mute);font-size:13.5px}details.les
     <div id="wl-side"><div class="wl-sideh"><button class="ghost" id="wl-back">← Watchlist</button><b id="wl-sidet"></b></div><div class="row" style="margin-bottom:8px;gap:8px"><select id="wl-chsel" aria-label="Titre du graphique" style="flex:1;min-width:0"></select><button class="ghost" id="wl-chgo">Analyse Desk</button><button class="ghost" id="wl-albtn" aria-label="Créer une alerte de prix" title="Alerte de prix">🔔</button></div>
       <div class="card" id="wl-chart" style="padding:0;overflow:hidden;height:min(75vh,660px)"></div>
       <div class="card" id="al-box" style="margin-top:12px"><h3 style="margin:0 0 6px">Alertes de prix</h3>
-        <form class="row" id="al-form" style="gap:8px;flex-wrap:wrap"><b id="al-t" style="min-width:52px"></b><input id="al-p" inputmode="decimal" placeholder="Prix" aria-label="Prix de l'alerte" style="width:100px"><input id="al-n" placeholder="Note (facultatif)" aria-label="Note" style="flex:1;min-width:120px"><button>Créer</button></form>
-        <p class="small muted" id="al-hint" style="margin:6px 0 0">Choisis un titre dans la liste, tape un prix : le Desk te prévient quand le cours l'atteint, à la hausse comme à la baisse, pré-marché et après-Bourse compris. Elle se déclenche seulement quand l'appli est ouverte.</p>
+        <form class="row" id="al-form" style="gap:8px;flex-wrap:wrap"><b id="al-t" style="min-width:52px"></b><select id="al-type" aria-label="Type d'alerte"><option value="prix">Prix</option><option value="var">Variation du jour (%)</option><option value="mm50">Croise la moyenne 50 j</option><option value="mm200">Croise la moyenne 200 j</option><option value="rsiH">RSI au-dessus de 70</option><option value="rsiB">RSI sous 30</option><option value="vol">Volume 2 fois la normale</option><option value="res">Résultats dans 3 jours</option></select><input id="al-p" inputmode="decimal" placeholder="Prix" aria-label="Prix de l'alerte" style="width:100px"><input id="al-n" placeholder="Note (facultatif)" aria-label="Note" style="flex:1;min-width:120px"><button>Créer</button></form>
+        <p class="small muted" id="al-hint" style="margin:6px 0 0">Choisis un titre dans la liste puis le type d'alerte. Le serveur surveille toutes les 2 min en semaine (7 h à 2 h), même appli fermée, et t'envoie une notification. Tes plans de trade sont surveillés automatiquement : stop touché, objectif atteint, cours proche de ton entrée.</p>
         <div id="al-list" style="margin-top:8px"></div></div></div>
   </div>
   <details id="wl-desk" style="margin-top:16px"><summary><b>Vue Desk</b> : tendance, RSI, prochains résultats, modification de la liste</summary>
@@ -1142,7 +1142,7 @@ async function prefillPlan(t){
   else $('#pl-sug').textContent='Pas de graphique stocké pour '+t+' : saisis les niveaux toi-même.';
   renderPlanCalc();try{$('#pl-card').scrollIntoView({behavior:'smooth'})}catch(e){}
 }
-async function savePlans(){plans.majA=new Date().toISOString();if(db)try{await db.doc('plans/main').set(plans)}catch(e){}renderPlans()}
+async function savePlans(){plans.majA=new Date().toISOString();try{(plans.plans||[]).forEach(p=>{const it=allItems().find(x=>x.t===p.t);p.y=it?ySym(it):p.t})}catch(e){}if(db)try{await db.doc('plans/main').set(plans)}catch(e){}renderPlans()}
 async function saveJournal(){if(db)try{await db.doc('journal/main').set(journal)}catch(e){}renderJournal()}
 async function qqqNow(){try{if(mcp){const r=await fetchLive('NDQ');if(r&&r.p)return r.p}}catch(e){}const L=live.NDQ;return L&&L.p&&Date.now()-new Date(L.fetched||L.at).getTime()<864e5?L.p:null}
 function planState(p){
@@ -1543,36 +1543,50 @@ function sparkSvg(i,base){
   const col=pts[pts.length-1]>=ref?'var(--up)':'var(--down)';
   return'<svg class="spk" viewBox="0 0 '+W+' '+H+'" aria-hidden="true"><line x1="0" x2="'+W+'" y1="'+Y(ref).toFixed(1)+'" y2="'+Y(ref).toFixed(1)+'" stroke="var(--mute)" stroke-width=".6" stroke-dasharray="2 2"/><polyline fill="none" stroke="'+col+'" stroke-width="1.4" stroke-linejoin="round" points="'+pts.map((v,j)=>X(j).toFixed(1)+','+Y(v).toFixed(1)).join(' ')+'"/></svg>'}
 
-/* ---------- ALERTES DE PRIX (alerts/main dans le dépôt de données) ---------- */
+/* ---------- ALERTES PERSONNALISÉES (alerts/main dans le dépôt de données) ----------
+   Surveillées par le serveur Cloudflare toutes les 2 min (même appli fermée), qui envoie la notification et note l'alerte déclenchée.
+   L'appli crée, supprime et affiche ; chaque écriture repart du fichier à jour pour ne jamais effacer ce que le serveur a noté. */
 let alerts={items:[]};
 function alActive(t){return alerts.items.some(a=>a.t===t&&!a.hit)}
-async function saveAlerts(){if(db)try{await db.doc('alerts/main').set(alerts)}catch(e){}}
+async function alOp(fn){if(!db)return;let v;try{const d=await db.doc('alerts/main').get();v=d.exists?JSON.parse(JSON.stringify(d.data())):{items:[]}}catch(e){v=JSON.parse(JSON.stringify(alerts))}
+  v.items=v.items||[];fn(v);alerts=v;renderAlerts();try{renderNative()}catch(e){}try{await db.doc('alerts/main').set(v)}catch(e){}}
+async function alReload(){if(!db||document.visibilityState!=='visible')return;try{const d=await db.doc('alerts/main').get();if(d.exists){const v=JSON.parse(JSON.stringify(d.data()));v.items=v.items||[];if(JSON.stringify(v)!==JSON.stringify(alerts)){alerts=v;renderAlerts();try{renderNative()}catch(e){}}}}catch(e){}}
+setInterval(alReload,60000);
 function alPrice(t){const i=allItems().find(x=>x.t===t);if(!i)return null;const v=nativeVals(i);return v.ext?v.ext.p:v.c}
-function alForm(){const t=tvChartT||'';$('#al-t').textContent=t||'?';const c=t?alPrice(t):null;const pi=$('#al-p');if(pi&&!pi.value&&c!=null)pi.placeholder='Cours '+fmt(c,c<10?3:2)}
-function alNotify(a){const title='🔔 '+a.t+(a.dir==='up'?' au-dessus de ':' sous ')+fmt(a.p,a.p<10?3:2);const body='Dernier cours '+fmt(a.hit.p,a.hit.p<10?3:2)+(a.note?' · '+a.note:'');
-  try{if('Notification' in window&&Notification.permission==='granted'){if(navigator.serviceWorker)navigator.serviceWorker.ready.then(r=>r.showNotification(title,{body,tag:'al-'+a.id,icon:'icons/icon-192.png'})).catch(()=>{});else new Notification(title,{body})}}catch(e){}}
-function checkAlerts(){if(!wl||!alerts.items.length)return;let ch=false;
-  for(const a of alerts.items){if(a.hit)continue;const c=alPrice(a.t);if(c==null)continue;
-    if(a.dir==='up'?c>=a.p:c<=a.p){a.hit={at:new Date().toISOString(),p:c};ch=true;alNotify(a)}}
-  if(ch){saveAlerts();renderAlerts();renderNative()}}
-setInterval(checkAlerts,5000);
+const AL_TYPES={prix:'Prix',var:'Variation du jour (%)',mm50:'Croise la moyenne 50 jours',mm200:'Croise la moyenne 200 jours',rsiH:'RSI au-dessus de 70 (surachat)',rsiB:'RSI sous 30 (survente)',vol:'Volume 2 fois la normale',res:'Résultats dans 3 jours'};
+function alForm(){const t=tvChartT||'';$('#al-t').textContent=t||'?';const ty=$('#al-type').value;const pi=$('#al-p');
+  pi.hidden=!(ty==='prix'||ty==='var');if(ty==='prix'){const c=t?alPrice(t):null;pi.placeholder=c!=null?'Cours '+fmt(c,c<10?3:2):'Prix'}else if(ty==='var')pi.placeholder='-5 ou +5'}
+function alTxt(a){const d2=v=>fmt(v,v<10?3:2);const ty=a.type||'prix';
+  if(ty==='prix')return(a.dir==='up'?'au-dessus de ':'sous ')+'<b>'+d2(a.p)+'</b>';
+  if(ty==='var')return'variation du jour '+(a.p>0?'≥ +':'≤ ')+String(a.p).replace('.',',')+' %';
+  if(ty==='mm')return'croise sa moyenne '+a.mm+' jours'+(a.dir?(a.dir==='up'?' (vers le haut)':' (vers le bas)'):'');
+  if(ty==='rsi')return a.dir==='up'?'RSI au-dessus de 70':'RSI sous 30';
+  if(ty==='vol')return'volume 2 fois la normale';if(ty==='res')return'résultats dans 3 jours';return''}
 function renderAlerts(){
-  const d2=v=>fmt(v,v<10?3:2),dt=x=>new Date(x).toLocaleString('fr-FR',{weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
-  const line=a=>'<div class="al-it'+(a.hit?' al-hit':'')+'"><div><b>'+esc(a.t)+'</b> '+(a.dir==='up'?'au-dessus de ':'sous ')+'<b>'+d2(a.p)+'</b>'+(a.note?' <span class="muted">· '+esc(a.note)+'</span>':'')
-    +'<div class="small muted">'+(a.hit?'Déclenchée '+dt(a.hit.at)+' à '+d2(a.hit.p):'Active depuis '+dt(a.cree))+'</div></div><button class="ghost" data-alrm="'+esc(a.id)+'">Supprimer</button></div>';
+  const dt=x=>new Date(x).toLocaleString('fr-FR',{weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
+  const line=a=>'<div class="al-it'+(a.hit?' al-hit':'')+'"><div><b>'+esc(a.t)+'</b> '+alTxt(a)+(a.note?' <span class="muted">· '+esc(a.note)+'</span>':'')
+    +'<div class="small muted">'+(a.hit?'Déclenchée '+dt(a.hit.at)+(a.hit.p!=null?' à '+fmt(a.hit.p,a.hit.p<10?3:2):''):'Active depuis '+dt(a.cree))+'</div></div><button class="ghost" data-alrm="'+esc(a.id)+'">Supprimer</button></div>';
   const L=$('#al-list');if(L){const arr=alerts.items.slice().sort((a,b)=>(!!a.hit-!!b.hit)||a.t.localeCompare(b.t));L.innerHTML=arr.length?arr.map(line).join(''):'<p class="small muted" style="margin:0">Aucune alerte pour l\'instant.</p>'}
-  const D=$('#al-dash');if(D){const hit=alerts.items.filter(a=>a.hit&&!a.vu);D.innerHTML=hit.length?'<div class="card" style="margin-bottom:14px"><h3 style="margin:0 0 6px">🔔 Alertes déclenchées</h3>'+hit.map(a=>'<div class="al-it al-hit"><div><b>'+esc(a.t)+'</b> '+(a.dir==='up'?'est passé au-dessus de ':'est passé sous ')+'<b>'+d2(a.p)+'</b>'+(a.note?' <span class="muted">· '+esc(a.note)+'</span>':'')+'<div class="small muted">'+dt(a.hit.at)+', cours '+d2(a.hit.p)+'. Avant d\'agir, relis ton plan de trade.</div></div><div class="row" style="gap:6px"><button class="ghost" data-t="'+esc(a.t)+'">Analyse</button><button class="ghost" data-alvu="'+esc(a.id)+'">Vu</button></div></div>').join('')+'</div>':''}
+  const D=$('#al-dash');if(D){const hit=alerts.items.filter(a=>a.hit&&!a.vu).map(a=>({id:a.id,t:a.t,at:a.hit.at,titre:a.hit.titre||(a.t+' '+alTxt(a).replace(/<[^>]+>/g,'')),texte:a.hit.texte||''}));
+    const rec=(alerts.recents||[]).filter(r=>!r.vu).map((r,k)=>({rk:k,at:r.at,titre:r.titre,texte:r.texte}));const all=hit.concat(rec).sort((a,b)=>b.at.localeCompare(a.at));
+    D.innerHTML=all.length?'<div class="card" style="margin-bottom:14px"><h3 style="margin:0 0 6px">🔔 Alertes déclenchées</h3>'+all.map(a=>'<div class="al-it al-hit"><div><b>'+esc(a.titre)+'</b><div class="small">'+esc(a.texte)+'</div><div class="small muted">'+dt(a.at)+'. Avant d\'agir, relis ton plan de trade.</div></div><div class="row" style="gap:6px">'+(a.t?'<button class="ghost" data-t="'+esc(a.t)+'">Analyse</button>':'')+'<button class="ghost" '+(a.id?'data-alvu="'+esc(a.id)+'"':'data-alrv="'+a.rk+'"')+'>Vu</button></div></div>').join('')+'</div>':''}
 }
-$('#al-form').onsubmit=e=>{e.preventDefault();const t=tvChartT;const p=num($('#al-p').value);const h=$('#al-hint');
-  if(!t){h.textContent='Choisis d\'abord un titre dans la liste.';return}if(p==null||p<=0){h.textContent='Tape un prix, par exemple 120,50.';return}
-  const c=alPrice(t);const dir=c==null||p>c?'up':'down';
-  alerts.items.push({id:Date.now().toString(36),t,p,dir,note:$('#al-n').value.trim(),cree:new Date().toISOString(),hit:null});
-  $('#al-p').value='';$('#al-n').value='';h.textContent='Alerte créée : '+t+(dir==='up'?' au-dessus de ':' sous ')+fmt(p,p<10?3:2)+(c==null?' (cours inconnu pour l\'instant, je suppose une hausse).':'.');
-  try{if('Notification' in window&&Notification.permission==='default')Notification.requestPermission()}catch(x){}
-  saveAlerts();renderAlerts();renderNative()};
+$('#al-type')&&($('#al-type').onchange=alForm);
+$('#al-form').onsubmit=e=>{e.preventDefault();const t=tvChartT;const h=$('#al-hint');const ty=$('#al-type').value;
+  if(!t){h.textContent='Choisis d\'abord un titre dans la liste.';return}
+  const it=allItems().find(x=>x.t===t);const a={id:Date.now().toString(36),t,y:it?ySym(it):t,note:$('#al-n').value.trim(),cree:new Date().toISOString(),hit:null};
+  if(ty==='prix'){const p=num($('#al-p').value);if(p==null||p<=0){h.textContent='Tape un prix, par exemple 120,50.';return}const c=alPrice(t);Object.assign(a,{type:'prix',p,dir:c==null||p>c?'up':'down'})}
+  else if(ty==='var'){const p=num($('#al-p').value);if(p==null||p===0){h.textContent='Tape une variation en %, par exemple -5 (baisse de 5 %) ou 5 (hausse de 5 %).';return}Object.assign(a,{type:'var',p})}
+  else if(ty==='mm50'||ty==='mm200')Object.assign(a,{type:'mm',mm:ty==='mm50'?50:200});
+  else if(ty==='rsiH'||ty==='rsiB')Object.assign(a,{type:'rsi',dir:ty==='rsiH'?'up':'down'});
+  else Object.assign(a,{type:ty});
+  $('#al-p').value='';$('#al-n').value='';
+  h.textContent='Alerte créée : '+t+' '+alTxt(a).replace(/<[^>]+>/g,'')+'. Le serveur la surveille toutes les 2 min, même appli fermée, et t\'envoie une notification.'+(a.type==='mm'?' Le sens du croisement est fixé au premier passage (si le cours est au-dessus, l\'alerte guette le passage dessous, et inversement).':'');
+  alOp(v=>v.items.push(a))};
 $('#wl-albtn').onclick=()=>{alForm();$('#al-box').scrollIntoView({behavior:'smooth',block:'center'});setTimeout(()=>$('#al-p').focus(),300)};
-document.addEventListener('click',e=>{const rm=e.target.closest('[data-alrm]');if(rm){alerts.items=alerts.items.filter(a=>a.id!==rm.dataset.alrm);saveAlerts();renderAlerts();renderNative();return}
-  const vu=e.target.closest('[data-alvu]');if(vu){const a=alerts.items.find(x=>x.id===vu.dataset.alvu);if(a){a.vu=true;saveAlerts();renderAlerts()}}});
+document.addEventListener('click',e=>{const rm=e.target.closest('[data-alrm]');if(rm){const id=rm.dataset.alrm;alOp(v=>{v.items=v.items.filter(a=>a.id!==id)});return}
+  const vu=e.target.closest('[data-alvu]');if(vu){const id=vu.dataset.alvu;alOp(v=>{const a=v.items.find(x=>x.id===id);if(a)a.vu=true});return}
+  const rv=e.target.closest('[data-alrv]');if(rv){const k=+rv.dataset.alrv;alOp(v=>{const r=(v.recents||[]).filter(r=>!r.vu)[k];if(r)r.vu=true})}});
 /* ---------- FINNHUB : cours en direct des actions US (websocket) ---------- */
 let fh=null,fhTimer=null,fhN=0,fhRetry=null;
 function fhTickers(){return[...new Set(allItems().filter(usStock).map(i=>i.t))].slice(0,50)}
