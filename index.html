@@ -27,6 +27,7 @@
 .sv-k{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}.sv-k div{border:1px solid var(--line);border-radius:12px;padding:10px;text-align:center}.sv-k b{display:block;font-size:26px}.sv-k span{font-size:12.5px;color:var(--mute)}
 .sv-l{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:2px 12px;align-items:center;padding:9px 2px;border-bottom:1px solid var(--line);cursor:pointer}.sv-l:last-child{border-bottom:0}.sv-l b{font-size:15.5px}.sv-l .r{grid-column:2/4;font-size:12.5px;color:var(--mute)}.sv-l .nm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sv-h{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:14px 0 4px}.sv-h h4{margin:0}
+.tag{display:inline-block;padding:1px 8px;border-radius:999px;background:var(--soft);font-size:12px;font-weight:600;margin-right:4px}
 #wl-addp:not([hidden]){position:fixed;z-index:1000;left:16px;right:16px;top:12vh;max-width:520px;margin:0 auto;padding:18px;box-shadow:0 0 0 100vmax rgba(4,20,28,.55),0 12px 40px rgba(0,0,0,.35);flex-wrap:wrap;align-items:center}
 #wl-addp:not([hidden])::before{content:"Ajouter un titre";flex-basis:100%;font:700 18px var(--f-d);margin-bottom:4px}
 #wl-addp #wl-sugg{max-height:45vh;overflow:auto}body.wl-modal{overflow:hidden}
@@ -210,6 +211,7 @@ details.lesson dt{font-weight:600;color:var(--mute);font-size:13.5px}details.les
     </div>
     <aside>
       <div class="card"><h3>Ta watchlist publie bientôt</h3><div id="b-earn"><p class="muted">Calendrier en cours de chargement…</p></div></div>
+      <div class="card" id="scan-card"><h3>Scanner du soir</h3><div id="b-scan"><p class="muted">Le scanner passe chaque soir après la clôture.</p></div></div>
       <div class="card"><h3>Mouvements notables</h3><div id="b-movers"><p class="muted">Calculés à partir des graphiques stockés.</p></div></div>
       <div class="card"><h3>Le concept du jour</h3><div id="b-lesson"></div></div>
       <div class="card"><h3>Pose ta question</h3>
@@ -657,6 +659,22 @@ function renderEarnWeek(){
   const extra=Object.values(notes).filter(n=>!rows.some(r=>r.s===n.ticker));
   if(!rows.length&&!extra.length){box.innerHTML='<p class="muted">Aucune publication de ta watchlist dans les 10 jours.</p>';return}
   box.innerHTML=rows.map(r=>`<p><button class="chip" data-t="${esc(r.s)}">${esc(r.s)}</button> <b>${frDate(r.d)}</b>, ${tmLabel(r.tm).toLowerCase()} · BPA attendu ${esc(r.est||'n.d.')} $${notes[r.s]?'<br><span class="small">'+esc(notes[r.s].aSurveiller||'')+'</span>':''}</p>`).join('')+extra.map(n=>`<p>${n.ticker&&n.ticker!=='Watchlist'?`<button class="chip" data-t="${esc(n.ticker)}">${esc(n.ticker)}</button> `:''}<b>${esc(n.jour||'')}</b> ${esc(n.moment||'')}<br><span class="small">${esc(n.aSurveiller||'')}</span></p>`).join('');
+}
+// Scanner du soir (chantier 5) : calculé chaque soir par scripts/scanner.py dans data/meta/scanner.json
+let scanDoc=null,scanPlus=false;
+const SCAN_FAM={fond:['Fondamental','Signal du radar de la fiche'],tech:['Technique','Signal sur le graphique'],even:['Événement','Résultats dans les 14 jours']};
+function renderScan(d0){
+  const box=$('#b-scan');if(!box)return;const d=d0||scanDoc;
+  if(!d||!d.retenus){box.innerHTML='<p class="muted">Le scanner passe chaque soir après la clôture. Premier passage ce soir.</p>';return}
+  const fam=f=>'<span class="tag" title="'+esc(SCAN_FAM[f][1])+'">'+esc(SCAN_FAM[f][0])+'</span>';
+  const it=x=>'<div style="margin:0 0 12px"><div class="row" style="gap:6px;flex-wrap:wrap;align-items:center"><button class="chip" data-t="'+esc(x.t)+'">'+esc(x.t)+'</button><span class="small">'+esc(x.nom||'')+'</span></div>'
+    +'<div class="small" style="margin:4px 0 2px">'+x.familles.map(fam).join(' ')+'</div><p style="margin:2px 0">'+esc(x.raison)+'</p></div>';
+  const n=d.retenus.length;
+  box.innerHTML='<p class="small muted" style="margin-top:0">'+esc(shortD(d.date))+' · '+d.titresScannes+' titres passés au crible</p>'
+    +(n?d.retenus.map(it).join(''):'<p>Aucun titre ne croise deux familles de signaux ce soir. C\'est une information aussi : rien ne presse.</p>')
+    +((d.autres||[]).length?'<details'+(scanPlus?' open':'')+' id="scan-plus"><summary class="small">'+d.autres.length+' autres titres à deux familles</summary>'+d.autres.map(x=>'<p class="small" style="margin:6px 0"><button class="chip" data-t="'+esc(x.t)+'">'+esc(x.t)+'</button> '+esc(x.raison)+'</p>').join('')+'</details>':'')
+    +'<p class="small muted">Retenus : les titres où se croisent au moins deux familles (fondamental, technique, résultats proches). Une piste à creuser, pas un conseil : ouvre la fiche, puis fais ta fiche de décision.</p>';
+  const pl=$('#scan-plus');if(pl)pl.ontoggle=()=>{scanPlus=pl.open};
 }
 async function renderMovers(){
   const box=$('#b-movers');const ts=cIdx?Object.keys(cIdx):[];if(!ts.length){box.innerHTML='<p class="muted">Pas encore de graphiques stockés.</p>';return}
@@ -1781,6 +1799,7 @@ renderWL();renderCal();renderJournal();
   db.doc('meta/audit').get().then(s=>{audit=s.exists?s.data():null}).catch(()=>{});
   db.doc('meta/libIndex').onSnapshot(s=>{libIdx=s.exists?s.data():null;renderLib()},()=>{});
   db.doc('meta/library').get().then(s=>{libMeta=s.exists?s.data():null;renderLib()}).catch(()=>{});
+  db.doc('meta/scanner').onSnapshot(s=>{scanDoc=s.exists?s.data():null;renderScan()},()=>{});
   db.doc('meta/chartsIndex').onSnapshot(s=>{cIdx=s.exists?JSON.parse(JSON.stringify(s.data().items||{})):{};renderWL();renderMovers()},()=>{});
   const loadWL=async()=>{try{const w=await db.doc('watchlist/main').get();wl=w.exists?JSON.parse(JSON.stringify(w.data())):{sections:[{name:'Ma liste',items:[]}]};wlErr=null}catch(e){wlErr=(window.DESK_LASTERR||e.message||String(e));if(!wl)wl=null;setTimeout(()=>loadWL().then(()=>{renderWL()}),30000)}};
   await loadWL();
