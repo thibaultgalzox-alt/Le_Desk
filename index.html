@@ -602,6 +602,16 @@ function renderAttention(){
   $('#att-box').innerHTML=items.length?`<h3 style="margin:0 0 8px">Attention</h3>`+items.map(a=>`<div class="att"><b>${esc(a.titre)}</b><div>${esc(a.texte)}</div>${a.tickers&&a.tickers.length?'<div style="margin-top:4px">'+a.tickers.map(t=>`<button class="chip" data-t="${esc(t)}">${esc(t)}</button>`).join('')+'</div>':''}</div>`).join(''):'';
 }
 const R=e=>e&&e.resultat&&e.resultat.valeur?e.resultat:null;
+/* Heure d'un événement de l'agenda (champs jour « Mer 2 déc » et heure « 14:30 », heure de Paris) en millisecondes */
+const MOIS_FR={jan:0,'fév':1,fev:1,mar:2,avr:3,mai:4,juin:5,juil:6,'aoû':7,aou:7,sep:8,oct:9,nov:10,'déc':11,dec:11};
+function evAt(e){const m=String(e.jour||'').toLowerCase().match(/(\d{1,2})\s+([a-zéû]+)/);const h=String(e.heure||'').match(/(\d{1,2})[:h](\d{2})/);if(!m||!h)return null;
+  const k=Object.keys(MOIS_FR).find(x=>m[2].startsWith(x));if(k==null)return null;const now=new Date();let y=now.getFullYear();const mo=MOIS_FR[k];if(mo<now.getMonth()-6)y++;else if(mo>now.getMonth()+6)y--;
+  const guess=Date.UTC(y,mo,+m[1],+h[1],+h[2]);const off=new Date(guess).toLocaleString('en-US',{timeZone:'Europe/Paris',hour12:false,hour:'2-digit',minute:'2-digit'});
+  const [oh,om]=off.split(':').map(Number);const diff=((oh*60+om)-(+h[1]*60+ +h[2]));return guess-((((diff+720)%1440)+1440)%1440-720)*6e4}
+/* Autour de l'heure de chaque annonce (de 1 min avant à 20 min après), relit l'agenda toutes les 30 s tant que le résultat manque */
+let evLast=0;function evWatch(){setInterval(()=>{if(document.visibilityState!=='visible')return;const now=Date.now();
+  const hot=((brief&&brief.semaine)||[]).some(e=>{if(R(e))return false;const t=evAt(e);return t&&now>=t-6e4&&now<=t+20*6e4});
+  if(hot&&now-evLast>=3e4){evLast=now;window.deskReload&&window.deskReload('briefs/latest')}},5e3)}
 const SENS={haut:'Plus haut que prévu',bas:'Plus bas que prévu',conforme:'Conforme aux attentes'};
 function resBox(e){const r=R(e);if(!r)return'';return`<div class="res"><b>Résultat : ${esc(r.valeur)}</b>${r.sens?'<span class="small"> · '+esc(SENS[r.sens]||r.sens)+'</span>':''}<p style="margin:6px 0 0">${esc(r.lecture||'')}</p>${r.reaction?'<p class="small" style="margin:4px 0 0">Réaction du marché : '+esc(r.reaction)+'</p>':''}</div>`}
 function evHtml(ev){return ev.map(e=>`<div class="ev" role="button" tabindex="0" aria-expanded="false" data-ev><div><div class="t">${esc(e.heure||'')}</div><div class="d">${esc(e.jour||'')}<br>${esc(e.zone||'')}</div></div><div><h3>${esc(e.nom)}</h3><div class="small">${[1,2,3].map(i=>'<span class="imp'+(i<=(e.importance||1)?' on':'')+'"></span>').join('')} ${e.consensus?'Attendu : <b>'+esc(e.consensus)+'</b>':''}${e.precedent?' · Précédent : '+esc(e.precedent):''}</div><div class="evx" hidden><p style="margin:6px 0 0">${esc(e.pourquoi||'')}</p>${e.siPlusHaut||e.siPlusBas?`<div class="ifs"><div class="${R(e)&&R(e).sens==='haut'?'hit':''}"><b class="down">Si plus haut que prévu</b>${esc(e.siPlusHaut||'')}</div><div class="${R(e)&&R(e).sens==='bas'?'hit':''}"><b class="up">Si plus bas que prévu</b>${esc(e.siPlusBas||'')}</div>${resBox(e)}</div>`:(R(e)?`<div class="ifs">${resBox(e)}</div>`:'')}</div></div></div>`).join('')}
@@ -1647,6 +1657,7 @@ renderWL();renderCal();renderJournal();
   if(!db){$('#b-meta').textContent='Données indisponibles.';$('#m-meta').textContent='Données indisponibles';return}
   const timer=setTimeout(()=>{if(!brief)$('#b-meta').textContent='Le brief ne répond pas encore, il s\'affichera dès que possible.'},10000);
   db.doc('briefs/latest').onSnapshot(s=>{clearTimeout(timer);brief=s.exists?s.data():null;renderBrief()},()=>{clearTimeout(timer);$('#b-meta').textContent='Brief illisible pour le moment.'});
+  evWatch();
   db.doc('briefs/soir').onSnapshot(s=>{soir=s.exists?s.data():null;renderBrief()},()=>{});
   db.doc('macro/latest').onSnapshot(s=>{macro=s.exists?s.data():null;renderMacro();renderAttention();renderWL()},()=>{$('#m-meta').textContent='Macro illisible pour le moment'});
   db.doc('meta/audit').get().then(s=>{audit=s.exists?s.data():null}).catch(()=>{});

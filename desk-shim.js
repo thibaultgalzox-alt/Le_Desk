@@ -48,6 +48,7 @@ async function ghPut(path,val){
   });
   wq[path]=run;return run;
 }
+const LOADERS={};window.deskReload=p=>(LOADERS[p]||[]).forEach(f=>f());
 function snap(v){const exists=v!=null;return{exists,data:()=>v}}
 function doc(path){
   return{
@@ -56,6 +57,7 @@ function doc(path){
     onSnapshot:(cb,err)=>{(subs[path]=subs[path]||[]).push(cb);
       const c=cacheGet(path);if(c!==undefined)try{cb(snap(c))}catch(e){}
       const load=()=>ghGet(path).then(v=>{const s=JSON.stringify(v);if(s!==JSON.stringify(mem[path])||c===undefined){mem[path]=v;cb(snap(v))}}).catch(e=>{if(c===undefined&&err)err(e)});
+      (LOADERS[path]=LOADERS[path]||[]).push(load);
       load();const t=setInterval(()=>{if(document.visibilityState==='visible')load()},300000);
       const vis=()=>{if(document.visibilityState==='visible')load()};document.addEventListener('visibilitychange',vis);
       return()=>{clearInterval(t);document.removeEventListener('visibilitychange',vis);subs[path]=(subs[path]||[]).filter(f=>f!==cb)}}
