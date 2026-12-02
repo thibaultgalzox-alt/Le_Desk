@@ -15,6 +15,7 @@
 //   GH_REPO      (texte, facultatif) par défaut thibaultgalzox-alt/le_desk_data
 //   ANTHROPIC_KEY (secret, facultatif) clé API Claude (console Anthropic) : analyse écrite juste après le chiffre.
 //                 Sans elle, la lecture reste celle préparée le matin et l'analyse arrive par la tâche de 22h37.
+//   FCM_SA       (secret, facultatif) fichier JSON du « compte de service » Firebase, collé en entier : notifications de l'appli Android.
 //   BLS_KEY      (secret, facultatif) clé gratuite du BLS (https://data.bls.gov/registrationEngine/) : relecture plus fréquente du BLS.
 // Les clés des notifications (VAPID) sont créées par le serveur lui-même et gardées dans le dépôt privé (data/meta/vapid.json).
 
@@ -679,12 +680,13 @@ async function pousser(env, msg, seulement = null) {
   if (!env.GH_TOKEN) return 0;
   const r = await gh(env, "data/meta/push.json");
   if (!r.ok) return 0;
-  const abonnes = Object.entries((JSON.parse(b64d((await r.json()).content)).abonnes) || {}).filter(([id, a]) => a && a.sub && a.sub.endpoint && (!seulement || id === seulement)).slice(0, 5);
+  const abonnes = Object.entries((JSON.parse(b64d((await r.json()).content)).abonnes) || {}).filter(([id, a]) => a && (a.fcm || (a.sub && a.sub.endpoint)) && (!seulement || id === seulement)).slice(0, 5);
   if (!abonnes.length) return 0;
-  const v = await clesVapid(env);
-  let n = 0;
+  let n = 0, v = null;
   for (const [, a] of abonnes) {
+    if (a.fcm) { try { if (await envoiFcm(env, a.fcm, msg)) n++; } catch (x) {} continue; }
     try {
+      v = v || await clesVapid(env);
       const corps = await chiffrer(a.sub, JSON.stringify(msg).slice(0, 3000));
       const w = await fetch(a.sub.endpoint, { method: "POST", body: corps, headers: {
         "Content-Encoding": "aes128gcm", "Content-Type": "application/octet-stream", TTL: "3600", Urgency: "high",
@@ -704,5 +706,33 @@ async function notifier(env, e, r, quoi) {
       : { title: fleche + e.nom, body: court(r.valeur) + (r.divergence ? " (sources en désaccord, à vérifier)" : ""), tag: "desk-" + (e.jour + e.nom).replace(/\W+/g, "").slice(0, 40), url: "./#agenda" };
     await pousser(env, msg);
   } catch (x) {}
+}
+
+// ---------- Notifications de l'appli Android (Firebase Cloud Messaging, API v1, gratuite) ----------
+let FCM_JETON = null;
+async function jetonFcm(env) {
+  if (FCM_JETON && FCM_JETON.exp > Date.now() + 60000) return FCM_JETON;
+  const sa = JSON.parse(env.FCM_SA);
+  const pem = String(sa.private_key).replace(/-----[^-]+-----/g, "").replace(/\s+/g, "");
+  const cle = await crypto.subtle.importKey("pkcs8", Uint8Array.from(atob(pem), c => c.charCodeAt(0)), { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["sign"]);
+  const t = Math.floor(Date.now() / 1000);
+  const h = b64u(TE.encode(JSON.stringify({ alg: "RS256", typ: "JWT" })));
+  const c = b64u(TE.encode(JSON.stringify({ iss: sa.client_email, scope: "https://www.googleapis.com/auth/firebase.messaging", aud: "https://oauth2.googleapis.com/token", iat: t, exp: t + 3600 })));
+  const sig = b64u(await crypto.subtle.sign("RSASSA-PKCS1-v1_5", cle, TE.encode(h + "." + c)));
+  const r = await fetch("https://oauth2.googleapis.com/token", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: "grant_type=" + encodeURIComponent("urn:ietf:params:oauth:grant-type:jwt-bearer") + "&assertion=" + h + "." + c + "." + sig });
+  const j = await r.json();
+  if (!r.ok || !j.access_token) throw new Error("Firebase : jeton refusé (" + (j.error_description || j.error || r.status) + ")");
+  FCM_JETON = { jeton: j.access_token, projet: sa.project_id, exp: Date.now() + (j.expires_in || 3600) * 1000 };
+  return FCM_JETON;
+}
+async function envoiFcm(env, token, msg) {
+  if (!env.FCM_SA) return false;
+  const j = await jetonFcm(env);
+  const r = await fetch("https://fcm.googleapis.com/v1/projects/" + j.projet + "/messages:send", { method: "POST",
+    headers: { Authorization: "Bearer " + j.jeton, "Content-Type": "application/json" },
+    body: JSON.stringify({ message: { token, notification: { title: msg.title, body: msg.body }, data: { url: msg.url || "./#agenda" },
+      android: { priority: "high", notification: { tag: msg.tag || "desk", channel_id: "agenda", icon: "ic_stat_desk", color: "#2BB0A3", notification_priority: "PRIORITY_HIGH" } } } }) });
+  return r.ok;
 }
 

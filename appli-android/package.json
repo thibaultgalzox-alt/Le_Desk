@@ -1,0 +1,14 @@
+{
+  "name": "le-desk-android",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Le Desk pour Android : coquille Capacitor qui charge l'appli en ligne et reçoit les notifications Firebase",
+  "dependencies": {
+    "@capacitor/android": "6.2.1",
+    "@capacitor/core": "6.2.1",
+    "@capacitor/push-notifications": "6.0.4"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "6.2.1"
+  }
+}

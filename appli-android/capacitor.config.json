@@ -1,0 +1,16 @@
+{
+  "appId": "io.github.thibaultgalzox.ledesk",
+  "appName": "Le Desk",
+  "webDir": "www",
+  "server": {
+    "url": "https://thibaultgalzox-alt.github.io/Le_Desk/",
+    "androidScheme": "https",
+    "cleartext": false
+  },
+  "android": {
+    "backgroundColor": "#06222e"
+  },
+  "plugins": {
+    "PushNotifications": { "presentationOptions": ["badge", "sound", "alert"] }
+  }
+}

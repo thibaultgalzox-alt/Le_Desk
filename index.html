@@ -1614,8 +1614,29 @@ if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceW
 /* ---------- Notifications de l'Agenda (Web Push envoyé par le serveur Cloudflare) ---------- */
 const pushId=()=>{let i=null;try{i=localStorage.getItem('desk-push-id');if(!i){i=Array.from(crypto.getRandomValues(new Uint8Array(12)),b=>b.toString(16).padStart(2,'0')).join('');localStorage.setItem('desk-push-id',i)}}catch(e){i=i||'appareil'}return i};
 const u8b64=s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')+'==='.slice((s.length+3)%4)),c=>c.charCodeAt(0));
+const NATIF=!!(window.Capacitor&&Capacitor.isNativePlatform&&Capacitor.isNativePlatform());
+const PN=NATIF&&Capacitor.Plugins&&Capacitor.Plugins.PushNotifications;
+// Appli Android (Capacitor) : notifications par Firebase, jeton enregistré dans data/meta/push.json
+async function pushNatif(test,dit){
+  if(!PN){dit("Cette version de l'appli Android n'a pas le module de notifications : installe la dernière APK.");return false}
+  let p=await PN.checkPermissions();if(p.receive!=='granted'){if(!test)return false;p=await PN.requestPermissions()}
+  if(p.receive!=='granted'){dit("Notifications refusées. Pour les autoriser : Paramètres du téléphone, Applis, Le Desk, Notifications.");return false}
+  try{await PN.createChannel({id:'agenda',name:'Agenda',description:"Chiffres et analyses de l'Agenda",importance:5,visibility:1,vibration:true})}catch(e){}
+  dit('Abonnement en cours…');
+  const tok=await new Promise((ok,ko)=>{const hs=[];const fin=f=>x=>{hs.forEach(h=>h&&h.remove&&h.remove());f(x)};
+    PN.addListener('registration',fin(t=>ok(t.value))).then(h=>hs.push(h));PN.addListener('registrationError',fin(e=>ko(new Error((e&&e.error)||'Firebase a refusé l\'enregistrement')))).then(h=>hs.push(h));
+    PN.register().catch(fin(ko));setTimeout(()=>ko(new Error('Firebase ne répond pas (20 s)')),20000)});
+  const id=pushId(),d=await db.doc('meta/push').get(),v=(d.exists&&d.data())||{};v.abonnes=v.abonnes||{};
+  if(!test&&v.abonnes[id]&&v.abonnes[id].fcm===tok)return true;
+  v.abonnes[id]={fcm:tok,majA:new Date().toISOString(),appareil:'Appli Android'};await db.doc('meta/push').set(v);
+  try{localStorage.setItem('desk-push-ok',String(Date.now()))}catch(e){}
+  if(test){const srv=await srvUrl();const t=srv?await (await fetch(srv+'/push-test?id='+id)).json():{};dit(t.envoyes?"C'est activé : une notification de test vient de partir.":"Abonnement enregistré, mais le test n'est pas parti : vérifie le secret FCM_SA dans Cloudflare.")}
+  return true;
+}
+if(PN){try{PN.addListener('pushNotificationActionPerformed',()=>{location.hash='agenda'});PN.addListener('pushNotificationReceived',()=>{window.deskReload&&window.deskReload('briefs/latest')})}catch(e){}}
 async function pushEnregistrer(test){
   const out=$('#push-out');const dit=t=>{if(out)out.textContent=t};
+  if(NATIF)return pushNatif(test,dit);
   if(!('serviceWorker' in navigator)||!('PushManager' in window)||!('Notification' in window)){dit("Ce navigateur ne gère pas les notifications. Sur Android : ouvre le Desk dans Chrome, menu ⋮, « Installer l'application », puis réessaie depuis l'icône.");return false}
   if(Notification.permission!=='granted'){if(!test)return false;const p=await Notification.requestPermission();if(p!=='granted'){dit(p==='denied'?"Notifications refusées. Pour les autoriser : appui long sur l'icône du Desk, Infos sur l'appli, Notifications.":"Autorisation non donnée.");return false}}
   const srv=await srvUrl();if(!srv){dit("Le serveur de l'agenda n'est pas encore connu (data/meta/serveur.json) : ouvre son adresse avec ?test=1 une fois.");return false}
@@ -1633,10 +1654,10 @@ async function pushEnregistrer(test){
   return true;
 }
 $('#push-on')&&($('#push-on').onclick=e=>{e.target.disabled=true;pushEnregistrer(true).catch(x=>{$('#push-out').textContent='Échec : '+(x.message||x)}).finally(()=>{e.target.disabled=false})});
-$('#push-off')&&($('#push-off').onclick=async()=>{try{const reg=await navigator.serviceWorker.ready;const sub=await reg.pushManager.getSubscription();if(sub)await sub.unsubscribe();const d=await db.doc('meta/push').get();const v=(d.exists&&d.data())||{};if(v.abonnes&&v.abonnes[pushId()]){delete v.abonnes[pushId()];await db.doc('meta/push').set(v)}try{localStorage.removeItem('desk-push-ok')}catch(e){}$('#push-out').textContent='Notifications coupées sur cet appareil.'}catch(x){$('#push-out').textContent='Échec : '+(x.message||x)}});
+$('#push-off')&&($('#push-off').onclick=async()=>{try{if(NATIF){if(PN)await PN.unregister().catch(()=>{});const d=await db.doc('meta/push').get();const v=(d.exists&&d.data())||{};if(v.abonnes&&v.abonnes[pushId()]){delete v.abonnes[pushId()];await db.doc('meta/push').set(v)}try{localStorage.removeItem('desk-push-ok')}catch(e){}$('#push-out').textContent='Notifications coupées sur cet appareil.';return}const reg=await navigator.serviceWorker.ready;const sub=await reg.pushManager.getSubscription();if(sub)await sub.unsubscribe();const d=await db.doc('meta/push').get();const v=(d.exists&&d.data())||{};if(v.abonnes&&v.abonnes[pushId()]){delete v.abonnes[pushId()];await db.doc('meta/push').set(v)}try{localStorage.removeItem('desk-push-ok')}catch(e){}$('#push-out').textContent='Notifications coupées sur cet appareil.'}catch(x){$('#push-out').textContent='Échec : '+(x.message||x)}});
 // une fois par jour, l'appareil abonné revérifie son abonnement (il peut changer sans prévenir)
-setTimeout(()=>{try{const ok=+localStorage.getItem('desk-push-ok')||0;if(ok&&Date.now()-ok>864e5&&'Notification' in window&&Notification.permission==='granted')pushEnregistrer(false).then(r=>{if(r)localStorage.setItem('desk-push-ok',String(Date.now()))}).catch(()=>{})}catch(e){}},8000);
-if($('#push-out')&&'Notification' in window&&Notification.permission==='granted'){try{if(localStorage.getItem('desk-push-ok'))$('#push-out').textContent='Activées sur cet appareil.'}catch(e){}}
+setTimeout(()=>{try{const ok=+localStorage.getItem('desk-push-ok')||0;if(ok&&Date.now()-ok>864e5&&(NATIF||('Notification' in window&&Notification.permission==='granted')))pushEnregistrer(false).then(r=>{if(r)localStorage.setItem('desk-push-ok',String(Date.now()))}).catch(()=>{})}catch(e){}},8000);
+if($('#push-out')&&(NATIF||('Notification' in window&&Notification.permission==='granted'))){try{if(localStorage.getItem('desk-push-ok'))$('#push-out').textContent='Activées sur cet appareil.'}catch(e){}}
 
 /* ---------- APPRENDRE ---------- */
 const ALL_L=[...LESSONS.map(l=>({g:'Macro et résultats',...l})),...LESSONS_PLUS];
