@@ -52,7 +52,7 @@ export default {
         if (!d.chaud || Date.now() - t0 > 51000 || NREQ > 38) break;
         await new Promise(z => setTimeout(z, 3000));
       }
-      // Alertes personnalisées : toutes les 2 min, seulement quand l'agenda n'occupe pas la minute
+      // Alertes personnalisées : chaque minute (cours relu toutes les 8 s), seulement quand l'agenda n'occupe pas la minute
       if (st.k <= 1 && NREQ < 12) { try { await alertes(env, Date.now()); } catch (x) {} }
     })());
   },
@@ -762,7 +762,7 @@ function rsi14(c) {
 async function coursAlerte(y, tech) {
   NREQ++;
   const u = "https://query1.finance.yahoo.com/v8/finance/chart/" + encodeURIComponent(y) + (tech ? "?range=1y&interval=1d" : "?range=1d&interval=5m&includePrePost=true");
-  const r = await fetch(u, { headers: { "User-Agent": UA, Accept: "application/json" }, cf: { cacheTtl: 30, cacheEverything: true } });
+  const r = await fetch(u, { headers: { "User-Agent": UA, Accept: "application/json" }, cf: { cacheTtl: tech ? 300 : 4, cacheEverything: true } });
   if (!r.ok) return null;
   const res = (((await r.json()).chart || {}).result || [])[0]; if (!res) return null;
   const m = res.meta || {}, q = ((res.indicators || {}).quote || [])[0] || {};
@@ -798,7 +798,7 @@ async function alertes(env, now, diag = false) {
   const h = +new Date(now).toLocaleString("en-US", { timeZone: "Europe/Paris", hour: "2-digit", hour12: false }) % 24;
   const wd = new Date(now).toLocaleString("en-US", { timeZone: "Europe/Paris", weekday: "short" });
   const ouvert = !["Sun"].includes(wd) && !(wd === "Sat" && h >= 2) && !(wd === "Mon" && h < 7) && (h >= 7 || h < 2);
-  if (!diag && (!ouvert || Math.floor(now / 60000) % 2)) return { saute: true };
+  if (!diag && !ouvert) return { saute: true };
   NREQ += 2;
   const [A, Pl] = await Promise.all([lireJson(env, "data/alerts/main.json"), lireJson(env, "data/plans/main.json")]);
   const items = ((A.v && A.v.items) || []).filter(a => !a.hit);
@@ -812,10 +812,15 @@ async function alertes(env, now, diag = false) {
   const besoin = {};
   for (const a of items) if (a.type !== "res") { const k = a.y || a.t; besoin[k] = besoin[k] || (["mm", "rsi", "vol"].includes(a.type)); }
   for (const p of plans) { const k = p.y || p.t; besoin[k] = besoin[k] || false; }
+  // Quasi instantané : chaque minute, le cours est relu toutes les 8 s environ jusqu'à la fin de la minute
+  // (les données techniques, une seule fois), en restant sous la limite de 50 requêtes par minute.
+  const syms = Object.keys(besoin).slice(0, 15), fin = Date.now() + 49000;
   const Q = {};
-  for (const y of Object.keys(besoin).slice(0, 15)) { try { Q[y] = await coursAlerte(y, besoin[y]); } catch (x) { Q[y] = null; } }
-  const coups = [], plansCoups = [];
-  const sens = [];   // croisement de moyenne : le sens se fixe au premier passage, selon le côté où se trouve le cours
+  let coups = [], plansCoups = [], sens = [], out;
+  for (let passe = 0; ; passe++) {
+  const aLire = passe === 0 ? syms : syms.filter(y => !besoin[y]);
+  await Promise.all(aLire.map(async y => { try { Q[y] = await coursAlerte(y, besoin[y]); } catch (x) { if (passe === 0) Q[y] = null; } }));
+  coups = []; plansCoups = []; sens = [];   // croisement de moyenne : le sens se fixe au premier passage, selon le côté où se trouve le cours
   for (const a of items) {
     const q = Q[a.y || a.t];
     if (a.type === "mm" && !a.dir) { const ma = q && (a.mm === 200 ? q.ma200 : q.ma50); if (q && q.c != null && ma != null) sens.push({ id: a.id, dir: q.c > ma ? "down" : "up" }); continue; }
@@ -829,9 +834,14 @@ async function alertes(env, now, diag = false) {
       f("objectif:" + p.objectif, p.objectif != null && c >= p.objectif, "Objectif atteint : " + p.t + " à " + fmtP(c), "Ton objectif était à " + fmtP(p.objectif) + ". Relis ton plan : sortir, alléger ou relever le stop, selon ce que tu avais décidé.");
     } else if (p.entree != null) f("entree:" + p.entree, Math.abs(c / p.entree - 1) <= 0.01, p.t + " proche de ton prix d'entrée", "Cours " + fmtP(c) + ", entrée prévue " + fmtP(p.entree) + ". Vérifie que la raison de ton plan tient toujours.");
   }
-  const out = { titres: Object.keys(Q).length, alertes: items.length, plans: plans.length, declenchees: coups.map(x => x.r.titre).concat(plansCoups.map(x => x.r.titre)),
+  out = { titres: Object.keys(Q).length, alertes: items.length, plans: plans.length, declenchees: coups.map(x => x.r.titre).concat(plansCoups.map(x => x.r.titre)),
     cours: Object.fromEntries(Object.entries(Q).map(([k, v]) => [k, v ? { c: v.c, ma50: v.ma50 && +v.ma50.toFixed(2), ma200: v.ma200 && +v.ma200.toFixed(2), rsi: v.rsi && Math.round(v.rsi) } : null])) };
-  out.sensFixes = sens.length;
+  out.sensFixes = sens.length; out.passes = passe + 1;
+  if (diag || coups.length || plansCoups.length || sens.length) break;
+  const nb = syms.filter(y => !besoin[y]).length;
+  if (!nb || Date.now() + 8000 > fin || NREQ + nb > 44) break;
+  await new Promise(z => setTimeout(z, 8000));
+  }
   if (diag || (!coups.length && !plansCoups.length && !sens.length)) return out;
   // Écriture (relue si l'appli a écrit entre-temps), puis notifications
   for (let k = 0; k < 3; k++) {
