@@ -11,7 +11,7 @@
 //   GH_REPO      (texte, facultatif) par défaut thibaultgalzox-alt/le_desk_data
 
 const PATH = "data/briefs/latest.json";
-const IMPORTANCE_MIN = 2;
+const IMPORTANCE_MIN = 1;   // toutes les annonces (le serveur ne coûte rien)
 const PAYS = { "états-unis": "US", "etats-unis": "US", "usa": "US", "zone euro": "EU", "france": "FR", "allemagne": "DE", "royaume-uni": "GB",
   "chine": "CN", "japon": "JP", "canada": "CA", "suisse": "CH", "italie": "IT", "espagne": "ES", "australie": "AU" };
 // Mots du nom français de l'annonce -> mots des titres anglais du calendrier
