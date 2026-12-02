@@ -32,11 +32,66 @@ const MOTS = [
 export default {
   async scheduled(event, env, ctx) { ctx.waitUntil(tour(env, Date.now(), true)); },
   // Diagnostic : https://<worker>.workers.dev/?test=1 (aucune écriture)
-  async fetch(req, env) {
-    if (new URL(req.url).searchParams.get("test") !== "1") return new Response("Le Desk : serveur de l'agenda. Ajoute ?test=1 pour un diagnostic.");
-    try { return Response.json(await tour(env, Date.now(), false)); } catch (e) { return Response.json({ ok: false, erreur: String(e) }, { status: 500 }); }
+  async fetch(req, env, ctx) {
+    const url = new URL(req.url);
+    if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
+    if (url.pathname === "/yq") return coursYahoo(url);
+    if (url.pathname === "/ys") return rechercheYahoo(url);
+    if (url.searchParams.get("test") !== "1") return new Response("Le Desk : serveur de l'agenda et des cours. Ajoute ?test=1 pour un diagnostic.");
+    try {
+      const d = await tour(env, Date.now(), false);
+      d.adresse = url.origin;
+      d.yahoo = await testYahoo();
+      d.adresseEnregistree = await enregistrerAdresse(env, url.origin);
+      return Response.json(d);
+    } catch (e) { return Response.json({ ok: false, erreur: String(e) }, { status: 500 }); }
   }
 };
+
+// ---------- Cours de la watchlist (Yahoo Finance, gratuit) ----------
+// L'appli demande /yq?s=SYM1,SYM2 (symboles Yahoo, 25 au plus). Le serveur relaie les graphiques du jour
+// (cours, clôture de la veille, pré-marché et après-Bourse, points toutes les 5 min) sans les décoder,
+// avec un cache de 15 s partagé entre tes appareils.
+const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "GET, OPTIONS" };
+const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131 Safari/537.36";
+const SYM_OK = /^[A-Za-z0-9^=.\-]{1,24}$/;
+async function graphique(sym) {
+  try {
+    const r = await fetch("https://query1.finance.yahoo.com/v8/finance/chart/" + encodeURIComponent(sym) + "?range=1d&interval=5m&includePrePost=true",
+      { headers: { "User-Agent": UA, Accept: "application/json" }, cf: { cacheTtl: 15, cacheEverything: true } });
+    const t = await r.text();
+    if (!r.ok || t[0] !== "{") return JSON.stringify({ s: sym, err: r.status });
+    return '{"s":' + JSON.stringify(sym) + ',"d":' + t + "}";
+  } catch (e) { return JSON.stringify({ s: sym, err: String(e) }); }
+}
+async function coursYahoo(url) {
+  const s = [...new Set((url.searchParams.get("s") || "").split(","))].filter(x => SYM_OK.test(x)).slice(0, 25);
+  const corps = await Promise.all(s.map(graphique));
+  return new Response("[" + corps.join(",") + "]", { headers: Object.assign({ "Content-Type": "application/json", "Cache-Control": "no-store" }, CORS) });
+}
+async function rechercheYahoo(url) {
+  const q = (url.searchParams.get("q") || "").slice(0, 60);
+  try {
+    const r = await fetch("https://query2.finance.yahoo.com/v1/finance/search?quotesCount=5&newsCount=0&q=" + encodeURIComponent(q),
+      { headers: { "User-Agent": UA }, cf: { cacheTtl: 86400, cacheEverything: true } });
+    const j = await r.json();
+    return Response.json({ q: (j.quotes || []).map(x => ({ s: x.symbol, n: x.shortname || x.longname || "", x: x.exchange || "", t: x.quoteType || "" })) }, { headers: CORS });
+  } catch (e) { return Response.json({ q: [], erreur: String(e) }, { headers: CORS }); }
+}
+async function testYahoo() {
+  const t = JSON.parse("[" + (await Promise.all(["AAPL", "^OMXC25", "SI=F"].map(graphique))).join(",") + "]");
+  return t.map(x => { const m = x.d && x.d.chart && x.d.chart.result && x.d.chart.result[0] && x.d.chart.result[0].meta; return { s: x.s, ok: !!m, cours: m ? m.regularMarketPrice : null, erreur: x.err || null }; });
+}
+// L'appli retrouve l'adresse du serveur dans le dépôt de données (data/meta/serveur.json)
+async function enregistrerAdresse(env, origin) {
+  if (!env.GH_TOKEN) return false;
+  const P = "data/meta/serveur.json";
+  const r = await gh(env, P);
+  let sha;
+  if (r.ok) { const j = await r.json(); sha = j.sha; try { if (JSON.parse(b64d(j.content)).url === origin) return true; } catch (e) {} }
+  const w = await gh(env, P, { method: "PUT", body: JSON.stringify({ message: "Adresse du serveur", content: b64e(JSON.stringify({ url: origin, majA: new Date().toISOString() }) + "\n"), sha }) });
+  return w.ok;
+}
 
 async function tour(env, now, ecrire) {
   const { doc } = await lire(env);

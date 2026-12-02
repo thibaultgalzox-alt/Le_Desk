@@ -1327,8 +1327,37 @@ setTimeout(fhRefresh,2500);setInterval(()=>{const ss=nySession();if(ss!=='closed
 function fullName(i){const L=libIdx&&libIdx.items&&libIdx.items[i.t];return(FHP[i.t]&&FHP[i.t].n)||(L&&L.nom)||i.n||(YQ.q&&YQ.q[i.t]&&YQ.q[i.t].name)||KLAB[i.k]||''}
 /* cours de repli : Yahoo Finance relevé toutes les 10 min par GitHub Actions (cache/yahoo), crypto en direct par Binance */
 let YQ={q:{}};const BIN={};
-async function yqLoad(){if(!db||document.visibilityState!=='visible')return;try{const d=await db.doc('cache/yahoo').get();if(d.exists){YQ=JSON.parse(JSON.stringify(d.data()));renderNative()}}catch(e){}}
+async function yqLoad(){if(!db||document.visibilityState!=='visible')return;try{const d=await db.doc('cache/yahoo').get();if(d.exists){const c=JSON.parse(JSON.stringify(d.data()));const q=c.q||{};for(const t in YQ.q){const L=YQ.q[t];if(L&&L.fetched&&(!q[t]||L.t>=(q[t].t||0)))q[t]=L}c.q=q;YQ=c;renderNative()}}catch(e){}}
 setInterval(yqLoad,180000);
+/* Cours en direct de toute la watchlist : Yahoo Finance relayé par le serveur Cloudflare (adresse dans meta/serveur).
+   Chaque titre, y compris un titre ajouté plus tard, reçoit cours, variation, pré-marché, après-Bourse et mini-graphique. */
+const YMAP={SPX:'^GSPC',NDQ:'^NDX',CAC40:'^FCHI',OMXC25:'^OMXC25',VIX:'^VIX',US10Y:'^TNX',DXY:'DX-Y.NYB',EURUSD:'EURUSD=X',BTCUSD:'BTC-USD',ETHUSD:'ETH-USD',SOH1:'SOI.PA',NOVO_B:'NOVO-B.CO',XAUUSD:'GC=F',SILVER:'SI=F',COPPER:'HG=F',PALLADIUM:'PA=F',PLATINUM:'PL=F',STLAP:'STLAP.PA',NXI:'NXI.PA',DAX:'^GDAXI',FTSE:'^FTSE',STOXX50:'^STOXX50E',NIKKEI:'^N225',DJI:'^DJI',RUT:'^RUT',WTI:'CL=F',BRENT:'BZ=F',NATGAS:'NG=F',US2Y:'^IRX',US30Y:'^TYX'};
+let YFIX=(()=>{try{return JSON.parse(localStorage.getItem('desk-ysym')||'{}')}catch(e){return{}}})();
+function ySym(i){if(i.y)return i.y;if(YFIX[i.t])return YFIX[i.t];if(YMAP[i.t])return YMAP[i.t];const t=i.t;
+  if(/\.[A-Z]{1,3}$/.test(t)&&!usStock(i))return t;if(i.eu)return t.replace(/_/g,'-')+'.PA';
+  if(i.k==='crypto')return t.replace(/USDT?$/,'')+'-USD';if(i.k==='fx'&&t.length===6)return t+'=X';return t.replace(/\./g,'-')}
+let SRV=null,yqBusy=false,yqLast=0,yqMiss={};
+async function srvUrl(){if(SRV!==null)return SRV;try{const d=await db.doc('meta/serveur').get();SRV=d.exists&&d.data().url?String(d.data().url).replace(/\/$/,''):''}catch(e){SRV=''}return SRV}
+function yParse(j){const r=j&&j.chart&&j.chart.result&&j.chart.result[0];if(!r||!r.meta)return null;const m=r.meta;const p=m.regularMarketPrice;if(p==null)return null;
+  const ts=r.timestamp||[],cl=(((r.indicators||{}).quote||[{}])[0]||{}).close||[];const tp=m.currentTradingPeriod&&m.currentTradingPeriod.regular;const rt=m.regularMarketTime||0;
+  const reg=[],all=[];let ex=null;for(let k=0;k<ts.length;k++){const c=cl[k];if(c==null)continue;all.push(c);if(!tp||(ts[k]>=tp.start&&ts[k]<tp.end))reg.push(c);else if(ts[k]>rt+60)ex={p:c,t:ts[k]*1000}}
+  return{p,pc:m.chartPreviousClose!=null?m.chartPreviousClose:m.previousClose,t:rt*1000,cur:m.currency||'',name:m.longName||m.shortName||'',pts:(reg.length>=2?reg:all).slice(-100),ex,fetched:Date.now(),src:'Yahoo (serveur)'}}
+async function yqLive(force){
+  if(!wl||yqBusy||document.visibilityState!=='visible')return;const now=Date.now();
+  const every=location.hash==='#watchlist'?(nySession()==='closed'?60000:20000):120000;if(!force&&now-yqLast<every)return;
+  const base=await srvUrl();if(!base)return;yqBusy=true;yqLast=now;
+  try{const its=allItems();const by={};its.forEach(i=>{const y=ySym(i);(by[y]=by[y]||[]).push(i.t)});const S=Object.keys(by);
+    const parts=[];for(let k=0;k<S.length;k+=25)parts.push(S.slice(k,k+25));
+    await Promise.all(parts.map(async P=>{const r=await fetch(base+'/yq?s='+encodeURIComponent(P.join(',')),{cache:'no-store'});if(!r.ok)return;const a=await r.json();
+      for(const x of a){const q=x.d?yParse(x.d):null;const ts=by[x.s]||[];
+        for(const t of ts){if(q){const old=YQ.q[t];if(old&&old.pts&&q.pts.length<2)q.pts=old.pts;q.y=x.s;YQ.q[t]=q;delete yqMiss[t]}else yqMiss[t]=(yqMiss[t]||0)+1}}}));
+    renderNative();
+    /* titre introuvable chez Yahoo : on cherche le bon symbole une fois, puis on le retient */
+    for(const t of Object.keys(yqMiss)){if(yqMiss[t]!==2)continue;const i=findItem(t);if(!i)continue;
+      try{const j=await (await fetch(base+'/ys?q='+encodeURIComponent(i.n||fullName(i)||t))).json();const c=(j.q||[]).find(x=>x.s&&x.s!==ySym(i));if(c){YFIX[t]=c.s;try{localStorage.setItem('desk-ysym',JSON.stringify(YFIX))}catch(e){}}}catch(e){}}
+  }catch(e){}finally{yqBusy=false}}
+setTimeout(()=>yqLive(true),1200);setInterval(()=>yqLive(false),5000);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')yqLive(true)});
 function binSym(i){if(i.k!=='crypto'&&!/^(BTC|ETH|SOL|XRP|ADA|DOGE|BNB|AVAX|DOT|LINK|LTC)/.test(i.t))return null;const b=i.t.replace(/[-\/]/g,'').replace(/USDT?$/,'');return b&&b.length<=6?b+'USDT':null}
 async function binRefresh(){if(!wl||document.visibilityState!=='visible')return;const M={};for(const i of allItems()){const s=binSym(i);if(s)M[s]=i.t}const S=Object.keys(M);if(!S.length)return;
   try{const r=await fetch('https://api.binance.com/api/v3/ticker/24hr?symbols='+encodeURIComponent(JSON.stringify(S)));if(!r.ok)return;const a=await r.json();
@@ -1339,17 +1368,18 @@ function nativeVals(i){
   if(usStock(i)){const q=fhQ[i.t],L=live[i.t];const fresh=L&&/finnhub/i.test(L.src||'')?L:null;
     let c=null,base=null,ext=null;
     if(q){base=q.pc;c=q.c}
+    const Yr=YQ.q&&YQ.q[i.t];if(ss==='reg'&&Yr&&Yr.p!=null&&Yr.fetched&&(!q||Yr.t>=q.t)){c=Yr.p;if(Yr.pc)base=Yr.pc}
     if(ss==='reg'&&fresh&&new Date(fresh.at)>Date.now()-6*36e5){c=fresh.p}
     if(c==null){const x=bestRow(i);if(x&&x.c!=null){c=+x.c;if(x.ch!=null)base=c/(1+x.ch/100)}}
     /* horaires étendus : prix d'un échange hors séance (Finnhub en direct, sinon relevé Yahoo), comparé à la clôture de la séance */
     if(ss!=='reg'){const Y=YQ.q&&YQ.q[i.t];const ci=cIdx&&cIdx[i.t];const reg=(Y&&Y.p)||(q&&q.c)||(ci&&ci.d===nyLastSession()&&ci.c!=null?+ci.c:null);let best=null;
       const cand=[];if(fresh)cand.push({p:fresh.p,at:new Date(fresh.at).getTime()});if(Y&&Y.ex&&Y.ex.p)cand.push({p:Y.ex.p,at:Y.ex.t});
       for(const x of cand){const w=extWin(x.at);if(w&&(!best||x.at>best.at))best=Object.assign({w},x)}
-      if(reg){c=reg;if(Y&&Y.p&&Y.pc)base=Y.pc}if(best&&reg){ext={lab:best.w==='pre'?'Pre-market':'After-market',p:best.p,abs:best.p-reg,chp:(best.p/reg-1)*100}}}
+      if(reg){c=reg;if(Y&&Y.p&&Y.pc&&(Math.abs(Y.p-Y.pc)>1e-9||!base))base=Y.pc}if(best&&reg){ext={lab:best.w==='pre'?'Pre-market':'After-market',p:best.p,abs:best.p-reg,chp:(best.p/reg-1)*100}}}
     const chp=c!=null&&base?(c/base-1)*100:null,abs=c!=null&&base?c-base:null;
     return{c,chp,abs,ext,base,liveNow:!!(fresh&&ss==='reg'&&Date.now()-new Date(fresh.at)<120000)}}
   const B=BIN[i.t];if(B&&Date.now()-B.at<5*6e4)return{c:B.p,chp:B.chp,abs:B.abs,ext:null,base:B.p-B.abs,liveNow:true};
-  const Y=YQ.q&&YQ.q[i.t];if(Y&&Y.p!=null&&Y.pc){const abs=Y.p-Y.pc;return{c:Y.p,chp:abs/Y.pc*100,abs,ext:null,base:Y.pc,liveNow:false}}
+  const Y=YQ.q&&YQ.q[i.t];if(Y&&Y.p!=null&&Y.pc){const abs=Y.p-Y.pc;return{c:Y.p,chp:abs/Y.pc*100,abs,ext:null,base:Y.pc,liveNow:!!(Y.fetched&&Date.now()-Y.fetched<90000&&Date.now()-Y.t<20*6e4)}}
   const x=bestRow(i);const c=x&&x.c!=null?+x.c:null,chp=x&&x.ch!=null?+x.ch:null;const abs=c!=null&&chp!=null&&chp>-100?c-c/(1+chp/100):null;return{c,chp,abs,ext:null,base:c!=null&&abs!=null?c-abs:null,liveNow:false}}
 function logoHtml(i){const f=FHP[i.t]&&FHP[i.t].logo;const ini=esc(i.t.replace(/[^A-Z0-9]/gi,'').slice(0,2));return'<span class="logo">'+(f?'<img src="'+esc(f)+'" alt="" loading="lazy" onerror="this.replaceWith(document.createTextNode(\''+ini+'\'))">':ini)+'</span>'}
 function renderNative(){
@@ -1477,7 +1507,7 @@ function spkStale(t){const x=SPK[t];if(!x)return true;const age=Date.now()-x.at;
 async function sparkRefresh(){
   const k=DESK_CFG.get().tdKey;if(!k||!wl||spkBusy||document.visibilityState!=='visible'||location.hash!=='#watchlist')return;
   if(liveRun||liveQ.length||usedToday()>=DAY_LIMIT-RESERVE-60)return;
-  const t=[...new Set(allItems().filter(usStock).map(i=>i.t))].find(spkStale);if(!t)return;
+  const t=[...new Set(allItems().filter(usStock).map(i=>i.t))].filter(t=>!(YQ.q[t]&&YQ.q[t].pts&&YQ.q[t].pts.length>=2)).find(spkStale);if(!t)return;
   spkBusy=true;
   try{const wait=8600-(Date.now()-lastCall);if(wait>0)await new Promise(z=>setTimeout(z,wait));lastCall=Date.now();tdCount(1);if(tdUsage!=null)tdUsage++;
     const j=await (await fetch('https://api.twelvedata.com/time_series?'+new URLSearchParams({symbol:t,interval:'15min',outputsize:'32',apikey:k}))).json();
@@ -1488,7 +1518,7 @@ async function sparkRefresh(){
 }
 setInterval(sparkRefresh,15000);
 function sparkSvg(i,base){
-  const YY=!usStock(i)&&YQ.q&&YQ.q[i.t];const x=usStock(i)?SPK[i.t]:(YY&&YY.pts?{pts:YY.pts,d:'',at:YY.t||0}:null);if(!x||!x.pts||x.pts.length<2)return'<span class="spk"></span>';
+  const YY=YQ.q&&YQ.q[i.t];const x=YY&&YY.pts&&YY.pts.length>=2?{pts:YY.pts,d:'',at:YY.t||0}:(usStock(i)?SPK[i.t]:null);if(!x||!x.pts||x.pts.length<2)return'<span class="spk"></span>';
   const pts=x.pts.slice();const L=live[i.t];
   if(L&&/finnhub/i.test(L.src||'')&&x.d===nyToday()&&new Date(L.at).getTime()>x.at-6e5&&nySession()==='reg')pts.push(L.p);
   const ref=base!=null&&isFinite(base)?base:pts[0];const lo=Math.min(ref,...pts),hi=Math.max(ref,...pts),W=58,H=26,P=2;
