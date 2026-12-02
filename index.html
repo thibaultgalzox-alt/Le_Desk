@@ -246,7 +246,7 @@ details.lesson dt{font-weight:600;color:var(--mute);font-size:13.5px}details.les
       <div class="card" id="wl-chart" style="padding:0;overflow:hidden;height:min(75vh,660px)"></div>
       <div class="card" id="al-box" style="margin-top:12px"><h3 style="margin:0 0 6px">Alertes de prix</h3>
         <form class="row" id="al-form" style="gap:8px;flex-wrap:wrap"><b id="al-t" style="min-width:52px"></b><select id="al-type" aria-label="Type d'alerte"><option value="prix">Prix</option><option value="var">Variation du jour (%)</option><option value="mm50">Croise la moyenne 50 j</option><option value="mm200">Croise la moyenne 200 j</option><option value="rsiH">RSI au-dessus de 70</option><option value="rsiB">RSI sous 30</option><option value="vol">Volume 2 fois la normale</option><option value="res">Résultats dans 3 jours</option></select><input id="al-p" inputmode="decimal" placeholder="Prix" aria-label="Prix de l'alerte" style="width:100px"><input id="al-n" placeholder="Note (facultatif)" aria-label="Note" style="flex:1;min-width:120px"><button>Créer</button></form>
-        <p class="small muted" id="al-hint" style="margin:6px 0 0">Choisis un titre dans la liste puis le type d'alerte. Le serveur relit les cours toutes les 8 s environ en semaine (7 h à 2 h), même appli fermée, et t'envoie une notification. Tes plans de trade sont surveillés automatiquement : stop touché, objectif atteint, cours proche de ton entrée.</p>
+        <p class="small muted" id="al-hint" style="margin:6px 0 0">Choisis un titre dans la liste puis le type d'alerte. Le serveur relit les cours toutes les 3 à 8 s en semaine (7 h à 2 h), même appli fermée, et t'envoie une notification. Tes plans de trade sont surveillés automatiquement : stop touché, objectif atteint, cours proche de ton entrée.</p>
         <div id="al-list" style="margin-top:8px"></div></div></div>
   </div>
   <details id="wl-desk" style="margin-top:16px"><summary><b>Vue Desk</b> : tendance, RSI, prochains résultats, modification de la liste</summary>
@@ -1551,7 +1551,7 @@ function sparkSvg(i,base){
   return'<svg class="spk" viewBox="0 0 '+W+' '+H+'" aria-hidden="true"><line x1="0" x2="'+W+'" y1="'+Y(ref).toFixed(1)+'" y2="'+Y(ref).toFixed(1)+'" stroke="var(--mute)" stroke-width=".6" stroke-dasharray="2 2"/><polyline fill="none" stroke="'+col+'" stroke-width="1.4" stroke-linejoin="round" points="'+pts.map((v,j)=>X(j).toFixed(1)+','+Y(v).toFixed(1)).join(' ')+'"/></svg>'}
 
 /* ---------- ALERTES PERSONNALISÉES (alerts/main dans le dépôt de données) ----------
-   Surveillées par le serveur Cloudflare (cours relu toutes les 8 s environ, même appli fermée), qui envoie la notification et note l'alerte déclenchée.
+   Surveillées par le serveur Cloudflare (cours relu toutes les 3 à 8 s, même appli fermée), qui envoie la notification et note l'alerte déclenchée.
    L'appli crée, supprime et affiche ; chaque écriture repart du fichier à jour pour ne jamais effacer ce que le serveur a noté. */
 let alerts={items:[]};
 function alActive(t){return alerts.items.some(a=>a.t===t&&!a.hit)}
@@ -1588,7 +1588,7 @@ $('#al-form').onsubmit=e=>{e.preventDefault();const t=tvChartT;const h=$('#al-hi
   else if(ty==='rsiH'||ty==='rsiB')Object.assign(a,{type:'rsi',dir:ty==='rsiH'?'up':'down'});
   else Object.assign(a,{type:ty});
   $('#al-p').value='';$('#al-n').value='';
-  h.textContent='Alerte créée : '+t+' '+alTxt(a).replace(/<[^>]+>/g,'')+'. Le serveur la surveille en continu (cours relu toutes les 8 s environ), même appli fermée, et t\'envoie une notification.'+(a.type==='mm'?' Le sens du croisement est fixé au premier passage (si le cours est au-dessus, l\'alerte guette le passage dessous, et inversement).':'');
+  h.textContent='Alerte créée : '+t+' '+alTxt(a).replace(/<[^>]+>/g,'')+'. Le serveur la surveille en continu (cours relu toutes les 3 à 8 s), même appli fermée, et t\'envoie une notification.'+(a.type==='mm'?' Le sens du croisement est fixé au premier passage (si le cours est au-dessus, l\'alerte guette le passage dessous, et inversement).':'');
   alOp(v=>v.items.push(a))};
 $('#wl-albtn').onclick=()=>{alForm();$('#al-box').scrollIntoView({behavior:'smooth',block:'center'});setTimeout(()=>$('#al-p').focus(),300)};
 document.addEventListener('click',e=>{const rm=e.target.closest('[data-alrm]');if(rm){const id=rm.dataset.alrm;alOp(v=>{v.items=v.items.filter(a=>a.id!==id)});return}

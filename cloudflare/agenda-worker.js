@@ -52,7 +52,7 @@ export default {
         if (!d.chaud || Date.now() - t0 > 51000 || NREQ > 38) break;
         await new Promise(z => setTimeout(z, 3000));
       }
-      // Alertes personnalisées : chaque minute (cours relu toutes les 8 s), seulement quand l'agenda n'occupe pas la minute
+      // Alertes personnalisées : chaque minute (cours relu toutes les 3 à 8 s), seulement quand l'agenda n'occupe pas la minute
       if (st.k <= 1 && NREQ < 12) { try { await alertes(env, Date.now()); } catch (x) {} }
     })());
   },
@@ -812,7 +812,7 @@ async function alertes(env, now, diag = false) {
   const besoin = {};
   for (const a of items) if (a.type !== "res") { const k = a.y || a.t; besoin[k] = besoin[k] || (["mm", "rsi", "vol"].includes(a.type)); }
   for (const p of plans) { const k = p.y || p.t; besoin[k] = besoin[k] || false; }
-  // Quasi instantané : chaque minute, le cours est relu toutes les 8 s environ jusqu'à la fin de la minute
+  // Quasi instantané : chaque minute, le cours est relu toutes les 3 à 8 s jusqu'à la fin de la minute
   // (les données techniques, une seule fois), en restant sous la limite de 50 requêtes par minute.
   const syms = Object.keys(besoin).slice(0, 15), fin = Date.now() + 49000;
   const Q = {};
@@ -839,8 +839,10 @@ async function alertes(env, now, diag = false) {
   out.sensFixes = sens.length; out.passes = passe + 1;
   if (diag || coups.length || plansCoups.length || sens.length) break;
   const nb = syms.filter(y => !besoin[y]).length;
-  if (!nb || Date.now() + 8000 > fin || NREQ + nb > 44) break;
-  await new Promise(z => setTimeout(z, 8000));
+  // rythme adapté au nombre de titres : 3 s avec peu de titres, jusqu'à 8 s avec beaucoup, sans dépasser le budget de requêtes
+  const reste = Math.floor((44 - NREQ) / nb), pause = Math.min(8000, Math.max(3000, Math.ceil((fin - Date.now()) / Math.max(1, reste))));
+  if (!nb || reste < 1 || Date.now() + pause > fin) break;
+  await new Promise(z => setTimeout(z, pause));
   }
   if (diag || (!coups.length && !plansCoups.length && !sens.length)) return out;
   // Écriture (relue si l'appli a écrit entre-temps), puis notifications
