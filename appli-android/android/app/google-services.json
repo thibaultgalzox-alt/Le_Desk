@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "1036532329709",
+    "project_id": "le-desk-65b4d",
+    "storage_bucket": "le-desk-65b4d.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1036532329709:android:b1e39ead995d6befeeb0e4",
+        "android_client_info": {
+          "package_name": "io.github.thibaultgalzox.ledesk"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBye1W0xQDD7dN4Ovj3pJAxj3hLYg3qZHg"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
