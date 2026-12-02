@@ -5,7 +5,7 @@
 .tvl .sec{display:flex;justify-content:space-between;padding:14px 16px 6px;font-size:12.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--mute);font-weight:700;cursor:pointer;user-select:none}
 .tvl .row{display:grid;grid-template-columns:46px minmax(0,1fr) 64px auto;gap:12px;align-items:center;padding:13px 16px;cursor:pointer;border-left:3px solid transparent;border-bottom:1px solid color-mix(in srgb,var(--line) 45%,transparent)}
 .tvl .row:hover{background:var(--soft)}.tvl .row.sel{background:var(--soft);border-left-color:var(--hot)}
-.tvl .logo{width:46px;height:46px;border-radius:50%;overflow:hidden;display:grid;place-items:center;font-size:14px;font-weight:700;background:var(--soft);border:1px solid var(--line);color:var(--ink)}.tvl .logo img{width:100%;height:100%;object-fit:cover;background:#fff}
+.tvl .lgw{position:relative;display:inline-block;width:46px;height:46px}.tvl .dly{position:absolute;top:-4px;left:-4px;width:18px;height:18px;border-radius:50%;background:var(--card,#fff);border:1px solid var(--line);font-size:11px;line-height:16px;text-align:center;box-shadow:0 1px 2px rgba(0,0,0,.15)}.tvl .logo{width:46px;height:46px;border-radius:50%;overflow:hidden;display:grid;place-items:center;font-size:14px;font-weight:700;background:var(--soft);border:1px solid var(--line);color:var(--ink)}.tvl .logo img{width:100%;height:100%;object-fit:cover;background:#fff}
 .tvl .mid{min-width:0}.tvl .tk{display:block;font-weight:800;font-size:19.5px;line-height:1.2;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.tvl .tk .pill{font-size:10.5px!important;padding:1px 6px;vertical-align:3px}.tvl .nm{display:block;font-size:14px;margin-top:1px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tvl .rt{text-align:right;font-variant-numeric:tabular-nums}.tvl .px{display:block;font-weight:800;font-size:19.5px;line-height:1.2;color:var(--ink)}.tvl .ch{display:block;font-size:14.5px;white-space:nowrap;margin-top:2px}.tvl .ch b{font-weight:600;margin-left:8px}
 .tvl .ext{grid-column:2/5;display:flex;justify-content:space-between;gap:8px;font-size:13.5px;color:var(--mute);margin-top:-2px}.tvl .ext .extl{color:#f0a020;font-weight:700}.tvl .ext .v{font-variant-numeric:tabular-nums;white-space:nowrap}
@@ -1336,17 +1336,17 @@ let YFIX=(()=>{try{return JSON.parse(localStorage.getItem('desk-ysym')||'{}')}ca
 function ySym(i){if(i.y)return i.y;if(YFIX[i.t])return YFIX[i.t];if(YMAP[i.t])return YMAP[i.t];const t=i.t;
   if(/\.[A-Z]{1,3}$/.test(t)&&!usStock(i))return t;if(i.eu)return t.replace(/_/g,'-')+'.PA';
   if(i.k==='crypto')return t.replace(/USDT?$/,'')+'-USD';if(i.k==='fx'&&t.length===6)return t+'=X';return t.replace(/\./g,'-')}
-let SRV=null,yqBusy=false,yqLast=0,yqMiss={};
+let SRV=null,yqBusy=false,yqLast=0,yqMiss={},yqN=0;
 async function srvUrl(){if(SRV!==null)return SRV;try{const d=await db.doc('meta/serveur').get();SRV=d.exists&&d.data().url?String(d.data().url).replace(/\/$/,''):''}catch(e){SRV=''}return SRV}
 function yParse(j){const r=j&&j.chart&&j.chart.result&&j.chart.result[0];if(!r||!r.meta)return null;const m=r.meta;const p=m.regularMarketPrice;if(p==null)return null;
   const ts=r.timestamp||[],cl=(((r.indicators||{}).quote||[{}])[0]||{}).close||[];const tp=m.currentTradingPeriod&&m.currentTradingPeriod.regular;const rt=m.regularMarketTime||0;
   const reg=[],all=[];let ex=null;for(let k=0;k<ts.length;k++){const c=cl[k];if(c==null)continue;all.push(c);if(!tp||(ts[k]>=tp.start&&ts[k]<tp.end))reg.push(c);else if(ts[k]>rt+60)ex={p:c,t:ts[k]*1000}}
-  return{p,pc:m.chartPreviousClose!=null?m.chartPreviousClose:m.previousClose,t:rt*1000,cur:m.currency||'',name:m.longName||m.shortName||'',pts:(reg.length>=2?reg:all).slice(-100),ex,fetched:Date.now(),src:'Yahoo (serveur)'}}
+  return{p,pc:m.chartPreviousClose!=null?m.chartPreviousClose:m.previousClose,t:rt*1000,cur:m.currency||'',name:m.longName||m.shortName||'',pts:(reg.length>=2?reg:all).slice(-100),ex,fetched:Date.now(),src:'Yahoo (serveur)',dl:typeof m.exchangeDataDelayedBy==='number'?m.exchangeDataDelayedBy:null}}
 async function yqLive(force){
   if(!wl||yqBusy||document.visibilityState!=='visible')return;const now=Date.now();
-  const every=location.hash==='#watchlist'?(nySession()==='closed'?60000:20000):120000;if(!force&&now-yqLast<every)return;
+  const every=location.hash==='#watchlist'?(nySession()==='closed'?60000:10000):120000;if(!force&&now-yqLast<every)return;
   const base=await srvUrl();if(!base)return;yqBusy=true;yqLast=now;
-  try{const its=allItems();const by={};its.forEach(i=>{const y=ySym(i);(by[y]=by[y]||[]).push(i.t)});const S=Object.keys(by);
+  try{yqN++;const tout=force||yqN%6===1||location.hash!=='#watchlist';const its=allItems().filter(i=>tout||yDelay(i)===0);const by={};its.forEach(i=>{const y=ySym(i);(by[y]=by[y]||[]).push(i.t)});const S=Object.keys(by);
     const parts=[];for(let k=0;k<S.length;k+=25)parts.push(S.slice(k,k+25));
     await Promise.all(parts.map(async P=>{const r=await fetch(base+'/yq?s='+encodeURIComponent(P.join(',')),{cache:'no-store'});if(!r.ok)return;const a=await r.json();
       for(const x of a){const q=x.d?yParse(x.d):null;const ts=by[x.s]||[];
@@ -1381,7 +1381,12 @@ function nativeVals(i){
   const B=BIN[i.t];if(B&&Date.now()-B.at<5*6e4)return{c:B.p,chp:B.chp,abs:B.abs,ext:null,base:B.p-B.abs,liveNow:true};
   const Y=YQ.q&&YQ.q[i.t];if(Y&&Y.p!=null&&Y.pc){const abs=Y.p-Y.pc;return{c:Y.p,chp:abs/Y.pc*100,abs,ext:null,base:Y.pc,liveNow:!!(Y.fetched&&Date.now()-Y.fetched<90000&&Date.now()-Y.t<20*6e4)}}
   const x=bestRow(i);const c=x&&x.c!=null?+x.c:null,chp=x&&x.ch!=null?+x.ch:null;const abs=c!=null&&chp!=null&&chp>-100?c-c/(1+chp/100):null;return{c,chp,abs,ext:null,base:c!=null&&abs!=null?c-abs:null,liveNow:false}}
-function logoHtml(i){const f=FHP[i.t]&&FHP[i.t].logo;const ini=esc(i.t.replace(/[^A-Z0-9]/gi,'').slice(0,2));return'<span class="logo">'+(f?'<img src="'+esc(f)+'" alt="" loading="lazy" onerror="this.replaceWith(document.createTextNode(\''+ini+'\'))">':ini)+'</span>'}
+/* retard des cours chez Yahoo (minutes) : donnée de Yahoo si fournie, sinon règle par place de cotation */
+const YREAL=new Set(['^GSPC','^NDX','^DJI','^RUT','^IXIC']);
+function yDelay(i){const Y=YQ.q&&YQ.q[i.t];if(Y&&Y.dl!=null)return Y.dl;if(binSym(i))return 0;const y=ySym(i);
+  if(/=F$/.test(y))return 10;if(/=X$/.test(y)||/-USD$/.test(y))return 0;if(y==='DX-Y.NYB')return 15;if(y[0]==='^')return YREAL.has(y)?0:15;if(/\.[A-Z]{1,3}$/.test(y))return 15;return 0}
+function logoHtml(i){const f=FHP[i.t]&&FHP[i.t].logo;const ini=esc(i.t.replace(/[^A-Z0-9]/gi,'').slice(0,2));const d=yDelay(i);
+  return'<span class="lgw"><span class="logo">'+(f?'<img src="'+esc(f)+'" alt="" loading="lazy" onerror="this.replaceWith(document.createTextNode(\''+ini+'\'))">':ini)+'</span>'+(d>0?'<span class="dly" title="Cours différé d\'environ '+d+' min" aria-label="Cours différé d\'environ '+d+' min">⏱</span>':'')+'</span>'}
 function renderNative(){
   const box=$('#wl-native');if(!box||!wl||wlErr)return;if(location.hash!=='#watchlist')return;
   const opt=(k,l)=>'<span data-sort="'+k+'" class="'+((tvSort.k||'')===k?'on':'')+'">'+l+(tvSort.k===k&&k!=='t'?(tvSort.d>0?' ▲':' ▼'):'')+'</span>';

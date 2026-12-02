@@ -51,14 +51,14 @@ export default {
 // ---------- Cours de la watchlist (Yahoo Finance, gratuit) ----------
 // L'appli demande /yq?s=SYM1,SYM2 (symboles Yahoo, 25 au plus). Le serveur relaie les graphiques du jour
 // (cours, clôture de la veille, pré-marché et après-Bourse, points toutes les 5 min) sans les décoder,
-// avec un cache de 15 s partagé entre tes appareils.
+// avec un cache de 8 s partagé entre tes appareils.
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "GET, OPTIONS" };
 const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131 Safari/537.36";
 const SYM_OK = /^[A-Za-z0-9^=.\-]{1,24}$/;
 async function graphique(sym) {
   try {
     const r = await fetch("https://query1.finance.yahoo.com/v8/finance/chart/" + encodeURIComponent(sym) + "?range=1d&interval=5m&includePrePost=true",
-      { headers: { "User-Agent": UA, Accept: "application/json" }, cf: { cacheTtl: 15, cacheEverything: true } });
+      { headers: { "User-Agent": UA, Accept: "application/json" }, cf: { cacheTtl: 8, cacheEverything: true } });
     const t = await r.text();
     if (!r.ok || t[0] !== "{") return JSON.stringify({ s: sym, err: r.status });
     return '{"s":' + JSON.stringify(sym) + ',"d":' + t + "}";
