@@ -1631,7 +1631,7 @@ async function pushNatif(test,dit){
   if(!test&&v.abonnes[id]&&v.abonnes[id].fcm===tok)return true;
   v.abonnes[id]={fcm:tok,majA:new Date().toISOString(),appareil:'Appli Android'};await db.doc('meta/push').set(v);
   try{localStorage.setItem('desk-push-ok',String(Date.now()))}catch(e){}
-  if(test){const srv=await srvUrl();const t=srv?await (await fetch(srv+'/push-test?id='+id)).json():{};dit(t.envoyes?"C'est activé : une notification de test vient de partir.":"Abonnement enregistré, mais le test n'est pas parti : vérifie le secret FCM_SA dans Cloudflare.")}
+  if(test){const srv=await srvUrl();const t=srv?await (await fetch(srv+'/push-test?id='+id)).json():{};dit(t.envoyes?"C'est activé : une notification de test vient de partir.":"Abonnement enregistré, mais le test n'est pas parti. "+(t.fcmConfigure===undefined?"Le serveur n'a pas encore le dernier code (Cloudflare, Edit code, Deploy).":(t.erreurs&&t.erreurs.length?"Raison : "+t.erreurs.join(" ; "):"Raison inconnue.")))}
   return true;
 }
 if(PN){try{PN.addListener('pushNotificationActionPerformed',()=>{location.hash='agenda'});PN.addListener('pushNotificationReceived',()=>{window.deskReload&&window.deskReload('briefs/latest')})}catch(e){}}

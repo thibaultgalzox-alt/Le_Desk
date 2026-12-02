@@ -63,7 +63,8 @@ export default {
     if (url.pathname === "/vapid") { try { const c = await clesVapid(env); return Response.json({ cle: c.pub }, { headers: CORS }); } catch (e) { return Response.json({ erreur: String(e) }, { status: 500, headers: CORS }); } }
     if (url.pathname === "/push-test") {
       // n'envoie qu'à l'appareil qui le demande (identifiant connu), avec un texte fixe
-      try { const n = await pousser(env, { title: "Le Desk", body: "Notifications activées : tu seras prévenu à chaque chiffre de l'Agenda, puis à chaque analyse.", tag: "desk-test" }, url.searchParams.get("id") || "-"); return Response.json({ envoyes: n }, { headers: CORS }); }
+      try { const err = []; const n = await pousser(env, { title: "Le Desk", body: "Notifications activées : tu seras prévenu à chaque chiffre de l'Agenda, puis à chaque analyse.", tag: "desk-test" }, url.searchParams.get("id") || "-", err);
+        return Response.json({ envoyes: n, fcmConfigure: !!env.FCM_SA, erreurs: err }, { headers: CORS }); }
       catch (e) { return Response.json({ erreur: String(e) }, { status: 500, headers: CORS }); }
     }
     if (!["1", "2"].includes(url.searchParams.get("test"))) return new Response("Le Desk : serveur de l'agenda et des cours. Ajoute ?test=1 pour un diagnostic.");
@@ -129,7 +130,7 @@ async function tour(env, now, ecrire, essaiClaude = false, st = { k: 0 }) {
   const doc = st.doc;
   const ev = (doc && doc.semaine) || [];
   const dus = ev.filter(e => aTraiter(e, now));
-  const diag = { ok: true, maintenant: new Date(now).toISOString(), jeton: !!env.GH_TOKEN, finnhub: !!env.FINNHUB_KEY, claude: !!env.ANTHROPIC_KEY, bls: env.BLS_KEY ? "clé" : "sans clé",
+  const diag = { ok: true, maintenant: new Date(now).toISOString(), jeton: !!env.GH_TOKEN, finnhub: !!env.FINNHUB_KEY, claude: !!env.ANTHROPIC_KEY, fcm: !!env.FCM_SA, bls: env.BLS_KEY ? "clé" : "sans clé",
     evenements: ev.map(e => ({ nom: e.nom, jour: e.jour, heure: e.heure, a: evAt(e, now) && new Date(evAt(e, now)).toISOString(), importance: e.importance, resultat: !!(e.resultat && e.resultat.valeur) })), essais: [] };
   // En diagnostic, on essaie aussi la dernière annonce passée, pour vérifier la correspondance avec le calendrier
   const essai = ecrire ? dus : ev.filter(e => evAt(e, now) && evAt(e, now) < now && (e.importance || 1) >= IMPORTANCE_MIN).slice(-3);
@@ -676,7 +677,7 @@ async function chiffrer(sub, texte) {
   return concat(tete, asPub, chiffre);
 }
 // Envoie un message à tous les appareils abonnés (ou à un seul, par son identifiant). Renvoie le nombre d'envois réussis.
-async function pousser(env, msg, seulement = null) {
+async function pousser(env, msg, seulement = null, err = []) {
   if (!env.GH_TOKEN) return 0;
   const r = await gh(env, "data/meta/push.json");
   if (!r.ok) return 0;
@@ -684,15 +685,15 @@ async function pousser(env, msg, seulement = null) {
   if (!abonnes.length) return 0;
   let n = 0, v = null;
   for (const [, a] of abonnes) {
-    if (a.fcm) { try { if (await envoiFcm(env, a.fcm, msg)) n++; } catch (x) {} continue; }
+    if (a.fcm) { try { const o = await envoiFcm(env, a.fcm, msg); if (o === true) n++; else err.push(String(o)); } catch (x) { err.push(String(x)); } continue; }
     try {
       v = v || await clesVapid(env);
       const corps = await chiffrer(a.sub, JSON.stringify(msg).slice(0, 3000));
       const w = await fetch(a.sub.endpoint, { method: "POST", body: corps, headers: {
         "Content-Encoding": "aes128gcm", "Content-Type": "application/octet-stream", TTL: "3600", Urgency: "high",
         Authorization: "vapid t=" + (await jetonVapid(v, a.sub.endpoint)) + ", k=" + v.pub } });
-      if (w.ok) n++;
-    } catch (x) {}
+      if (w.ok) n++; else err.push("Web Push " + w.status);
+    } catch (x) { err.push(String(x)); }
   }
   return n;
 }
@@ -727,12 +728,16 @@ async function jetonFcm(env) {
   return FCM_JETON;
 }
 async function envoiFcm(env, token, msg) {
-  if (!env.FCM_SA) return false;
+  if (!env.FCM_SA) return "secret FCM_SA absent du serveur";
+  let sa; try { sa = JSON.parse(env.FCM_SA); } catch (x) { return "FCM_SA n'est pas un JSON complet (copie tout le fichier, de { à })"; }
+  if (!sa.private_key || !sa.client_email || !sa.project_id) return "FCM_SA incomplet : ce n'est pas le fichier « compte de service »";
   const j = await jetonFcm(env);
   const r = await fetch("https://fcm.googleapis.com/v1/projects/" + j.projet + "/messages:send", { method: "POST",
     headers: { Authorization: "Bearer " + j.jeton, "Content-Type": "application/json" },
     body: JSON.stringify({ message: { token, notification: { title: msg.title, body: msg.body }, data: { url: msg.url || "./#agenda" },
       android: { priority: "high", notification: { tag: msg.tag || "desk", channel_id: "agenda", icon: "ic_stat_desk", color: "#2BB0A3", notification_priority: "PRIORITY_HIGH" } } } }) });
-  return r.ok;
+  if (r.ok) return true;
+  let m = ""; try { const e = await r.json(); m = (e.error && (e.error.message || e.error.status)) || ""; } catch (x) {}
+  return "Firebase " + r.status + " : " + m.slice(0, 300);
 }
 
