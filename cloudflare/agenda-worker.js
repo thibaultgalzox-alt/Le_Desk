@@ -1,5 +1,8 @@
 // Le Desk : serveur « Agenda en direct » (Cloudflare Worker gratuit, déclenché chaque minute ; dans les 15 min qui suivent
-// une annonce sans chiffre, il relit toutes les 10 s). Seule dépense possible : l'analyse Claude (clé facultative, plafonnée).
+// une annonce sans chiffre, il relit toutes les 3 s, une source à la fois). Seule dépense possible : l'analyse Claude (clé facultative, plafonnée).
+// Sources des chiffres : TradingView, Nasdaq, et les sources officielles quand elles ont un flux ouvert (BLS pour l'emploi,
+// le chômage, l'inflation et les prix à la production aux États-Unis ; Eurostat pour le chômage de la zone euro). Recoupées entre elles.
+// Notifications : à chaque chiffre puis à chaque analyse, une notification part vers les téléphones abonnés (Réglages de l'appli).
 // Juste après l'heure de chaque annonce de l'agenda (briefs/latest du dépôt le_desk_data) :
 //  - macro : lit le chiffre publié, l'attendu et le précédent dans le calendrier économique public de TradingView ;
 //  - résultats d'entreprise de la watchlist : lit le BPA et le chiffre d'affaires publiés chez Finnhub (clé gratuite, facultative) ;
@@ -12,6 +15,8 @@
 //   GH_REPO      (texte, facultatif) par défaut thibaultgalzox-alt/le_desk_data
 //   ANTHROPIC_KEY (secret, facultatif) clé API Claude (console Anthropic) : analyse écrite juste après le chiffre.
 //                 Sans elle, la lecture reste celle préparée le matin et l'analyse arrive par la tâche de 22h37.
+//   BLS_KEY      (secret, facultatif) clé gratuite du BLS (https://data.bls.gov/registrationEngine/) : relecture plus fréquente du BLS.
+// Les clés des notifications (VAPID) sont créées par le serveur lui-même et gardées dans le dépôt privé (data/meta/vapid.json).
 
 const PATH = "data/briefs/latest.json";
 const IMPORTANCE_MIN = 1;   // toutes les annonces (le serveur ne coûte rien)
@@ -35,11 +40,16 @@ const MOTS = [
 export default {
   async scheduled(event, env, ctx) {
     ctx.waitUntil((async () => {
-      // jusqu'à 5 tours dans la minute (toutes les 10 s) tant qu'une annonce récente attend son chiffre
-      for (let k = 0; k < 5; k++) {
-        const d = await tour(env, Date.now(), true);
-        if (!d.chaud) break;
-        await new Promise(z => setTimeout(z, 10000));
+      // Tant qu'une annonce récente attend son chiffre (ou tombe dans la minute) : un tour toutes les 3 s pendant 54 s.
+      // Chaque tour relit UNE source (TradingView, puis la source officielle, Nasdaq un tour sur 4) et garde les autres en mémoire :
+      // chaque source est relue toutes les 6 à 12 s, et on reste sous la limite gratuite de 50 requêtes par minute.
+      NREQ = 0;
+      const t0 = Date.now(), st = { k: 0 };
+      for (;;) {
+        const d = await tour(env, Date.now(), true, false, st);
+        st.k++;
+        if (!d.chaud || Date.now() - t0 > 51000 || NREQ > 38) break;
+        await new Promise(z => setTimeout(z, 3000));
       }
     })());
   },
@@ -49,6 +59,12 @@ export default {
     if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
     if (url.pathname === "/yq") return coursYahoo(url);
     if (url.pathname === "/ys") return rechercheYahoo(url);
+    if (url.pathname === "/vapid") { try { const c = await clesVapid(env); return Response.json({ cle: c.pub }, { headers: CORS }); } catch (e) { return Response.json({ erreur: String(e) }, { status: 500, headers: CORS }); } }
+    if (url.pathname === "/push-test") {
+      // n'envoie qu'à l'appareil qui le demande (identifiant connu), avec un texte fixe
+      try { const n = await pousser(env, { title: "Le Desk", body: "Notifications activées : tu seras prévenu à chaque chiffre de l'Agenda, puis à chaque analyse.", tag: "desk-test" }, url.searchParams.get("id") || "-"); return Response.json({ envoyes: n }, { headers: CORS }); }
+      catch (e) { return Response.json({ erreur: String(e) }, { status: 500, headers: CORS }); }
+    }
     if (!["1", "2"].includes(url.searchParams.get("test"))) return new Response("Le Desk : serveur de l'agenda et des cours. Ajoute ?test=1 pour un diagnostic.");
     try {
       const d = await tour(env, Date.now(), false, url.searchParams.get("test") === "2");
@@ -106,45 +122,85 @@ async function enregistrerAdresse(env, origin) {
   return w.ok;
 }
 
-async function tour(env, now, ecrire, essaiClaude = false) {
-  const { doc } = await lire(env);
+async function tour(env, now, ecrire, essaiClaude = false, st = { k: 0 }) {
+  // le fichier de l'agenda est lu une fois par minute (puis gardé en mémoire et tenu à jour après chaque écriture)
+  if (!st.doc) { NREQ++; st.doc = (await lire(env)).doc; }
+  const doc = st.doc;
   const ev = (doc && doc.semaine) || [];
   const dus = ev.filter(e => aTraiter(e, now));
-  const diag = { ok: true, maintenant: new Date(now).toISOString(), jeton: !!env.GH_TOKEN, finnhub: !!env.FINNHUB_KEY, claude: !!env.ANTHROPIC_KEY,
+  const diag = { ok: true, maintenant: new Date(now).toISOString(), jeton: !!env.GH_TOKEN, finnhub: !!env.FINNHUB_KEY, claude: !!env.ANTHROPIC_KEY, bls: env.BLS_KEY ? "clé" : "sans clé",
     evenements: ev.map(e => ({ nom: e.nom, jour: e.jour, heure: e.heure, a: evAt(e, now) && new Date(evAt(e, now)).toISOString(), importance: e.importance, resultat: !!(e.resultat && e.resultat.valeur) })), essais: [] };
   // En diagnostic, on essaie aussi la dernière annonce passée, pour vérifier la correspondance avec le calendrier
   const essai = ecrire ? dus : ev.filter(e => evAt(e, now) && evAt(e, now) < now && (e.importance || 1) >= IMPORTANCE_MIN).slice(-3);
-  let cal = null, nas = null;
+  // Une seule source relue par tour (en diagnostic : toutes)
+  const macros = essai.filter(e => !/watchlist/i.test(e.zone || ""));
+  const offs = macros.map(e => specOfficielle(e)).filter(Boolean);
+  const tourOff = !ecrire || (offs.length && st.k % 2 === 1);
+  if (macros.length) {
+    if (!ecrire || !st.cal || !tourOff) {
+      const age = Math.max(0, ...macros.map(e => (now - (evAt(e, now) || now)) / 60000));
+      try { NREQ++; st.cal = await calendrier(now, ecrire ? Math.min(240, Math.ceil(age) + 15) : 240); } catch (x) { st.cal = st.cal || []; diag.tvErreur = String(x); }
+    }
+    if (!ecrire || st.nas === undefined || st.k % 4 === 2) {
+      try { NREQ++; st.nas = await nasdaqCal(now); } catch (x) { st.nas = st.nas || []; diag.nasdaqErreur = String(x); }
+    }
+  }
+  st.off = st.off || {};
+  if (tourOff) for (const sp of offs) {
+    const e = macros.find(x => specOfficielle(x) === sp);
+    const t = evAt(e, now);
+    if (ecrire && now - t > 20 * 60000) continue;             // la source officielle n'est relue que 20 min après l'heure
+    const g = st.off[sp.groupe];
+    const pas = env.BLS_KEY || sp.groupe.startsWith("eurostat") ? 0 : 55000;   // sans clé BLS : 1 lecture par minute au plus
+    if (g && g.at && Date.now() - g.at < pas) continue;
+    try { NREQ++; st.off[sp.groupe] = { at: Date.now(), d: await lireOfficiel(env, sp, t) }; }
+    catch (x) { st.off[sp.groupe] = { at: Date.now(), d: null }; diag.officielErreur = String(x); }
+  }
   for (const e of essai) {
     try {
       const watch = /watchlist/i.test(e.zone || "");
       if (watch && !/r[ée]sultat/i.test(e.nom || "")) continue;   // une audition ou un salon n'a pas de chiffre à publier
       let r;
-      if (watch) r = await resultatsEntreprise(env, e, doc, now);
+      if (watch) { NREQ += 2; r = await resultatsEntreprise(env, e, doc, now); }
       else {
-        cal = cal || await calendrier(now);
-        if (nas === null) { try { nas = await nasdaqCal(now); } catch (x) { nas = []; diag.nasdaqErreur = String(x); } }
-        r = macro(e, cal, nas, now);
+        const sp = specOfficielle(e);
+        const off = sp && st.off[sp.groupe] && st.off[sp.groupe].d ? chiffresOfficiels(sp, st.off[sp.groupe].d) : null;
+        r = macro(e, st.cal || [], st.nas || [], now, off);
       }
       const d = { nom: e.nom, trouve: r || null };
       diag.essais.push(d);
+      // Chiffre trouvé dans un calendrier alors que la source officielle n'a pas encore été lue dans cette minute :
+      // on attend un tour (3 s) pour pouvoir recouper avant d'écrire (le chiffre ne s'écrit qu'une fois).
+      const spx = !watch && specOfficielle(e);
+      if (r && ecrire && spx && !st.off[spx.groupe] && now - evAt(e, now) < 20 * 60000 && NREQ < 36) { d.attente = "recoupement officiel au tour suivant"; d.trouve = null; continue; }
       if (r && ecrire) {
-        await ecrireRes(env, e, r, now);
-        if (env.ANTHROPIC_KEY && !r.divergence) {
+        NREQ += 2;
+        if (await ecrireRes(env, e, r, now)) {
+          e.resultat = { valeur: r.valeur };
+          await notifier(env, e, r, "chiffre");
+        }
+        if (env.ANTHROPIC_KEY && !r.divergence && NREQ < 42) {
+          NREQ += 6;
           const a = await analyseSure(env, e, r, doc, "annonce");
           diag.claude = a;
-          if (a.texte) await ecrireRes(env, e, Object.assign({}, r, { lecture: a.texte, source: r.source + " ; analyse Claude" }), Date.now(), "ia");
+          if (a.texte) {
+            const r2 = Object.assign({}, r, { lecture: a.texte, source: r.source + " ; analyse Claude" });
+            if (await ecrireRes(env, e, r2, Date.now(), "ia")) await notifier(env, e, r2, "analyse");
+          }
         }
       } else if (r && essaiClaude && env.ANTHROPIC_KEY && !diag.claudeEssai) {
         diag.claudeEssai = await analyseSure(env, e, r, doc, "essai");   // ?test=2 : un appel réel, sans écriture, 2 par jour au plus
       }
     } catch (err) { diag.essais.push({ nom: e.nom, erreur: String(err) }); }
   }
-  diag.nasdaq = nas ? nas.length : null;
-  // « chaud » : une annonce de moins de 15 min attend encore son chiffre
-  diag.chaud = ecrire && dus.some(e => { const t = evAt(e, now); const d = diag.essais.find(x => x.nom === e.nom); return t && now - t < 15 * 60000 && !(d && d.trouve); });
+  diag.nasdaq = st.nas ? st.nas.length : null;
+  diag.officiel = Object.fromEntries(Object.entries(st.off).map(([k, v]) => [k, v.d ? (v.d.ref || "lu") : "rien"]));
+  // « chaud » : une annonce de moins de 15 min attend encore son chiffre, ou une annonce tombe dans la minute
+  diag.chaud = ecrire && (dus.some(e => { const t = evAt(e, now); const d = diag.essais.find(x => x.nom === e.nom); return t && now - t < 15 * 60000 && !(d && d.trouve); })
+    || ev.some(e => { const t = evAt(e, now); return t && !(e.resultat && e.resultat.valeur) && (e.importance || 1) >= IMPORTANCE_MIN && t - now > 0 && t - now < 70000; }));
   return diag;
 }
+let NREQ = 0;   // requêtes sortantes de la minute en cours (limite gratuite Cloudflare : 50)
 
 // Chaque minute pendant 30 min après l'heure, puis toutes les 5 min jusqu'à 3 h après.
 function aTraiter(e, now) {
@@ -174,8 +230,8 @@ function evAt(e, now) {
 }
 
 // ---------- Macro : calendrier économique public de TradingView ----------
-async function calendrier(now) {
-  const f = new Date(now - 4 * 36e5).toISOString(), t = new Date(now + 36e5).toISOString();
+async function calendrier(now, minutes = 240) {
+  const f = new Date(now - minutes * 60000).toISOString(), t = new Date(now + 36e5).toISOString();
   const r = await fetch(`https://economic-calendar.tradingview.com/events?from=${f}&to=${t}&countries=US,EU,FR,DE,GB,CN,JP,CA,CH,IT,ES,AU`, {
     headers: { Origin: "https://www.tradingview.com", Referer: "https://www.tradingview.com/", "User-Agent": "Mozilla/5.0" } });
   if (!r.ok) throw new Error("Calendrier " + r.status);
@@ -206,7 +262,7 @@ async function nasdaqCal(now) {
 }
 const num = v => { if (v == null) return null; const m = String(v).replace(",", ".").match(/-?\d+(\.\d+)?/); return m ? parseFloat(m[0]) : null; };
 const proches = (a, b) => a != null && b != null && Math.abs(a - b) <= Math.max(Math.abs(a), Math.abs(b)) * 0.005 + 0.051;
-function macro(e, cal, nas, now) {
+function macro(e, cal, nas, now, off = null) {
   const t = evAt(e, now); const zone = String(e.zone || "").toLowerCase();
   const pays = Object.keys(PAYS).filter(k => zone.includes(k)).map(k => PAYS[k]);
   const regle = MOTS.find(([fr]) => fr.test((e.nom || "") + " " + (e.tv || "")));
@@ -220,24 +276,161 @@ function macro(e, cal, nas, now) {
   // Nasdaq
   const nomsPays = pays.map(p => PAYS_NAS[p]).filter(Boolean);
   const nq = regle || e.tv ? filtre((nas || []).filter(x => Math.abs(x.date - t) <= 5 * 60000 && (!nomsPays.length || nomsPays.includes(x.pays))), x => String(x.titre)) : [];
-  if (!cands.length && !nq.length) return null;
+  // Recoupement avec la source officielle : on compare chaque chiffre officiel au titre correspondant des calendriers
+  const recoupe = (liste, titre, valeur) => {
+    if (!off) return null;
+    let accord = 0, desaccord = null;
+    for (const f of off.figs) for (const x of liste) if (f.tv.test(titre(x))) {
+      const v = valeur(x); if (v == null) continue;
+      if (Math.abs(v - f.v) <= f.tol) accord++; else desaccord = desaccord || f.label + " : " + f.txt;
+    }
+    return { accord, desaccord };
+  };
+  if (!cands.length && !nq.length && !off) return null;
   if (cands.length) {
     const p = cands[0];
     const valeur = cands.slice(0, 3).map(x => `${x.title} : ${nf(x.actual, x.unit, x.scale)}${x.forecast != null ? " (attendu " + nf(x.forecast, x.unit, x.scale) + ")" : ""}${x.previous != null ? ", précédent " + nf(x.previous, x.unit, x.scale) : ""}`).join(" ; ");
     let sens = null;
     if (p.forecast != null) { const d = p.actual - p.forecast; const tol = Math.max(Math.abs(p.forecast) * 0.005, 1e-9); sens = Math.abs(d) <= tol ? "conforme" : d > 0 ? "haut" : "bas"; }
-    let source = "Calendrier économique TradingView", divergence = false;
+    let source = "Calendrier économique TradingView", divergence = false; const conf = [];
     if (nq.length) {
-      if (nq.some(x => proches(num(x.actual), p.actual))) source += ", confirmé par Nasdaq";
+      if (nq.some(x => proches(num(x.actual), p.actual))) conf.push("Nasdaq");
       else { divergence = true; source += " ; Nasdaq indique " + nq[0].actual + " : sources en désaccord, à vérifier"; }
-    } else source += " (non recoupé)";
-    return { valeur, sens, lecture: divergence ? "Les deux sources ne donnent pas le même chiffre : prudence, l'analyse attend une vérification." : lecture(e, sens), source, divergence };
+    }
+    const ro = recoupe(cands, x => String(x.title), x => x.actual);
+    if (ro && ro.desaccord) { divergence = true; source += " ; source officielle (" + off.nom + ") : " + ro.desaccord + ", à vérifier"; }
+    else if (ro && ro.accord) conf.push(off.nom + " (source officielle)");
+    if (conf.length) source += ", confirmé par " + conf.join(" et ");
+    else if (!divergence) source += " (non recoupé)";
+    return { valeur, sens, lecture: divergence ? "Les sources ne donnent pas le même chiffre : prudence, l'analyse attend une vérification." : lecture(e, sens), source, divergence };
+  }
+  if (off) {
+    // Source officielle seule (souvent la plus rapide) : chiffres officiels, attendu repris du brief du matin
+    const valeur = off.figs.filter(f => !f.cache).map(f => f.label + " : " + f.txt + (f.prev ? " (précédent " + f.prev + ")" : "")).join(" ; ") + (e.consensus ? " ; attendu : " + e.consensus : "");
+    const sens = sensAttendu(off.figs[0], e.consensus);
+    let source = off.nom + " (source officielle)", divergence = false;
+    const ro = recoupe(nq, x => String(x.titre), x => num(x.actual));
+    if (ro && ro.desaccord) { divergence = true; source += " ; Nasdaq diffère (" + ro.desaccord + "), à vérifier"; }
+    else if (ro && ro.accord) source += ", confirmé par Nasdaq";
+    else source += ", calendriers pas encore à jour";
+    const lec = divergence ? "Les sources ne donnent pas le même chiffre : prudence, l'analyse attend une vérification."
+      : sens ? lecture(e, sens) : "Chiffre officiel publié ; compare-le à l'attendu indiqué. L'analyse écrite à partir du chiffre suit en général dans la minute.";
+    return { valeur, sens, lecture: lec, source, divergence };
   }
   const p = nq[0];
   const valeur = nq.slice(0, 3).map(x => `${x.titre} : ${x.actual}${x.consensus ? " (attendu " + x.consensus + ")" : ""}${x.previous ? ", précédent " + x.previous : ""}`).join(" ; ").replace(/(\d)\.(\d)/g, "$1,$2");
   let sens = null; const a = num(p.actual), f = num(p.consensus);
   if (a != null && f != null) { const d = a - f; sens = Math.abs(d) <= Math.max(Math.abs(f) * 0.005, 1e-9) ? "conforme" : d > 0 ? "haut" : "bas"; }
   return { valeur, sens, lecture: lecture(e, sens), source: "Calendrier économique Nasdaq (TradingView pas encore à jour, non recoupé)" };
+}
+// Sens par rapport à l'attendu écrit le matin (texte libre) : seulement s'il contient un seul nombre d'unité compatible
+function sensAttendu(f, consensus) {
+  if (!f || !consensus) return null;
+  const c = String(consensus).replace(/(\d)[\s  ](?=\d{3}\b)/g, "$1");
+  const ns = c.match(/[-+]?\d+(?:[.,]\d+)?/g) || [];
+  if (ns.length !== 1) return null;
+  let x = parseFloat(ns[0].replace(",", "."));
+  if (f.unite === "K") { if (/\d\s*(k|000)\b/i.test(c) || x >= 1000) x = x >= 1000 ? x / 1000 : x; }
+  else if (f.unite === "%" && !/%/.test(c)) return null;
+  if (!isFinite(x)) return null;
+  const d = f.v - x; const tol = Math.max(Math.abs(x) * 0.005, f.unite === "%" ? 0.049 : 0.5);
+  return Math.abs(d) <= tol ? "conforme" : d > 0 ? "haut" : "bas";
+}
+
+// ---------- Sources officielles (gratuites, sans clé obligatoire) ----------
+// BLS (Bureau of Labor Statistics, États-Unis) : API publique, 25 lectures par jour sans clé, 500 avec la clé gratuite BLS_KEY.
+// Eurostat : API publique sans limite. On ne garde un chiffre que s'il porte sur la bonne période (ou vient d'être mis à jour).
+function specOfficielle(e) {
+  const n = String(e.nom || "") + " " + String(e.tv || ""), z = String(e.zone || "").toLowerCase();
+  const us = /[ée]tats-unis|usa|us\b/.test(z), ez = /zone euro/.test(z);
+  if (us && !/adp|inscriptions|hebdo|jolts|pce/i.test(n)) {
+    if (/rapport sur l'emploi|emplois? non agricoles|nfp|non farm|emploi am[ée]ricain|cr[ée]ations d'emplois/i.test(n)) return SPECS.emploiUS;
+    if (/taux de ch[ôo]mage/i.test(n)) return SPECS.chomageUS;
+    if (/inflation|cpi\b|ipc\b|prix [àa] la consommation/i.test(n)) return SPECS.cpiUS;
+    if (/ppi\b|prix [àa] la production/i.test(n)) return SPECS.ppiUS;
+  }
+  if (ez && /taux de ch[ôo]mage|ch[ôo]mage/i.test(n) && !/inscriptions|hebdo/i.test(n)) return SPECS.chomageEZ;
+  return null;
+}
+const SPECS = {
+  emploiUS: { groupe: "blsEmploi", nom: "BLS", series: ["CES0000000001", "LNS14000000", "CES0500000003"], quoi: "emploi" },
+  chomageUS: { groupe: "blsEmploi", nom: "BLS", series: ["CES0000000001", "LNS14000000", "CES0500000003"], quoi: "chomage" },
+  cpiUS: { groupe: "blsCpi", nom: "BLS", series: ["CUSR0000SA0", "CUUR0000SA0", "CUSR0000SA0L1E", "CUUR0000SA0L1E"], quoi: "cpi" },
+  ppiUS: { groupe: "blsPpi", nom: "BLS", series: ["WPSFD4"], quoi: "ppi" },
+  chomageEZ: { groupe: "eurostatChomage", nom: "Eurostat", quoi: "chomageEZ" },
+};
+const MOIS_FR = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
+async function lireOfficiel(env, sp, t) {
+  if (sp.groupe.startsWith("bls")) {
+    // mois attendu : le mois qui précède celui de l'annonce (heure de New York)
+    const [y, m] = nyJour(t).split("-").map(Number);
+    const ref = m === 1 ? { y: y - 1, m: 12 } : { y, m: m - 1 };
+    const corps = { seriesid: sp.series, startyear: String(ref.y - 1), endyear: String(ref.y) };
+    if (env.BLS_KEY) corps.registrationkey = env.BLS_KEY;
+    const r = await fetch("https://api.bls.gov/publicAPI/" + (env.BLS_KEY ? "v2" : "v1") + "/timeseries/data/", {
+      method: "POST", headers: { "Content-Type": "application/json", "User-Agent": UA }, body: JSON.stringify(corps) });
+    if (!r.ok) throw new Error("BLS " + r.status);
+    const j = await r.json();
+    if (j.status !== "REQUEST_SUCCEEDED") throw new Error("BLS : " + [].concat(j.message || []).join(" ").slice(0, 160));
+    const series = {};
+    for (const x of (j.Results && j.Results.series) || []) {
+      const pts = {};
+      for (const d of x.data || []) if (/^M(0[1-9]|1[0-2])$/.test(d.period) && d.value !== "-") pts[d.year + "-" + d.period.slice(1)] = parseFloat(d.value);
+      series[x.seriesID] = pts;
+    }
+    const cle = ref.y + "-" + String(ref.m).padStart(2, "0");
+    if (!sp.series.every(id => series[id] && series[id][cle] != null)) return null;   // pas encore publié
+    return { series, ref: cle, mois: MOIS_FR[ref.m - 1] };
+  }
+  // Eurostat : chômage de la zone euro (EA21 depuis l'entrée de la Bulgarie, sinon EA20)
+  for (const geo of ["EA21", "EA20"]) {
+    const r = await fetch("https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/une_rt_m?geo=" + geo + "&s_adj=SA&age=TOTAL&sex=T&unit=PC_ACT&lastTimePeriod=2", { headers: { "User-Agent": UA } });
+    if (!r.ok) throw new Error("Eurostat " + r.status);
+    const j = await r.json();
+    const temps = Object.entries(((j.dimension || {}).time || {}).category ? j.dimension.time.category.index : {}).sort((a, b) => a[1] - b[1]).map(x => x[0]);
+    const v = j.value || {};
+    if (v[1] == null || temps.length < 2) continue;
+    // donnée fraîche seulement : mise à jour de la base après l'heure de l'annonce (moins 10 min)
+    if (!(Date.parse(j.updated) >= t - 10 * 60000)) return null;
+    const [yy, mm] = temps[1].split("-").map(Number);
+    return { eurostat: { dernier: v[1], precedent: v[0] }, ref: temps[1], mois: MOIS_FR[mm - 1] };
+  }
+  return null;
+}
+const pc = (v, d = 1) => v.toFixed(d).replace(".", ",") + " %";
+const sg = (v, d = 1) => (v > 0 ? "+" : "") + v.toFixed(d).replace(".", ",");
+function chiffresOfficiels(sp, d) {
+  if (!d) return null;
+  const figs = [];
+  if (d.eurostat) {
+    figs.push({ label: "Taux de chômage zone euro (" + d.mois + ")", v: d.eurostat.dernier, txt: pc(d.eurostat.dernier), prev: pc(d.eurostat.precedent), unite: "%", tol: 0.051, tv: /unemployment rate/i });
+    return { nom: "Eurostat", figs };
+  }
+  const S = d.series, ref = d.ref;
+  const decal = (cle, n) => { let [y, m] = cle.split("-").map(Number); m -= n; while (m < 1) { m += 12; y--; } return y + "-" + String(m).padStart(2, "0"); };
+  const v = (id, n = 0) => S[id] && S[id][decal(ref, n)];
+  const var1 = (id, n = 0) => v(id, n) != null && v(id, n + 1) != null ? (v(id, n) / v(id, n + 1) - 1) * 100 : null;
+  const var12 = id => v(id) != null && v(id, 12) != null ? (v(id) / v(id, 12) - 1) * 100 : null;
+  const r1 = x => Math.round(x * 10) / 10;
+  if (sp.quoi === "emploi" || sp.quoi === "chomage") {
+    const nfp = v("CES0000000001") - v("CES0000000001", 1), nfp0 = v("CES0000000001", 1) - v("CES0000000001", 2);
+    const ch = v("LNS14000000"), ch0 = v("LNS14000000", 1), ahe = var1("CES0500000003"), ahe0 = var1("CES0500000003", 1);
+    const fN = { label: "Créations d'emplois non agricoles (" + d.mois + ")", v: nfp, txt: sg(nfp, 0) + " K", prev: nfp0 != null && !isNaN(nfp0) ? sg(nfp0, 0) + " K, révisé" : null, unite: "K", tol: 1.5, tv: /non farm payrolls$/i };
+    const fC = { label: "Taux de chômage", v: ch, txt: pc(ch), prev: ch0 != null ? pc(ch0) : null, unite: "%", tol: 0.051, tv: /^unemployment rate$/i };
+    const fA = ahe != null ? { label: "Salaire horaire moyen sur un mois", v: r1(ahe), txt: sg(r1(ahe)) + " %", prev: ahe0 != null ? sg(r1(ahe0)) + " %" : null, unite: "%", tol: 0.11, tv: /average hourly earnings mom/i } : null;
+    if (sp.quoi === "emploi") figs.push(fN, fC); else figs.push(fC, fN);
+    if (fA) figs.push(fA);
+  } else if (sp.quoi === "cpi") {
+    const m = var1("CUSR0000SA0"), a = var12("CUUR0000SA0"), cm = var1("CUSR0000SA0L1E"), ca = var12("CUUR0000SA0L1E");
+    if (a != null) figs.push({ label: "Inflation sur un an (" + d.mois + ")", v: r1(a), txt: pc(r1(a)), unite: "%", tol: 0.11, tv: /^inflation rate yoy/i });
+    if (m != null) figs.push({ label: "Inflation sur un mois", v: r1(m), txt: sg(r1(m)) + " %", unite: "%", tol: 0.11, tv: /^inflation rate mom/i });
+    if (ca != null) figs.push({ label: "Inflation sous-jacente sur un an (hors énergie et alimentation)", v: r1(ca), txt: pc(r1(ca)), unite: "%", tol: 0.11, tv: /^core inflation rate yoy/i });
+    if (cm != null) figs.push({ label: "Inflation sous-jacente sur un mois", v: r1(cm), txt: sg(r1(cm)) + " %", unite: "%", tol: 0.11, tv: /^core inflation rate mom/i });
+  } else if (sp.quoi === "ppi") {
+    const m = var1("WPSFD4");
+    if (m != null) figs.push({ label: "Prix à la production sur un mois (" + d.mois + ")", v: r1(m), txt: sg(r1(m)) + " %", unite: "%", tol: 0.11, tv: /^ppi mom/i });
+  }
+  return figs.length ? { nom: "BLS", figs } : null;
 }
 function lecture(e, sens) {
   const base = sens === "haut" ? e.siPlusHaut : sens === "bas" ? e.siPlusBas : null;
@@ -304,15 +497,16 @@ async function ecrireRes(env, e, r, now, par = "serveur") {
   for (let essai = 0; essai < 3; essai++) {
     const { doc, sha } = await lire(env);
     const c = (doc.semaine || []).find(x => x.nom === e.nom && x.jour === e.jour && x.heure === e.heure);
-    if (!c) return;
+    if (!c) return false;
     // le chiffre s'écrit une seule fois ; l'analyse Claude remplace seulement la lecture provisoire du serveur
-    if (c.resultat && c.resultat.valeur && !(par === "ia" && c.resultat.par === "serveur")) return;
+    if (c.resultat && c.resultat.valeur && !(par === "ia" && c.resultat.par === "serveur")) return false;
     const chiffreA = (c.resultat && (c.resultat.chiffreA || c.resultat.majA)) || new Date(now).toISOString();
     c.resultat = { valeur: r.valeur, sens: r.sens, lecture: r.lecture, source: r.source, majA: new Date(now).toISOString(), chiffreA, par };
     const w = await gh(env, PATH, { method: "PUT", body: JSON.stringify({ message: "Agenda : résultat " + e.nom, content: b64e(JSON.stringify(doc, null, 2) + "\n"), sha }) });
-    if (w.ok) return;
+    if (w.ok) return true;
     if (w.status !== 409 && w.status !== 422) throw new Error("GitHub écriture " + w.status);
   }
+  return false;
 }
 
 
@@ -390,6 +584,7 @@ async function appelClaude(env, e, r, doc) {
   const consigne = [
     "Tu écris pour Le Desk, l'outil d'un investisseur particulier débutant (semi-conducteurs, tech, logiciels, biotech, quantique, énergie de l'IA). Une annonce économique ou un résultat d'entreprise vient d'être publié.",
     "Écris 3 à 5 phrases simples en français, dans cet ordre : 1) ce que dit le chiffre, comparé à l'attendu et au précédent, et si l'écart est grand ou petit ; 2) la logique économique (taux, dollar, inflation, valorisation, marges) ; 3) l'effet POSSIBLE sur les secteurs et titres concernés de la watchlist, au conditionnel ; 4) la limite de cette lecture (un seul chiffre ne fait pas une tendance, révisions fréquentes, réaction du marché inconnue, autre annonce à venir qui peut confirmer ou contredire).",
+    "Pas de jargon de marché : n'écris jamais « le marché du travail se détend » ou « se tend », « risk-on », « dovish », « hawkish » ; écris l'enchaînement concret (par exemple : les entreprises recrutent plus facilement, donc les salaires et l'inflation montent moins vite, ce qui laisse la banque centrale baisser ses taux).",
     "Règles strictes : n'utilise que les chiffres fournis dans les données, n'en invente aucun ; ne décris pas la réaction du marché (tu ne la connais pas) ; explique chaque terme technique en quelques mots ;",
     "jamais de conseil d'achat, de vente, de renforcement ou d'allègement, ni d'objectif de cours : tu expliques des mécanismes, la décision appartient au lecteur ; si l'écart avec l'attendu est faible, dis que l'annonce change peu de choses.",
     "Longueur : 3 ou 4 phrases courtes, 600 caractères au plus. Aucun tiret cadratin ni demi-cadratin. Réponds uniquement par le texte, sans titre ni liste.",
@@ -431,3 +626,83 @@ function controle(t, donnees) {
   for (const n of nombres) { const a = n.replace(",", "."), b = n.replace(".", ","); if (!source.includes(a) && !source.includes(b)) return "chiffre absent des données : " + n; }
   return null;
 }
+
+// ---------- Notifications sur le téléphone (Web Push, gratuit, sans Firebase) ----------
+// L'appli enregistre l'abonnement de chaque appareil dans data/meta/push.json (Réglages > Notifications).
+// Le serveur signe ses envois avec une paire de clés VAPID qu'il crée lui-même au premier usage (data/meta/vapid.json, dépôt privé).
+const u8 = b => new Uint8Array(b);
+const b64u = b => btoa(String.fromCharCode(...u8(b))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+const deb64u = s => Uint8Array.from(atob(String(s).replace(/-/g, "+").replace(/_/g, "/") + "===".slice((String(s).length + 3) % 4)), c => c.charCodeAt(0));
+const concat = (...a) => { const n = a.reduce((x, y) => x + y.length, 0), o = new Uint8Array(n); let i = 0; for (const x of a) { o.set(x, i); i += x.length; } return o; };
+const TE = new TextEncoder();
+let VAPID = null;
+async function clesVapid(env) {
+  if (VAPID) return VAPID;
+  const P = "data/meta/vapid.json";
+  const r = await gh(env, P);
+  if (r.ok) { VAPID = JSON.parse(b64d((await r.json()).content)); return VAPID; }
+  if (r.status !== 404) throw new Error("clés VAPID illisibles " + r.status);
+  const k = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, ["sign", "verify"]);
+  const v = { pub: b64u(await crypto.subtle.exportKey("raw", k.publicKey)), jwk: await crypto.subtle.exportKey("jwk", k.privateKey), creeA: new Date().toISOString() };
+  const w = await gh(env, P, { method: "PUT", body: JSON.stringify({ message: "Clés des notifications", content: b64e(JSON.stringify(v, null, 1) + "\n") }) });
+  if (!w.ok) { const r2 = await gh(env, P); if (r2.ok) { VAPID = JSON.parse(b64d((await r2.json()).content)); return VAPID; } throw new Error("clés VAPID non enregistrées " + w.status); }
+  VAPID = v; return v;
+}
+async function jetonVapid(v, endpoint) {
+  const aud = new URL(endpoint).origin;
+  const h = b64u(TE.encode(JSON.stringify({ typ: "JWT", alg: "ES256" })));
+  const c = b64u(TE.encode(JSON.stringify({ aud, exp: Math.floor(Date.now() / 1000) + 12 * 3600, sub: "https://thibaultgalzox-alt.github.io/Le_Desk/" })));
+  const key = await crypto.subtle.importKey("jwk", v.jwk, { name: "ECDSA", namedCurve: "P-256" }, false, ["sign"]);
+  const sig = await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, key, TE.encode(h + "." + c));
+  return h + "." + c + "." + b64u(sig);
+}
+// Chiffrement du message (RFC 8291, aes128gcm)
+async function chiffrer(sub, texte) {
+  const ua = deb64u(sub.keys.p256dh), auth = deb64u(sub.keys.auth);
+  const as = await crypto.subtle.generateKey({ name: "ECDH", namedCurve: "P-256" }, true, ["deriveBits"]);
+  const asPub = u8(await crypto.subtle.exportKey("raw", as.publicKey));
+  const uaKey = await crypto.subtle.importKey("raw", ua, { name: "ECDH", namedCurve: "P-256" }, false, []);
+  const secret = u8(await crypto.subtle.deriveBits({ name: "ECDH", public: uaKey }, as.privateKey, 256));
+  const hkdf = async (sel, ikm, info, bits) => u8(await crypto.subtle.deriveBits({ name: "HKDF", hash: "SHA-256", salt: sel, info },
+    await crypto.subtle.importKey("raw", ikm, "HKDF", false, ["deriveBits"]), bits));
+  const ikm = await hkdf(auth, secret, concat(TE.encode("WebPush: info\0"), ua, asPub), 256);
+  const sel = crypto.getRandomValues(new Uint8Array(16));
+  const cek = await hkdf(sel, ikm, TE.encode("Content-Encoding: aes128gcm\0"), 128);
+  const nonce = await hkdf(sel, ikm, TE.encode("Content-Encoding: nonce\0"), 96);
+  const k = await crypto.subtle.importKey("raw", cek, "AES-GCM", false, ["encrypt"]);
+  const chiffre = u8(await crypto.subtle.encrypt({ name: "AES-GCM", iv: nonce }, k, concat(TE.encode(texte), new Uint8Array([2]))));
+  const tete = new Uint8Array(21); tete.set(sel, 0); new DataView(tete.buffer).setUint32(16, 4096); tete[20] = 65;
+  return concat(tete, asPub, chiffre);
+}
+// Envoie un message à tous les appareils abonnés (ou à un seul, par son identifiant). Renvoie le nombre d'envois réussis.
+async function pousser(env, msg, seulement = null) {
+  if (!env.GH_TOKEN) return 0;
+  const r = await gh(env, "data/meta/push.json");
+  if (!r.ok) return 0;
+  const abonnes = Object.entries((JSON.parse(b64d((await r.json()).content)).abonnes) || {}).filter(([id, a]) => a && a.sub && a.sub.endpoint && (!seulement || id === seulement)).slice(0, 5);
+  if (!abonnes.length) return 0;
+  const v = await clesVapid(env);
+  let n = 0;
+  for (const [, a] of abonnes) {
+    try {
+      const corps = await chiffrer(a.sub, JSON.stringify(msg).slice(0, 3000));
+      const w = await fetch(a.sub.endpoint, { method: "POST", body: corps, headers: {
+        "Content-Encoding": "aes128gcm", "Content-Type": "application/octet-stream", TTL: "3600", Urgency: "high",
+        Authorization: "vapid t=" + (await jetonVapid(v, a.sub.endpoint)) + ", k=" + v.pub } });
+      if (w.ok) n++;
+    } catch (x) {}
+  }
+  return n;
+}
+async function notifier(env, e, r, quoi) {
+  try {
+    NREQ += 3;
+    const court = t => { t = String(t || ""); if (t.length <= 230) return t; const k = t.slice(0, 230).lastIndexOf(". "); return k > 60 ? t.slice(0, k + 1) : t.slice(0, 227) + "…"; };
+    const fleche = r.sens === "haut" ? "▲ " : r.sens === "bas" ? "▼ " : r.sens === "conforme" ? "= " : "";
+    const msg = quoi === "analyse"
+      ? { title: "Analyse : " + e.nom, body: court(r.lecture), tag: "desk-" + (e.jour + e.nom).replace(/\W+/g, "").slice(0, 40), url: "./#agenda" }
+      : { title: fleche + e.nom, body: court(r.valeur) + (r.divergence ? " (sources en désaccord, à vérifier)" : ""), tag: "desk-" + (e.jour + e.nom).replace(/\W+/g, "").slice(0, 40), url: "./#agenda" };
+    await pousser(env, msg);
+  } catch (x) {}
+}
+

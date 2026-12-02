@@ -1,5 +1,5 @@
 /* Le Desk : met en cache l'appli pour l'ouvrir hors ligne. Les données passent par le stockage du navigateur (desk-shim.js). */
-const V='desk-v2';
+const V='desk-v3';
 const SHELL=['./','index.html','desk-shim.js','manifest.webmanifest','icons/icon-192.png','icons/icon-512.png','https://cdn.jsdelivr.net/npm/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(V).then(c=>Promise.allSettled(SHELL.map(u=>c.add(u)))).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==V).map(x=>caches.delete(x)))).then(()=>self.clients.claim()))});
@@ -9,4 +9,14 @@ self.addEventListener('fetch',e=>{
   if(!shell)return; // API (GitHub, cours, Claude) : jamais via le cache du service worker
   const net=u.origin===location.origin?fetch(u.href,{cache:'no-cache',credentials:'same-origin'}):fetch(e.request); // no-cache : revalide toujours auprès de GitHub Pages, pour voir une mise à jour dès le rechargement
   e.respondWith(net.then(r=>{if(r.ok){const c=r.clone();caches.open(V).then(x=>x.put(e.request,c))}return r}).catch(()=>caches.match(e.request,{ignoreSearch:true}).then(r=>r||caches.match('index.html'))));
+});
+
+/* Notifications de l'Agenda : envoyées par le serveur Cloudflare (chiffre publié, puis analyse) */
+self.addEventListener('push',e=>{
+  let d={};try{d=e.data?e.data.json():{}}catch(x){d={title:'Le Desk',body:e.data?e.data.text():''}}
+  e.waitUntil(self.registration.showNotification(d.title||'Le Desk',{body:d.body||'',tag:d.tag||'desk',renotify:true,icon:'icons/icon-192.png',badge:'icons/icon-192.png',data:{url:d.url||'./#agenda'}}));
+});
+self.addEventListener('notificationclick',e=>{
+  e.notification.close();const url=new URL((e.notification.data&&e.notification.data.url)||'./#agenda',self.registration.scope).href;
+  e.waitUntil(self.clients.matchAll({type:'window',includeUncontrolled:true}).then(cs=>{for(const c of cs){if('focus' in c){c.navigate?c.navigate(url).catch(()=>{}):0;return c.focus()}}return self.clients.openWindow(url)}));
 });

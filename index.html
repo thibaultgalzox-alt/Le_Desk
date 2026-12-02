@@ -396,6 +396,11 @@ details.lesson dt{font-weight:600;color:var(--mute);font-size:13.5px}details.les
         </ol>
         <p class="small">Installer sur Android : dans Chrome, menu ⋮ puis « Installer l'application » (ou « Ajouter à l'écran d'accueil »).</p>
       </div>
+      <div class="card"><h3>Notifications de l'Agenda</h3>
+        <p class="small" style="margin-top:0">Une notification sur ce téléphone dès qu'un chiffre de l'Agenda tombe, puis une deuxième quand l'analyse est écrite. Gratuit. Sur Android, installe d'abord le Desk sur l'écran d'accueil (voir plus haut).</p>
+        <div class="row"><button type="button" id="push-on">Activer sur cet appareil</button><button type="button" class="ghost" id="push-off">Couper</button></div>
+        <p class="small" id="push-out"></p>
+      </div>
       <div class="card"><h3>Sécurité</h3><p class="small">Les clés sont stockées dans le navigateur de cet appareil, en clair. N'installe pas le Desk sur un appareil partagé, garde un verrouillage d'écran, et révoque un jeton ou une clé dès qu'un appareil est perdu. Le jeton GitHub ne donne accès qu'au dépôt de données.</p></div>
     </aside>
   </div>
@@ -613,8 +618,8 @@ function evAt(e){const m=String(e.jour||'').toLowerCase().match(/(\d{1,2})\s+([a
    relecture toutes les 5 s. Sinon toutes les minutes quand l'appli est ouverte. */
 let evLast=0,evOkAt=0;function evWatch(){setInterval(()=>{if(document.visibilityState!=='visible')return;const now=Date.now();
   const hot=((brief&&brief.semaine)||[]).some(e=>{const t=evAt(e);if(!t)return false;const r=R(e);if(!r)return now>=t-6e4&&now<=t+20*6e4;return r.par==='serveur'&&now>=t&&now<=t+30*6e4});
-  if(now-evLast>=(hot?5e3:6e4)){evLast=now;window.deskReload&&window.deskReload('briefs/latest')}
-  const ra=window.DESK_READAT&&window.DESK_READAT['briefs/latest'];if(ra){evOkAt=ra;document.querySelectorAll('.ev-at').forEach(x=>x.textContent=new Date(ra).toLocaleTimeString('fr-FR'))}},2500)}
+  if(now-evLast>=(hot?3e3:6e4)){evLast=now;window.deskReload&&window.deskReload('briefs/latest')}
+  const ra=window.DESK_READAT&&window.DESK_READAT['briefs/latest'];if(ra){evOkAt=ra;document.querySelectorAll('.ev-at').forEach(x=>x.textContent=new Date(ra).toLocaleTimeString('fr-FR'))}},1000)}
 const SENS={haut:'Plus haut que prévu',bas:'Plus bas que prévu',conforme:'Conforme aux attentes'};
 const hhmm=t=>{const d=new Date(t);return isNaN(d)?'':d.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit',second:'2-digit',timeZone:'Europe/Paris'})};
 function resPied(r){const a=[];const ch=r.chiffreA||(r.par!=='ia'?r.majA:null);if(ch)a.push('Chiffre reçu à '+hhmm(ch));
@@ -1605,6 +1610,33 @@ $('#cfg-test').onclick=async e=>{
   b.disabled=false;
 };
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+
+/* ---------- Notifications de l'Agenda (Web Push envoyé par le serveur Cloudflare) ---------- */
+const pushId=()=>{let i=null;try{i=localStorage.getItem('desk-push-id');if(!i){i=Array.from(crypto.getRandomValues(new Uint8Array(12)),b=>b.toString(16).padStart(2,'0')).join('');localStorage.setItem('desk-push-id',i)}}catch(e){i=i||'appareil'}return i};
+const u8b64=s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')+'==='.slice((s.length+3)%4)),c=>c.charCodeAt(0));
+async function pushEnregistrer(test){
+  const out=$('#push-out');const dit=t=>{if(out)out.textContent=t};
+  if(!('serviceWorker' in navigator)||!('PushManager' in window)||!('Notification' in window)){dit("Ce navigateur ne gère pas les notifications. Sur Android : ouvre le Desk dans Chrome, menu ⋮, « Installer l'application », puis réessaie depuis l'icône.");return false}
+  if(Notification.permission!=='granted'){if(!test)return false;const p=await Notification.requestPermission();if(p!=='granted'){dit(p==='denied'?"Notifications refusées. Pour les autoriser : appui long sur l'icône du Desk, Infos sur l'appli, Notifications.":"Autorisation non donnée.");return false}}
+  const srv=await srvUrl();if(!srv){dit("Le serveur de l'agenda n'est pas encore connu (data/meta/serveur.json) : ouvre son adresse avec ?test=1 une fois.");return false}
+  dit('Abonnement en cours…');
+  const j=await (await fetch(srv+'/vapid')).json();if(!j.cle)throw new Error(j.erreur||'clé du serveur introuvable');
+  const reg=await navigator.serviceWorker.ready;let sub=await reg.pushManager.getSubscription();
+  if(sub){const k=sub.options&&sub.options.applicationServerKey;const cur=k?btoa(String.fromCharCode(...new Uint8Array(k))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,''):null;if(cur&&cur!==j.cle){await sub.unsubscribe();sub=null}}
+  if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:u8b64(j.cle)});
+  const id=pushId(),d=await db.doc('meta/push').get(),v=(d.exists&&d.data())||{};v.abonnes=v.abonnes||{};
+  const neuf=JSON.stringify(sub.toJSON());if(!test&&v.abonnes[id]&&JSON.stringify(v.abonnes[id].sub)===neuf)return true;
+  v.abonnes[id]={sub:sub.toJSON(),majA:new Date().toISOString(),appareil:(navigator.userAgentData&&navigator.userAgentData.platform)||navigator.platform||''};
+  await db.doc('meta/push').set(v);
+  try{localStorage.setItem('desk-push-ok',String(Date.now()))}catch(e){}
+  if(test){const t=await (await fetch(srv+'/push-test?id='+id)).json();dit(t.envoyes?"C'est activé : une notification de test vient de partir vers ce téléphone.":"Abonnement enregistré, mais la notification de test n'est pas partie : vérifie que le serveur a bien la dernière version du code.")}
+  return true;
+}
+$('#push-on')&&($('#push-on').onclick=e=>{e.target.disabled=true;pushEnregistrer(true).catch(x=>{$('#push-out').textContent='Échec : '+(x.message||x)}).finally(()=>{e.target.disabled=false})});
+$('#push-off')&&($('#push-off').onclick=async()=>{try{const reg=await navigator.serviceWorker.ready;const sub=await reg.pushManager.getSubscription();if(sub)await sub.unsubscribe();const d=await db.doc('meta/push').get();const v=(d.exists&&d.data())||{};if(v.abonnes&&v.abonnes[pushId()]){delete v.abonnes[pushId()];await db.doc('meta/push').set(v)}try{localStorage.removeItem('desk-push-ok')}catch(e){}$('#push-out').textContent='Notifications coupées sur cet appareil.'}catch(x){$('#push-out').textContent='Échec : '+(x.message||x)}});
+// une fois par jour, l'appareil abonné revérifie son abonnement (il peut changer sans prévenir)
+setTimeout(()=>{try{const ok=+localStorage.getItem('desk-push-ok')||0;if(ok&&Date.now()-ok>864e5&&'Notification' in window&&Notification.permission==='granted')pushEnregistrer(false).then(r=>{if(r)localStorage.setItem('desk-push-ok',String(Date.now()))}).catch(()=>{})}catch(e){}},8000);
+if($('#push-out')&&'Notification' in window&&Notification.permission==='granted'){try{if(localStorage.getItem('desk-push-ok'))$('#push-out').textContent='Activées sur cet appareil.'}catch(e){}}
 
 /* ---------- APPRENDRE ---------- */
 const ALL_L=[...LESSONS.map(l=>({g:'Macro et résultats',...l})),...LESSONS_PLUS];
