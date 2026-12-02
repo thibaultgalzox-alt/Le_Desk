@@ -1551,7 +1551,7 @@ function sparkSvg(i,base){
   return'<svg class="spk" viewBox="0 0 '+W+' '+H+'" aria-hidden="true"><line x1="0" x2="'+W+'" y1="'+Y(ref).toFixed(1)+'" y2="'+Y(ref).toFixed(1)+'" stroke="var(--mute)" stroke-width=".6" stroke-dasharray="2 2"/><polyline fill="none" stroke="'+col+'" stroke-width="1.4" stroke-linejoin="round" points="'+pts.map((v,j)=>X(j).toFixed(1)+','+Y(v).toFixed(1)).join(' ')+'"/></svg>'}
 
 /* ---------- ALERTES PERSONNALISÉES (alerts/main dans le dépôt de données) ----------
-   Surveillées par le serveur Cloudflare (cours relu toutes les 8 s environ , même appli fermée), qui envoie la notification et note l'alerte déclenchée.
+   Surveillées par le serveur Cloudflare (cours relu toutes les 8 s environ, même appli fermée), qui envoie la notification et note l'alerte déclenchée.
    L'appli crée, supprime et affiche ; chaque écriture repart du fichier à jour pour ne jamais effacer ce que le serveur a noté. */
 let alerts={items:[]};
 function alActive(t){return alerts.items.some(a=>a.t===t&&!a.hit)}
