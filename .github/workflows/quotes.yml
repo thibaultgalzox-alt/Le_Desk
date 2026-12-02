@@ -1,7 +1,6 @@
 name: Cours de repli
+# Remplacé le 2 déc. 2026 par le serveur Cloudflare (cours en direct de la watchlist). Gardé en lancement manuel seulement.
 on:
-  schedule:
-    - cron: '*/10 * * * *'
   workflow_dispatch:
 concurrency:
   group: quotes
