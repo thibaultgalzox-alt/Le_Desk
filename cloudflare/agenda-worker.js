@@ -1,55 +1,82 @@
-// Le Desk : serveur « Agenda en direct » (Cloudflare Worker, déclenché chaque minute).
-// Rôle : juste après l'heure de chaque annonce de l'agenda (briefs/latest), chercher le chiffre publié
-// avec Claude (recherche web), rédiger le bloc « Résultat » et l'enregistrer dans le dépôt de données
-// le_desk_data, que l'appli relit toutes les 30 s autour de chaque annonce.
+// Le Desk : serveur « Agenda en direct » (Cloudflare Worker gratuit, déclenché chaque minute). AUCUNE API payante.
+// Juste après l'heure de chaque annonce de l'agenda (briefs/latest du dépôt le_desk_data) :
+//  - macro : lit le chiffre publié, l'attendu et le précédent dans le calendrier économique public de TradingView ;
+//  - résultats d'entreprise de la watchlist : lit le BPA et le chiffre d'affaires publiés chez Finnhub (clé gratuite, facultative) ;
+//  - écrit le bloc « Résultat » : le chiffre, le sens (plus haut, plus bas, conforme) et la lecture préparée le matin
+//    pour ce cas (« si plus haut que prévu » / « si plus bas que prévu »). L'appli l'affiche dans les 30 secondes.
+// L'analyse détaillée et la réaction du marché arrivent plus tard par les tâches planifiées de l'abonnement Claude.
 // Variables à créer dans Cloudflare (Settings > Variables and Secrets) :
-//   GH_TOKEN       (secret) jeton GitHub limité au dépôt le_desk_data, droit Contents en lecture et écriture
-//   ANTHROPIC_KEY  (secret) clé API Claude (console.anthropic.com)
-//   GH_REPO        (texte, facultatif) par défaut thibaultgalzox-alt/le_desk_data
-//   MODEL          (texte, facultatif) par défaut claude-opus-5-5 ; claude-sonnet-5-5 coûte environ 2 fois moins
-// Aucun chiffre n'est inventé : si Claude ne trouve pas le chiffre publié, rien n'est écrit et le serveur réessaie plus tard.
+//   GH_TOKEN     (secret) le même jeton GitHub que dans les Réglages de l'appli (accès au dépôt le_desk_data)
+//   FINNHUB_KEY  (secret, facultatif) ta clé Finnhub gratuite, pour les résultats d'entreprises
+//   GH_REPO      (texte, facultatif) par défaut thibaultgalzox-alt/le_desk_data
 
-const ESSAIS_MIN = [1, 3, 8, 20, 45];   // minutes après l'heure de l'annonce (5 essais au plus : chaque essai coûte un appel Claude)
-const IMPORTANCE_MIN = 2;               // les annonces d'importance 1 sont laissées aux tâches planifiées (moins chères, plus tard dans la journée)
 const PATH = "data/briefs/latest.json";
+const IMPORTANCE_MIN = 2;
+const PAYS = { "états-unis": "US", "etats-unis": "US", "usa": "US", "zone euro": "EU", "france": "FR", "allemagne": "DE", "royaume-uni": "GB",
+  "chine": "CN", "japon": "JP", "canada": "CA", "suisse": "CH", "italie": "IT", "espagne": "ES", "australie": "AU" };
+// Mots du nom français de l'annonce -> mots des titres anglais du calendrier
+const MOTS = [
+  [/inflation|ipc|cpi|prix à la consommation|hicp|ipch/i, /inflation|cpi|hicp/i],
+  [/pce/i, /pce/i], [/ppi|prix à la production/i, /ppi|producer price/i],
+  [/emplois non agricoles|nfp|non farm|rapport sur l'emploi|emploi américain/i, /non farm payrolls/i],
+  [/adp/i, /adp/i], [/jolts|offres d'emploi/i, /jolts/i], [/inscriptions|demandes d'allocations|chômage hebdo/i, /jobless claims/i],
+  [/taux de chômage|chômage/i, /unemployment rate/i], [/salaire|rémunération horaire/i, /average hourly earnings/i],
+  [/ism/i, /ism/i], [/pmi/i, /pmi/i], [/pib|gdp|croissance/i, /gdp/i], [/ventes au détail|consommation des ménages/i, /retail sales/i],
+  [/production industrielle/i, /industrial production/i], [/biens durables|commandes durables/i, /durable goods/i],
+  [/confiance|moral|sentiment|michigan|ifo|zew/i, /confidence|sentiment|michigan|ifo|zew/i],
+  [/logement|mises en chantier|permis de construire|ventes de maisons/i, /housing|building permits|home sales|starts/i],
+  [/taux directeur|décision.*taux|fed|fomc|bce|ecb|banque centrale/i, /interest rate decision|fed interest|deposit facility|refinancing/i],
+  [/balance commerciale/i, /balance of trade|trade balance/i], [/pétrole|stocks de brut|eia/i, /crude oil/i],
+];
 
 export default {
-  async scheduled(event, env, ctx) { ctx.waitUntil(tour(env, Date.now())); },
-  // Test manuel : ouvrir https://<worker>.workers.dev/?test=1 renvoie l'état (aucune écriture)
+  async scheduled(event, env, ctx) { ctx.waitUntil(tour(env, Date.now(), true)); },
+  // Diagnostic : https://<worker>.workers.dev/?test=1 (aucune écriture)
   async fetch(req, env) {
-    const u = new URL(req.url);
-    if (u.searchParams.get("test") !== "1") return new Response("Le Desk : serveur de l'agenda. Ajoute ?test=1 pour un diagnostic.", { status: 200 });
-    const { doc } = await lire(env);
-    const now = Date.now();
-    const ev = ((doc && doc.semaine) || []).map(e => ({ nom: e.nom, jour: e.jour, heure: e.heure, a: evAt(e, now) ? new Date(evAt(e, now)).toISOString() : null, resultat: !!(e.resultat && e.resultat.valeur), aTraiter: aTraiter(e, now) }));
-    return Response.json({ ok: true, maintenant: new Date(now).toISOString(), modele: env.MODEL || "claude-opus-5-5", cle: !!env.ANTHROPIC_KEY, jeton: !!env.GH_TOKEN, evenements: ev });
+    if (new URL(req.url).searchParams.get("test") !== "1") return new Response("Le Desk : serveur de l'agenda. Ajoute ?test=1 pour un diagnostic.");
+    try { return Response.json(await tour(env, Date.now(), false)); } catch (e) { return Response.json({ ok: false, erreur: String(e) }, { status: 500 }); }
   }
 };
 
-async function tour(env, now) {
+async function tour(env, now, ecrire) {
   const { doc } = await lire(env);
-  const dus = ((doc && doc.semaine) || []).filter(e => aTraiter(e, now));
-  for (const e of dus) {
+  const ev = (doc && doc.semaine) || [];
+  const dus = ev.filter(e => aTraiter(e, now));
+  const diag = { ok: true, maintenant: new Date(now).toISOString(), jeton: !!env.GH_TOKEN, finnhub: !!env.FINNHUB_KEY,
+    evenements: ev.map(e => ({ nom: e.nom, jour: e.jour, heure: e.heure, a: evAt(e, now) && new Date(evAt(e, now)).toISOString(), importance: e.importance, resultat: !!(e.resultat && e.resultat.valeur) })), essais: [] };
+  // En diagnostic, on essaie aussi la dernière annonce passée, pour vérifier la correspondance avec le calendrier
+  const essai = ecrire ? dus : ev.filter(e => evAt(e, now) && evAt(e, now) < now && (e.importance || 1) >= IMPORTANCE_MIN).slice(-3);
+  let cal = null;
+  for (const e of essai) {
     try {
-      const r = await chercher(env, e, now);
-      if (r && r.trouve && r.valeur) await ecrire(env, e, r, now);
-    } catch (err) { console.log("Échec pour " + e.nom + " : " + err); }
+      const watch = /watchlist/i.test(e.zone || "");
+      if (watch && !/r[ée]sultat/i.test(e.nom || "")) continue;   // une audition ou un salon n'a pas de chiffre à publier
+      let r;
+      if (watch) r = await resultatsEntreprise(env, e, doc, now);
+      else { cal = cal || await calendrier(now); r = macro(e, cal, now); }
+      diag.essais.push({ nom: e.nom, trouve: r || null });
+      if (r && ecrire) await ecrireRes(env, e, r, now);
+    } catch (err) { diag.essais.push({ nom: e.nom, erreur: String(err) }); }
   }
+  return diag;
 }
 
+// Chaque minute pendant 30 min après l'heure, puis toutes les 5 min jusqu'à 3 h après.
 function aTraiter(e, now) {
   if (e.resultat && e.resultat.valeur) return false;
   if ((e.importance || 1) < IMPORTANCE_MIN) return false;
   const t = evAt(e, now); if (!t) return false;
   const min = Math.floor((now - t) / 60000);
-  return ESSAIS_MIN.includes(min);
+  return (min >= 0 && min <= 30) || (min > 30 && min <= 180 && min % 5 === 0);
 }
 
 // Heure d'un événement : jour « Mer 2 déc » et heure « 14:30 » (heure de Paris) -> millisecondes
 const MOIS = { jan: 0, "fév": 1, fev: 1, mar: 2, avr: 3, mai: 4, juin: 5, juil: 6, "aoû": 7, aou: 7, sep: 8, oct: 9, nov: 10, "déc": 11, dec: 11 };
 function evAt(e, now) {
   const m = String(e.jour || "").toLowerCase().match(/(\d{1,2})\s+([a-zéû]+)/);
-  const h = String(e.heure || "").match(/(\d{1,2})[:h](\d{2})/);
+  // Publications de résultats sans heure précise : après la clôture US vers 22h05, avant l'ouverture vers 12h30 (heure de Paris)
+  const hs = String(e.heure || "");
+  const h = hs.match(/(\d{1,2})[:h](\d{2})/) || (/apr[eè]s/i.test(hs) ? [0, "22", "05"] : /avant/i.test(hs) ? [0, "12", "30"] : null);
   if (!m || !h) return null;
   const k = Object.keys(MOIS).find(x => m[2].startsWith(x)); if (k == null) return null;
   const d = new Date(now); let y = d.getUTCFullYear(); const mo = MOIS[k];
@@ -61,76 +88,76 @@ function evAt(e, now) {
   return guess - ((((diff + 720) % 1440) + 1440) % 1440 - 720) * 60000;
 }
 
+// ---------- Macro : calendrier économique public de TradingView ----------
+async function calendrier(now) {
+  const f = new Date(now - 864e5).toISOString(), t = new Date(now + 864e5).toISOString();
+  const r = await fetch(`https://economic-calendar.tradingview.com/events?from=${f}&to=${t}&countries=US,EU,FR,DE,GB,CN,JP,CA,CH,IT,ES,AU`, {
+    headers: { Origin: "https://www.tradingview.com", Referer: "https://www.tradingview.com/", "User-Agent": "Mozilla/5.0" } });
+  if (!r.ok) throw new Error("Calendrier " + r.status);
+  const j = await r.json(); return j.result || j;
+}
+const nf = (v, u, sc) => v == null ? null : String(v).replace(".", ",") + (sc ? " " + sc : "") + (u === "%" ? " %" : u ? " " + u : "");
+function macro(e, cal, now) {
+  const t = evAt(e, now); const zone = String(e.zone || "").toLowerCase();
+  const pays = Object.keys(PAYS).filter(k => zone.includes(k)).map(k => PAYS[k]);
+  let cands = cal.filter(x => Math.abs(Date.parse(x.date) - t) <= 5 * 60000 && (!pays.length || pays.includes(x.country)));
+  const regle = MOTS.find(([fr]) => fr.test((e.nom || "") + " " + (e.tv || "")));
+  if (e.tv) { const tv = String(e.tv).toLowerCase(); const exact = cands.filter(x => String(x.title).toLowerCase().includes(tv)); if (exact.length) cands = exact; }
+  else if (regle) cands = cands.filter(x => regle[1].test(x.title));
+  cands = cands.filter(x => x.actual != null);
+  if (!cands.length) return null;
+  cands.sort((a, b) => (b.importance || 0) - (a.importance || 0));
+  const p = cands[0];
+  const valeur = cands.slice(0, 3).map(x => `${x.title} : ${nf(x.actual, x.unit, x.scale)}${x.forecast != null ? " (attendu " + nf(x.forecast, x.unit, x.scale) + ")" : ""}${x.previous != null ? ", précédent " + nf(x.previous, x.unit, x.scale) : ""}`).join(" ; ");
+  let sens = null;
+  if (p.forecast != null) { const d = p.actual - p.forecast; const tol = Math.max(Math.abs(p.forecast) * 0.005, 1e-9); sens = Math.abs(d) <= tol ? "conforme" : d > 0 ? "haut" : "bas"; }
+  return { valeur, sens, lecture: lecture(e, sens), source: "Calendrier économique TradingView" };
+}
+function lecture(e, sens) {
+  const base = sens === "haut" ? e.siPlusHaut : sens === "bas" ? e.siPlusBas : null;
+  if (sens === "conforme") return "Conforme aux attentes : pas de surprise sur le chiffre principal, le marché regarde alors les détails et les autres données du jour. Analyse détaillée plus tard dans la journée.";
+  if (base) return base + " (Lecture préparée ce matin pour ce cas ; analyse détaillée et réaction du marché plus tard dans la journée.)";
+  return "Pas d'attendu publié pour comparer. Analyse détaillée plus tard dans la journée.";
+}
+
+// ---------- Résultats d'entreprise : Finnhub (clé gratuite) ----------
+async function resultatsEntreprise(env, e, doc, now) {
+  if (!env.FINNHUB_KEY) return null;
+  const tick = ((doc.resultats || []).map(r => r.ticker).filter(Boolean).find(t => new RegExp("\\b" + t.replace(".", "\\.") + "\\b").test(e.nom || ""))) || ((e.nom || "").match(/\b[A-Z]{2,5}\b/) || [])[0];
+  if (!tick) return null;
+  const d = new Date(evAt(e, now)).toISOString().slice(0, 10), d0 = new Date(evAt(e, now) - 2 * 864e5).toISOString().slice(0, 10), d1 = new Date(evAt(e, now) + 864e5).toISOString().slice(0, 10);
+  const r = await fetch(`https://finnhub.io/api/v1/calendar/earnings?symbol=${encodeURIComponent(tick)}&from=${d0}&to=${d1}&token=${env.FINNHUB_KEY}`);
+  if (!r.ok) throw new Error("Finnhub " + r.status);
+  const x = ((await r.json()).earningsCalendar || []).find(z => z.epsActual != null);
+  if (!x) return null;
+  const md = v => v == null ? null : (v / 1e9).toFixed(2).replace(".", ",") + " Md$";
+  const valeur = `${tick} : BPA ${String(x.epsActual).replace(".", ",")} $` + (x.epsEstimate != null ? ` (attendu ${String(x.epsEstimate).replace(".", ",")} $)` : "") + (x.revenueActual != null ? `, CA ${md(x.revenueActual)}` + (x.revenueEstimate != null ? ` (attendu ${md(x.revenueEstimate)})` : "") : "");
+  let sens = null;
+  if (x.epsEstimate != null) { const dd = x.epsActual - x.epsEstimate; sens = Math.abs(dd) <= Math.abs(x.epsEstimate) * 0.01 ? "conforme" : dd > 0 ? "haut" : "bas"; }
+  return { valeur, sens, lecture: lecture(e, sens), source: "Finnhub" };
+}
+
 // ---------- GitHub (dépôt de données) ----------
 function gh(env, path, init = {}) {
-  const repo = env.GH_REPO || "thibaultgalzox-alt/le_desk_data";
-  return fetch(`https://api.github.com/repos/${repo}/contents/${path}`, Object.assign({}, init, {
-    headers: { Authorization: "Bearer " + env.GH_TOKEN, Accept: "application/vnd.github+json", "User-Agent": "le-desk-agenda", "Content-Type": "application/json" }
-  }));
+  return fetch(`https://api.github.com/repos/${env.GH_REPO || "thibaultgalzox-alt/le_desk_data"}/contents/${path}`, Object.assign({}, init, {
+    headers: { Authorization: "Bearer " + env.GH_TOKEN, Accept: "application/vnd.github+json", "User-Agent": "le-desk-agenda", "Content-Type": "application/json" } }));
 }
 const b64d = s => new TextDecoder().decode(Uint8Array.from(atob(s.replace(/\n/g, "")), c => c.charCodeAt(0)));
 const b64e = s => { const b = new TextEncoder().encode(s); let x = ""; for (let i = 0; i < b.length; i += 0x8000) x += String.fromCharCode(...b.subarray(i, i + 0x8000)); return btoa(x); };
 async function lire(env) {
   const r = await gh(env, PATH);
-  if (!r.ok) throw new Error("GitHub lecture " + r.status);
+  if (!r.ok) throw new Error("GitHub lecture " + r.status + " (jeton GH_TOKEN ?)");
   const j = await r.json();
   return { doc: JSON.parse(b64d(j.content)), sha: j.sha };
 }
-async function ecrire(env, e, r, now) {
+async function ecrireRes(env, e, r, now) {
   for (let essai = 0; essai < 3; essai++) {
     const { doc, sha } = await lire(env);
-    const cible = (doc.semaine || []).find(x => x.nom === e.nom && x.jour === e.jour && x.heure === e.heure);
-    if (!cible || (cible.resultat && cible.resultat.valeur)) return;   // déjà rempli entre-temps
-    cible.resultat = { valeur: r.valeur, sens: r.sens, lecture: r.lecture, majA: new Date(now).toISOString(), par: "serveur" };
-    if (r.reaction) cible.resultat.reaction = r.reaction;
+    const c = (doc.semaine || []).find(x => x.nom === e.nom && x.jour === e.jour && x.heure === e.heure);
+    if (!c || (c.resultat && c.resultat.valeur)) return;
+    c.resultat = { valeur: r.valeur, sens: r.sens, lecture: r.lecture, source: r.source, majA: new Date(now).toISOString(), par: "serveur" };
     const w = await gh(env, PATH, { method: "PUT", body: JSON.stringify({ message: "Agenda : résultat " + e.nom, content: b64e(JSON.stringify(doc, null, 2) + "\n"), sha }) });
     if (w.ok) return;
     if (w.status !== 409 && w.status !== 422) throw new Error("GitHub écriture " + w.status);
   }
-}
-
-// ---------- Claude ----------
-const SYSTEME = `Tu complètes l'agenda économique du « Desk » de tHIBS, étudiant en finance et investisseur débutant (semis, tech, logiciel, biotech, quantique, énergie de l'IA).
-On te donne un événement (publication macro ou résultats d'entreprise) dont l'heure vient de passer. Cherche sur le web le chiffre RÉELLEMENT publié, dans des sources fiables (sites officiels BEA, BLS, Eurostat, INSEE, S&P Global, banques centrales, communiqués des entreprises, agences de presse).
-Règles :
-- N'invente jamais un chiffre. Si la publication n'est pas encore trouvable, réponds trouve=false.
-- Français simple, chaque terme technique expliqué en quelques mots, aucun tiret cadratin ni demi-cadratin.
-- Jamais de conseil d'achat ou de vente : explique seulement les mécanismes.
-Réponds UNIQUEMENT par un objet JSON, sans texte autour :
-{"trouve": true|false,
- "valeur": "chiffre publié et attendu en une ligne courte, ex. PCE core +0,4 % sur un mois (attendu +0,3 %), 3,3 % sur un an ; pour une entreprise : BPA 2,10 $ (attendu 1,95 $), CA 3,1 Md$ (attendu 3,0 Md$)",
- "sens": "haut" | "bas" | "conforme" (par rapport au consensus ; pour une entreprise, haut = meilleur que prévu),
- "lecture": "2 à 3 phrases : ce que ça veut dire, la logique (taux, dollar, valorisation) et l'effet sur les secteurs concernés",
- "reaction": "réaction déjà visible du marché (indices, taux 10 ans, dollar, titre) si connue, sinon chaîne vide"}`;
-
-async function chercher(env, e, now) {
-  if (!env.ANTHROPIC_KEY) throw new Error("ANTHROPIC_KEY manquante");
-  const ev = { nom: e.nom, zone: e.zone, jour: e.jour, heure_paris: e.heure, attendu: e.consensus, precedent: e.precedent, siPlusHaut: e.siPlusHaut, siPlusBas: e.siPlusBas };
-  const messages = [{ role: "user", content: "Maintenant : " + new Date(now).toLocaleString("fr-FR", { timeZone: "Europe/Paris" }) + " (heure de Paris).\nÉvénement :\n" + JSON.stringify(ev) }];
-  let res;
-  for (let tour = 0; tour < 4; tour++) {
-    const r = await fetch("https://api.anthropic.com/v1/messages", {
-      method: "POST",
-      headers: { "content-type": "application/json", "x-api-key": env.ANTHROPIC_KEY, "anthropic-version": "2026-10-21", "anthropic-beta": "server-side-fallback-2026-07-01" },
-      body: JSON.stringify({
-        model: env.MODEL || "claude-opus-5-5", max_tokens: 16000, fallbacks: "default",
-        thinking: { type: "adaptive" }, output_config: { effort: "low" },
-        system: SYSTEME, messages,
-        tools: [{ type: "web_search_20260209", name: "web_search", max_uses: 4 }]
-      })
-    });
-    if (!r.ok) throw new Error("Claude " + r.status + " " + (await r.text()).slice(0, 300));
-    res = await r.json();
-    if (res.stop_reason !== "pause_turn") break;
-    messages.push({ role: "assistant", content: res.content });   // reprise automatique côté serveur
-  }
-  if (!res || res.stop_reason === "refusal") return null;
-  const texte = (res.content || []).filter(b => b.type === "text").map(b => b.text).join("\n");
-  const m = texte.match(/\{[\s\S]*\}/);
-  if (!m) return null;
-  try {
-    const j = JSON.parse(m[0]);
-    if (!["haut", "bas", "conforme"].includes(j.sens)) j.sens = null;
-    return j;
-  } catch { return null; }
 }
