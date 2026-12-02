@@ -27,6 +27,10 @@
 .sv-k{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}.sv-k div{border:1px solid var(--line);border-radius:12px;padding:10px;text-align:center}.sv-k b{display:block;font-size:26px}.sv-k span{font-size:12.5px;color:var(--mute)}
 .sv-l{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:2px 12px;align-items:center;padding:9px 2px;border-bottom:1px solid var(--line);cursor:pointer}.sv-l:last-child{border-bottom:0}.sv-l b{font-size:15.5px}.sv-l .r{grid-column:2/4;font-size:12.5px;color:var(--mute)}.sv-l .nm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sv-h{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:14px 0 4px}.sv-h h4{margin:0}
+#wl-addp:not([hidden]){position:fixed;z-index:1000;left:16px;right:16px;top:12vh;max-width:520px;margin:0 auto;padding:18px;box-shadow:0 0 0 100vmax rgba(4,20,28,.55),0 12px 40px rgba(0,0,0,.35);flex-wrap:wrap;align-items:center}
+#wl-addp:not([hidden])::before{content:"Ajouter un titre";flex-basis:100%;font:700 18px var(--f-d);margin-bottom:4px}
+#wl-addp #wl-sugg{max-height:45vh;overflow:auto}body.wl-modal{overflow:hidden}
+@keyframes wlNew{0%,100%{background:transparent}30%,70%{background:rgba(43,176,163,.22)}}.wl-new{animation:wlNew 1.2s ease 2}
 .al-it{display:flex;justify-content:space-between;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}.al-it:last-child{border-bottom:0}.al-hit{border-left:3px solid var(--hot);padding-left:10px}
 .tvl .fu .px{animation:fu 1s}.tvl .fd .px{animation:fd 1s}
 @keyframes fu{from{background:color-mix(in srgb,var(--up) 28%,transparent)}to{background:transparent}}@keyframes fd{from{background:color-mix(in srgb,var(--down) 28%,transparent)}to{background:transparent}}
@@ -1461,8 +1465,10 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-svcopy]');
     '# À ajouter dans desk_collect.py, après les listes existantes :\nLIBRARY += '+q(B.dataset.act)+'\nETF_LIST += '+q(B.dataset.etf);
   try{navigator.clipboard.writeText(txt).then(()=>{b.textContent='Copié ✓';setTimeout(()=>b.textContent='Copier pour le script',1800)})}catch(x){}});
 /* ---------- WATCHLIST : ajout (+), appui long pour supprimer ou déplacer (comme TradingView) ---------- */
-function wlAddOpen(on){const f=$('#wl-addp');f.hidden=!on;$('#wl-addmsg').textContent='';$('#wl-sugg').innerHTML='';wlSugg=[];if(on){$('#wl-addin').value='';setTimeout(()=>$('#wl-addin').focus(),50)}}
-$('#wl-plus').onclick=()=>wlAddOpen($('#wl-addp').hidden);$('#wl-addx').onclick=()=>wlAddOpen(false);
+function wlAddOpen(on){const f=$('#wl-addp');f.hidden=!on;document.body.classList.toggle('wl-modal',!!on);$('#wl-addmsg').textContent='';$('#wl-sugg').innerHTML='';wlSugg=[];if(on){$('#wl-addin').value='';setTimeout(()=>$('#wl-addin').focus(),50)}}
+$('#wl-plus').onclick=()=>wlAddOpen($('#wl-addp').hidden);
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#wl-addp').hidden)wlAddOpen(false)});
+document.addEventListener('pointerdown',e=>{const f=$('#wl-addp');if(!f.hidden&&!f.contains(e.target)&&e.target.id!=='wl-plus')wlAddOpen(false)});$('#wl-addx').onclick=()=>wlAddOpen(false);
 $('#wl-addin').oninput=e=>{clearTimeout(wlSuggT);const q=e.target.value.trim();$('#wl-addmsg').textContent='';wlSuggT=setTimeout(()=>wlSearch(q),350)};
 $('#wl-sugg').onclick=e=>{const b=e.target.closest('[data-sg]');if(b&&!b.disabled)wlAdd(wlSugg[+b.dataset.sg])};
 $('#wl-addp').onsubmit=e=>{e.preventDefault();const v=$('#wl-addin').value.trim().toUpperCase();const m=wlSugg.find(x=>x.symbol===v)||(wlSugg.length===1?wlSugg[0]:null);
@@ -1472,7 +1478,8 @@ function wlAdd(x){if(!wl||wlErr){$('#wl-addmsg').textContent='Watchlist pas enco
   const sc=wl.sections[wl.sections.length-1];sc.items.push(Object.assign({t:v,k:/ETF|ETP/i.test(x.type||'')?'etf':/crypto/i.test(x.type||'')?'crypto':'stock',n:x.description},/\.[A-Z]{2,}$/.test(v)?{eu:true}:{}));tvColl=tvColl.filter(x=>x!==sc.name);
   saveWL();renderWL();try{renderTVWL()}catch(x){}renderNative();wlAddOpen(false);
   try{if(fh&&fh.readyState===1)fh.send(JSON.stringify({type:'subscribe',symbol:v}))}catch(x){}setTimeout(fhRefresh,500);
-  const row=document.querySelector('#wl-native [data-tvt="'+v+'"]');if(row){row.scrollIntoView({behavior:'smooth',block:'center'});row.classList.add('fu')}}
+  // descend jusqu'au nouveau titre (en bas de la liste) une fois la liste redessinée, et le fait clignoter
+  let n=0;const go=()=>{const row=document.querySelector('#wl-native [data-tvt="'+CSS.escape(v)+'"]');if(row){row.scrollIntoView({behavior:'smooth',block:'center'});row.classList.add('fu','wl-new');setTimeout(()=>row.classList.remove('wl-new'),2600)}else if(++n<12)setTimeout(go,150)};setTimeout(go,120)}
 let lp=null,lpSkipClick=false;
 function wlRows(){return[...document.querySelectorAll('#wl-native .row[data-pos]')]}
 function lpEnd(){if(!lp)return;clearTimeout(lp.timer);wlRows().forEach(r=>r.classList.remove('dropa','dropb'));
