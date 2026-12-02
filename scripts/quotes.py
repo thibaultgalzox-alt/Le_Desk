@@ -65,8 +65,8 @@ def guess(i):
     return t
 
 
-def chart(sym):
-    j = get('https://query1.finance.yahoo.com/v8/finance/chart/' + urllib.parse.quote(sym) + '?range=1d&interval=15m')
+def chart(sym, prepost=False):
+    j = get('https://query1.finance.yahoo.com/v8/finance/chart/' + urllib.parse.quote(sym) + '?range=1d&interval=' + ('5m&includePrePost=true' if prepost else '15m'))
     r = (j.get('chart') or {}).get('result') or []
     if not r:
         return None
@@ -75,7 +75,17 @@ def chart(sym):
     if p is None:
         return None
     pc = m.get('previousClose') or m.get('chartPreviousClose')
-    closes = [c for c in ((r[0].get('indicators') or {}).get('quote') or [{}])[0].get('close') or [] if c is not None]
+    raw = ((r[0].get('indicators') or {}).get('quote') or [{}])[0].get('close') or []
+    ts = r[0].get('timestamp') or []
+    rt = m.get('regularMarketTime') or 0
+    if prepost:
+        # dernier échange hors séance (pré-marché ou après-Bourse), s'il est plus récent que la clôture de la séance
+        ex = None
+        for t_, c_ in zip(ts, raw):
+            if c_ is not None and t_ > rt + 60:
+                ex = {'p': round(c_, 4), 't': t_ * 1000}
+        return {'y': sym, 'p': p, 'pc': m.get('previousClose') or m.get('chartPreviousClose'), 't': rt * 1000, 'ex': ex}
+    closes = [c for c in raw if c is not None]
     return {'y': sym, 'p': p, 'pc': pc, 't': (m.get('regularMarketTime') or 0) * 1000, 'cur': m.get('currency'),
             'name': m.get('longName') or m.get('shortName') or '', 'pts': [round(c, 6) for c in closes][-40:]}
 
@@ -95,7 +105,9 @@ def main():
     wl, _ = read_json('data/watchlist/main.json')
     old, sha = read_json(OUT)
     old = old or {'q': {}}
-    items = [i for s in (wl or {}).get('sections', []) for i in s.get('items', []) if not us_stock(i)]
+    allit = [i for s in (wl or {}).get('sections', []) for i in s.get('items', [])]
+    items = [i for i in allit if not us_stock(i)]
+    us = list(dict.fromkeys(i['t'] for i in allit if us_stock(i)))
     q, miss = {}, []
     for i in items:
         t = i['t']
@@ -119,8 +131,19 @@ def main():
             if t in old['q']:
                 q[t] = old['q'][t]
         time.sleep(0.4)
+    # actions américaines : clôture de la séance et dernier échange hors séance (pré-marché, après-Bourse)
+    for t in us:
+        try:
+            res = chart(t.replace('.', '-'), prepost=True)
+            if res:
+                q[t] = res
+        except Exception as e:
+            print(t, 'échec', e)
+            if t in old['q']:
+                q[t] = old['q'][t]
+        time.sleep(0.3)
     crypto = {i['t'] for i in items if i.get('k') == 'crypto'}
-    changed = any((q[t].get('p'), q[t].get('t')) != ((old['q'].get(t) or {}).get('p'), (old['q'].get(t) or {}).get('t'))
+    changed = any((q[t].get('p'), q[t].get('t'), (q[t].get('ex') or {}).get('t')) != ((old['q'].get(t) or {}).get('p'), (old['q'].get(t) or {}).get('t'), ((old['q'].get(t) or {}).get('ex') or {}).get('t'))
                   for t in q if t not in crypto) or set(q) != set(old['q'])
     age = time.time() - (old.get('ts') or 0)
     print(len(q), 'cours,', len(miss), 'introuvables', miss, '| changement' if changed else '| rien de neuf')

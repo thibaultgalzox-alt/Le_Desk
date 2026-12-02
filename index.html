@@ -1296,6 +1296,12 @@ async function wlSearch(q){const k=DESK_CFG.get().fhKey;const box=$('#wl-sugg');
   catch(e){box.innerHTML='<p class="small warn" style="margin:6px 0">Recherche impossible pour l\'instant (réseau ou limite Finnhub).</p>'}}
 
 function nySession(){const p=Object.fromEntries(new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',weekday:'short',hour:'numeric',minute:'numeric',hour12:false}).formatToParts(new Date()).map(x=>[x.type,x.value]));const m=(+p.hour%24)*60+(+p.minute);if(['Sat','Sun'].includes(p.weekday))return'closed';if(m>=240&&m<570)return'pre';if(m>=570&&m<960)return'reg';if(m>=960&&m<1200)return'post';return'closed'}
+/* un échange compte comme horaires étendus s'il est dans la fenêtre pré-marché du jour (4h-9h30 New York)
+   ou dans l'après-Bourse (16h-20h) de la dernière séance */
+function extWin(ms){if(!ms)return null;const f=new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false}).formatToParts(new Date(ms));const o=Object.fromEntries(f.map(x=>[x.type,x.value]));
+  const d=o.year+'-'+o.month+'-'+o.day,m=(+o.hour%24)*60+(+o.minute),ss=nySession();
+  if(ss==='pre'&&d===nyToday()&&m>=240&&m<570)return'pre';
+  if((ss==='post'||ss==='closed')&&d===nyLastSession()&&m>=960&&m<1200)return'post';return null}
 function usStock(i){return(i.k==='stock'||i.k==='etf')&&!i.eu&&!TDSYM[i.t]&&!/\.[A-Z]{2,}$/.test(i.t)}
 async function fhRefresh(){
   const k=DESK_CFG.get().fhKey;if(!k||!wl||fhQBusy||document.visibilityState!=='visible')return;fhQBusy=true;
@@ -1325,8 +1331,12 @@ function nativeVals(i){
     if(q){base=q.pc;c=q.c}
     if(ss==='reg'&&fresh&&new Date(fresh.at)>Date.now()-6*36e5){c=fresh.p}
     if(c==null){const x=bestRow(i);if(x&&x.c!=null){c=+x.c;if(x.ch!=null)base=c/(1+x.ch/100)}}
+    /* horaires étendus : prix d'un échange hors séance (Finnhub en direct, sinon relevé Yahoo), comparé à la clôture de la séance */
+    if(ss!=='reg'){const Y=YQ.q&&YQ.q[i.t];const ci=cIdx&&cIdx[i.t];const reg=(Y&&Y.p)||(q&&q.c)||(ci&&ci.d===nyLastSession()&&ci.c!=null?+ci.c:null);let best=null;
+      const cand=[];if(fresh)cand.push({p:fresh.p,at:new Date(fresh.at).getTime()});if(Y&&Y.ex&&Y.ex.p)cand.push({p:Y.ex.p,at:Y.ex.t});
+      for(const x of cand){const w=extWin(x.at);if(w&&(!best||x.at>best.at))best=Object.assign({w},x)}
+      if(reg){c=reg;if(Y&&Y.p&&Y.pc)base=Y.pc}if(best&&reg){ext={lab:best.w==='pre'?'Pre-market':'After-market',p:best.p,abs:best.p-reg,chp:(best.p/reg-1)*100}}}
     const chp=c!=null&&base?(c/base-1)*100:null,abs=c!=null&&base?c-base:null;
-    if(ss!=='reg'&&fresh&&q&&q.c&&new Date(fresh.at).getTime()>(q.t||0)+60000&&Date.now()-new Date(fresh.at)<16*36e5){ext={lab:ss==='pre'?'Pre-market':'After-market',p:fresh.p,abs:fresh.p-q.c,chp:(fresh.p/q.c-1)*100}}
     return{c,chp,abs,ext,base,liveNow:!!(fresh&&ss==='reg'&&Date.now()-new Date(fresh.at)<120000)}}
   const B=BIN[i.t];if(B&&Date.now()-B.at<5*6e4)return{c:B.p,chp:B.chp,abs:B.abs,ext:null,base:B.p-B.abs,liveNow:true};
   const Y=YQ.q&&YQ.q[i.t];if(Y&&Y.p!=null&&Y.pc){const abs=Y.p-Y.pc;return{c:Y.p,chp:abs/Y.pc*100,abs,ext:null,base:Y.pc,liveNow:false}}
