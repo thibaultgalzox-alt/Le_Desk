@@ -9,6 +9,8 @@
 //   GH_TOKEN     (secret) le même jeton GitHub que dans les Réglages de l'appli (accès au dépôt le_desk_data)
 //   FINNHUB_KEY  (secret, facultatif) ta clé Finnhub gratuite, pour les résultats d'entreprises
 //   GH_REPO      (texte, facultatif) par défaut thibaultgalzox-alt/le_desk_data
+//   ANTHROPIC_KEY (secret, facultatif) clé API Claude (console Anthropic) : analyse écrite juste après le chiffre.
+//                 Sans elle, la lecture reste celle préparée le matin et l'analyse arrive par la tâche de 22h37.
 
 const PATH = "data/briefs/latest.json";
 const IMPORTANCE_MIN = 1;   // toutes les annonces (le serveur ne coûte rien)
@@ -37,9 +39,9 @@ export default {
     if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
     if (url.pathname === "/yq") return coursYahoo(url);
     if (url.pathname === "/ys") return rechercheYahoo(url);
-    if (url.searchParams.get("test") !== "1") return new Response("Le Desk : serveur de l'agenda et des cours. Ajoute ?test=1 pour un diagnostic.");
+    if (!["1", "2"].includes(url.searchParams.get("test"))) return new Response("Le Desk : serveur de l'agenda et des cours. Ajoute ?test=1 pour un diagnostic.");
     try {
-      const d = await tour(env, Date.now(), false);
+      const d = await tour(env, Date.now(), false, url.searchParams.get("test") === "2");
       d.adresse = url.origin;
       d.yahoo = await testYahoo();
       d.adresseEnregistree = await enregistrerAdresse(env, url.origin);
@@ -93,11 +95,11 @@ async function enregistrerAdresse(env, origin) {
   return w.ok;
 }
 
-async function tour(env, now, ecrire) {
+async function tour(env, now, ecrire, essaiClaude = false) {
   const { doc } = await lire(env);
   const ev = (doc && doc.semaine) || [];
   const dus = ev.filter(e => aTraiter(e, now));
-  const diag = { ok: true, maintenant: new Date(now).toISOString(), jeton: !!env.GH_TOKEN, finnhub: !!env.FINNHUB_KEY,
+  const diag = { ok: true, maintenant: new Date(now).toISOString(), jeton: !!env.GH_TOKEN, finnhub: !!env.FINNHUB_KEY, claude: !!env.ANTHROPIC_KEY,
     evenements: ev.map(e => ({ nom: e.nom, jour: e.jour, heure: e.heure, a: evAt(e, now) && new Date(evAt(e, now)).toISOString(), importance: e.importance, resultat: !!(e.resultat && e.resultat.valeur) })), essais: [] };
   // En diagnostic, on essaie aussi la dernière annonce passée, pour vérifier la correspondance avec le calendrier
   const essai = ecrire ? dus : ev.filter(e => evAt(e, now) && evAt(e, now) < now && (e.importance || 1) >= IMPORTANCE_MIN).slice(-3);
@@ -109,8 +111,17 @@ async function tour(env, now, ecrire) {
       let r;
       if (watch) r = await resultatsEntreprise(env, e, doc, now);
       else { cal = cal || await calendrier(now); r = macro(e, cal, now); }
-      diag.essais.push({ nom: e.nom, trouve: r || null });
-      if (r && ecrire) await ecrireRes(env, e, r, now);
+      const d = { nom: e.nom, trouve: r || null };
+      diag.essais.push(d);
+      if (r && ecrire) {
+        await ecrireRes(env, e, r, now);
+        if (env.ANTHROPIC_KEY) {
+          const a = await analyseClaude(env, e, r, doc);
+          if (a.texte) await ecrireRes(env, e, Object.assign({}, r, { lecture: a.texte, source: r.source + " ; analyse Claude" }), Date.now(), "ia");
+        }
+      } else if (r && essaiClaude && env.ANTHROPIC_KEY && !diag.claudeEssai) {
+        diag.claudeEssai = await analyseClaude(env, e, r, doc);   // ?test=2 : un appel réel, sans écriture
+      }
     } catch (err) { diag.essais.push({ nom: e.nom, erreur: String(err) }); }
   }
   return diag;
@@ -205,14 +216,46 @@ async function lire(env) {
   const j = await r.json();
   return { doc: JSON.parse(b64d(j.content)), sha: j.sha };
 }
-async function ecrireRes(env, e, r, now) {
+async function ecrireRes(env, e, r, now, par = "serveur") {
   for (let essai = 0; essai < 3; essai++) {
     const { doc, sha } = await lire(env);
     const c = (doc.semaine || []).find(x => x.nom === e.nom && x.jour === e.jour && x.heure === e.heure);
-    if (!c || (c.resultat && c.resultat.valeur)) return;
-    c.resultat = { valeur: r.valeur, sens: r.sens, lecture: r.lecture, source: r.source, majA: new Date(now).toISOString(), par: "serveur" };
+    if (!c) return;
+    // le chiffre s'écrit une seule fois ; l'analyse Claude remplace seulement la lecture provisoire du serveur
+    if (c.resultat && c.resultat.valeur && !(par === "ia" && c.resultat.par === "serveur")) return;
+    c.resultat = { valeur: r.valeur, sens: r.sens, lecture: r.lecture, source: r.source, majA: new Date(now).toISOString(), par };
     const w = await gh(env, PATH, { method: "PUT", body: JSON.stringify({ message: "Agenda : résultat " + e.nom, content: b64e(JSON.stringify(doc, null, 2) + "\n"), sha }) });
     if (w.ok) return;
     if (w.status !== 409 && w.status !== 422) throw new Error("GitHub écriture " + w.status);
   }
+}
+
+// ---------- Analyse écrite après le chiffre (API Claude, clé ANTHROPIC_KEY) ----------
+// Un appel par annonce, sans recherche web : le chiffre, l'attendu, le scénario du matin et la watchlist.
+async function analyseClaude(env, e, r, doc) {
+  let tickers = [];
+  try { const w = await gh(env, "data/watchlist/main.json"); if (w.ok) { const j = JSON.parse(b64d((await w.json()).content)); tickers = (j.sections || []).flatMap(s => (s.items || []).map(i => i.t)); } } catch (x) {}
+  const consigne = "Tu écris pour Le Desk, l'appli d'un investisseur particulier débutant (semi-conducteurs, tech, logiciels, biotech, quantique, énergie de l'IA). " +
+    "Une annonce économique ou un résultat d'entreprise vient d'être publié. Écris 3 à 4 phrases simples en français : ce que le chiffre dit (comparé à l'attendu et au précédent), " +
+    "la logique (taux, dollar, valorisation, marges) et l'effet probable sur les secteurs et titres concernés de sa watchlist. Explique tout terme technique en quelques mots. " +
+    "N'invente aucun chiffre qui ne figure pas ci-dessous, ne décris pas la réaction du marché (tu ne la connais pas). Aucun tiret cadratin ni demi-cadratin. " +
+    "Jamais de conseil d'achat ou de vente. Réponds uniquement par le texte, sans titre ni liste.";
+  const donnees = {
+    annonce: e.nom, zone: e.zone, heure: e.heure, attendu: e.consensus, precedent: e.precedent,
+    publie: r.valeur, sens: r.sens, pourquoiCestSuivi: e.pourquoi, scenarioSiPlusHaut: e.siPlusHaut, scenarioSiPlusBas: e.siPlusBas,
+    contexteDuMatin: (doc && doc.contexte || []).join(" ").slice(0, 2500), watchlist: tickers.join(", ")
+  };
+  try {
+    const res = await fetch("https://api.anthropic.com/v1/messages", {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-api-key": env.ANTHROPIC_KEY, "anthropic-version": "2026-10-21", "anthropic-beta": "server-side-fallback-2026-07-01" },
+      body: JSON.stringify({ model: "claude-opus-5-5", max_tokens: 3000, output_config: { effort: "low" }, fallbacks: "default",
+        system: consigne, messages: [{ role: "user", content: JSON.stringify(donnees, null, 1) }] })
+    });
+    const j = await res.json();
+    if (!res.ok) return { erreur: (j.error && j.error.message) || ("HTTP " + res.status) };
+    if (j.stop_reason === "refusal") return { erreur: "refus" };
+    const texte = (j.content || []).filter(b => b.type === "text").map(b => b.text).join(" ").replace(/[\u2013\u2014]/g, ",").trim();
+    return { texte: texte || null, jetons: j.usage ? { entree: j.usage.input_tokens, sortie: j.usage.output_tokens } : null };
+  } catch (x) { return { erreur: String(x) }; }
 }
