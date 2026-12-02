@@ -243,7 +243,7 @@ async function analyseClaude(env, e, r, doc) {
   const donnees = {
     annonce: e.nom, zone: e.zone, heure: e.heure, attendu: e.consensus, precedent: e.precedent,
     publie: r.valeur, sens: r.sens, pourquoiCestSuivi: e.pourquoi, scenarioSiPlusHaut: e.siPlusHaut, scenarioSiPlusBas: e.siPlusBas,
-    contexteDuMatin: (doc && doc.contexte || []).join(" ").slice(0, 2500), watchlist: tickers.join(", ")
+    contexteDuMatin: [].concat((doc && (doc.contexte || doc.titre)) || []).map(x => typeof x === "string" ? x : JSON.stringify(x)).join(" ").slice(0, 2500), watchlist: tickers.join(", ")
   };
   try {
     const res = await fetch("https://api.anthropic.com/v1/messages", {
