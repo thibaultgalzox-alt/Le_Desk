@@ -322,11 +322,11 @@ async function ecrireRes(env, e, r, now, par = "serveur") {
 //     AVANT l'appel. Si deux tours du serveur tombent en même temps, GitHub refuse la 2e écriture (sha) : pas de 2e appel.
 //     Un appel raté n'est jamais refait par le serveur (la tâche de 22h37 complète).
 //  2. Plafonds : 8 annonces par jour, 60 par mois, 2 essais (?test=2) par jour, et 3 $ de dépense estimée par mois.
-//  3. Taille fixe : chaque appel part de zéro (aucune mémoire), avec un contexte du matin coupé à 2 000 caractères
-//     et une réponse plafonnée (max_tokens 1 200). Le coût par appel ne grossit pas avec le temps.
+//  3. Taille fixe : chaque appel part de zéro (aucune mémoire), titre du brief coupé à 600 caractères, réponse plafonnée
+//     (max_tokens 450, réflexion comprise) : environ 1,3 centime au plus par analyse, sans 2e essai. Le coût ne grossit pas avec le temps.
 //  4. Crédit épuisé, clé refusée ou trop de requêtes : le serveur s'arrête 24 h et le note dans le compteur.
-//  5. Contrôle du texte : longueur, aucune formule de conseil d'achat ou de vente, aucun chiffre absent des données.
-//     Sinon le texte est jeté et la lecture préparée le matin reste affichée.
+//  5. Contrôle du texte : aucune formule de conseil d'achat ou de vente, aucun chiffre absent des données. Un texte trop long est
+//     coupé à la dernière phrase complète, jamais jeté. Un texte écarté reste lisible dans le compteur (champ ecartes).
 const PLAF = { jour: 8, mois: 60, essaisJour: 2, dollarsMois: 3 };
 const PRIX = { entree: 4 / 1e6, sortie: 20 / 1e6 };   // Claude Opus 5.5, $ par jeton
 const CPT = "data/meta/claude.json";
@@ -366,43 +366,43 @@ async function analyseSure(env, e, r, doc, genre) {
   if ((c.dollarsMois || 0) >= PLAF.dollarsMois) return { bloque: "dépense du mois atteinte (" + PLAF.dollarsMois + " $)" };
   if (genre === "essai") c.essaisJour++; else { c.nJour++; c.nMois++; c.annonces[cle] = new Date(now).toISOString(); }
   if (!(await ecrireCompteur(env, c, sha))) return { bloque: "réservation refusée (un autre tour s'en occupe)" };
-  // Appel (un 2e essai seulement si le texte a été rejeté par le contrôle : trop long, coupé, chiffre absent...)
-  let a = await appelClaude(env, e, r, doc);
-  if (a.rejet) { const b = await appelClaude(env, e, r, doc, a.rejet); b.jetons = cumul(a.jetons, b.jetons); b.premierRejet = a.rejet; a = b; }
+  // Un seul appel, jamais de 2e essai payant
+  const a = await appelClaude(env, e, r, doc);
   // Bilan dans le compteur (relu, car il a pu changer)
   for (let k = 0; k < 3; k++) {
     try {
       let { data: d, sha: s2 } = await lireCompteur(env); d = remettreANeuf(d, now);
       if (a.jetons) d.dollarsMois = Math.round(((d.dollarsMois || 0) + a.jetons.entree * PRIX.entree + a.jetons.sortie * PRIX.sortie) * 10000) / 10000;
       if (a.arret) { d.pauseJusqua = new Date(Date.now() + 864e5).toISOString(); d.raison = a.erreur; }
-      d.dernier = { annonce: e.nom, a: new Date().toISOString(), ok: !!a.texte, erreur: a.erreur || null, rejet: a.rejet || null, jetons: a.jetons || null };
+      d.dernier = { annonce: e.nom, a: new Date().toISOString(), ok: !!a.texte, erreur: a.erreur || null, rejet: a.rejet || null, jetons: a.jetons || null,
+        cout: a.jetons ? Math.round((a.jetons.entree * PRIX.entree + a.jetons.sortie * PRIX.sortie) * 10000) / 10000 : null };
+      // un texte payé mais écarté (conseil, chiffre inventé) est gardé ici pour relecture, jamais perdu
+      if (a.texteEcarte) { d.ecartes = (d.ecartes || []).slice(-9); d.ecartes.push({ annonce: e.nom, a: new Date().toISOString(), rejet: a.rejet, texte: a.texteEcarte }); }
       if (await ecrireCompteur(env, d, s2)) break;
     } catch (x) { break; }
   }
   return a;
 }
-const cumul = (x, y) => x || y ? { entree: (x ? x.entree : 0) + (y ? y.entree : 0), sortie: (x ? x.sortie : 0) + (y ? y.sortie : 0) } : null;
-async function appelClaude(env, e, r, doc, rejetPrecedent) {
+async function appelClaude(env, e, r, doc) {
   let tickers = [];
   try { const w = await gh(env, "data/watchlist/main.json"); if (w.ok) { const j = JSON.parse(b64d((await w.json()).content)); tickers = (j.sections || []).flatMap(s => (s.items || []).map(i => i.t)).slice(0, 120); } } catch (x) {}
-  const ctx = [].concat((doc && (doc.contexte || doc.titre)) || []).map(x => typeof x === "string" ? x : JSON.stringify(x)).join(" ").slice(0, 2000);
+  const ctx = [].concat((doc && (doc.titre || doc.contexte)) || []).map(x => typeof x === "string" ? x : JSON.stringify(x)).join(" ").slice(0, 600);
   const consigne = [
     "Tu écris pour Le Desk, l'outil d'un investisseur particulier débutant (semi-conducteurs, tech, logiciels, biotech, quantique, énergie de l'IA). Une annonce économique ou un résultat d'entreprise vient d'être publié.",
     "Écris 3 à 5 phrases simples en français, dans cet ordre : 1) ce que dit le chiffre, comparé à l'attendu et au précédent, et si l'écart est grand ou petit ; 2) la logique économique (taux, dollar, inflation, valorisation, marges) ; 3) l'effet POSSIBLE sur les secteurs et titres concernés de la watchlist, au conditionnel ; 4) la limite de cette lecture (un seul chiffre ne fait pas une tendance, révisions fréquentes, réaction du marché inconnue, autre annonce à venir qui peut confirmer ou contredire).",
     "Règles strictes : n'utilise que les chiffres fournis dans les données, n'en invente aucun ; ne décris pas la réaction du marché (tu ne la connais pas) ; explique chaque terme technique en quelques mots ;",
     "jamais de conseil d'achat, de vente, de renforcement ou d'allègement, ni d'objectif de cours : tu expliques des mécanismes, la décision appartient au lecteur ; si l'écart avec l'attendu est faible, dis que l'annonce change peu de choses.",
-    "Longueur : 700 à 1 000 caractères au total, pas plus. Aucun tiret cadratin ni demi-cadratin. Réponds uniquement par le texte, sans titre ni liste.",
-    rejetPrecedent ? "Ta réponse précédente a été refusée pour cette raison : " + rejetPrecedent + ". Corrige ce point." : ""
+    "Longueur : 3 ou 4 phrases courtes, 600 caractères au plus. Aucun tiret cadratin ni demi-cadratin. Réponds uniquement par le texte, sans titre ni liste.",
   ].join(" ");
   const donnees = { annonce: e.nom, zone: e.zone, heure: e.heure, attendu: e.consensus || null, precedent: e.precedent || null,
     publie: r.valeur, sens: r.sens, pourquoiCestSuivi: e.pourquoi || null, scenarioSiPlusHaut: e.siPlusHaut || null, scenarioSiPlusBas: e.siPlusBas || null,
-    contexteDuMatin: ctx, watchlist: tickers.join(", ") };
+    contexteDuMatin: ctx, watchlist: tickers.join(" ") };
   let res, j;
   try {
     res = await fetch("https://api.anthropic.com/v1/messages", {
       method: "POST",
       headers: { "content-type": "application/json", "x-api-key": env.ANTHROPIC_KEY, "anthropic-version": "2026-10-21", "anthropic-beta": "server-side-fallback-2026-07-01" },
-      body: JSON.stringify({ model: "claude-opus-5-5", max_tokens: 1200, output_config: { effort: "low" }, fallbacks: "default",
+      body: JSON.stringify({ model: "claude-opus-5-5", max_tokens: 450, output_config: { effort: "low" }, fallbacks: "default",
         system: consigne, messages: [{ role: "user", content: JSON.stringify(donnees, null, 1) }] })
     });
     j = await res.json();
@@ -415,15 +415,15 @@ async function appelClaude(env, e, r, doc, rejetPrecedent) {
     return { erreur: msg, arret, jetons };
   }
   if (j.stop_reason === "refusal") return { erreur: "refus", jetons };
-  if (j.stop_reason === "max_tokens") return { rejet: "texte coupé", jetons };
-  const texte = (j.content || []).filter(b => b.type === "text").map(b => b.text).join(" ").replace(/[\u2013\u2014]/g, ",").replace(/\s+/g, " ").trim();
+  let texte = (j.content || []).filter(b => b.type === "text").map(b => b.text).join(" ").replace(/[\u2013\u2014]/g, ",").replace(/\s+/g, " ").trim();
+  // texte coupé ou trop long : on garde jusqu'à la dernière phrase complète (on ne jette jamais un texte payé pour sa longueur)
+  if (j.stop_reason === "max_tokens" || texte.length > 1200) { const k = texte.slice(0, 1200).lastIndexOf(". "); texte = k > 80 ? texte.slice(0, k + 1) : texte.slice(0, 1200); }
   const rejet = controle(texte, donnees);
-  return rejet ? { rejet, jetons } : { texte, jetons };
+  return rejet ? { rejet, jetons, texteEcarte: texte } : { texte, jetons };
 }
 // Contrôle du texte avant affichage
 function controle(t, donnees) {
-  if (!t || t.length < 120) return "texte trop court";
-  if (t.length > 1600) return "texte trop long (" + t.length + " caractères)";
+  if (!t || t.length < 60) return "texte vide";
   if (/(^|[^\p{L}])(ach[eè]te[rz]?|vendre|vendez|vends|renforcer|all[ée]ger|objectif de cours|point d'entr[ée]e)(?![\p{L}])|recommand|conseill|opportunit[ée] d'achat/iu.test(t)) return "formule de conseil";
   // chaque nombre avec décimale ou pourcentage doit apparaître dans les données fournies
   const source = JSON.stringify(donnees).replace(/\s/g, "");
