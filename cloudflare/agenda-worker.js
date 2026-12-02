@@ -307,7 +307,8 @@ async function ecrireRes(env, e, r, now, par = "serveur") {
     if (!c) return;
     // le chiffre s'écrit une seule fois ; l'analyse Claude remplace seulement la lecture provisoire du serveur
     if (c.resultat && c.resultat.valeur && !(par === "ia" && c.resultat.par === "serveur")) return;
-    c.resultat = { valeur: r.valeur, sens: r.sens, lecture: r.lecture, source: r.source, majA: new Date(now).toISOString(), par };
+    const chiffreA = (c.resultat && (c.resultat.chiffreA || c.resultat.majA)) || new Date(now).toISOString();
+    c.resultat = { valeur: r.valeur, sens: r.sens, lecture: r.lecture, source: r.source, majA: new Date(now).toISOString(), chiffreA, par };
     const w = await gh(env, PATH, { method: "PUT", body: JSON.stringify({ message: "Agenda : résultat " + e.nom, content: b64e(JSON.stringify(doc, null, 2) + "\n"), sha }) });
     if (w.ok) return;
     if (w.status !== 409 && w.status !== 422) throw new Error("GitHub écriture " + w.status);
