@@ -974,7 +974,7 @@ async function renderCons(t,isMkt,it){
 }
 
 /* ---------- BIBLIOTHEQUE ---------- */
-const VLAB={vert:['up','Concordant'],orange:['warn','À surveiller'],rouge:['down','Écart']};
+const VLAB={vert:['up','Concordant'],orange:['warn','À surveiller'],rouge:['down','Écart'],incomplet:['','Incomplet']};
 function vBadge(v){if(!v||!v.statut)return'<span class="small">non vérifié</span>';const L=VLAB[v.statut]||['',v.statut];return`<span class="pill ${L[0]}" title="${esc((v.ok??'?')+' contrôles concordants sur '+(v.total??'?'))}"><span class="dot"></span>${esc(L[1])}</span>`}
 let audit=null;
 function fmtV(v,u){if(v==null)return'n.d.';if(Math.abs(v)>=1e6)return big(v)+(u==='$'?' $':'');return fmt(v,Math.abs(v)<10?2:1)+(u==='$'?' $':'')}
@@ -1386,6 +1386,7 @@ function svData(){
   const done=Object.keys(L).map(t=>({t,n:L[t].nom,typ:'action',d:L[t].asOf,v:L[t].verif||{}})).concat(Object.keys(E).map(t=>({t,n:E[t].nom,typ:'ETF',d:E[t].asOf,v:{}})));
   const redo=[];for(const x of done){const v=x.v,a=age(x.d);
     if(v.statut==='rouge')redo.push(Object.assign({why:'Écarts entre sources ('+v.ok+' contrôles sur '+v.total+' concordants) : à recollecter et vérifier',lvl:2},x));
+    else if(v.statut==='incomplet')redo.push(Object.assign({why:'Vérification incomplète : moins de 2 chiffres comparés entre deux sources (pas de comptes SEC). À passer dans verif',lvl:1},x));
     else if(v.statut==='orange')redo.push(Object.assign({why:'À surveiller : '+(v.ecarts?v.ecarts+' écart'+(v.ecarts>1?'s':'')+' de plus de 1 %, ':'')+v.ok+' contrôles sur '+v.total+' dans la tolérance',lvl:1},x));
     else if(a!=null&&a>100)redo.push(Object.assign({why:'Fiche de plus de '+a+' jours : à actualiser',lvl:1},x))}
   redo.sort((a,b)=>b.lvl-a.lvl||a.t.localeCompare(b.t));
