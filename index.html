@@ -380,7 +380,7 @@ details.lesson dt{font-weight:600;color:var(--mute);font-size:13.5px}details.les
         <label class="f">Clé API Anthropic (facultative)<input id="cfg-anKey" type="password" spellcheck="false"></label>
         <div class="row"><label class="f">Modèle<select id="cfg-model"><option value="claude-opus-5-5">Claude Opus 5.5 (le plus fin)</option><option value="claude-sonnet-5-5">Claude Sonnet 5.5 (environ 2 fois moins cher)</option><option value="claude-haiku-5-5">Claude Haiku 5.5 (très bon marché, plus sommaire)</option></select></label>
         <label class="f">Profondeur de réflexion<select id="cfg-effort"><option value="low">Rapide</option><option value="medium">Normale</option><option value="high">Approfondie</option></select></label></div>
-        <div class="row"><button>Enregistrer</button><button type="button" class="ghost" id="cfg-test">Tester les connexions</button><button type="button" class="ghost" id="cfg-wipe">Effacer les clés de cet appareil</button></div>
+        <div class="row"><button>Enregistrer</button><button type="button" class="ghost" id="cfg-test">Tester les connexions</button><button type="button" class="ghost" id="cfg-wipe">Effacer les clés de cet appareil</button><button type="button" class="ghost" id="cfg-show">Afficher les clés</button></div>
         <div id="cfg-out"></div>
       </form>
     </div>
@@ -1609,6 +1609,7 @@ $('#cfg-test').onclick=async e=>{
   await run('Claude',async()=>{if(!c.anKey)return'mode abonnement : les demandes s\'ouvrent dans l\'appli Claude';const r=await sample('Réponds seulement : OK',{});return'répond ('+c.model+') : '+r.text.slice(0,40)});
   b.disabled=false;
 };
+$('#cfg-show')&&($('#cfg-show').onclick=e=>{const f=[...document.querySelectorAll('#cfg-form input[id^="cfg-"]')].filter(i=>i.id!=='cfg-ghRepo');const vis=f.some(i=>i.type==='text');f.forEach(i=>i.type=vis?'password':'text');e.target.textContent=vis?'Afficher les clés':'Masquer les clés'});
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 
 /* ---------- Notifications de l'Agenda (Web Push envoyé par le serveur Cloudflare) ---------- */
