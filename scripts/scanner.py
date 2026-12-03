@@ -152,7 +152,93 @@ def main():
     with open(p, "w", encoding="utf-8") as f:
         json.dump(out, f, ensure_ascii=False, separators=(",", ":"))
         f.write("\n")
-    print(f"Scanner {auj} : {len(titres)} titres, {len(res)} avec au moins deux familles, retenus : " + ", ".join(x["t"] for x in out["retenus"]))
+    try:
+        n_suivi = suivi(data, auj, res[:15])
+    except Exception as e:  # le suivi ne doit jamais empêcher le scanner
+        n_suivi = "erreur " + str(e)
+    print(f"Scanner {auj} : {len(titres)} titres, {len(res)} avec au moins deux familles, retenus : " + ", ".join(x["t"] for x in out["retenus"]) + f" ; suivi : {n_suivi}")
+
+
+# ---------- Suivi des signaux (mesure honnête du scanner) ----------
+# Chaque titre signalé (retenus et autres) est noté une fois par séance de cours (clé titre + date du cours).
+# Entrée : ouverture de la séance qui suit le signal (ce qu'on aurait réellement pu payer le lendemain matin).
+# Mesures : clôture de la 1re, 5e et 10e séance après le signal (J+1, J+5, J+10, horizon court terme 1 jour à 2 semaines),
+# comparées à QQQ (ETF du Nasdaq 100) sur exactement les mêmes séances. Écart = performance du titre moins celle de QQQ.
+# Lecture du signal : +1 haussière, -1 baissière, 0 neutre ; « juste » = écart dans le sens de la lecture.
+HAUSSE = {"rsi_bas": 1, "mm50_up": 1, "mm200_up": 1, "haut3m": 1, "rsi_haut": -1, "mm50_down": -1, "mm200_down": -1}
+HORIZONS = (1, 5, 10)
+BENCH = "QQQ"
+
+
+def lecture(x):
+    s = sum(HAUSSE.get(g["id"], 0) for g in x.get("signaux", []) if g["id"] in HAUSSE)
+    if "fond" in x.get("familles", []):
+        s += 1  # les 4 signaux du radar fondamental sont des lectures favorables
+    return 1 if s > 0 else -1 if s < 0 else 0
+
+
+def seances(data, t):
+    ch = lire(os.path.join(data, f"charts/{t}.json"), {}) or {}
+    return [r for r in (ch.get("d") or []) if r and r[1] is not None and r[4] is not None]
+
+
+def suivi(data, auj, res):
+    p = os.path.join(data, "meta/suivi.json")
+    S = lire(p, {}) or {}
+    sig = S.get("signaux") or []
+    vus = {x["id"] for x in sig}
+    for rang, x in enumerate(res):
+        if not x.get("coursAu"):
+            continue
+        k = x["t"] + "|" + x["coursAu"]
+        if k in vus:
+            continue
+        vus.add(k)
+        sig.append({"id": k, "t": x["t"], "date": auj, "au": x["coursAu"], "dir": lecture(x), "fam": x["familles"],
+                    "ids": [g["id"] for g in x.get("signaux", [])], "rang": "retenu" if rang < 5 else "autre"})
+    bench = {r[0]: r for r in seances(data, BENCH)}
+    cache = {}
+    for x in sig:
+        if all(str(h) in (x.get("m") or {}) for h in HORIZONS):
+            continue
+        d = cache.setdefault(x["t"], seances(data, x["t"]))
+        i = next((j for j, r in enumerate(d) if r[0] > x["au"]), None)
+        if i is None:
+            continue
+        e = d[i]
+        if e[0] not in bench:
+            continue
+        x["e"] = {"d": e[0], "p": e[1], "b": bench[e[0]][1]}
+        m = x.setdefault("m", {})
+        for h in HORIZONS:
+            if str(h) in m or i + h - 1 >= len(d):
+                continue
+            f = d[i + h - 1]
+            if f[0] not in bench:
+                continue
+            r = (f[4] / e[1] - 1) * 100
+            b = (bench[f[0]][4] / bench[e[0]][1] - 1) * 100
+            m[str(h)] = {"d": f[0], "r": round(r, 2), "b": round(b, 2), "x": round(r - b, 2)}
+    sig = sig[-600:]
+    stats = {}
+    for h in HORIZONS:
+        for nom, filtre in (("tous", lambda x: True), ("retenus", lambda x: x["rang"] == "retenu"),
+                            ("hausse", lambda x: x["dir"] == 1), ("baisse", lambda x: x["dir"] == -1),
+                            ("fond", lambda x: "fond" in x["fam"]), ("tech", lambda x: "tech" in x["fam"]), ("even", lambda x: "even" in x["fam"])):
+            L = [x for x in sig if filtre(x) and str(h) in (x.get("m") or {})]
+            if not L:
+                continue
+            ex = [x["m"][str(h)]["x"] * (x["dir"] or 1) for x in L]  # écart dans le sens de la lecture
+            dirs = [v for x, v in zip(L, ex) if x["dir"]]
+            stats.setdefault(str(h), {})[nom] = {"n": len(L), "ecart": round(sum(ex) / len(ex), 2),
+                                                 "justes": round(100 * sum(1 for v in dirs if v > 0) / len(dirs)) if dirs else None}
+    S = {"maj": auj, "bench": BENCH, "horizons": list(HORIZONS), "signaux": sig, "stats": stats,
+         "methode": "Entrée à l'ouverture de la séance qui suit le signal. Mesure à la clôture de la 1re, 5e et 10e séance, comparée à QQQ sur les mêmes séances. Écart dans le sens de la lecture du signal (haussière ou baissière) ; juste = écart favorable."}
+    with open(p, "w", encoding="utf-8") as f:
+        json.dump(S, f, ensure_ascii=False, separators=(",", ":"))
+        f.write("\n")
+    mes = sum(1 for x in sig if x.get("m"))
+    return f"{len(sig)} signaux notés, {mes} déjà mesurés"
 
 
 if __name__ == "__main__":

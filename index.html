@@ -203,6 +203,22 @@ details.lesson dt{font-weight:600;color:var(--mute);font-size:13.5px}details.les
 #hchart,#pechart{height:300px;width:100%}
 .chrono{list-style:none;padding:0;margin:0}.chrono li{display:grid;grid-template-columns:64px minmax(0,1fr);gap:10px;padding:6px 0;border-top:1px solid var(--line)}.chrono li:first-child{border-top:0}.chrono b{font-family:var(--f-d)}
 .empty{border:1px dashed var(--line);border-radius:12px;padding:14px;color:var(--mute);font-size:14px}
+.rt-card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin:0 0 10px}
+.rt-h{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}
+.rt-s{display:flex;gap:6px;overflow-x:auto;margin-top:8px;scrollbar-width:none}.rt-s::-webkit-scrollbar{display:none}
+.rt{flex:none;padding:6px 12px;border-radius:999px;border:1px solid var(--line);font:600 13px var(--f-b);color:var(--ink);text-decoration:none;background:var(--soft)}
+.rt.ok{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.feed{display:grid;gap:10px;margin:0 0 20px;max-width:720px}
+.fc{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;min-width:0}
+.fc h3{margin:3px 0 4px;font-size:17px;line-height:1.3}.fc p{margin:4px 0}
+.fc-k{font:700 11.5px var(--f-b);letter-spacing:.05em;text-transform:uppercase;color:var(--mute)}
+.fc-big{font:800 22px var(--f-d);white-space:nowrap}
+.fc-more summary{cursor:pointer;margin:6px 0}
+.why ul{margin:6px 0;padding-left:1.1em}.why li{margin:3px 0}
+.news a{display:block;margin:5px 0;font-size:14px;color:var(--ink)}
+.qa{display:block;width:100%;text-align:left;margin:5px 0;background:var(--soft);color:var(--ink);border:1px solid var(--line);font-weight:500;white-space:normal;height:auto}
+.qa.good{border-color:var(--up);box-shadow:inset 5px 0 0 var(--up)}.qa.bad{border-color:var(--down);box-shadow:inset 5px 0 0 var(--down)}.qa:disabled{opacity:1;cursor:default}
+.mz{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}.tag.up{color:var(--up)}.tag.down{color:var(--down)}
 @media(prefers-reduced-motion:no-preference){.view.on{animation:in .2s ease-out}@keyframes in{from{opacity:.4;transform:translateY(4px)}to{opacity:1}}}
 </style>
 
@@ -217,6 +233,9 @@ details.lesson dt{font-weight:600;color:var(--mute);font-size:13.5px}details.les
 <!-- ============ TABLEAU DE BORD ============ -->
 <section class="view band" id="v-jour">
   <div id="al-dash"></div>
+  <div class="rt-card" id="routine"></div>
+  <div class="row sp" style="max-width:720px"><h2 style="margin:0 0 8px">Aujourd'hui</h2><span class="small muted">20 secondes par carte</span></div>
+  <div class="feed" id="feed"><div class="empty">Le fil se remplit avec l'agenda, ta watchlist, le scanner et ta notion du jour.</div></div>
   <div class="row sp"><h2 style="margin:0">Macro en un coup d'oeil</h2><span class="small" id="m-meta">Chargement…</span></div>
   <p class="small" style="margin:2px 0 10px">Touche une tuile pour lire ce que le chiffre veut dire. Variations : sur la dernière séance, puis sur un mois.</p>
   <div id="m-regime"></div>
@@ -363,13 +382,15 @@ details.lesson dt{font-weight:600;color:var(--mute);font-size:13.5px}details.les
       <div class="card"><h3>Journal de décisions</h3>
         <p class="small">Écris pourquoi tu agis et ce qui te ferait changer d'avis, avant d'agir. Relire ces notes plus tard est le moyen le plus rapide d'améliorer ton jugement.</p>
         <form id="j-form" style="display:grid;gap:8px">
-          <div class="row"><input id="j-t" placeholder="Ticker" aria-label="Ticker" style="width:110px" autocapitalize="characters"><select id="j-a" aria-label="Type"><option>Observation</option><option>Achat</option><option>Renforcement</option><option>Allègement</option><option>Vente</option></select><input id="j-p" type="number" step="any" placeholder="Prix" aria-label="Prix" style="width:100px"></div>
+          <div class="row"><input id="j-t" placeholder="Ticker" aria-label="Ticker" style="width:110px" autocapitalize="characters"><select id="j-a" aria-label="Type"><option>Idée</option><option>Observation</option><option>Achat</option><option>Renforcement</option><option>Allègement</option><option>Vente</option></select><input id="j-p" type="number" step="any" placeholder="Prix" aria-label="Prix" style="width:100px"></div>
+          <div class="row" style="align-items:flex-end"><label class="f">Mon pari<select id="j-s"><option value="1">Hausse</option><option value="-1">Baisse</option><option value="0">Sans pari (simple note)</option></select></label><label class="f">Horizon<select id="j-h"><option value="1">1 séance</option><option value="5" selected>1 semaine (5 séances)</option><option value="10">2 semaines (10 séances)</option></select></label></div>
+          <p class="small muted" style="margin:0">Avec un pari, le Desk relève le cours et QQQ à l'enregistrement, puis mesure le résultat à J+1, J+5 et J+10 (jusqu'à ton horizon) contre QQQ.</p>
           <textarea id="j-r" placeholder="Ma raison (ce que je crois et pourquoi)" aria-label="Raison"></textarea>
           <textarea id="j-i" placeholder="Ce qui invaliderait mon idée (un fait mesurable)" aria-label="Invalidation" style="min-height:54px"></textarea>
           <div class="row"><label class="f">À relire le<input id="j-d" type="date"></label><button>Enregistrer</button><button type="button" class="ghost" id="j-chal">Faire challenger par Claude</button></div>
         </form>
         <div class="md" id="j-out"></div>
-        <div id="j-list" style="margin-top:12px"></div>
+        <div id="j-stats" style="margin-top:12px"></div><div id="j-list" style="margin-top:12px"></div>
       </div>
     </aside>
   </div>
@@ -379,6 +400,8 @@ details.lesson dt{font-weight:600;color:var(--mute);font-size:13.5px}details.les
 <section class="view band" id="v-apprendre">
   <h2>Apprendre</h2>
   <p class="muted">Chaque concept : le sens, la logique, un moyen de le retenir et un exemple chiffré. « Approfondir » demande à Claude un exemple sur ta watchlist et 3 questions pour te tester.</p>
+  <div class="card" id="ap-notion" style="max-width:720px"></div>
+  <p class="small" id="ap-prog"></p>
   <div id="lessons" class="lg"></div>
 </section>
 
@@ -666,7 +689,7 @@ function renderBrief(){
   $('#b-context').innerHTML=h;
   const L=brief&&brief.lecon;
   $('#b-lesson').innerHTML=L?`<p><b>${esc(L.terme)}</b></p><p>${esc(L.sens)}</p><p><b>Logique.</b> ${esc(L.logique)}</p><p><b>À retenir.</b> ${esc(L.memo)}</p><p class="small">${esc(L.exemple)}</p>`:'<p class="muted">Pas de concept aujourd\'hui.</p>';
-  renderAttention();renderEarnWeek();
+  renderAttention();renderEarnWeek();feedSoon();
 }
 const tmLabel=t=>/pre/i.test(t)?'Avant ouverture':/post/i.test(t)?'Après clôture':'Non précisé';
 function renderEarnWeek(){
@@ -689,7 +712,7 @@ function renderScan(d0){
   box.innerHTML='<p class="small muted" style="margin-top:0">'+esc(shortD(d.date))+' · '+d.titresScannes+' titres passés au crible</p>'
     +(n?d.retenus.map(it).join(''):'<p>Aucun titre ne croise deux familles de signaux ce soir. C\'est une information aussi : rien ne presse.</p>')
     +((d.autres||[]).length?'<details'+(scanPlus?' open':'')+' id="scan-plus"><summary class="small">'+d.autres.length+' autres titres à deux familles</summary>'+d.autres.map(x=>'<p class="small" style="margin:6px 0"><button class="chip" data-t="'+esc(x.t)+'">'+esc(x.t)+'</button> '+esc(x.raison)+'</p>').join('')+'</details>':'')
-    +'<p class="small muted">Retenus : les titres où se croisent au moins deux familles (fondamental, technique, résultats proches). Une piste à creuser, pas un conseil : ouvre la fiche, puis fais ta fiche de décision.</p>';
+    +suiviScanHtml()+'<p class="small muted">Retenus : les titres où se croisent au moins deux familles (fondamental, technique, résultats proches). Une piste à creuser, pas un conseil : ouvre la fiche, puis fais ta fiche de décision.</p>';
   const pl=$('#scan-plus');if(pl)pl.ontoggle=()=>{scanPlus=pl.open};
 }
 async function renderMovers(){
@@ -872,12 +895,13 @@ async function openTicker(t){
   if(current!==t)return;
   renderTitre(t,it,C,F);
 }
-function renderTitre(t,it,C,F){
+function renderTitre(t,it,C,F){whyFor='';
   const A=analyse(C);const o=F&&F.ov;const nm=(it&&it.n)||(o&&o.nom)||'';
   const isMkt=it&&(MKT.has(it.k)||it.eu);
   const att=[...autoAttention(A,F),...((F&&F.these&&F.these.attention)||[])];
   $('#t-body').innerHTML=`
   ${titreHead(t,it,nm,A)}
+  <div id="why-box"></div>
   <div class="tact"><button id="dec-go">Fiche de décision</button><a class="btn ghost tvb" href="${tvUrl(t)}" target="_blank" rel="noopener" title="Ouvrir dans TradingView" aria-label="Ouvrir dans TradingView"><img src="https://www.tradingview.com/favicon.ico" alt="" width="22" height="22" onerror="this.replaceWith(document.createTextNode('TV'))"></a><button class="ghost" data-plprep="${esc(t)}">+ Plan</button></div>
   <div class="kpis">
     <div class="kpi" id="kpi-clo"><div class="l">Clôture${A?' du '+esc(shortD(A.date)):''}</div><div class="v">${A?fmt(A.last)+' $':'n.d.'}</div><div class="small ${cls(A&&A.ch)}">${A?pct(A.ch,2)+' sur la séance':''}</div></div>
@@ -1120,8 +1144,8 @@ async function renderPF(){
   $('#pf-meta').textContent=pf.majA?'Modifié le '+shortD(pf.majA):'';
 }
 async function savePF(){pf.majA=new Date().toISOString();if(db)try{await db.doc('portfolio/main').set(pf)}catch(e){}renderPF()}
-function jHtml(e){return`<div class="note"><b>${esc(e.date)} · ${esc(e.action)}${e.t?' · '+esc(e.t):''}${e.prix?' à '+esc(e.prix):''}</b><br>${esc(e.raison||'')}${e.invalidation?'<br><span class="small">Invalidation : '+esc(e.invalidation)+'</span>':''}${e.relire?'<br><span class="small'+(e.relire<=TODAY?' warn':'')+'">À relire le '+esc(e.relire)+(e.relire<=TODAY?' : c\'est le moment':'')+'</span>':''}</div>`}
-function renderJournal(){const E=(journal&&journal.entries)||[];$('#j-list').innerHTML=E.length?E.slice().reverse().map(jHtml).join(''):'<div class="empty">Ton journal est vide. Première entrée conseillée : une observation sur un titre de ta watchlist, avec ce qui te ferait changer d\'avis.</div>'}
+function jHtml(e){return`<div class="note"><b>${esc(e.date)} · ${esc(e.action)}${e.t?' · '+esc(e.t):''}${e.prix?' à '+esc(e.prix):''}</b><br>${esc(e.raison||'')}${e.invalidation?'<br><span class="small">Invalidation : '+esc(e.invalidation)+'</span>':''}${ideeHtml(e)}${e.relire?'<br><span class="small'+(e.relire<=TODAY?' warn':'')+'">À relire le '+esc(e.relire)+(e.relire<=TODAY?' : c\'est le moment':'')+'</span>':''}</div>`}
+function renderJournal(){try{const js=$('#j-stats');if(js)js.innerHTML=jStatsHtml()}catch(x){}const E=(journal&&journal.entries)||[];$('#j-list').innerHTML=E.length?E.slice().reverse().map(jHtml).join(''):'<div class="empty">Ton journal est vide. Première entrée conseillée : une observation sur un titre de ta watchlist, avec ce qui te ferait changer d\'avis.</div>'}
 
 /* ---------- PLAN DE TRADE, BILAN, FICHE DE DÉCISION ---------- */
 let plans=null;
@@ -1324,6 +1348,7 @@ async function ficheQuote(t){
 async function ficheLive(t){
   clearTimeout(fqTimer);const q=await ficheQuote(t);
   if(current!==t||location.hash!=='#titre')return;
+  try{ficheWhy(t,q)}catch(x){}
   const el=$('#t-body .tprice');
   if(q&&el){const dg=q.p<10?3:2,cur=CURS[q.cur]||q.cur||'',ab=q.pc?q.p-q.pc:null,ch=q.pc?(q.p/q.pc-1)*100:null,cl=ch>0?'up':ch<0?'down':'';
     const ext=q.ex&&q.ex.p?'<span class="small" style="color:#f0a020;font-weight:700">'+'☾ Hors séance '+fmt(q.ex.p,dg)+' '+pct((q.ex.p/q.p-1)*100,2)+'</span>':'';
@@ -1804,7 +1829,7 @@ function heatDraw(){const box=$('#hm-box');if(!box||!hmOn)return;const W=box.cli
       h+='<div class="ht" data-t="'+esc(i.t)+'" title="'+esc(i.t+' · '+(i.ch==null?'variation inconnue':pct(i.ch,2)))+'" style="left:'+r.x+'px;top:'+r.y+'px;width:'+r.w+'px;height:'+r.h+'px;background:'+hmColor(i.ch)+'">'+lab+'</div>'}}
   box.innerHTML=h||'<p class="muted" style="padding:14px;color:#ccc">Pas encore de données.</p>';
   if(!(hmScope==='mk'&&hmBusy))$('#hm-meta').textContent=n+' titres · '+up+' en hausse, '+dn+' en baisse'+(hmScope==='mk'?' · 200 plus grosses capitalisations de ta bibliothèque':'')}
-function heatRender(){if(!hmOn)return;heatDraw();if(hmScope==='mk')hmFetch().then(heatDraw)}
+function heatRender(){if(!hmOn)return;if(location.hash==='#watchlist')try{rtMark('blocs')}catch(e){}heatDraw();if(hmScope==='mk')hmFetch().then(heatDraw)}
 (()=>{const tg=()=>{hmOn=!hmOn;$('#wl-blocs').setAttribute('aria-pressed',hmOn);$('#wl-heat').hidden=!hmOn;document.querySelector('#v-watchlist .tvgrid').style.display=hmOn?'none':'';try{localStorage.setItem('desk-blocs',hmOn?'1':'')}catch(e){}heatRender()};
   $('#wl-blocs').onclick=tg;const sc=v=>{hmScope=v;$('#hm-wl').setAttribute('aria-pressed',v==='wl');$('#hm-mk').setAttribute('aria-pressed',v==='mk');try{localStorage.setItem('desk-hmscope',v)}catch(e){}heatRender()};
   $('#hm-wl').onclick=()=>sc('wl');$('#hm-mk').onclick=()=>sc('mk');try{if(localStorage.getItem('desk-hmscope')==='mk')hmScope='mk';if(localStorage.getItem('desk-blocs'))setTimeout(tg,0)}catch(e){}
@@ -1886,10 +1911,189 @@ $('#pl-form').onsubmit=e=>{e.preventDefault();const p=formPlan();const Z=sizing(
   plans.plans.push({id:Date.now().toString(36),t:p.t,devise:p.devise,entree:num(p.entree),stop:num(p.stop),objectif:num(p.objectif),horizon:p.horizon,raison:p.raison.trim(),invalidation:p.invalidation.trim(),qte:Z.qInt>=1?Z.qInt:+Z.qFrac.toFixed(3),risqueEur:Z.riskEur,rr:Z.rr,statut:'prevu',cree:TODAY});
   e.target.reset();$('#pl-sug').textContent='';msg.textContent='Plan enregistré dans « Mes plans ».';savePlans();renderPlanCalc()};
 setInterval(()=>{if(plans){renderPlans()}},60000);
-$('#j-form').onsubmit=async e=>{e.preventDefault();const r=$('#j-r').value.trim();if(!r)return;journal=journal||{entries:[]};journal.entries=journal.entries||[];journal.entries.push({date:TODAY,t:$('#j-t').value.trim().toUpperCase(),action:$('#j-a').value,prix:$('#j-p').value,raison:r,invalidation:$('#j-i').value.trim(),relire:$('#j-d').value||''});if(db)try{await db.doc('journal/main').set(journal)}catch(x){}e.target.reset();renderJournal()};
+$('#j-form').onsubmit=async e=>{e.preventDefault();const r=$('#j-r').value.trim();if(!r)return;const t=$('#j-t').value.trim().toUpperCase(),dir=+$('#j-s').value,h=+$('#j-h').value;
+  if(dir&&!t){$('#j-out').innerHTML='<p class="warn">Indique le ticker pour que le pari soit mesuré.</p>';return}
+  const btn=e.submitter||e.target.querySelector('button');if(btn)btn.disabled=true;
+  const E={date:TODAY,t,action:$('#j-a').value,prix:$('#j-p').value,raison:r,invalidation:$('#j-i').value.trim(),relire:$('#j-d').value||''};
+  if(dir){E.dir=dir;E.h=h;try{const[q,b]=await Promise.all([ficheQuote(t),ficheQuote('QQQ')]);if(q&&q.p&&b&&b.p){E.e={p:q.p,b:b.p,at:new Date().toISOString()};if(!E.prix)E.prix=String(q.p)}}catch(x){}
+    if(!E.relire)E.relire=dPlus(h<=1?1:h<=5?7:14)}
+  journal=journal||{entries:[]};journal.entries=journal.entries||[];journal.entries.push(E);if(db)try{await db.doc('journal/main').set(journal)}catch(x){}
+  if(btn)btn.disabled=false;e.target.reset();$('#j-out').innerHTML=dir&&!E.e?'<p class="warn">Cours introuvable pour '+esc(t)+' : l\'idée est notée mais ne pourra pas être mesurée.</p>':'';renderJournal();feedSoon()};
 $('#j-chal').onclick=e=>{const r=$('#j-r').value.trim();if(!r)return;const t=$('#j-t').value.trim().toUpperCase();ask(`Je m'apprête à noter dans mon journal : action « ${$('#j-a').value} » sur ${t||'un titre'}, raison : « ${r} », invalidation : « ${$('#j-i').value.trim()||'non précisée'} ». Données stockées : ${JSON.stringify({fond:fonds[t]&&fonds[t].ov||null,technique:cIdx&&cIdx[t]||null,macro:macro&&macro.regime||null})}.
 En 5 à 8 lignes : est-ce que ma raison est vérifiable, mon invalidation est-elle un fait mesurable, et quelle question devrais-je me poser avant d'agir ? Ne dis pas quoi faire.`,$('#j-out'),e.target)};
 renderWL();renderCal();renderJournal();
+
+/* ================= ROUTINE QUOTIDIENNE : fil « Aujourd'hui », pourquoi ça bouge, notion du jour, suivi des idées et du scanner ================= */
+const addDays=(s,n)=>{const d=new Date(s+'T12:00:00');d.setDate(d.getDate()+n);return ymd(d)};
+const isWeekday=s=>{const x=new Date(s+'T12:00:00').getDay();return x>0&&x<6};
+function lsGet(k,def){try{const v=localStorage.getItem(k);return v?JSON.parse(v):def}catch(e){return def}}
+function lsSet(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
+try{for(let k=localStorage.length-1;k>=0;k--){const x=localStorage.key(k);if(x&&/^desk-feed-\d{4}/.test(x)&&x!=='desk-feed-'+TODAY)localStorage.removeItem(x)}}catch(e){}
+
+/* ---------- routine de 5 minutes et série de jours ---------- */
+let routine=lsGet('desk-routine',{jours:{}});routine.jours=routine.jours||{};
+const RT_STEPS=[['agenda','Agenda du jour','#agenda'],['blocs','Marché en blocs','#watchlist'],['cartes','3 cartes lues','#jour'],['notion','Notion du jour','#jour']];
+let rtSaveT=null;
+const rtOk=(j,k)=>!!j&&(k==='cartes'?(j.cartes||0)>=3:!!j[k]);
+const rtDone=j=>RT_STEPS.every(s=>rtOk(j,s[0]));
+function rtMark(k,v){const j=routine.jours[TODAY]=routine.jours[TODAY]||{};const nv=v===undefined?1:v;if(k==='cartes'?(j.cartes||0)>=nv:j[k])return;j[k]=nv;lsSet('desk-routine',routine);renderRoutine();
+  clearTimeout(rtSaveT);rtSaveT=setTimeout(()=>{const lim=addDays(TODAY,-90);for(const d of Object.keys(routine.jours))if(d<lim)delete routine.jours[d];if(db)db.doc('routine/main').set(routine).catch(()=>{})},4000)}
+/* série : jours de semaine d'affilée où la routine est complète ; un week-end ne la casse pas (et compte s'il est fait) */
+function rtStreak(){let n=0,d=rtDone(routine.jours[TODAY])?TODAY:addDays(TODAY,-1);for(let k=0;k<400;k++){const ok=rtDone(routine.jours[d]);if(ok)n++;else if(isWeekday(d))break;d=addDays(d,-1)}return n}
+function rtBest(){const D=Object.keys(routine.jours).sort();let best=0,cur=0,prev=null;for(const d of D){if(!rtDone(routine.jours[d]))continue;let gap=false;if(prev){for(let x=addDays(prev,1);x<d;x=addDays(x,1))if(isWeekday(x)){gap=true;break}}cur=prev&&!gap?cur+1:1;best=Math.max(best,cur);prev=d}return best}
+function renderRoutine(){const box=$('#routine');if(!box)return;const j=routine.jours[TODAY]||{};const n=RT_STEPS.filter(s=>rtOk(j,s[0])).length;const st=rtStreak(),best=rtBest();
+  box.innerHTML='<div class="rt-h"><b>Ta routine de 5 minutes</b><span class="small">'+n+' sur 4'+(st?' · <b>série de '+st+' jour'+(st>1?'s':'')+'</b> 🔥':'')+(best>st?' · record '+best:'')+'</span></div>'
+    +'<div class="rt-s">'+RT_STEPS.map(s=>{const ok=rtOk(j,s[0]);return'<a href="'+s[2]+'" class="rt'+(ok?' ok':'')+'" data-rt="'+s[0]+'">'+(ok?'✓ ':'')+esc(s[1])+(s[0]==='cartes'&&!ok?' ('+(j.cartes||0)+')':'')+'</a>'}).join('')+'</div>'
+    +(n===4?'<p class="small" style="margin:6px 0 0">Routine faite pour aujourd\'hui. Un week-end ne casse pas la série.</p>':'')}
+async function routineLoad(){try{const d=await db.doc('routine/main').get();const r=d.exists&&d.data();if(r&&r.jours){for(const[k,v]of Object.entries(r.jours)){const m=routine.jours[k]=routine.jours[k]||{};for(const[a,b]of Object.entries(v))m[a]=Math.max(+m[a]||0,+b||0)}lsSet('desk-routine',routine);renderRoutine()}}catch(e){}}
+
+/* ---------- notion du jour : quiz de 2 questions et répétition espacée (boîtes de Leitner) ---------- */
+let learn=lsGet('desk-learn',{cartes:{},jours:{}});learn.cartes=learn.cartes||{};learn.jours=learn.jours||{};
+const LEIT=[0,1,3,7,14,30,60]; // jours avant la prochaine révision selon la boîte (1 à 6)
+let qzAns={},lnSaveT=null;
+function learnSave(){lsSet('desk-learn',learn);clearTimeout(lnSaveT);lnSaveT=setTimeout(()=>{const lim=addDays(TODAY,-60);for(const d of Object.keys(learn.jours))if(d<lim)delete learn.jours[d];if(db)db.doc('learn/main').set(learn).catch(()=>{})},3000)}
+async function learnLoad(){try{const d=await db.doc('learn/main').get();const r=d.exists&&d.data();if(!r)return;
+  for(const[k,v]of Object.entries(r.cartes||{})){const m=learn.cartes[k];if(!m||(v.vu||0)>(m.vu||0))learn.cartes[k]=v}
+  for(const[k,v]of Object.entries(r.jours||{})){const m=learn.jours[k];if(!m||(v.res&&!m.res))learn.jours[k]=v}
+  lsSet('desk-learn',learn);renderNotions()}catch(e){}}
+function seedRand(s){let h=2166136261;for(const c of s)h=Math.imul(h^c.charCodeAt(0),16777619);return()=>{h+=0x6D2B79F5;let t=h;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return((t^t>>>14)>>>0)/4294967296}}
+function notionIdx(){const J=learn.jours[TODAY];if(J){const i=ALL_L.findIndex(l=>l.t===J.t);if(i>=0)return i}
+  const C=learn.cartes;const due=ALL_L.map((l,i)=>({i,c:C[l.t]})).filter(x=>x.c&&x.c.next<=TODAY).sort((a,b)=>a.c.next<b.c.next?-1:a.c.next>b.c.next?1:a.c.b-b.c.b);
+  let i=due.length?due[0].i:ALL_L.findIndex(l=>!C[l.t]);
+  if(i<0)i=ALL_L.map((l,k)=>({k,n:C[l.t].next})).sort((a,b)=>a.n<b.n?-1:1)[0].k;
+  learn.jours[TODAY]={t:ALL_L[i].t};return i}
+const firstSent=s=>{const x=String(s||'');const m=x.match(/^.+?[.!?](\s|$)/);return(m?m[0]:x).trim()};
+function quiz(i){const L=ALL_L[i];const R=seedRand(TODAY+'|'+L.t);const others=ALL_L.filter((x,k)=>k!==i);
+  const pick=f=>{const pool=[...new Set(others.map(f).filter(Boolean))];const out=[];while(out.length<2&&pool.length)out.push(pool.splice(Math.floor(R()*pool.length),1)[0]);return out};
+  const mk=(q,good,bad)=>{const ch=[good,...bad];for(let k=ch.length-1;k>0;k--){const j=Math.floor(R()*(k+1));[ch[k],ch[j]]=[ch[j],ch[k]]}return{q,ch,ok:ch.indexOf(good)}};
+  return[mk('Quelle définition correspond à « '+L.t+' » ?',firstSent(L.s),pick(x=>firstSent(x.s))),mk('Quelle image aide à retenir « '+L.t+' » ?',L.m,pick(x=>x.m))]}
+function notionHtml(){const i=notionIdx();const L=ALL_L[i];const c=learn.cartes[L.t];const J=learn.jours[TODAY]||{};const fait=J.res;const ans=fait?fait.r:qzAns;const Q=quiz(i);
+  return'<div class="fc-k">Notion du jour · '+esc(L.g)+(c?' · révision (boîte '+c.b+' sur 6)':' · nouvelle')+'</div><h3>'+esc(L.t)+'</h3><p>'+esc(L.s)+'</p>'
+    +'<details class="fc-more"><summary class="small">Logique, image et exemple</summary><p><b>Logique.</b> '+esc(L.l)+'</p><p><b>À retenir.</b> '+esc(L.m)+'</p><p class="small">'+esc(L.e)+'</p>'+(L.x?'<p class="small"><b>Attention.</b> '+esc(L.x)+'</p>':'')+'</details>'
+    +Q.map((q,k)=>{const a=ans[k];return'<div class="qz"><p class="small" style="margin:10px 0 4px"><b>Question '+(k+1)+'.</b> '+esc(q.q)+'</p>'+q.ch.map((t,m)=>'<button type="button" class="qa'+(a!=null?(m===q.ok?' good':a===m?' bad':''):'')+'" data-qa="'+i+':'+k+':'+m+'"'+(a!=null?' disabled':'')+'>'+esc(t)+'</button>').join('')+'</div>'}).join('')
+    +(fait?'<p class="small" style="margin-bottom:0">'+(fait.ok?'Deux bonnes réponses. Prochaine révision dans '+LEIT[c?c.b:1]+' jour'+(LEIT[c?c.b:1]>1?'s':'')+'.':'Une erreur : la notion revient demain. C\'est la répétition qui fixe la mémoire.')+'</p>':'')}
+function qzAnswer(i,k,m){const L=ALL_L[i];const J=learn.jours[TODAY];if(!J||J.t!==L.t||J.res)return;qzAns[k]=m;const Q=quiz(i);
+  if(qzAns[0]!=null&&qzAns[1]!=null){const ok=qzAns[0]===Q[0].ok&&qzAns[1]===Q[1].ok;const c=learn.cartes[L.t]||{b:0,vu:0,ok:0};c.b=ok?Math.min(c.b+1,6):1;c.next=addDays(TODAY,LEIT[c.b]);c.vu=(c.vu||0)+1;c.ok=(c.ok||0)+(ok?1:0);c.der=TODAY;learn.cartes[L.t]=c;J.res={r:[qzAns[0],qzAns[1]],ok};qzAns={};learnSave();rtMark('notion')}
+  renderNotions()}
+function renderNotions(){const h=notionHtml();const a=$('#fc-notion');if(a)a.innerHTML=h;const b=$('#ap-notion');if(b)b.innerHTML=h;
+  const C=learn.cartes,vus=Object.keys(C).length,mait=Object.values(C).filter(c=>c.b>=4).length,dus=Object.values(C).filter(c=>c.next<=TODAY).length;
+  const p=$('#ap-prog');if(p)p.textContent=vus+' notion'+(vus>1?'s':'')+' vue'+(vus>1?'s':'')+' sur '+ALL_L.length+', '+mait+' bien ancrée'+(mait>1?'s':'')+' (boîte 4 ou plus), '+dus+' à revoir aujourd\'hui.';
+  document.querySelectorAll('#lessons details.lesson').forEach(d=>{const b=d.querySelector('[data-deep]');const L=b&&ALL_L[+b.dataset.deep];const c=L&&C[L.t];const s=d.querySelector('summary');if(!s)return;let t=s.querySelector('.lb');if(!t){t=document.createElement('span');t.className='lb tag';t.style.marginLeft='8px';s.appendChild(t)}t.textContent=c?'boîte '+c.b:'';t.hidden=!c})}
+
+/* ---------- pourquoi ça bouge (titres qui varient de plus de 3 %) ---------- */
+const NEWS={};
+async function newsOf(t){const c=NEWS[t];if(c&&Date.now()-c.at<18e5)return c.v;const k=DESK_CFG.get().fhKey;let v=[];
+  if(k&&!/\.[A-Z]{1,3}$/.test(t)){try{const r=await fetch('https://finnhub.io/api/v1/company-news?symbol='+encodeURIComponent(t)+'&from='+addDays(TODAY,-3)+'&to='+TODAY+'&token='+encodeURIComponent(k));const j=r.ok?await r.json():[];
+    v=(Array.isArray(j)?j:[]).filter(n=>n.headline&&safeUrl(n.url)).sort((a,b)=>b.datetime-a.datetime).slice(0,3).map(n=>({h:n.headline,s:n.source||'',u:n.url,at:n.datetime*1000}))}catch(e){}}
+  NEWS[t]={v,at:Date.now()};return v}
+function chgOf(t){const i=findItem(t);if(i){try{const v=nativeVals(i);if(v.chp!=null&&isFinite(v.chp))return v.chp}catch(e){}}const q=FQ[t]&&FQ[t].q;if(q&&q.pc)return(q.p/q.pc-1)*100;return null}
+function mktChg(){for(const t of['NDQ','QQQ','SPX','SPY']){const c=chgOf(t);if(c!=null)return{t,c}}const m=macro&&(macro.items||[]).find(x=>x.id==='NDQ');const v=m?num(m.var1j):null;return v!=null?{t:'NDQ',c:v}:null}
+const secteurOf=t=>{const L=libIdx&&libIdx.items&&libIdx.items[t];return L&&L.secteur||null};
+function earnDate(t){const r=cal&&(cal.rows||[]).find(x=>x.s===t);if(r&&r.d)return r.d;const L=libs[t];return L&&L.cons&&L.cons.next&&L.cons.next.d||null}
+function whyMove(t,ch){const out=[];let cause='';
+  const ed=earnDate(t);if(ed&&days(ed)<=0&&days(ed)>=-3){out.push('Réaction à ses résultats, publiés le '+shortD(ed)+'.');cause='res'}
+  const m=mktChg();if(m&&Math.sign(m.c)===Math.sign(ch)&&Math.abs(m.c)>=1&&Math.abs(m.c)>=Math.abs(ch)/3){out.push('Le marché entier va dans le même sens ('+(/NDQ|QQQ/.test(m.t)?'Nasdaq 100':'S&P 500')+' '+pct(m.c,1)+').');cause=cause||'mkt'}
+  const s=secteurOf(t);if(s){const P=allItems().filter(i=>i.t!==t&&secteurOf(i.t)===s).map(i=>chgOf(i.t)).filter(v=>v!=null);if(P.length>=2){const a=P.reduce((x,y)=>x+y,0)/P.length;const sn=(typeof SECFR!=='undefined'&&SECFR[s])||s;
+    if(Math.sign(a)===Math.sign(ch)&&Math.abs(a)>=1.2){out.push('Tout son secteur ('+sn+') bouge : '+pct(a,1)+' en moyenne sur '+P.length+' titres de ta watchlist.');cause=cause||'sect'}
+    else if(Math.abs(a)<1){out.push('Son secteur ('+sn+') ne suit pas ('+pct(a,1)+' en moyenne) : le mouvement est propre au titre, la cause est sans doute une nouvelle qui le concerne.');cause=cause||'propre'}}}
+  const mv=soir&&(soir.mouvements||[]).find(x=>x.t===t);if(mv&&mv.pourquoi&&days(soir.date)>=-3&&!/^pas de nouvelle/i.test(mv.pourquoi))out.push('Bilan du soir ('+shortD(soir.date)+') : '+mv.pourquoi);
+  if(!cause)out.push('Ni le marché ni le secteur ne l\'expliquent : la cause est sans doute une nouvelle propre au titre, regarde les titres d\'actualité.');
+  const lec=cause==='res'?'Ce que dit la recherche : après des résultats, le cours a tendance à continuer quelques semaines dans le sens de la surprise (dérive après résultats, une anomalie bien documentée).'
+    :cause==='mkt'||cause==='sect'?'Ce que dit la recherche : un mouvement porté par le marché ou le secteur, sans nouvelle propre, a plus de chances de s\'effacer en partie qu\'un mouvement dû à une vraie information.'
+    :'Ce que dit la recherche : un mouvement fort justifié par une nouvelle a tendance à se prolonger ; sans nouvelle identifiable, il a tendance à se corriger en partie dans le mois (Chan, 2003).';
+  return{lignes:out,lec}}
+function newsHtml(v){return!v?'<p class="small muted">Recherche des nouvelles…</p>':v.length?'<div class="news">'+v.map(n=>'<a href="'+esc(n.u)+'" target="_blank" rel="noopener">'+esc(n.h)+' <span class="small muted">'+esc(n.s)+', '+esc(ago(n.at))+'</span></a>').join('')+'</div>':'<p class="small muted">Aucun titre d\'actualité trouvé sur 3 jours'+(DESK_CFG.get().fhKey?'':' (clé Finnhub absente)')+'.</p>'}
+function whyHtml(t,ch,head){const W=whyMove(t,ch);const c=NEWS[t];
+  return'<div class="why">'+(head?'<b>Pourquoi ça bouge : '+esc(t)+' <span class="'+cls(ch)+'">'+pct(ch,1)+'</span></b>':'')+'<ul>'+W.lignes.map(l=>'<li>'+esc(l)+'</li>').join('')+'</ul><div class="why-n" data-news="'+esc(t)+'">'+newsHtml(c&&c.v)+'</div><p class="small muted" style="margin:6px 0 0">'+esc(W.lec)+'</p></div>'}
+function fillNews(root){(root||document).querySelectorAll('[data-news]').forEach(el=>{const t=el.dataset.news;if(NEWS[t]&&Date.now()-NEWS[t].at<18e5){el.innerHTML=newsHtml(NEWS[t].v);return}newsOf(t).then(v=>{document.querySelectorAll('[data-news="'+t+'"]').forEach(x=>x.innerHTML=newsHtml(v))})})}
+let whyFor='';
+function ficheWhy(t,q){const box=$('#why-box');if(!box||!q||!q.pc)return;const ch=(q.p/q.pc-1)*100;if(Math.abs(ch)<3){box.innerHTML='';whyFor='';return}if(whyFor===t+Math.round(ch))return;whyFor=t+Math.round(ch);
+  box.innerHTML='<div class="card" style="margin:10px 0">'+whyHtml(t,ch,true)+'<div class="row" style="margin-top:8px"><button class="ghost" data-idea="'+esc(t)+'">Noter une idée sur '+esc(t)+'</button></div></div>';fillNews(box)}
+
+/* ---------- suivi des idées du journal : mesure à J+1, J+5, J+10 contre QQQ ---------- */
+const HZ_IDEE=[1,5,10];
+function nyParts(iso){const d=new Date(iso);const f=new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York'}).format(d);const h=+new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',hour:'numeric',hour12:false}).format(d)%24;return{d:f,late:h>=16}}
+const TSC={};
+async function tdCloses(t){const k='desk-ts:'+t;const c=TSC[t]||lsGet(k,null);if(c&&c.d===TODAY)return c.v;const key=DESK_CFG.get().tdKey;if(!key)return[];let v=[];
+  try{const j=await (await fetch('https://api.twelvedata.com/time_series?symbol='+encodeURIComponent(TDSYM[t]||t)+'&interval=1day&outputsize=40&apikey='+encodeURIComponent(key))).json();v=(j.values||[]).map(x=>[String(x.datetime).slice(0,10),+x.close]).filter(x=>isFinite(x[1])).reverse();tdCount(1)}catch(e){}
+  TSC[t]={d:TODAY,v};lsSet(k,TSC[t]);return v}
+async function closesOf(t){const C=await getChart(t);let a=C&&C.d?C.d.filter(r=>r&&r[4]!=null).map(r=>[r[0],+r[4]]):[];if(!a.length||a[a.length-1][0]<nyLastSession()){const v=await tdCloses(t);if(v.length)a=v}
+  const ss=nySession();return a.filter(r=>r[0]<nyToday()||ss==='post'||ss==='closed'&&r[0]<=nyLastSession())}
+let evalBusy=false;
+async function evalIdees(){if(evalBusy||!journal||!journal.entries)return;evalBusy=true;let chg=false;
+  try{for(const e of journal.entries){if(!e.dir||!e.e||!e.e.p||!e.e.b||!e.t)continue;const H=HZ_IDEE.filter(h=>h<=(e.h||5));if(H.every(h=>e.m&&e.m[h]))continue;
+    const n0=nyParts(e.e.at);const[A,B]=await Promise.all([closesOf(e.t),closesOf('QQQ')]);const bm=Object.fromEntries(B);const S=A.filter(r=>r[0]>n0.d||(r[0]===n0.d&&!n0.late));
+    for(const h of H){if(e.m&&e.m[h])continue;const f=S[h-1];if(!f||bm[f[0]]==null)continue;const r=(f[1]/e.e.p-1)*100,b=(bm[f[0]]/e.e.b-1)*100;(e.m=e.m||{})[h]={d:f[0],r:+r.toFixed(2),b:+b.toFixed(2),x:+(r-b).toFixed(2)};chg=true}}}
+  catch(x){}finally{evalBusy=false}
+  if(chg){await saveJournal();feedSoon()}}
+function ideeStats(){const E=((journal&&journal.entries)||[]).filter(e=>e.dir&&e.m);const out={};for(const h of HZ_IDEE){const L=E.filter(e=>e.m[h]);if(!L.length)continue;const ex=L.map(e=>e.m[h].x*e.dir);out[h]={n:L.length,ecart:ex.reduce((a,b)=>a+b,0)/L.length,justes:Math.round(100*ex.filter(v=>v>0).length/L.length)}}return out}
+const jSens=d=>d>0?'hausse':d<0?'baisse':'';
+function ideeHtml(e){if(!e.dir)return'';const H=HZ_IDEE.filter(h=>h<=(e.h||5));
+  return'<br><span class="small"><b>Pari : '+jSens(e.dir)+'</b> sur '+(e.h||5)+' séance'+((e.h||5)>1?'s':'')+(e.e&&e.e.p?' · relevé '+fmt(e.e.p,e.e.p<10?3:2)+(e.e.b?' (QQQ '+fmt(e.e.b)+')':''):' · cours non relevé, mesure impossible')+'</span>'
+    +(e.e&&e.e.p?'<span class="mz">'+H.map(h=>{const m=e.m&&e.m[h];if(!m)return'<span class="tag">J+'+h+' : à venir</span>';const ok=m.x*e.dir>0;return'<span class="tag '+(ok?'up':'down')+'" title="Titre '+pct(m.r,1)+', QQQ '+pct(m.b,1)+' (clôture du '+esc(shortD(m.d))+')">J+'+h+' : '+pct(m.r,1)+' · écart '+pct(m.x,1)+' '+(ok?'✓':'✗')+'</span>'}).join('')+'</span>':'')}
+function jStatsHtml(){const I=ideeStats(),S=suiviDoc&&suiviDoc.stats||{};const hs=HZ_IDEE.filter(h=>I[h]||(S[h]&&S[h].tous));if(!hs.length)return'';
+  const cell=x=>x?'<b class="'+cls(x.ecart)+'">'+pct(x.ecart,1)+'</b> · '+(x.justes!=null?x.justes+' % justes':'')+' <span class="small muted">('+x.n+')</span>':'<span class="small muted">pas encore</span>';
+  return'<div class="scroll"><table class="tbl"><thead><tr><th>Horizon</th><th>Tes idées</th><th>Scanner</th></tr></thead><tbody>'+hs.map(h=>'<tr><td>J+'+h+'</td><td>'+cell(I[h])+'</td><td>'+cell(S[h]&&S[h].tous)+'</td></tr>').join('')+'</tbody></table></div><p class="small muted">Écart moyen contre QQQ, dans le sens du pari (positif = mieux que le marché). Entre parenthèses : nombre de mesures. Le but : un écart positif et stable sur beaucoup de mesures.</p>'}
+
+/* ---------- suivi des signaux du scanner (data/meta/suivi.json, calculé chaque soir par scripts/scanner.py) ---------- */
+let suiviDoc=null;
+function suiviScanHtml(){const S=suiviDoc&&suiviDoc.stats||{};const hs=HZ_IDEE.filter(h=>S[h]&&S[h].tous);const nSig=suiviDoc&&suiviDoc.signaux?suiviDoc.signaux.length:0;
+  if(!hs.length)return'<p class="small muted">Suivi des signaux lancé le 3 déc. : '+(nSig?nSig+' signaux notés. ':'')+'Chaque signal est mesuré à J+1, J+5 et J+10 contre QQQ, entrée à l\'ouverture du lendemain. Premiers résultats après la prochaine séance.</p>';
+  const row=(lab,x)=>x?'<tr><td>'+lab+'</td><td class="num">'+x.n+'</td><td class="num '+cls(x.ecart)+'">'+pct(x.ecart,2)+'</td><td class="num">'+(x.justes!=null?x.justes+' %':'n.d.')+'</td></tr>':'';
+  return'<details class="fc-more"><summary class="small">Le scanner bat-il le marché ? '+hs.map(h=>'J+'+h+' <b class="'+cls(S[h].tous.ecart)+'">'+pct(S[h].tous.ecart,1)+'</b>').join(' · ')+'</summary><div class="scroll"><table class="tbl"><thead><tr><th>Signaux</th><th class="num">Mesures</th><th class="num">Écart vs QQQ</th><th class="num">Justes</th></tr></thead><tbody>'
+    +hs.map(h=>'<tr><td colspan="4"><b>J+'+h+'</b></td></tr>'+row('Tous',S[h].tous)+row('Les 5 retenus',S[h].retenus)+row('Lecture haussière',S[h].hausse)+row('Lecture baissière',S[h].baisse)+row('Avec fondamental',S[h].fond)+row('Avec technique',S[h].tech)+row('Avec résultats proches',S[h].even)).join('')
+    +'</tbody></table></div><p class="small muted">'+esc(suiviDoc.methode||'')+' Il faut des dizaines de mesures avant de conclure : un écart sur 10 signaux peut être du hasard.</p></details>'}
+
+/* ---------- fil « Aujourd'hui » ---------- */
+let feedT=null,feedSeen=lsGet('desk-feed-'+TODAY,[]),feedObs=null;
+function feedSoon(){clearTimeout(feedT);feedT=setTimeout(renderFeed,400)}
+const fc=(id,kind,html,more)=>'<article class="fc" data-fc="'+esc(id)+'"'+(more||'')+'>'+(kind?'<div class="fc-k">'+kind+'</div>':'')+html+'</article>';
+function evToday(){const ev=(brief&&brief.semaine)||[];const now=Date.now();const td=ev.filter(e=>{const a=evAt(e);return a&&ymd(new Date(a))===TODAY});
+  return{td:td.sort((a,b)=>(b.importance||0)-(a.importance||0)||(evAt(a)-evAt(b))),next:ev.filter(e=>{const a=evAt(e);return a&&a>now&&(e.importance||0)>=2}).sort((a,b)=>evAt(a)-evAt(b))[0]}}
+function evCard(e){const r=R(e);const lab=(e.heure?esc(e.heure)+' · ':'')+esc(e.zone||'');
+  return'<h3>'+esc(e.nom)+'</h3><p class="small">'+lab+(e.consensus?' · attendu '+esc(e.consensus):'')+(e.precedent?' · précédent '+esc(e.precedent):'')+'</p>'
+    +(r?'<p><b>Publié : '+esc(r.valeur)+'</b>'+(r.sens?' · '+esc(SENS[r.sens]||r.sens):'')+'</p>'+(r.lecture?'<p class="small">'+esc(r.lecture)+'</p>':''):'<p class="small">'+esc(e.pourquoi||'')+'</p>')
+    +(!r&&(e.siPlusHaut||e.siPlusBas)?'<details class="fc-more" data-agd><summary class="small">Si c\'est plus haut, si c\'est plus bas</summary>'+(e.siPlusHaut?'<p class="small"><b>Plus haut.</b> '+esc(e.siPlusHaut)+'</p>':'')+(e.siPlusBas?'<p class="small"><b>Plus bas.</b> '+esc(e.siPlusBas)+'</p>':'')+'</details>':'')}
+function renderFeed(){const box=$('#feed');if(!box)return;
+  if(box.contains(document.activeElement)&&document.activeElement.tagName!=='BODY'||box.querySelector('details[open]'))return void(feedT=setTimeout(renderFeed,20000));
+  const C=[];
+  /* 1. agenda */
+  const{td,next}=evToday();const imp=td.filter(e=>(e.importance||0)>=2).slice(0,2);
+  if(imp.length)imp.forEach((e,k)=>C.push(fc('ag'+k+e.nom,'Agenda · aujourd\'hui'+(e.importance>=3?' · très suivi':''),evCard(e)+'<p class="small" style="margin:6px 0 0"><a href="#agenda">Tout l\'agenda</a></p>')));
+  else C.push(fc('ag','Agenda','<h3>Pas d\'annonce importante aujourd\'hui</h3>'+(next?'<p class="small">Prochaine : <b>'+esc(next.nom)+'</b>, '+esc(next.jour||'')+' '+esc(next.heure||'')+'.</p>':'')+'<p class="small" style="margin:6px 0 0"><a href="#agenda">Voir l\'agenda de la semaine</a></p>'));
+  /* 2. titres de la watchlist qui bougent de plus de 3 % */
+  const mv=allItems().filter(i=>i.k!=='fx'&&i.k!=='index').map(i=>({i,c:chgOf(i.t)})).filter(x=>x.c!=null&&isFinite(x.c));
+  const big=mv.filter(x=>Math.abs(x.c)>=3).sort((a,b)=>Math.abs(b.c)-Math.abs(a.c)).slice(0,4);
+  big.forEach(x=>C.push(fc('mv'+x.i.t,'Ça bouge · ta watchlist','<div class="row sp" style="gap:8px"><h3 style="margin:0"><button class="chip" data-t="'+esc(x.i.t)+'">'+esc(x.i.t)+'</button> <span class="small muted">'+esc(fullName(x.i)||'')+'</span></h3><span class="fc-big '+cls(x.c)+'">'+pct(x.c,1)+'</span></div>'+whyHtml(x.i.t,x.c,false)+'<div class="row" style="margin-top:6px"><button class="ghost" data-idea="'+esc(x.i.t)+'">Noter une idée</button></div>')));
+  if(!big.length&&mv.length){const top=[...mv].sort((a,b)=>Math.abs(b.c)-Math.abs(a.c))[0];C.push(fc('mv0','Ça bouge · ta watchlist','<h3>Rien ne bouge de plus de 3 %</h3><p class="small">Plus forte variation : <button class="chip" data-t="'+esc(top.i.t)+'">'+esc(top.i.t)+'</button> <b class="'+cls(top.c)+'">'+pct(top.c,1)+'</b>. Un marché calme, c\'est le moment d\'étudier une fiche plutôt que d\'agir.</p>'))}
+  /* 3. résultats de la watchlist aujourd'hui ou demain */
+  const wlT=new Set(allItems().map(i=>i.t));const rs=((cal&&cal.rows)||[]).filter(r=>wlT.has(r.s)&&r.d&&days(r.d)>=0&&days(r.d)<=1);
+  if(rs.length)C.push(fc('res','Résultats · ta watchlist','<h3>'+rs.length+' publication'+(rs.length>1?'s':'')+' '+(rs.every(r=>days(r.d)===0)?'aujourd\'hui':'aujourd\'hui ou demain')+'</h3>'+rs.slice(0,4).map(r=>{const b=((brief&&brief.resultats)||[]).find(x=>x.ticker===r.s);return'<p><button class="chip" data-t="'+esc(r.s)+'">'+esc(r.s)+'</button> <span class="small">'+(days(r.d)===0?'aujourd\'hui':'demain')+', '+esc(tmLabel(r.tm||'').toLowerCase())+(r.est?', BPA attendu '+esc(r.est)+' $':'')+'</span>'+(b&&b.aSurveiller?'<br><span class="small">'+esc(b.aSurveiller)+'</span>':'')+'</p>'}).join('')+'<p class="small muted" style="margin:4px 0 0">Le marché réagit à l\'écart avec l\'attendu et à la prévision (guidance), pas au chiffre seul.</p>'));
+  /* 4. scanner */
+  if(scanDoc&&scanDoc.retenus&&scanDoc.retenus.length){const x=scanDoc.retenus[0];C.push(fc('sc'+x.t,'Scanner · '+esc(shortD(scanDoc.date)),'<h3><button class="chip" data-t="'+esc(x.t)+'">'+esc(x.t)+'</button> <span class="small muted">'+esc(x.nom||'')+'</span></h3><p>'+esc(x.raison)+'</p>'+(scanDoc.retenus.length>1?'<p class="small">Aussi : '+scanDoc.retenus.slice(1).map(y=>'<button class="chip" data-t="'+esc(y.t)+'">'+esc(y.t)+'</button>').join(' ')+'</p>':'')+suiviScanHtml()+'<div class="row" style="margin-top:6px"><button class="ghost" data-idea="'+esc(x.t)+'">Noter une idée</button></div>'))}
+  /* 5. tes idées en cours */
+  const ID=((journal&&journal.entries)||[]).filter(e=>e.dir&&e.e&&e.e.p);const enCours=ID.filter(e=>!HZ_IDEE.filter(h=>h<=(e.h||5)).every(h=>e.m&&e.m[h]));
+  const rec=ID.filter(e=>e.m&&Object.values(e.m).some(m=>days(m.d)>=-4)).slice(-3);
+  if(rec.length||enCours.length)C.push(fc('id','Tes idées · mesurées contre QQQ','<h3>'+enCours.length+' idée'+(enCours.length>1?'s':'')+' en cours</h3>'+rec.map(e=>'<p style="margin:6px 0"><button class="chip" data-t="'+esc(e.t)+'">'+esc(e.t)+'</button> '+ideeHtml(e)+'</p>').join('')+'<p class="small" style="margin:6px 0 0"><a href="#portefeuille" data-goj>Journal et bilan</a></p>'));
+  /* 6. notion du jour */
+  C.push('<article class="fc" data-fc="notion" id="fc-notion"></article>');
+  /* 7. à retenir de la dernière séance */
+  if(soir&&soir.retenir&&days(soir.date)>=-3)C.push(fc('ret','À retenir · séance du '+esc(shortD(soir.date)),'<p>'+esc(soir.retenir)+'</p>'));
+  box.innerHTML=C.join('');renderNotions();fillNews(box);feedWatch()}
+function feedWatch(){if(!('IntersectionObserver' in window))return;if(feedObs)feedObs.disconnect();const tm={};
+  feedObs=new IntersectionObserver(es=>{for(const e of es){const id=e.target.dataset.fc;if(e.isIntersecting&&e.intersectionRatio>=.6){if(!tm[id])tm[id]=setTimeout(()=>{if(!feedSeen.includes(id)){feedSeen.push(id);lsSet('desk-feed-'+TODAY,feedSeen);rtMark('cartes',Math.min(feedSeen.length,3))}},1200)}else{clearTimeout(tm[id]);delete tm[id]}}},{threshold:[0,.6,1]});
+  document.querySelectorAll('#feed .fc').forEach(el=>feedObs.observe(el))}
+setInterval(()=>{if(location.hash===''||location.hash==='#jour')renderFeed()},60000);
+
+/* ---------- interactions ---------- */
+document.addEventListener('click',e=>{
+  const qa=e.target.closest('[data-qa]');if(qa){const[i,k,m]=qa.dataset.qa.split(':').map(Number);qzAnswer(i,k,m);return}
+  const id=e.target.closest('[data-idea]');if(id){const t=id.dataset.idea;location.hash='portefeuille';setTimeout(()=>{$('#j-t').value=t;$('#j-a').value='Idée';$('#j-s').value='1';const f=$('#j-form');f.scrollIntoView({behavior:'smooth',block:'center'});$('#j-r').focus()},80);return}
+  const rt=e.target.closest('[data-rt]');if(rt){const k=rt.dataset.rt;if(k==='blocs')setTimeout(()=>{if(!hmOn)$('#wl-blocs').click()},60);if(k==='notion'||k==='cartes'){e.preventDefault();const el=k==='notion'?$('#fc-notion'):$('#feed');if(el)el.scrollIntoView({behavior:'smooth',block:'start'})}return}
+},true);
+document.addEventListener('toggle',e=>{if(e.target.matches&&e.target.matches('[data-agd]')&&e.target.open)rtMark('agenda')},true);
+addEventListener('hashchange',()=>{if(location.hash==='#agenda')rtMark('agenda');if(location.hash==='#watchlist'&&hmOn)rtMark('blocs');if(location.hash==='#apprendre')renderNotions();if(location.hash===''||location.hash==='#jour')renderFeed()});
+renderRoutine();
 
 /* ---------- démarrage ---------- */
 (async()=>{
@@ -1906,7 +2110,9 @@ renderWL();renderCal();renderJournal();
   db.doc('meta/audit').get().then(s=>{audit=s.exists?s.data():null}).catch(()=>{});
   db.doc('meta/libIndex').onSnapshot(s=>{libIdx=s.exists?s.data():null;renderLib()},()=>{});
   db.doc('meta/library').get().then(s=>{libMeta=s.exists?s.data():null;renderLib()}).catch(()=>{});
-  db.doc('meta/scanner').onSnapshot(s=>{scanDoc=s.exists?s.data():null;renderScan()},()=>{});
+  db.doc('meta/scanner').onSnapshot(s=>{scanDoc=s.exists?s.data():null;renderScan();feedSoon()},()=>{});
+  db.doc('meta/suivi').onSnapshot(s=>{suiviDoc=s.exists?s.data():null;renderScan();renderJournal();feedSoon()},()=>{});
+  routineLoad();learnLoad();
   db.doc('meta/chartsIndex').onSnapshot(s=>{cIdx=s.exists?JSON.parse(JSON.stringify(s.data().items||{})):{};renderWL();renderMovers()},()=>{});
   const loadWL=async()=>{try{const w=await db.doc('watchlist/main').get();wl=w.exists?JSON.parse(JSON.stringify(w.data())):{sections:[{name:'Ma liste',items:[]}]};wlErr=null}catch(e){wlErr=(window.DESK_LASTERR||e.message||String(e));if(!wl)wl=null;setTimeout(()=>loadWL().then(()=>{renderWL()}),30000)}};
   await loadWL();
@@ -1922,7 +2128,7 @@ renderWL();renderCal();renderJournal();
   plans.plans=plans.plans||[];
   try{const a=await db.doc('alerts/main').get();alerts=a.exists?JSON.parse(JSON.stringify(a.data())):{items:[]}}catch(e){alerts={items:[]}}alerts.items=alerts.items||[];renderAlerts();
   await Promise.all([...new Set(plans.plans.map(p=>p.t))].map(t=>getChart(t)));
-  renderCal();renderPF();renderJournal();renderPlans();renderPlanCalc();
+  renderCal();renderPF();renderJournal();renderPlans();renderPlanCalc();feedSoon();setTimeout(evalIdees,3000);setInterval(evalIdees,30*60000);
   // précharge les fondamentaux des pairs pour les comparaisons
   try{const fi=await db.doc('meta/fondIndex').get();if(fi.exists)for(const t of fi.data().tickers||[])getFond(t)}catch(e){}
   if(mcp)loadCal(false);else $('#cal-meta').textContent='Connecteurs indisponibles dans cette vue.';
