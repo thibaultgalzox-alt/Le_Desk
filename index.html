@@ -862,7 +862,7 @@ async function saveWL(){if(!db||wlErr||!wl)return;try{await db.doc('watchlist/ma
 
 /* ---------- ANALYSE TITRE ---------- */
 let chartObj=null,rsiObj=null,tf='d',sub='graph';
-function tvUrl(t){return'https://www.tradingview.com/symbols/'+encodeURIComponent(t.replace(/_B$/,''))+'/'}
+function tvUrl(t){return'https://www.tradingview.com/symbols/'+encodeURIComponent(tvSym(t.replace(/_B$/,'')).replace(':','-'))+'/'}
 async function openTicker(t){
   t=String(t).trim().toUpperCase();if(!t)return;current=t;
   if(location.hash!=='#titre')location.hash='titre';
@@ -890,12 +890,14 @@ function renderTitre(t,it,C,F){
   <div class="sub" role="tablist"><button role="tab" data-sub="graph" aria-selected="${sub==='graph'}">Graphique et technique</button><button role="tab" data-sub="fond" aria-selected="${sub==='fond'}">Fondamentaux</button><button role="tab" data-sub="these" aria-selected="${sub==='these'}">Thèses</button><button role="tab" data-sub="hist" aria-selected="${sub==='hist'}">Historique</button><button role="tab" data-sub="cons" aria-selected="${sub==='cons'}">Consensus et résultats</button><button role="tab" data-sub="tv" aria-selected="${sub==='tv'}">TradingView</button></div>
   <div id="sub-graph" ${sub!=='graph'?'hidden':''}></div><div id="sub-fond" ${sub!=='fond'?'hidden':''}></div><div id="sub-these" ${sub!=='these'?'hidden':''}></div><div id="sub-hist" ${sub!=='hist'?'hidden':''}></div><div id="sub-cons" ${sub!=='cons'?'hidden':''}></div><div id="sub-tv" ${sub!=='tv'?'hidden':''}></div>`;
   if(sub==='tv')renderTV(t);
+  ficheLive(t);
   $('#dec-go').onclick=e=>decision(t,e.target);
   renderGraph(t,C,A,isMkt);renderFondTab(t,F,A,isMkt);renderThese(t,F,A);renderHist(t);renderCons(t,isMkt,it);
 }
 function renderGraph(t,C,A,isMkt){
   const box=$('#sub-graph');
-  if(!C){box.innerHTML=`<div class="empty">Pas encore de graphique stocké pour ${esc(t)}. Les graphiques sont mis à jour chaque soir par rotation (titres qui publient bientôt et titres les plus anciens d'abord).${!isMkt?` <div class="row" style="margin-top:8px"><button id="ld-chart">Charger maintenant (2 requêtes Alpha Vantage)</button></div>`:''}</div>`;const b=$('#ld-chart');if(b)b.onclick=()=>loadChartNow(t,b);return}
+  if(!C){box.innerHTML='<div class="card" style="padding:0;overflow:hidden"><div id="tvg" style="height:min(60vh,520px)"></div></div><p class="small">Graphique TradingView en direct (aucun historique stocké dans le Desk pour ce titre, donc pas de signaux techniques calculés).</p>';tvWidget($('#tvg'),'advanced-chart',{autosize:true,symbol:tvSym(t),interval:'D',timezone:'Europe/Paris',theme:tvTheme(),style:'1',locale:'fr',allow_symbol_change:true,withdateranges:true,studies:['STD;RSI'],support_host:'https://www.tradingview.com'});return;
+    box.innerHTML=`<div class="empty">Pas encore de graphique stocké pour ${esc(t)}. Les graphiques sont mis à jour chaque soir par rotation (titres qui publient bientôt et titres les plus anciens d'abord).${!isMkt?` <div class="row" style="margin-top:8px"><button id="ld-chart">Charger maintenant (2 requêtes Alpha Vantage)</button></div>`:''}</div>`;const b=$('#ld-chart');if(b)b.onclick=()=>loadChartNow(t,b);return}
   const S=signals(A,t);
   box.innerHTML=`<div class="grid"><div><div class="card"><div class="row sp"><div class="seg" role="group" aria-label="Période"><button data-tf="d" aria-pressed="${tf==='d'}">Journalier (${C.d.length} séances)</button><button data-tf="w" aria-pressed="${tf==='w'}" ${!(C.w&&C.w.length)?'disabled':''}>Hebdo (3 ans)</button></div><span class="small">Alpha Vantage · ${esc(shortD(C.asOf||A.date))}</span></div>
   <div class="legend" id="lg"></div><div id="chart"></div><div class="small">RSI 14 (lignes à 30 et 70)</div><div id="rsi"></div></div>
@@ -1304,9 +1306,37 @@ Règles : ne dis jamais d'acheter, de vendre ou d'attendre, et ne donne pas d'av
 ### Deux questions à me poser avant d'agir`,$('#dec-out'),btn);
 }
 
+/* ---------- COURS EN DIRECT DE LA FICHE ----------
+   Le cours n'est demandé qu'à l'ouverture de la fiche (puis toutes les 30 s tant qu'elle reste affichée), jamais pour toute la bibliothèque :
+   quelques requêtes par jour, quel que soit le nombre de fiches. Yahoo par le serveur Cloudflare (/yq), Finnhub en secours (titres US, clé dans Réglages).
+   Petit cache de 25 s dans l'appareil. */
+const FQ={};let fqTimer=null;
+const CURS={USD:'$',EUR:'€',GBP:'£',GBp:'p',JPY:'¥',CHF:'CHF',CAD:'$ CA',HKD:'$ HK',SEK:'kr',DKK:'kr',NOK:'kr'};
+async function ficheQuote(t){
+  const c=FQ[t];if(c&&Date.now()-c.at<25000)return c.q;
+  const i=findItem(t)||{k:'stock',t};let q=null;
+  try{const base=await srvUrl();if(base){
+    let y=ySym(i);let r=await fetch(base+'/yq?s='+encodeURIComponent(y),{cache:'no-store'});let a=r.ok?await r.json():[];q=a[0]&&a[0].d?yParse(a[0].d):null;
+    if(!q&&!YFIX[t]){const L=libIdx&&libIdx.items&&libIdx.items[t];const j=await (await fetch(base+'/ys?q='+encodeURIComponent((L&&L.nom)||i.n||t))).json();const s=(j.q||[]).find(x=>x.s&&x.s!==y);
+      if(s){YFIX[t]=s.s;try{localStorage.setItem('desk-ysym',JSON.stringify(YFIX))}catch(e){}r=await fetch(base+'/yq?s='+encodeURIComponent(s.s),{cache:'no-store'});a=r.ok?await r.json():[];q=a[0]&&a[0].d?yParse(a[0].d):null}}}}catch(e){}
+  if(!q){const k=DESK_CFG.get().fhKey;if(k&&usStock(i)){try{const r=await fetch('https://finnhub.io/api/v1/quote?symbol='+encodeURIComponent(t)+'&token='+encodeURIComponent(k));const j=r.ok?await r.json():null;if(j&&j.c)q={p:j.c,pc:j.pc,t:j.t*1000,cur:'USD',ex:null,src:'Finnhub'}}catch(e){}}}
+  if(q)FQ[t]={q,at:Date.now()};return q}
+async function ficheLive(t){
+  clearTimeout(fqTimer);const q=await ficheQuote(t);
+  if(current!==t||location.hash!=='#titre')return;
+  const el=$('#t-body .tprice');
+  if(q&&el){const dg=q.p<10?3:2,cur=CURS[q.cur]||q.cur||'',ab=q.pc?q.p-q.pc:null,ch=q.pc?(q.p/q.pc-1)*100:null,cl=ch>0?'up':ch<0?'down':'';
+    const ext=q.ex&&q.ex.p?'<span class="small" style="color:#f0a020;font-weight:700">'+'☾ Hors séance '+fmt(q.ex.p,dg)+' '+pct((q.ex.p/q.p-1)*100,2)+'</span>':'';
+    const age=q.t?new Date(q.t):null,dl=q.dl?', différé de '+q.dl+' min':'';
+    el.innerHTML='<span class="p">'+fmt(q.p,dg)+(cur?' '+esc(cur):'')+'</span><span class="c '+cl+'">'+(ab!=null?(ab>0?'+':'')+fmt(ab,dg)+' ':'')+(ch!=null?pct(ch,2):'')+'</span>'+ext+
+      '<span class="small muted" style="flex-basis:100%">Cours '+esc(q.src==='Finnhub'?'Finnhub':'Yahoo')+(age?' à '+age.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})+(age.toDateString()!==new Date().toDateString()?' le '+age.toLocaleDateString('fr-FR',{day:'numeric',month:'short'}):''):'')+dl+', actualisé toutes les 30 s</span>'}
+  fqTimer=setTimeout(()=>{if(current===t&&location.hash==='#titre'&&document.visibilityState==='visible')ficheLive(t);else if(current===t)fqTimer=setTimeout(()=>ficheLive(t),30000)},30000)}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&current&&location.hash==='#titre')ficheLive(current)});
+
 /* ---------- TRADINGVIEW (graphique en direct, hors claude.ai seulement) ---------- */
 const TVMAP={"SPXUSD":"FOREXCOM:SPXUSD","NSXUSD":"FOREXCOM:NSXUSD","PX1":"EURONEXT:PX1","OMXC25":"OMXCOP:OMXC25","VIX":"CAPITALCOM:VIX","US10Y":"TVC:US10Y","DXY":"CAPITALCOM:DXY","EURUSD":"FX:EURUSD","BTCUSD":"BITSTAMP:BTCUSD","ETHUSD":"BITSTAMP:ETHUSD","NVDA":"NASDAQ:NVDA","AVGO":"NASDAQ:AVGO","AMD":"NASDAQ:AMD","QCOM":"NASDAQ:QCOM","MU":"NASDAQ:MU","ASML":"NASDAQ:ASML","TSM":"NYSE:TSM","ADI":"NASDAQ:ADI","TXN":"NASDAQ:TXN","NXPI":"NASDAQ:NXPI","MCHP":"NASDAQ:MCHP","INTC":"NASDAQ:INTC","SWKS":"NASDAQ:SWKS","SOI":"EURONEXT:SOI","SMH":"NASDAQ:SMH","MSFT":"NASDAQ:MSFT","AMZN":"NASDAQ:AMZN","GOOG":"NASDAQ:GOOG","META":"NASDAQ:META","AAPL":"NASDAQ:AAPL","TSLA":"NASDAQ:TSLA","NFLX":"NASDAQ:NFLX","IBM":"NYSE:IBM","PLTR":"NASDAQ:PLTR","SHOP":"NASDAQ:SHOP","WDAY":"NASDAQ:WDAY","ADSK":"NASDAQ:ADSK","ZS":"NASDAQ:ZS","RDDT":"NYSE:RDDT","CRWV":"NASDAQ:CRWV","IREN":"NASDAQ:IREN","IONQ":"NYSE:IONQ","RGTI":"NASDAQ:RGTI","QBTS":"NYSE:QBTS","LLY":"NYSE:LLY","NVO":"NYSE:NVO","NOVO_B":"OMXCOP:NOVO_B","UNH":"NYSE:UNH","DXCM":"NASDAQ:DXCM","HIMS":"NYSE:HIMS","DBVT":"NASDAQ:DBVT","XBI":"AMEX:XBI","CCJ":"NYSE:CCJ","CEG":"NASDAQ:CEG","VST":"NYSE:VST","XAUUSD":"OANDA:XAUUSD","XAGUSD":"OANDA:XAGUSD","COPPER":"CAPITALCOM:COPPER","XPDUSD":"OANDA:XPDUSD","NEM":"NYSE:NEM","SYM":"NASDAQ:SYM","APD":"NYSE:APD","ADUR":"NASDAQ:ADUR","ASTS":"NASDAQ:ASTS","CELH":"NASDAQ:CELH","STLAP":"EURONEXT:STLAP","NXI":"EURONEXT:NXI","SPX":"FOREXCOM:SPXUSD","NDQ":"FOREXCOM:NSXUSD","CAC40":"EURONEXT:PX1","SILVER":"OANDA:XAGUSD","PALLADIUM":"OANDA:XPDUSD","SOH1":"EURONEXT:SOI"};
-function tvSym(t){if(TVMAP[t])return TVMAP[t];const it=findItem(t);return it&&it.eu?'EURONEXT:'+t:t}
+const TVSUF={PA:'EURONEXT',AS:'EURONEXT',BR:'EURONEXT',LS:'EURONEXT',DE:'XETR',F:'FWB',L:'LSE',SW:'SIX',MC:'BME',MI:'MIL',ST:'OMXSTO',CO:'OMXCOP',HE:'OMXHEX',OL:'OSL',T:'TSE',HK:'HKEX',TO:'TSX',AX:'ASX',KS:'KRX',SA:'BMFBOVESPA'};
+function tvSym(t){if(TVMAP[t])return TVMAP[t];const it=findItem(t);if(it&&it.eu)return'EURONEXT:'+t;const m=/^(.+)\.([A-Z]{1,2})$/.exec(t);if(m&&TVSUF[m[2]])return TVSUF[m[2]]+':'+m[1].replace(/-/g,m[2]==='L'?'.':'_');return t}
 let tvFor=null;
 function renderTV(t){const box=$('#sub-tv');if(!box||tvFor===t&&box.firstChild)return;tvFor=t;
   const dark=matchMedia('(prefers-color-scheme: dark)').matches;
@@ -1827,6 +1857,7 @@ function titreHead(t,it,nm,A){
   let px='';const wi=allItems().find(x=>x.t===t);
   if(wi){const v=nativeVals(wi);if(v.c!=null){const cl=v.chp>0?'up':v.chp<0?'down':'';px='<div class="tprice"><span class="p">'+fmt(v.c,v.c<10?3:2)+'</span><span class="c '+cl+'">'+(v.abs!=null?(v.abs>0?'+':'')+fmt(v.abs,v.c<10?3:2)+' ':'')+pct(v.chp,2)+'</span>'+(v.ext?'<span class="small" style="color:#f0a020;font-weight:700">'+(v.ext.lab==='Pre-market'?'☀ ':'☾ ')+v.ext.lab+' '+fmt(v.ext.p,2)+' '+pct(v.ext.chp,2)+'</span>':'')+'</div>'}}
   else if(A&&A.last!=null){const cl=A.ch>0?'up':A.ch<0?'down':'';px='<div class="tprice"><span class="p">'+fmt(A.last)+' $</span><span class="c '+cl+'">'+pct(A.ch,2)+'</span></div>'}
+  if(!px)px='<div class="tprice"></div>';
   return'<div class="thead"><div class="tlogo">'+logo+'</div><div style="min-width:0"><h2>'+esc(name)+'</h2><div class="tsub"><b>'+esc(t)+'</b>'+(L&&L.secteur?'<span>'+esc(L.secteur)+'</span>':'')+(it?'<span>dans ta watchlist</span>':'')+'</div></div></div>'+px}
 $('#cal-refresh').onclick=()=>loadCal(true);
 $('#lb-q').oninput=renderLib;
