@@ -166,7 +166,8 @@ async function tour(env, now, ecrire, essaiClaude = false, st = { k: 0 }) {
   for (const e of essai) {
     try {
       const watch = /watchlist/i.test(e.zone || "");
-      if (watch && !/r[ée]sultat/i.test(e.nom || "")) continue;   // une audition ou un salon n'a pas de chiffre à publier
+      // Événement sans chiffre (audition, conférence, discours d'un dirigeant) : dépêches et mouvement du cours, puis analyse Claude
+      if (watch && !/r[ée]sultat/i.test(e.nom || "")) { diag.essais.push(await evenement(env, e, doc, now, ecrire)); continue; }
       let r;
       if (watch) { NREQ += 2; r = await resultatsEntreprise(env, e, doc, now); }
       else {
@@ -203,8 +204,9 @@ async function tour(env, now, ecrire, essaiClaude = false, st = { k: 0 }) {
   diag.nasdaq = st.nas ? st.nas.length : null;
   diag.officiel = Object.fromEntries(Object.entries(st.off).map(([k, v]) => [k, v.d ? (v.d.ref || "lu") : "rien"]));
   // « chaud » : une annonce de moins de 15 min attend encore son chiffre, ou une annonce tombe dans la minute
-  diag.chaud = ecrire && (dus.some(e => { const t = evAt(e, now); const d = diag.essais.find(x => x.nom === e.nom); return t && now - t < 15 * 60000 && !(d && d.trouve); })
-    || ev.some(e => { const t = evAt(e, now); return t && !(e.resultat && e.resultat.valeur) && (e.importance || 1) >= IMPORTANCE_MIN && t - now > 0 && t - now < 70000; }));
+  const sansChiffre = e => /watchlist/i.test(e.zone || "") && !/r[ée]sultat/i.test(e.nom || "");   // pas besoin de relire toutes les 3 s
+  diag.chaud = ecrire && (dus.some(e => { if (sansChiffre(e)) return false; const t = evAt(e, now); const d = diag.essais.find(x => x.nom === e.nom); return t && now - t < 15 * 60000 && !(d && d.trouve); })
+    || ev.some(e => { const t = evAt(e, now); return t && !sansChiffre(e) && !(e.resultat && e.resultat.valeur) && (e.importance || 1) >= IMPORTANCE_MIN && t - now > 0 && t - now < 70000; }));
   return diag;
 }
 let NREQ = 0;   // requêtes sortantes de la minute en cours (limite gratuite Cloudflare : 50)
@@ -602,6 +604,61 @@ async function resultatsEntreprise(env, e, doc, now) {
   return { valeur, sens, lecture: divergence ? "Les deux sources ne donnent pas le même chiffre : prudence, l'analyse attend une vérification." : lecture(e, sens), source, divergence };
 }
 
+// ---------- Événements sans chiffre de la watchlist (audition, conférence, salon, discours) ----------
+// Lus de 75 min à 3 h après le début, toutes les 5 min, jusqu'à trouver des dépêches parues depuis le début.
+// Dépêches : Finnhub (clé gratuite) et Yahoo Finance ; cours : Yahoo (variation depuis l'heure de l'événement).
+async function depeches(env, tick, t) {
+  const out = [], vu = new Set();
+  const ajoute = (titre, resume, quand, src) => { const k = String(titre || "").toLowerCase().slice(0, 60); if (!titre || vu.has(k) || quand < t - 30 * 60000) return; vu.add(k); out.push({ titre: String(titre).slice(0, 200), resume: String(resume || "").slice(0, 240), heure: new Date(quand).toISOString().slice(11, 16) + " UTC", source: src }); };
+  if (env.FINNHUB_KEY) {
+    try {
+      const j0 = new Date(t - 864e5).toISOString().slice(0, 10), j1 = new Date(Date.now() + 864e5).toISOString().slice(0, 10);
+      NREQ++; const r = await fetch(`https://finnhub.io/api/v1/company-news?symbol=${encodeURIComponent(tick)}&from=${j0}&to=${j1}&token=${env.FINNHUB_KEY}`);
+      if (r.ok) for (const x of (await r.json()) || []) ajoute(x.headline, x.summary, x.datetime * 1000, x.source || "Finnhub");
+    } catch (x) {}
+  }
+  try {
+    NREQ++; const r = await fetch("https://query1.finance.yahoo.com/v1/finance/search?q=" + encodeURIComponent(tick) + "&quotesCount=0&newsCount=15", { headers: { "User-Agent": UA, Accept: "application/json" } });
+    if (r.ok) for (const x of ((await r.json()).news || [])) ajoute(x.title, "", x.providerPublishTime * 1000, x.publisher || "Yahoo");
+  } catch (x) {}
+  return out.sort((a, b) => a.heure < b.heure ? 1 : -1).slice(0, 12);
+}
+async function mouvement(tick, t) {
+  try {
+    NREQ++; const r = await fetch("https://query1.finance.yahoo.com/v8/finance/chart/" + encodeURIComponent(tick) + "?range=1d&interval=5m&includePrePost=true", { headers: { "User-Agent": UA, Accept: "application/json" } });
+    if (!r.ok) return null;
+    const res = (await r.json()).chart.result[0], ts = res.timestamp || [], c = (res.indicators.quote[0] || {}).close || [];
+    let a = null, b = null;
+    for (let i = 0; i < ts.length; i++) if (c[i] != null) { if (ts[i] * 1000 <= t) a = c[i]; b = c[i]; }
+    if (a == null || b == null) return null;
+    return { avant: Math.round(a * 100) / 100, dernier: Math.round(b * 100) / 100, var: Math.round((b / a - 1) * 1000) / 10, devise: res.meta.currency || "" };
+  } catch (x) { return null; }
+}
+async function evenement(env, e, doc, now, ecrire) {
+  const t = evAt(e, now), min = Math.floor((now - t) / 60000);
+  const tick = ((e.nom || "").match(/^\s*([A-Z][A-Z0-9]{0,5}(?:[.-][A-Z]{1,2})?)\b/) || (e.nom || "").match(/\b([A-Z]{2,5})\b/) || [])[1];
+  const d = { nom: e.nom, genre: "événement sans chiffre", ticker: tick || null };
+  if (!tick) return Object.assign(d, { rien: "pas de titre reconnu dans le nom" });
+  if (ecrire && min < 75) return Object.assign(d, { attente: "dépêches lues à partir de 75 min après le début" });
+  const news = await depeches(env, tick, t), px = await mouvement(tick, t);
+  Object.assign(d, { depeches: news.length, cours: px });
+  if (!ecrire || (!news.length && min < 175)) return d;
+  const hh = (e.heure || "").replace(":", "h");
+  const valeur = tick + (px ? " : " + sg(px.var) + " % depuis " + hh + " (" + String(px.avant).replace(".", ",") + " puis " + String(px.dernier).replace(".", ",") + " " + px.devise + ")" : "") + " ; " + news.length + " dépêche" + (news.length > 1 ? "s" : "") + " depuis le début";
+  const r = { valeur, sens: null, source: "Dépêches " + [...new Set(news.map(x => x.source))].slice(0, 4).join(", ") + (px ? " ; cours Yahoo" : ""),
+    lecture: news.length ? "Dernières dépêches : " + news.slice(0, 3).map(x => x.titre).join(" ; ") : "Aucune dépêche trouvée sur l'événement dans les 3 heures qui ont suivi." };
+  let par = "serveur";
+  if (news.length && env.ANTHROPIC_KEY && NREQ < 40) {
+    NREQ += 6;
+    const a = await analyseSure(env, e, Object.assign({}, r, { depeches: news, cours: px }), doc, "annonce");
+    d.claude = a;
+    if (a.texte) { r.lecture = a.texte; r.source += " ; analyse Claude"; par = "ia"; }
+  }
+  NREQ += 2;
+  if (await ecrireRes(env, e, r, now, par)) { e.resultat = { valeur }; d.trouve = r; await notifier(env, e, r, par === "ia" ? "analyse" : "chiffre"); }
+  return d;
+}
+
 // ---------- GitHub (dépôt de données) ----------
 function gh(env, path, init = {}) {
   return fetch(`https://api.github.com/repos/${env.GH_REPO || "thibaultgalzox-alt/le_desk_data"}/contents/${path}`, Object.assign({}, init, {
@@ -711,16 +768,24 @@ async function appelClaude(env, e, r, doc) {
     "jamais de conseil d'achat, de vente, de renforcement ou d'allègement, ni d'objectif de cours : tu expliques des mécanismes, la décision appartient au lecteur ; si l'écart avec l'attendu est faible, dis que l'annonce change peu de choses.",
     "Longueur : 3 ou 4 phrases courtes, 600 caractères au plus. Aucun tiret cadratin ni demi-cadratin. Réponds uniquement par le texte, sans titre ni liste.",
   ].join(" ");
-  const donnees = { annonce: e.nom, zone: e.zone, heure: e.heure, attendu: e.consensus || null, precedent: e.precedent || null,
+  let donnees = { annonce: e.nom, zone: e.zone, heure: e.heure, attendu: e.consensus || null, precedent: e.precedent || null,
     publie: r.valeur, sens: r.sens, pourquoiCestSuivi: e.pourquoi || null, scenarioSiPlusHaut: e.siPlusHaut || null, scenarioSiPlusBas: e.siPlusBas || null,
     contexteDuMatin: ctx, watchlist: tickers.join(" ") };
+  let sys = consigne;
+  if (r.depeches) {
+    // événement sans chiffre : on résume ce que disent les dépêches parues depuis le début, sans rien inventer
+    sys = consigne.replace(/Une annonce économique[^.]*\./, "Un événement sans chiffre (audition, conférence, discours) vient d'avoir lieu.")
+      .replace(/dans cet ordre : 1\)[^;]*;/, "dans cet ordre : 1) ce qui ressort de l'événement selon les dépêches fournies (seulement celles qui en parlent), comparé aux deux scénarios préparés le matin ;")
+      .replace("ne décris pas la réaction du marché (tu ne la connais pas)", "pour la réaction du marché, cite seulement la variation du cours fournie, sans en déduire de cause certaine ; si aucune dépêche ne parle vraiment de l'événement, dis-le simplement");
+    donnees = Object.assign(donnees, { publie: null, depeches: r.depeches, coursDepuisLeDebut: r.cours ? { variationPct: r.cours.var, avant: r.cours.avant, dernier: r.cours.dernier, devise: r.cours.devise } : null });
+  }
   let res, j;
   try {
     res = await fetch("https://api.anthropic.com/v1/messages", {
       method: "POST",
       headers: { "content-type": "application/json", "x-api-key": env.ANTHROPIC_KEY, "anthropic-version": "2026-10-21", "anthropic-beta": "server-side-fallback-2026-07-01" },
       body: JSON.stringify({ model: "claude-opus-5-5", max_tokens: 450, output_config: { effort: "low" }, fallbacks: "default",
-        system: consigne, messages: [{ role: "user", content: JSON.stringify(donnees, null, 1) }] })
+        system: sys, messages: [{ role: "user", content: JSON.stringify(donnees, null, 1) }] })
     });
     j = await res.json();
   } catch (x) { return { erreur: "réseau : " + String(x) }; }
