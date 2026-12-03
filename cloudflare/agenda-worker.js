@@ -58,6 +58,8 @@ export default {
         await new Promise(z => setTimeout(z, 3000));
       }
       // Alertes personnalisées : chaque minute (cours relu toutes les 3 à 8 s), seulement quand l'agenda n'occupe pas la minute
+      // Veille événements : le soir après la clôture de New York, une vingtaine de requêtes par minute jusqu'à la fin du relevé
+      if (st.k <= 1 && NREQ < 12 && V_FINI !== seanceUS(Date.now())) { try { const v = await veille(env, Date.now()); if (v.etape === "fini" || /déjà fait/.test(v.saute || "")) V_FINI = seanceUS(Date.now()); } catch (x) {} }
       if (st.k <= 1 && NREQ < 12) { try { await alertes(env, Date.now()); } catch (x) {} }
     })());
   },
@@ -70,6 +72,14 @@ export default {
     if (url.pathname === "/ys") return rechercheYahoo(url);
     if (url.pathname === "/vapid") { try { const c = await clesVapid(env); return Response.json({ cle: c.pub }, { headers: CORS }); } catch (e) { return Response.json({ erreur: String(e) }, { status: 500, headers: CORS }); } }
     if (url.pathname === "/alertes-test") { try { return Response.json(await alertes(env, Date.now(), true), { headers: CORS }); } catch (e) { return Response.json({ erreur: String(e) }, { status: 500, headers: CORS }); } }
+    // Veille : /veille-test montre ce que ferait le prochain passage (sans écrire) ; /veille-go fait un passage tout de suite
+    if (url.pathname === "/veille-test" || url.pathname === "/veille-go") {
+      try { NREQ = 0; const r = await veille(env, Date.now(), { force: true, ecrire: url.pathname === "/veille-go", budget: 15 });
+        const ap = r.apercu; delete r.apercu; if (ap) r.etat = Object.assign({}, ap.etat, { univ: (ap.etat.univ || []).length, qIns: (ap.etat.qIns || []).length, qNews: (ap.etat.qNews || []).length });
+        if (ap) r.exemples = { res: Object.entries(ap.res || {}).slice(0, 3), ins: Object.entries(ap.ins || {}).slice(0, 3), news: Object.entries(ap.news || {}).slice(0, 2) };
+        return Response.json(r, { headers: CORS }); }
+      catch (e) { return Response.json({ erreur: String(e) }, { status: 500, headers: CORS }); }
+    }
     if (url.pathname === "/push-test") {
       // n'envoie qu'à l'appareil qui le demande (identifiant connu), avec un texte fixe
       try { const err = []; const n = await pousser(env, { title: "Le Desk", body: "Notifications activées : tu seras prévenu à chaque chiffre de l'Agenda, puis à chaque analyse.", tag: "desk-test" }, url.searchParams.get("id") || "-", err);
@@ -215,6 +225,7 @@ async function tour(env, now, ecrire, essaiClaude = false, st = { k: 0 }) {
   return diag;
 }
 let NREQ = 0;   // requêtes sortantes de la minute en cours (limite gratuite Cloudflare : 50)
+let V_FINI = null;   // séance dont la veille est terminée (évite de relire le fichier chaque minute)
 
 // Chaque minute pendant 30 min après l'heure, puis toutes les 5 min jusqu'à 3 h après.
 function aTraiter(e, now) {
@@ -1231,4 +1242,262 @@ async function assistantIA(req, env, ctx) {
   return json({ erreur: quota ? "quota" : "modeles", essais,
     message: quota ? "Les quotas gratuits de Gemini et Groq sont épuisés pour le moment. Réessaie dans quelques minutes, ou ouvre la question dans Claude."
       : "Aucun modèle n'a répondu (" + essais.join(" ; ") + ")." }, quota ? 429 : 502);
+}
+
+// ---------- Veille événements (chantier 6 de la feuille de route) ----------
+// Chaque soir de Bourse, après la clôture de New York (16h15 heure de New York, 22h15 heure de Paris), par petites bouchées
+// d'une vingtaine de requêtes par minute (sous la limite gratuite de 50, les alertes gardent le reste) :
+//  1. cal   : résultats publiés (Finnhub calendar/earnings, une requête pour tout le marché) : BPA publié, attendu, surprise ;
+//  2. prix  : réaction du cours sur les 2 séances de la publication, puis dérive depuis, comparées à QQQ (Yahoo, 20 titres par requête) ;
+//  3. ins   : transactions d'initiés déclarées à la SEC (formulaire 4, lu chez Finnhub) : achats sur le marché (code P) et cessions ;
+//  4. news  : dépêches du jour des titres de la watchlist (Finnhub), nombre comparé aux jours précédents, tonalité ;
+//  5. ia    : tonalité et traduction française des titres de dépêches par Gemini (gratuit, un seul appel par soir), sinon lexique.
+// Résultat dans data/meta/veille.json, lu par l'appli (fil Aujourd'hui, carte Veille, fiche Analyse) et par le scanner du soir.
+const VEILLE = "data/meta/veille.json";
+const V_BUDGET = 20;
+function ghBrut(env, P) {
+  return fetch(`https://api.github.com/repos/${env.GH_REPO || "thibaultgalzox-alt/le_desk_data"}/contents/${P}`,
+    { headers: { Authorization: "Bearer " + env.GH_TOKEN, Accept: "application/vnd.github.raw+json", "User-Agent": "le-desk-agenda" } });
+}
+const vJ = (s, n) => new Date(Date.parse(s + "T12:00:00Z") + n * 864e5).toISOString().slice(0, 10);
+const r1 = x => x == null || !isFinite(x) ? null : Math.round(x * 10) / 10;
+function seanceUS(now) {
+  const s = nyJour(now - 16.25 * 3600e3), wd = new Date(s + "T12:00:00Z").getUTCDay();
+  return wd === 0 || wd === 6 ? null : s;
+}
+function horsSeanceUS(now) {
+  const [h, m] = new Date(now).toLocaleTimeString("en-GB", { timeZone: "America/New_York", hour12: false }).split(":").map(Number);
+  const x = h * 60 + m; return x >= 16 * 60 + 15 || x < 9 * 60;
+}
+async function finnhub(env, chemin) {
+  NREQ++;
+  const r = await fetch("https://finnhub.io/api/v1/" + chemin + (chemin.includes("?") ? "&" : "?") + "token=" + env.FINNHUB_KEY);
+  if (!r.ok) { const e = new Error("Finnhub " + r.status); e.status = r.status; throw e; }
+  return r.json();
+}
+async function veille(env, now, opts = {}) {
+  let jour = opts.jour || seanceUS(now);
+  for (let k = 1; !jour && opts.force && k < 4; k++) jour = seanceUS(now - k * 864e5);
+  if (!opts.force && (!jour || !horsSeanceUS(now))) return { saute: "heures de Bourse ou week-end" };
+  if (!env.GH_TOKEN) return { saute: "pas de jeton GitHub" };
+  NREQ++;
+  const { v, sha } = await lireJson(env, VEILLE);
+  const V = v || {}, E = V.etat = V.etat || {};
+  if (!opts.force && E.jour === jour && E.etape === "fini") return { saute: "déjà fait pour la séance du " + jour };
+  const log = [];
+  if (E.jour !== jour) await veilleNouveauJour(env, V, jour, log);
+  const max = NREQ + (opts.budget || V_BUDGET), t0 = Date.now();
+  for (let tours = 0; tours < 8 && E.etape !== "fini" && NREQ < max - 1 && Date.now() - t0 < 30000; tours++) {
+    try { await VETAPES[E.etape](env, V, jour, now, max, log); }
+    catch (x) { log.push(E.etape + " : " + String(x)); E.erreurs = E.erreurs || {}; E.erreurs[E.etape] = String(x).slice(0, 160); E.etape = VSUITE[E.etape]; }
+  }
+  V.maj = new Date(now).toISOString();
+  if (opts.ecrire === false) return { etape: E.etape, log, apercu: V };
+  NREQ++;
+  const w = await gh(env, VEILLE, { method: "PUT", body: JSON.stringify({ message: "Veille : " + jour + " " + E.etape, content: b64e(JSON.stringify(V) + "\n"), sha }) });
+  return { etape: E.etape, ecrit: w.ok, statut: w.status, log };
+}
+const VSUITE = { cal: "prix", prix: "ins", ins: "news", news: "ia", ia: "fini" };
+async function veilleNouveauJour(env, V, jour, log) {
+  NREQ += 2;
+  const [W, L] = await Promise.all([ghBrut(env, "data/watchlist/main.json"), ghBrut(env, "data/meta/libIndex.json")]);
+  const wl = [], noms = {};
+  if (W.ok) for (const s of (await W.json()).sections || []) for (const i of s.items || []) if (i.k === "stock" && !i.eu && /^[A-Z][A-Z0-9.\-]{0,6}$/.test(i.t) && !/\.[A-Z]{1,2}$/.test(i.t)) { wl.push(i.t); noms[i.t] = i.n; }
+  let lib = [];
+  if (L.ok) { const it = (await L.json()).items || {}; lib = Object.keys(it).filter(t => !t.includes(".")); for (const t of lib) if (!noms[t] && it[t].nom) noms[t] = it[t].nom; }
+  const E = V.etat, univ = [...new Set(wl.concat(lib))].sort();
+  // initiés : la watchlist chaque soir, la bibliothèque par roulement (150 titres par soir, tour complet en 4 à 5 séances)
+  const cur = (E.curIns || 0) % Math.max(1, lib.length), rot = lib.slice(cur, cur + 150).concat(lib.slice(0, Math.max(0, cur + 150 - lib.length)));
+  Object.assign(E, { jour, etape: "cal", erreurs: {}, univ, wl, qIns: [...new Set(wl.concat(rot))], qNews: wl.slice(), curIns: (cur + 150) % Math.max(1, lib.length), debut: new Date().toISOString() });
+  V.noms = noms;
+  V.res = V.res || {}; V.ins = V.ins || {}; V.news = V.news || {};
+  // ménage : résultats de plus de 70 jours, initiés sans achat depuis 90 jours, dépêches des titres sortis de la watchlist
+  for (const t in V.res) if (V.res[t].d < vJ(jour, -70)) delete V.res[t];
+  for (const t in V.ins) if (!V.ins[t].dernierAchat || V.ins[t].dernierAchat < vJ(jour, -90)) delete V.ins[t];
+  for (const t in V.news) if (!wl.includes(t)) delete V.news[t];
+  log.push("nouvelle séance " + jour + " : " + wl.length + " titres US en watchlist, " + univ.length + " dans l'univers");
+}
+const VETAPES = {
+  async cal(env, V, jour, now, max, log) {
+    const E = V.etat;
+    if (!env.FINNHUB_KEY) { E.erreurs.cal = "clé FINNHUB_KEY absente"; E.etape = "prix"; return; }
+    const from = E.calInit ? vJ(jour, -4) : vJ(jour, -60);
+    const j = await finnhub(env, `calendar/earnings?from=${from}&to=${jour}`);
+    const U = new Set(E.univ); let n = 0;
+    for (const r of (j && j.earningsCalendar) || []) {
+      if (!U.has(r.symbol) || r.epsActual == null || r.date > jour) continue;
+      const anc = V.res[r.symbol];
+      if (anc && anc.d > r.date) continue;
+      const sp = r.epsEstimate ? (r.epsActual - r.epsEstimate) / Math.abs(r.epsEstimate) * 100 : null;
+      const spCa = r.revenueEstimate && r.revenueActual != null ? (r.revenueActual - r.revenueEstimate) / Math.abs(r.revenueEstimate) * 100 : null;
+      V.res[r.symbol] = Object.assign(anc && anc.d === r.date ? anc : {}, { d: r.date, h: r.hour || "", e: r.epsEstimate, a: r.epsActual, sp: r1(sp), spCa: r1(spCa), q: r.quarter, y: r.year });
+      n++;
+    }
+    E.calInit = true; E.etape = "prix"; log.push("cal : " + n + " publications lues");
+  },
+  async prix(env, V, jour, now, max, log) {
+    const E = V.etat;
+    const aFaire = Object.keys(V.res).filter(t => V.res[t].d >= vJ(jour, -60) && (V.res[t].px || {}).maj !== jour)
+      .sort((a, b) => (E.wl.includes(b) - E.wl.includes(a)) || (V.res[b].d > V.res[a].d ? 1 : -1));
+    if (!aFaire.length) { E.etape = "ins"; return; }
+    while (aFaire.length && NREQ < max - 1) {
+      const lot = aFaire.splice(0, 19), series = await spark(["QQQ"].concat(lot));
+      const Q = series.QQQ;
+      if (!Q) { E.erreurs.prix = "Yahoo n'a pas renvoyé QQQ"; E.etape = "ins"; return; }
+      const qm = new Map(Q.map(x => [x[0], x[1]]));
+      for (const t of lot) {
+        const s = series[t], R = V.res[t];
+        R.px = Object.assign(pead(R, s, qm) || { attente: true }, { maj: jour });
+      }
+      log.push("prix : " + lot.length + " titres");
+    }
+    if (!aFaire.length) E.etape = "ins";
+  },
+  async ins(env, V, jour, now, max, log) {
+    const E = V.etat;
+    if (!env.FINNHUB_KEY) { E.erreurs.ins = "clé FINNHUB_KEY absente"; E.etape = "news"; return; }
+    let n = 0;
+    while (E.qIns.length && NREQ < max - 1) {
+      const t = E.qIns[0];
+      let j;
+      try { j = await finnhub(env, `stock/insider-transactions?symbol=${encodeURIComponent(t)}&from=${vJ(jour, -90)}&to=${jour}`); }
+      catch (x) { if (x.status === 401 || x.status === 403) { E.erreurs.ins = "Finnhub refuse les transactions d'initiés (" + x.status + ")"; E.qIns = []; break; } if (x.status === 429) break; E.qIns.shift(); continue; }
+      E.qIns.shift(); n++;
+      const tx = ((j && j.data) || []).filter(x => x.transactionCode === "P" || x.transactionCode === "S");
+      const ach = tx.filter(x => x.transactionCode === "P" && x.change > 0);
+      if (!ach.length) { if (V.ins[t]) delete V.ins[t]; continue; }
+      const d30 = vJ(jour, -30), dt = x => x.transactionDate || x.filingDate || "";
+      const a30 = ach.filter(x => dt(x) >= d30), v30 = tx.filter(x => x.transactionCode === "S" && dt(x) >= d30);
+      const val = x => Math.abs(x.change || 0) * (x.transactionPrice || 0);
+      V.ins[t] = { maj: jour, dernierAchat: ach.map(dt).sort().pop(),
+        acheteurs30: new Set(a30.map(x => x.name)).size, vAch30: Math.round(a30.reduce((s, x) => s + val(x), 0)),
+        cedants30: new Set(v30.map(x => x.name)).size, vCes30: Math.round(v30.reduce((s, x) => s + val(x), 0)),
+        acheteurs90: new Set(ach.map(x => x.name)).size,
+        achats: ach.sort((a, b) => dt(b) > dt(a) ? 1 : -1).slice(0, 6).map(x => ({ nom: x.name, d: dt(x), dep: x.filingDate, n: x.change, px: x.transactionPrice, v: Math.round(val(x)) })) };
+    }
+    log.push("initiés : " + n + " titres lus, " + E.qIns.length + " restants");
+    if (!E.qIns.length) E.etape = "news";
+  },
+  async news(env, V, jour, now, max, log) {
+    const E = V.etat;
+    if (!env.FINNHUB_KEY) { E.erreurs.news = "clé FINNHUB_KEY absente"; E.etape = "ia"; return; }
+    let n = 0;
+    while (E.qNews.length && NREQ < max - 1 && n < 8) {
+      const t = E.qNews[0];
+      let j;
+      try { j = await finnhub(env, `company-news?symbol=${encodeURIComponent(t)}&from=${vJ(jour, -1)}&to=${vJ(jour, 1)}`); }
+      catch (x) { if (x.status === 429) break; E.qNews.shift(); continue; }
+      E.qNews.shift(); n++;
+      const lim = now / 1000 - 30 * 3600, vu = new Set(), titres = [];
+      for (const x of j || []) {
+        if (!x.headline || x.datetime < lim) continue;
+        const k = x.headline.toLowerCase().replace(/[^a-z0-9]+/g, " ").slice(0, 50);
+        if (vu.has(k)) continue; vu.add(k);
+        titres.push({ t: x.headline.slice(0, 180), src: x.source || "", u: x.url || "", h: new Date(x.datetime * 1000).toISOString(), s: tonLexique(x.headline), cite: citeTitre(x.headline, t, V.noms[t]) });
+      }
+      const N = V.news[t] || { hist: [] };
+      N.hist = (N.hist || []).filter(h => h.d !== jour).concat([{ d: jour, n: titres.length }]).slice(-11);
+      const avant = N.hist.slice(0, -1).map(h => h.n);
+      N.moy = avant.length >= 3 ? r1(avant.reduce((s, x) => s + x, 0) / avant.length) : null;
+      N.n = titres.length; N.maj = jour; N.ia = false;
+      titres.sort((a, b) => (b.cite - a.cite) || (Math.abs(b.s) - Math.abs(a.s)) || (b.h > a.h ? 1 : -1));
+      N.titres = titres.slice(0, 6);
+      const pris = titres.filter(x => x.cite);
+      N.ton = pris.length ? r1(pris.reduce((s, x) => s + x.s, 0) / pris.length) : null;
+      V.news[t] = N;
+    }
+    log.push("dépêches : " + n + " titres lus, " + E.qNews.length + " restants");
+    if (!E.qNews.length) E.etape = "ia";
+  },
+  async ia(env, V, jour, now, max, log) {
+    const E = V.etat; E.etape = "fini"; E.fin = new Date().toISOString();
+    if (!env.GEMINI_KEY) { E.ia = "lexique (pas de clé Gemini)"; return; }
+    const L = [];
+    for (const t of Object.keys(V.news)) if (V.news[t].maj === jour) V.news[t].titres.forEach((x, k) => L.push([t, k, x.t]));
+    if (!L.length) { E.ia = "rien à lire"; return; }
+    const lot = L.slice(0, 150);
+    const consigne = "Pour chaque titre de dépêche ci-dessous (format : numéro | action concernée | titre en anglais), donne :\n" +
+      "s : effet probable sur le cours de CETTE action dans les jours qui viennent, entier de -2 (très défavorable) à 2 (très favorable), 0 si neutre, sans rapport ou simple commentaire de marché ;\n" +
+      "fr : le titre traduit en français, court et factuel, sans tiret cadratin.\n" +
+      "Réponds seulement par un tableau JSON [{\"i\":numéro,\"s\":entier,\"fr\":\"...\"}], dans l'ordre, sans autre texte.\n\n" +
+      lot.map((x, i) => i + " | " + x[0] + (V.noms[x[0]] ? " (" + V.noms[x[0]] + ")" : "") + " | " + x[2]).join("\n");
+    const modeles = iaListe(env.GEMINI_MODELES, IA_GEMINI);
+    for (const m of modeles) {
+      NREQ++;
+      let r;
+      try {
+        r = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(m) + ":generateContent", {
+          method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": env.GEMINI_KEY },
+          body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: consigne }] }],
+            generationConfig: { temperature: 0, maxOutputTokens: 12000, responseMimeType: "application/json" } }) });
+      } catch (x) { E.ia = "Gemini injoignable"; continue; }
+      if (!r.ok) { E.ia = "Gemini " + r.status + " (" + m + ")"; continue; }
+      try {
+        const j = await r.json();
+        const txt = ((((j.candidates || [])[0] || {}).content || {}).parts || []).filter(p => !p.thought).map(p => p.text || "").join("");
+        const arr = JSON.parse(txt.slice(txt.indexOf("["), txt.lastIndexOf("]") + 1));
+        let ok = 0;
+        for (const o of arr) {
+          const x = lot[o.i]; if (!x || !Number.isFinite(+o.s)) continue;
+          const ti = V.news[x[0]].titres[x[1]]; ti.s = Math.max(-2, Math.min(2, Math.round(+o.s))); if (o.fr) ti.fr = String(o.fr).replace(/[–—]/g, ",").slice(0, 200); ok++;
+        }
+        for (const t of Object.keys(V.news)) { const N = V.news[t]; if (N.maj !== jour) continue; N.ia = true; const p = N.titres.filter(x => x.s !== 0 || x.cite); N.ton = p.length ? r1(p.reduce((s, x) => s + x.s, 0) / p.length) : null; }
+        E.ia = "Gemini " + m + " : " + ok + " titres sur " + lot.length; return;
+      } catch (x) { E.ia = "réponse Gemini illisible (" + m + ")"; }
+    }
+  }
+};
+// Tonalité de secours, sans IA : lexique de mots de presse financière anglaise (inspiré de Loughran et McDonald, 2011)
+const TON_P = /\b(beats?|tops?|surg(e|es|ed|ing)|soar(s|ed|ing)?|jump(s|ed)?|rall(y|ies|ied)|record|raises?|raised|upgrad(e|es|ed)|outperform|wins?|won|approv(al|ed|es)|buyback|strong|stronger|expands?|boost(s|ed)?|beat expectations|accelerat\w*|partnership|contract|breakthrough)\b/i;
+const TON_N = /\b(miss(es|ed)?|falls? short|plung(e|es|ed)|sinks?|sank|tumbl(e|es|ed)|drops?|dropped|slump(s|ed)?|downgrad(e|es|ed)|cuts?|lower(s|ed)|warns?|warning|lawsuit|sues|sued|probe|investigation|recall|delay(s|ed)?|layoffs?|weak(er|ness)?|loss(es)?|halt(s|ed)?|fraud|antitrust|fined?|bans?|bankrupt\w*|short seller|subpoena|resign(s|ed)?)\b/i;
+function tonLexique(t) { const p = TON_P.test(t), n = TON_N.test(t); return p && !n ? 1 : n && !p ? -1 : 0; }
+function citeTitre(h, t, nom) {
+  if (new RegExp("\\b" + t.replace(/[.\-]/g, "\\$&") + "\\b").test(h)) return 1;
+  const mot = String(nom || "").replace(/\b(inc|corp|corporation|incorporated|holdings?|group|plc|ltd|co|company|the|class [a-z])\b\.?/gi, "").trim().split(/[\s,]+/)[0];
+  return mot && mot.length >= 3 && new RegExp("\\b" + mot.replace(/[.\-()]/g, "\\$&") + "\\b", "i").test(h) ? 1 : 0;
+}
+// Clôtures journalières sur 6 mois, 20 titres par requête (Yahoo spark), sinon une requête par titre
+async function spark(syms) {
+  const out = {};
+  const lireSerie = (ts, c) => { const L = []; for (let i = 0; i < (ts || []).length; i++) if (c[i] != null) L.push([nyJour(ts[i] * 1000), c[i]]); return L; };
+  try {
+    NREQ++;
+    const r = await fetch("https://query1.finance.yahoo.com/v8/finance/spark?symbols=" + syms.map(encodeURIComponent).join(",") + "&range=6mo&interval=1d",
+      { headers: { "User-Agent": UA, Accept: "application/json" } });
+    if (r.ok) {
+      const j = await r.json();
+      if (j && j.spark && j.spark.result) for (const x of j.spark.result) { const s = ((x.response || [])[0]) || {}; out[x.symbol] = lireSerie(s.timestamp, ((s.indicators || {}).quote || [{}])[0].close || []); }
+      else for (const k of Object.keys(j || {})) if (j[k] && j[k].timestamp) out[k] = lireSerie(j[k].timestamp, j[k].close || []);
+    }
+  } catch (x) {}
+  // repli : graphique titre par titre (seulement pour ceux qui manquent, 8 au plus)
+  for (const s of syms.filter(s => !out[s] || !out[s].length).slice(0, 8)) {
+    try {
+      NREQ++;
+      const r = await fetch("https://query1.finance.yahoo.com/v8/finance/chart/" + encodeURIComponent(s) + "?range=6mo&interval=1d", { headers: { "User-Agent": UA, Accept: "application/json" } });
+      if (!r.ok) continue;
+      const res = (await r.json()).chart.result[0];
+      out[s] = lireSerie(res.timestamp, ((res.indicators.quote || [{}])[0] || {}).close || []);
+    } catch (x) {}
+  }
+  return out;
+}
+// Réaction et dérive après résultats. Avant la Bourse (bmo) : la séance du jour ; après (amc) ou heure inconnue : la séance suivante.
+// Réaction = clôture de la séance de réaction / clôture de la veille de la publication ; dérive = depuis cette clôture jusqu'à la dernière.
+// Tout est mesuré en écart à QQQ (ETF du Nasdaq 100) sur les mêmes séances.
+function pead(R, s, qm) {
+  if (!s || s.length < 5) return null;
+  const i0 = s.map(x => x[0]).filter(d => R.h === "amc" ? d <= R.d : d < R.d).length - 1;
+  const iR = s.findIndex(x => R.h === "bmo" ? x[0] >= R.d : x[0] > R.d);
+  if (i0 < 0 || iR < 0 || iR <= i0) return null;
+  const q = d => qm.get(d), last = s.length - 1;
+  if (q(s[i0][0]) == null || q(s[iR][0]) == null || q(s[last][0]) == null) return null;
+  const rea = (s[iR][1] / s[i0][1] - 1) * 100, qr = (q(s[iR][0]) / q(s[i0][0]) - 1) * 100;
+  const der = (s[last][1] / s[iR][1] - 1) * 100, qd = (q(s[last][0]) / q(s[iR][0]) - 1) * 100;
+  const o = { dRea: s[iR][0], rea: r1(rea), reaX: r1(rea - qr), derive: r1(der), deriveX: r1(der - qd), seances: last - iR, au: s[last][0], c: Math.round(s[last][1] * 100) / 100 };
+  // Signal : surprise et réaction dans le même sens, réaction nette d'au moins 3 points (ce que la recherche appelle une nouvelle « confirmée »)
+  const sg = Math.sign(R.sp || 0);
+  o.sig = R.sp != null && Math.abs(R.sp) >= 2 && Math.abs(o.reaX) >= 3 && Math.sign(o.reaX) === sg ? sg : 0;
+  o.brouille = R.sp != null && Math.abs(R.sp) >= 2 && Math.abs(o.reaX) >= 3 && Math.sign(o.reaX) !== sg;
+  return o;
 }
