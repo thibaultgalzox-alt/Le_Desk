@@ -2121,7 +2121,7 @@ const reEsc=x=>x.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
 const MV_UP=/\b(soar|surg|jump|rall|spik|climb|gain|rise|rising|rose|rocket|skyrocket|higher|up \d|upgrade|beat|record high|pop)/i,MV_DN=/\b(tumbl|plung|sink|sank|slid|slump|drop|fall|fell|crash|lower|down \d|downgrade|miss|cut|sell-?off|halt)/i;
 const MV_ANY=/\b(shares?|stock|why|trading|price target|earnings|results|guidance|contract|deal|acqui|merger|partner|award|offering|lawsuit|fda|approval|order)/i;
 const CAUSAL=/\b(after|following|announc|report|contract|deal|agreement|acqui|merger|partner|upgrad|downgrad|price target|earnings|revenue|guidance|forecast|order|award|launch|unveil|approv|sign|raise|rais|offering|filing|lawsuit|investig|stake|buyback|record|beat|miss|government|grant|selected|wins?|won)\b/i;
-const VAGUE=/what'?s going on|here'?s why|should you|is it time|buy now|\?$/i;
+const VAGUE=/what'?s going on|here'?s why|should you|is it time|buy now|\?\s*$/i;
 const SPLIT=/(?<![A-Z]\.[A-Z]\.)(?<!\b(?:Inc|Corp|Co|Ltd|Mr|Ms|Dr|St|vs|Jr|No|approx)\.)(?<=[.!?])\s+(?=[A-Z0-9"“'])/;
 function pickNews(t,ch,v){const nm=shortNm(t);const b0='(^|[^A-Za-z])(',b1=')([^A-Za-z]|$)',rT=t.length<=3?new RegExp('[(:$]'+reEsc(t)+'([^A-Za-z]|$)'):new RegExp(b0+reEsc(t)+b1),rN=nm?new RegExp(b0+reEsc(nm)+b1,'i'):null;
   const reN={test:x=>rT.test(x)||!!rN&&rN.test(x),pos:x=>{const a=x.search(rT),c=rN?x.search(rN):-1;return a<0?c:c<0?a:Math.min(a,c)}};
@@ -2131,7 +2131,7 @@ function pickNews(t,ch,v){const nm=shortNm(t);const b0='(^|[^A-Za-z])(',b1=')([^
     const up=MV_UP.test(n.h),dn=MV_DN.test(n.h);if(ch>0&&up&&!dn||ch<0&&dn&&!up)s+=2;else if(ch>0&&dn&&!up||ch<0&&up&&!dn)s-=2;
     if(CAUSAL.test(n.h))s+=3;else if(CAUSAL.test(r))s+=2;if(VAGUE.test(n.h)&&!CAUSAL.test(r))s-=2;
     const age=(Date.now()-n.at)/36e5;s+=age<24?2:age<48?1:0;if(n.h.length>150)s-=2;
-    const vg=VAGUE.test(n.h)&&!CAUSAL.test(r);return{n,r,s,vg,tier:inH&&!vg?2:inH||inR?1:0}}).sort((a,b)=>b.tier-a.tier||b.s-a.s||b.n.at-a.n.at);
+    const vg=VAGUE.test(n.h)&&!CAUSAL.test(r)||/\b(why I|I'm|my |motley|could|should|is it|prediction)\b/i.test(n.h);return{n,r,s,vg,tier:age>30?0:inH&&!vg?2:inH||inR?1:0}}).sort((a,b)=>b.tier-a.tier||b.s-a.s||b.n.at-a.n.at);
   /* plusieurs annonces : jusqu'à 3 dépêches qui citent le titre, sans doublon, de la plus récente à la plus ancienne */
   const seen=new Set(),pick=[];for(const x of sc){if(pick.length>=3)break;if(x.tier<1||x.s<7||x.tier===1&&(x.vg||!CAUSAL.test(x.r)))continue;const k=x.n.h.toLowerCase().replace(/[^a-z0-9 ]/g,'').split(' ').filter(w=>w.length>3).slice(0,4).join(' ');if(seen.has(k))continue;seen.add(k);pick.push(x)}
     if(!pick.length){const f=sc.find(x=>x.vg&&x.tier>0);if(f)pick.push(f)}
@@ -2159,7 +2159,6 @@ function whyMove(t,ch){const out=[];let cause='';
     if(Math.sign(a)===Math.sign(ch)&&Math.abs(a)>=1.2){out.push('Tout son secteur ('+sn+') bouge : '+pct(a,1)+' en moyenne sur '+P.length+' titres de ta watchlist.');cause=cause||'sect'}
     else if(Math.abs(a)<1){out.push('Son secteur ('+sn+') ne suit pas ('+pct(a,1)+' en moyenne) : le mouvement est propre au titre, la cause est sans doute une nouvelle qui le concerne.');cause=cause||'propre'}}}
   const mv=soir&&(soir.mouvements||[]).find(x=>x.t===t);if(mv&&mv.pourquoi&&days(soir.date)>=-3&&!/^pas de nouvelle/i.test(mv.pourquoi))out.push('Bilan du soir ('+shortD(soir.date)+') : '+mv.pourquoi);
-  if(!cause)out.push('Ni le marché ni le secteur ne l\'expliquent : la cause est sans doute une nouvelle propre au titre.');
   const lec=cause==='res'?'Ce que dit la recherche : après des résultats, le cours a tendance à continuer quelques semaines dans le sens de la surprise (dérive après résultats, une anomalie bien documentée).'
     :cause==='mkt'||cause==='sect'?'Ce que dit la recherche : un mouvement porté par le marché ou le secteur, sans nouvelle propre, a plus de chances de s\'effacer en partie qu\'un mouvement dû à une vraie information.'
     :'Ce que dit la recherche : un mouvement fort justifié par une nouvelle a tendance à se prolonger ; sans nouvelle identifiable, il a tendance à se corriger en partie dans le mois (Chan, 2003).';
@@ -2167,11 +2166,11 @@ function whyMove(t,ch){const out=[];let cause='';
 function newsHtml(v,t,ch){if(!v)return'<p class="small muted">Recherche de la cause…</p>';
   if(!v.length)return'<p class="small muted">Aucune dépêche trouvée sur 3 jours'+(DESK_CFG.get().fhKey?(/\.[A-Z]{1,3}$/.test(t||'')?' (titre hors US, non couvert par Finnhub gratuit)':''):' (clé Finnhub absente)')+' : cause non identifiée.</p>';
   const P=pickNews(t,ch||0,v);const lnk=n=>'<a href="'+esc(n.u)+'" target="_blank" rel="noopener">'+esc(n.h)+' <span class="small muted">'+esc(n.s)+', '+esc(ago(n.at))+'</span></a>';
-  let h='';if(P.pick.length){h='<div class="recap"><p class="rc-k">'+(P.ctx?'Contexte (dépêche qui cite '+esc(P.nm)+')':P.pick.length>1?'Ce qui s\'est passé, du plus récent au plus ancien':'Cause probable')+'</p>'
+  let h='';if(P.pick.length){h='<div class="recap"><p class="rc-k">'+(P.pick.every(x=>x.vg)?'Seule piste récente (dépêche peu explicite)':P.ctx?'Contexte (dépêche qui cite '+esc(P.nm)+')':P.pick.length>1?'Ce qui s\'est passé, du plus récent au plus ancien':'Cause probable')+'</p>'
     +P.pick.map((x,i)=>{const n=x.n,r=recap(n.h,x.r,P.pick.length>1?200:300);return'<div class="rc-i'+(i?' rc-s':'')+'"><p class="rc-h" data-tr="'+esc(n.h)+'">'+esc(n.h)+'</p>'+(r?'<p class="rc-r" data-tr="'+esc(r)+'">'+esc(r)+'</p>':'')
       +'<p class="small muted" style="margin:3px 0 0"><a href="'+esc(n.u)+'" target="_blank" rel="noopener">'+esc(n.s||'dépêche')+'</a>, '+esc(ago(n.at))+'</p></div>'}).join('')
     +'<p class="small muted tr-m" hidden style="margin:4px 0 0">Traduction automatique.</p></div>'}
-  else h='<p class="small muted" style="margin:4px 0">Aucune dépêche des 3 derniers jours ne cite clairement '+esc(P.nm)+' avec un motif : cause non identifiée.</p>';
+  else h='<p class="small muted" style="margin:4px 0">Rien de trouvé : aucune dépêche des dernières 30 h ne cite '+esc(P.nm)+' avec un motif. Cause non identifiée.</p>';
   if(P.others.length)h+='<details class="fc-more"><summary class="small">'+(P.pick.length?'Autres dépêches':'Dépêches reçues, sans lien évident')+'</summary><div class="news">'+P.others.map(lnk).join('')+'</div></details>';
   return h}
 function whyHtml(t,ch,head){const W=whyMove(t,ch);const c=NEWS[t];
