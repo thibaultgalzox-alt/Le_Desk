@@ -1,7 +1,9 @@
 // Le Desk : serveur « Agenda en direct » (Cloudflare Worker gratuit, déclenché chaque minute ; dans les 15 min qui suivent
 // une annonce sans chiffre, il relit toutes les 3 s, une source à la fois). Seule dépense possible : l'analyse Claude (clé facultative, plafonnée).
 // Sources des chiffres : TradingView, Nasdaq, et les sources officielles quand elles ont un flux ouvert (BLS pour l'emploi,
-// le chômage, l'inflation et les prix à la production aux États-Unis ; Eurostat pour le chômage de la zone euro). Recoupées entre elles.
+// le chômage, l'inflation et les prix à la production aux États-Unis ; ministère du Travail (DOL) pour les inscriptions hebdomadaires
+// au chômage ; Census pour les ventes au détail, les biens durables, les mises en chantier, les ventes de logements neufs et la
+// balance commerciale ; Fed et BCE pour leurs décisions de taux ; Eurostat pour le chômage de la zone euro). Recoupées entre elles.
 // Notifications : à chaque chiffre puis à chaque analyse, une notification part vers les téléphones abonnés (Réglages de l'appli).
 // Juste après l'heure de chaque annonce de l'agenda (briefs/latest du dépôt le_desk_data) :
 //  - macro : lit le chiffre publié, l'attendu et le précédent dans le calendrier économique public de TradingView ;
@@ -156,7 +158,7 @@ async function tour(env, now, ecrire, essaiClaude = false, st = { k: 0 }) {
     const t = evAt(e, now);
     if (ecrire && now - t > 20 * 60000) continue;             // la source officielle n'est relue que 20 min après l'heure
     const g = st.off[sp.groupe];
-    const pas = env.BLS_KEY || sp.groupe.startsWith("eurostat") ? 0 : 55000;   // sans clé BLS : 1 lecture par minute au plus
+    const pas = sp.groupe.startsWith("bls") && !env.BLS_KEY ? 55000 : 0;   // sans clé BLS : 1 lecture par minute au plus
     if (g && g.at && Date.now() - g.at < pas) continue;
     try { NREQ++; st.off[sp.groupe] = { at: Date.now(), d: await lireOfficiel(env, sp, t) }; }
     catch (x) { st.off[sp.groupe] = { at: Date.now(), d: null }; diag.officielErreur = String(x); }
@@ -287,7 +289,8 @@ function macro(e, cal, nas, now, off = null) {
     let accord = 0, desaccord = null;
     for (const f of off.figs) for (const x of liste) if (f.tv.test(titre(x))) {
       const v = valeur(x); if (v == null) continue;
-      if (Math.abs(v - f.v) <= f.tol) accord++; else desaccord = desaccord || f.label + " : " + f.txt;
+      // TradingView peut donner un chiffre en milliers (181) ou en unités (181000) : on accepte les deux pour les séries en milliers
+      if (Math.abs(v - f.v) <= f.tol || (f.unite === "K" && Math.abs(v / 1000 - f.v) <= f.tol)) accord++; else desaccord = desaccord || f.label + " : " + f.txt;
     }
     return { accord, desaccord };
   };
@@ -348,6 +351,10 @@ function sensAttendu(f, consensus) {
 function specOfficielle(e) {
   const n = String(e.nom || "") + " " + String(e.tv || ""), z = String(e.zone || "").toLowerCase();
   const us = /[ée]tats-unis|usa|us\b/.test(z), ez = /zone euro/.test(z);
+  if (us && /inscriptions|demandes d'allocations|jobless claims|ch[ôo]mage hebdo/i.test(n)) return SPECS.claimsUS;
+  if (us && /d[ée]cision.*fed|fed\b.*taux|fomc|taux directeur/i.test(n)) return SPECS.fed;
+  if (ez && /d[ée]cision.*bce|bce\b.*taux|ecb|taux directeur/i.test(n)) return SPECS.bce;
+  if (us) for (const c of CENSUS) if (c.fr.test(n)) return c;
   if (us && !/adp|inscriptions|hebdo|jolts|pce/i.test(n)) {
     if (/rapport sur l'emploi|emplois? non agricoles|nfp|non farm|emploi am[ée]ricain|cr[ée]ations d'emplois/i.test(n)) return SPECS.emploiUS;
     if (/taux de ch[ôo]mage/i.test(n)) return SPECS.chomageUS;
@@ -363,9 +370,93 @@ const SPECS = {
   cpiUS: { groupe: "blsCpi", nom: "BLS", series: ["CUSR0000SA0", "CUUR0000SA0", "CUSR0000SA0L1E", "CUUR0000SA0L1E"], quoi: "cpi" },
   ppiUS: { groupe: "blsPpi", nom: "BLS", series: ["WPSFD4"], quoi: "ppi" },
   chomageEZ: { groupe: "eurostatChomage", nom: "Eurostat", quoi: "chomageEZ" },
+  claimsUS: { groupe: "dolClaims", nom: "ministère du Travail américain (DOL)", quoi: "claims" },
+  fed: { groupe: "fed", nom: "Réserve fédérale", quoi: "fed" },
+  bce: { groupe: "bce", nom: "BCE", quoi: "bce" },
 };
+// Census : la page publique des indicateurs contient, en JSON, le dernier chiffre de chaque enquête et sa date de publication
+const JAMAIS = /(?!)/;
+const CENSUS = [
+  { fr: /ventes au d[ée]tail/i, titre: /advance retail and food services/i, label: "Ventes au détail sur un mois", pct: true, tv: /^retail sales mom/i },
+  { fr: /biens durables|commandes durables/i, titre: /advance new orders for manufactured durable/i, label: "Commandes de biens durables sur un mois", pct: true, tv: /^durable goods orders mom/i },
+  { fr: /mises en chantier/i, titre: /^housing starts/i, label: "Mises en chantier (rythme annuel)", unites: true, tv: JAMAIS },
+  { fr: /logements neufs|maisons neuves|new home/i, titre: /new single-family houses sold/i, label: "Ventes de logements neufs (rythme annuel)", unites: true, tv: JAMAIS },
+  { fr: /balance commerciale/i, titre: /deficit in goods (&|and) services/i, label: "Déficit commercial biens et services", milliards: true, tv: JAMAIS },
+].map(c => Object.assign(c, { groupe: "census", nom: "Census", quoi: "census" }));
+const MOIS_EN = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"];
+const enFr = x => String(x || "").replace(/[A-Za-z]+/g, m => MOIS_EN.includes(m.toLowerCase()) ? MOIS_FR[MOIS_EN.indexOf(m.toLowerCase())] : m).replace(/^(\D+) (\d{1,2})$/, "$2 $1");
+// « 3-3/4 » -> 3,75
+const frac = x => { const m = String(x).match(/^(\d+)(?:-(\d+)\/(\d+))?$/); return m ? +m[1] + (m[2] ? m[2] / m[3] : 0) : null; };
+// Texte d'un PDF (flux compressés, opérateurs TJ) : suffit pour la première page du communiqué du DOL
+async function textePdf(b) {
+  const s = new TextDecoder("latin1").decode(b); const re = /<<([^>]*?)>>\s*stream\r?\n/g; let m, tout = "";
+  while ((m = re.exec(s))) {
+    const d = m[1], L = +((d.match(/\/Length (\d+)/) || [])[1]);
+    if (!L || !/FlateDecode/.test(d) || /Subtype|Length1|ObjStm|XRef|BitsPer|DecodeParms|\/S \d/.test(d)) continue;
+    const st = m.index + m[0].length; if (st + L > b.length) break;
+    try { tout += new TextDecoder("latin1").decode(await new Response(new Blob([b.slice(st, st + L)]).stream().pipeThrough(new DecompressionStream("deflate"))).arrayBuffer()); } catch (x) {}
+    if (/advance figure/i.test(tout) && /insured unemployment during/i.test(tout)) break;
+  }
+  return [...tout.matchAll(/\[((?:\\.|[^\]\\])*)\]\s*TJ/g)].map(x => [...x[1].matchAll(/\(((?:\\.|[^)\\])*)\)/g)].map(y => y[1]).join("")).join("").replace(/\\(.)/g, "$1").replace(/\s+/g, " ");
+}
 const MOIS_FR = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
 async function lireOfficiel(env, sp, t) {
+  const jour = nyJour(t);
+  if (sp.groupe === "dolClaims") {
+    // Communiqué du jeudi (PDF), mis en ligne à 8h30:00 heure de New York pile ; la première page suffit (60 Ko)
+    const r = await fetch("https://www.dol.gov/ui/data.pdf?t=" + Date.now(), { headers: { "User-Agent": UA, Range: "bytes=0-60000" } });
+    if (!r.ok) throw new Error("DOL " + r.status);
+    if (!(Date.parse(r.headers.get("last-modified") || "") >= t - 10 * 60000)) { try { await r.body.cancel(); } catch (x) {} return null; }
+    const txt = await textePdf(new Uint8Array(await r.arrayBuffer()));
+    const g = txt.match(/week ending (\w+ \d+), the advance figure for seasonally adjusted initial claims was ([\d,]+), (?:an? (increase|decrease) of ([\d,]+)|unchanged) from the previous week's (?:revised|unrevised) level\. (?:The previous week's level was (?:revised (?:up|down) by [\d,]+ from [\d,]+ to ([\d,]+)|unrevised at ([\d,]+)))?/i);
+    if (!g) return null;
+    const k = x => x ? +x.replace(/,/g, "") / 1000 : null;
+    const moy = txt.match(/initial claims[^.]*?\. [^.]*?\. The 4-week moving average was ([\d,]+)/i);
+    const cont = txt.match(/insured unemployment during the week ending (\w+ \d+) was ([\d,]+)/i);
+    return { claims: { init: k(g[2]), prev: k(g[5] || g[6]), moy4: moy ? k(moy[1]) : null, cont: cont ? k(cont[2]) : null, semCont: cont && enFr(cont[1]) }, ref: enFr(g[1]) };
+  }
+  if (sp.groupe === "census") {
+    const r = await fetch("https://www.census.gov/economic-indicators/?t=" + Date.now(), { headers: { "User-Agent": UA, "Cache-Control": "no-cache" } });
+    if (!r.ok) throw new Error("Census " + r.status);
+    const h = await r.text(), out = {};
+    for (const m of h.matchAll(/"[A-Z0-9_]+":(\{"import_file"[^{}]*\})/g)) {
+      try {
+        const o = JSON.parse(m[1]); const d = String(o.relDate || "").toLowerCase().match(/([a-z]+) (\d+)\w*, (\d{4})/);
+        if (!d || MOIS_EN.indexOf(d[1]) < 0) continue;
+        if (d[3] + "-" + String(MOIS_EN.indexOf(d[1]) + 1).padStart(2, "0") + "-" + d[2].padStart(2, "0") !== jour) continue;   // publié ce jour-là seulement
+        out[o.brTitle || o.programAnnotation] = o;
+      } catch (x) {}
+    }
+    const cle = Object.keys(out).find(x => sp.titre.test(x));
+    if (cle) out[cle].statPeriod = enFr(out[cle].statPeriod);
+    return cle ? { census: out[cle], ref: out[cle].statPeriod } : null;
+  }
+  if (sp.groupe === "fed") {
+    // Communiqué du FOMC : adresse fixe selon la date (absente avant 14h00 heure de New York)
+    const r = await fetch("https://www.federalreserve.gov/newsevents/pressreleases/monetary" + jour.replace(/-/g, "") + "a.htm", { headers: { "User-Agent": UA } });
+    if (r.status === 404) return null;
+    if (!r.ok) throw new Error("Fed " + r.status);
+    const h = (await r.text()).replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+    const m = h.match(/target range for the federal funds rate(?: by [^.]{0,40}? points?)? (?:at|to) (\d+(?:-\d\/\d)?) to (\d+(?:-\d\/\d)?) percent/i);
+    if (!m) return null;
+    const vote = h.match(/by a (\d+\s*[-–]\s*\d+) vote/i);
+    return { fed: { bas: frac(m[1]), haut: frac(m[2]), vote: vote && vote[1].replace(/\s/g, "") }, ref: jour };
+  }
+  if (sp.groupe === "bce") {
+    const r = await fetch("https://www.ecb.europa.eu/rss/press.html", { headers: { "User-Agent": UA } });
+    if (!r.ok) throw new Error("BCE " + r.status);
+    const id = "ecb.mp" + new Date(t).toLocaleDateString("en-CA", { timeZone: "Europe/Paris" }).slice(2).replace(/-/g, "");
+    const l = ((await r.text()).match(new RegExp("<link>([^<]*" + id.replace(".", "\\.") + "[^<]*)</link>")) || [])[1];
+    if (!l) return null;
+    const r2 = await fetch(l.replace("europa.eu//", "europa.eu/"), { headers: { "User-Agent": UA } });
+    if (!r2.ok) throw new Error("BCE " + r2.status);
+    const h = (await r2.text()).replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+    const i = h.search(/deposit facility, the main refinancing operations and the marginal lending facility/i);
+    if (i < 0) return null;
+    const v = [...h.slice(i, i + 400).matchAll(/(-?\d+[.,]\d+)\s?%/g)].map(x => parseFloat(x[1].replace(",", ".")));
+    if (v.length < 3) return null;
+    return { bce: { depot: v[0], mro: v[1], mlf: v[2] }, ref: jour };
+  }
   if (sp.groupe.startsWith("bls")) {
     // mois attendu : le mois qui précède celui de l'annonce (heure de New York)
     const [y, m] = nyJour(t).split("-").map(Number);
@@ -407,6 +498,32 @@ const sg = (v, d = 1) => (v > 0 ? "+" : "") + v.toFixed(d).replace(".", ",");
 function chiffresOfficiels(sp, d) {
   if (!d) return null;
   const figs = [];
+  if (d.claims) {
+    const c = d.claims, ki = x => Math.round(x * 1000).toLocaleString("fr-FR").replace(/[\u202f\u00a0]/g, " ");
+    figs.push({ label: "Inscriptions hebdomadaires au chômage (semaine au " + d.ref + ")", v: c.init, txt: ki(c.init), prev: c.prev != null ? ki(c.prev) + ", révisé" : null, unite: "K", tol: 1.5, tv: /^initial jobless claims$/i });
+    if (c.moy4 != null) figs.push({ label: "Moyenne sur 4 semaines", v: c.moy4, txt: ki(c.moy4), unite: "K", tol: 1.5, tv: /jobless claims 4.week/i });
+    if (c.cont != null) figs.push({ label: "Inscriptions continues (semaine au " + c.semCont + ")", v: c.cont, txt: ki(c.cont), unite: "K", tol: 10, tv: JAMAIS });
+    return { nom: sp.nom, figs };
+  }
+  if (d.census) {
+    const o = d.census, ch = num(o.change), val = num(o.value), prev = num(o.brPrevVal);
+    if (sp.pct && ch != null) figs.push({ label: sp.label + " (" + o.statPeriod + ")", v: ch, txt: sg(ch) + " %", prev: prev != null ? sg(prev) + " %" + (o.brPrevValRevised === "true" ? ", révisé" : "") : null, unite: "%", tol: 0.11, tv: sp.tv });
+    else if (sp.unites && val != null) { const x = val >= 1e5 ? val : val * 1000; figs.push({ label: sp.label + " (" + o.statPeriod + ")", v: x / 1e6, txt: Math.round(x / 1000).toLocaleString("fr-FR").replace(/[\u202f\u00a0]/g, " ") + " K", prev: ch != null ? "variation " + sg(ch) + " % sur un mois" : null, unite: "M", tol: 0.02, tv: sp.tv }); }
+    else if (sp.milliards && val != null) figs.push({ label: sp.label + " (" + o.statPeriod + ")", v: -val, txt: String(val).replace(".", ",") + " Md$", prev: ch != null ? "variation " + sg(ch) + " % sur un mois" : null, unite: "B", tol: 0.2, tv: sp.tv });
+    return figs.length ? { nom: sp.nom, figs } : null;
+  }
+  if (d.fed) {
+    const f = d.fed;
+    figs.push({ label: "Taux directeur de la Fed, fourchette", v: f.haut, txt: pc(f.bas, 2) + " à " + pc(f.haut, 2) + (f.vote ? " (vote " + f.vote + ")" : ""), unite: "%", tol: 0.01, tv: /^fed interest rate decision/i });
+    return { nom: sp.nom, figs };
+  }
+  if (d.bce) {
+    const b = d.bce;
+    figs.push({ label: "Taux de dépôt de la BCE", v: b.depot, txt: pc(b.depot, 2), unite: "%", tol: 0.01, tv: /deposit facility rate/i });
+    figs.push({ label: "Taux de refinancement principal", v: b.mro, txt: pc(b.mro, 2), unite: "%", tol: 0.01, tv: /^ecb interest rate decision|main refinancing/i });
+    figs.push({ label: "Taux de prêt marginal", v: b.mlf, txt: pc(b.mlf, 2), unite: "%", tol: 0.01, tv: /marginal lending/i });
+    return { nom: sp.nom, figs };
+  }
   if (d.eurostat) {
     figs.push({ label: "Taux de chômage zone euro (" + d.mois + ")", v: d.eurostat.dernier, txt: pc(d.eurostat.dernier), prev: pc(d.eurostat.precedent), unite: "%", tol: 0.051, tv: /unemployment rate/i });
     return { nom: "Eurostat", figs };
