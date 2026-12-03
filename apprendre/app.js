@@ -109,10 +109,10 @@ const css=`
 .ap-search{width:100%;box-sizing:border-box;margin:4px 0 10px;min-height:46px;font-size:16px}
 .ap-res{display:grid;gap:6px;margin-bottom:14px}
 .ap-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px}
-.ap-pc{position:relative;text-align:left;display:block;width:100%;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:16px;padding:14px 14px 12px 18px;min-height:0;font-weight:400;overflow:hidden}
-.ap-pc:before{content:"";position:absolute;left:0;top:0;bottom:0;width:6px;background:var(--pc)}
+.ap-pc{position:relative;text-align:left;display:block;width:100%;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:16px;padding:30px 14px 12px 14px;min-height:0;font-weight:400;overflow:hidden}
+.ap-pc:before{content:"";position:absolute;left:14px;top:0;width:14px;height:22px;background:var(--pc);clip-path:polygon(0 0,100% 0,100% 100%,50% 72%,0 100%)}
 .ap-pc h4{margin:0 0 3px;font:800 16.5px/1.2 var(--f-d)}.ap-pc p{margin:0;font-size:13px;color:var(--mute);line-height:1.35}
-@media(max-width:600px){.ap-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.ap-pc{padding:12px 10px 10px 14px}.ap-pc h4{font-size:15px}.ap-pc p{font-size:12px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}.ap-lv{display:flex;margin:4px 0 0}}
+@media(max-width:600px){.ap-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.ap-pc{padding:28px 10px 10px 12px}.ap-pc:before{left:12px;width:13px;height:20px}.ap-pc h4{font-size:15px}.ap-pc p{font-size:12px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}.ap-lv{display:flex;margin:4px 0 0}}
 .ap-pc .ap-meta{display:flex;justify-content:space-between;font-size:12px;color:var(--mute);margin-top:8px}
 .ap-lv{display:inline-flex;gap:3px;margin-left:6px;vertical-align:1px}.ap-lv i{width:8px;height:8px;border-radius:50%;border:1.5px solid var(--pc);display:inline-block}.ap-lv i.on{background:var(--pc)}
 .ap-weak{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 10px}
