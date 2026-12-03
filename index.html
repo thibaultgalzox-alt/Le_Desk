@@ -272,6 +272,7 @@ main{overflow-x:clip}.sc-pile a,.sc-pile button,.sc-pile img{-webkit-user-drag:n
     <aside>
       <div class="card" hidden><h3>Ta watchlist publie bientôt</h3><div id="b-earn"><p class="muted">Calendrier en cours de chargement…</p></div></div>
       <div class="card" id="scan-card"><h3>Scanner du soir</h3><div id="b-scan"><p class="muted">Le scanner passe chaque soir après la clôture.</p></div></div>
+      <div class="card" id="veille-card"><h3>Veille événements</h3><div id="b-veille"><p class="muted">Relevé chaque soir après la clôture de New York.</p></div></div>
       <div class="card" hidden><h3>Mouvements notables</h3><div id="b-movers"><p class="muted">Calculés à partir des graphiques stockés.</p></div></div>
       <div class="card"><h3>Le concept du jour</h3><div id="b-lesson"></div></div>
       <div class="card"><h3>Pose ta question</h3>
@@ -832,7 +833,7 @@ function renderEarnWeek(){
 }
 // Scanner du soir (chantier 5) : calculé chaque soir par scripts/scanner.py dans data/meta/scanner.json
 let scanDoc=null,scanPlus=false;
-const SCAN_FAM={fond:['Fondamental','Signal du radar de la fiche'],tech:['Technique','Signal sur le graphique'],even:['Événement','Résultats dans les 14 jours']};
+const SCAN_FAM={fond:['Fondamental','Signal du radar de la fiche'],tech:['Technique','Signal sur le graphique'],even:['Événement','Résultats dans les 14 jours'],veille:['Veille','Réaction aux résultats, initiés ou dépêches']};
 function renderScan(d0){
   const box=$('#b-scan');if(!box)return;const d=d0||scanDoc;
   if(!d||!d.retenus){box.innerHTML='<p class="muted">Le scanner passe chaque soir après la clôture. Premier passage ce soir.</p>';return}
@@ -843,7 +844,7 @@ function renderScan(d0){
   box.innerHTML='<p class="small muted" style="margin-top:0">'+esc(shortD(d.date))+' · '+d.titresScannes+' titres passés au crible</p>'
     +(n?d.retenus.map(it).join(''):'<p>Aucun titre ne croise deux familles de signaux ce soir. C\'est une information aussi : rien ne presse.</p>')
     +((d.autres||[]).length?'<details'+(scanPlus?' open':'')+' id="scan-plus"><summary class="small">'+d.autres.length+' autres titres à deux familles</summary>'+d.autres.map(x=>'<p class="small" style="margin:6px 0"><button class="chip" data-t="'+esc(x.t)+'">'+esc(x.t)+'</button> '+esc(x.raison)+'</p>').join('')+'</details>':'')
-    +suiviScanHtml()+'<p class="small muted">Retenus : les titres où se croisent au moins deux familles (fondamental, technique, résultats proches). Une piste à creuser, pas un conseil : ouvre la fiche, puis fais ta fiche de décision.</p>';
+    +suiviScanHtml()+'<p class="small muted">Retenus : les titres où se croisent au moins deux familles (fondamental, technique, résultats proches, veille événements). Une piste à creuser, pas un conseil : ouvre la fiche, puis fais ta fiche de décision.</p>';
   const pl=$('#scan-plus');if(pl)pl.ontoggle=()=>{scanPlus=pl.open};
 }
 async function renderMovers(){
@@ -1033,6 +1034,7 @@ function renderTitre(t,it,C,F){whyFor='';
   $('#t-body').innerHTML=`
   ${titreHead(t,it,nm,A)}
   <div id="why-box"></div>
+  <div id="veille-box"></div>
   <div class="tact"><button id="dec-go">Fiche de décision</button><a class="btn ghost tvb" href="${tvUrl(t)}" target="_blank" rel="noopener" title="Ouvrir dans TradingView" aria-label="Ouvrir dans TradingView"><img src="https://www.tradingview.com/favicon.ico" alt="" width="22" height="22" onerror="this.replaceWith(document.createTextNode('TV'))"></a><button class="ghost" data-plprep="${esc(t)}">+ Plan</button><button class="ghost" data-tstest="${esc(t)}">Tester une règle</button></div>
   <div class="kpis">
     <div class="kpi" id="kpi-clo"><div class="l">Clôture${A?' du '+esc(shortD(A.date)):''}</div><div class="v">${A?fmt(A.last)+' $':'n.d.'}</div><div class="small ${cls(A&&A.ch)}">${A?pct(A.ch,2)+' sur la séance':''}</div></div>
@@ -1480,6 +1482,7 @@ async function ficheLive(t){
   clearTimeout(fqTimer);const q=await ficheQuote(t);
   if(current!==t||location.hash!=='#titre')return;
   try{ficheWhy(t,q)}catch(x){}
+  try{ficheVeille(t)}catch(x){}
   const el=$('#t-body .tprice');
   if(q&&el){const dg=q.p<10?3:2,cur=CURS[q.cur]||q.cur||'',ab=q.pc?q.p-q.pc:null,ch=q.pc?(q.p/q.pc-1)*100:null,cl=ch>0?'up':ch<0?'down':'';
     const ext=q.ex&&q.ex.p?'<span class="small" style="color:#f0a020;font-weight:700">'+'☾ Hors séance '+fmt(q.ex.p,dg)+' '+pct((q.ex.p/q.p-1)*100,2)+'</span>':'';
@@ -2281,8 +2284,70 @@ function suiviScanHtml(){const S=suiviDoc&&suiviDoc.stats||{};const hs=HZ_IDEE.f
   if(!hs.length)return'<p class="small muted">Suivi des signaux lancé le 3 déc. : '+(nSig?nSig+' signaux notés. ':'')+'Chaque signal est mesuré à J+1, J+5 et J+10 contre QQQ, entrée à l\'ouverture du lendemain. Premiers résultats après la prochaine séance.</p>';
   const row=(lab,x)=>x?'<tr><td>'+lab+'</td><td class="num">'+x.n+'</td><td class="num '+cls(x.ecart)+'">'+pct(x.ecart,2)+'</td><td class="num">'+(x.justes!=null?x.justes+' %':'n.d.')+'</td></tr>':'';
   return'<details class="fc-more"><summary class="small">Le scanner bat-il le marché ? '+hs.map(h=>'J+'+h+' <b class="'+cls(S[h].tous.ecart)+'">'+pct(S[h].tous.ecart,1)+'</b>').join(' · ')+'</summary><div class="scroll"><table class="tbl"><thead><tr><th>Signaux</th><th class="num">Mesures</th><th class="num">Écart vs QQQ</th><th class="num">Justes</th></tr></thead><tbody>'
-    +hs.map(h=>'<tr><td colspan="4"><b>J+'+h+'</b></td></tr>'+row('Tous',S[h].tous)+row('Les 5 retenus',S[h].retenus)+row('Lecture haussière',S[h].hausse)+row('Lecture baissière',S[h].baisse)+row('Avec fondamental',S[h].fond)+row('Avec technique',S[h].tech)+row('Avec résultats proches',S[h].even)).join('')
+    +hs.map(h=>'<tr><td colspan="4"><b>J+'+h+'</b></td></tr>'+row('Tous',S[h].tous)+row('Les 5 retenus',S[h].retenus)+row('Lecture haussière',S[h].hausse)+row('Lecture baissière',S[h].baisse)+row('Avec fondamental',S[h].fond)+row('Avec technique',S[h].tech)+row('Avec résultats proches',S[h].even)+row('Avec veille événements',S[h].veille)+row('Dérive après résultats',S[h].pead)+row('Achats d\'initiés',S[h].inities)).join('')
     +'</tbody></table></div><p class="small muted">'+esc(suiviDoc.methode||'')+' Il faut des dizaines de mesures avant de conclure : un écart sur 10 signaux peut être du hasard.</p></details>'}
+
+/* ================= VEILLE ÉVÉNEMENTS (chantier 6) =================
+   Écrite chaque soir après la clôture de New York par le serveur Cloudflare dans data/meta/veille.json :
+   réaction des cours après résultats (dérive post-résultats), achats d'initiés (formulaire 4 de la SEC, via Finnhub),
+   dépêches du jour de la watchlist (nombre et tonalité, titres traduits par Gemini gratuit quand il répond). */
+let veilleDoc=null;
+const VE_SRC={pead:'Après des résultats, les cours ont souvent continué quelques semaines dans le sens de la surprise quand la réaction des premières séances la confirmait (Bernard et Thomas, 1989). L\'effet s\'est nettement affaibli sur les grandes valeurs américaines depuis les années 2000 : le Desk le mesure lui-même contre QQQ dans le suivi du scanner.',
+  ins:'Les dirigeants qui acquièrent des actions de leur société avec leur propre argent, surtout à plusieurs en peu de temps, ont historiquement précédé des rendements supérieurs (Lakonishok et Lee, 2001 ; Cohen, Malloy et Pomorski, 2012). Les cessions disent peu : impôts, diversification, plans programmés.',
+  news:'Un afflux de dépêches signale que le marché regarde le titre. Une tonalité négative pèse en général sur le cours dès le lendemain, puis se corrige souvent en partie (Tetlock, 2007) ; les notes de titres de presse par un modèle de langage ont un peu prédit la séance suivante (Lopez-Lira et Tang, 2023).'};
+const veMoney=v=>v>=1e6?fmt(v/1e6,1)+' M$':v>=1e3?fmt(v/1e3,0)+' k$':fmt(v,0)+' $';
+const veNom=t=>(veilleDoc&&veilleDoc.noms&&veilleDoc.noms[t])||nameOf(t)||'';
+const veWl=()=>new Set(allItems().map(i=>i.t));
+const vePts=v=>v==null?'n.d.':(v>0?'+':'')+fmt(v,1)+' pt'+(Math.abs(v)>=2?'s':'');
+function veRes(){const V=veilleDoc;if(!V||!V.res)return[];const W=veWl();
+  return Object.entries(V.res).map(([t,r])=>({t,r,p:r.px||{}})).filter(x=>x.p.rea!=null&&(x.p.seances||0)<=40)
+    .map(x=>Object.assign(x,{wl:W.has(x.t),force:Math.abs(x.p.reaX||0)+(x.p.sig?10:0)}))
+    .sort((a,b)=>(b.wl-a.wl)||(b.force-a.force))}
+function veResLigne(x,court){const r=x.r,p=x.p;const tag=p.sig>0?'<span class="tag up">Confirmé ↑</span>':p.sig<0?'<span class="tag down">Confirmé ↓</span>':p.brouille?'<span class="tag">Brouillé</span>':'';
+  return'<p style="margin:6px 0"><button class="chip" data-t="'+esc(x.t)+'">'+esc(x.t)+'</button> '+tag+' <span class="small">résultats du '+esc(shortD(r.d))
+    +(r.sp!=null?' · BPA '+pct(r.sp,1)+' vs attendu':'')+(!court&&r.spCa!=null?' · chiffre d\'affaires '+pct(r.spCa,1):'')
+    +' · réaction <b class="'+cls(p.reaX)+'">'+vePts(p.reaX)+'</b> vs QQQ'+(p.seances>0?' · depuis <b class="'+cls(p.deriveX)+'">'+vePts(p.deriveX)+'</b> en '+p.seances+' séance'+(p.seances>1?'s':''):'')+'</span></p>'}
+function veIns(){const V=veilleDoc;if(!V||!V.ins)return[];const W=veWl();
+  return Object.entries(V.ins).map(([t,i])=>({t,i,wl:W.has(t),sig:(i.acheteurs30||0)>=2||(i.vAch30||0)>=250000})).filter(x=>(x.i.acheteurs30||0)>=1)
+    .sort((a,b)=>(b.sig-a.sig)||(b.wl-a.wl)||((b.i.vAch30||0)-(a.i.vAch30||0)))}
+function veInsLigne(x,detail){const i=x.i;
+  return'<p style="margin:6px 0"><button class="chip" data-t="'+esc(x.t)+'">'+esc(x.t)+'</button> '+(x.sig?'<span class="tag up">Groupé</span> ':'')+'<span class="small">'+esc(veNom(x.t))+' · '+i.acheteurs30+' initié'+(i.acheteurs30>1?'s':'')+' ont acquis pour <b>'+veMoney(i.vAch30||0)+'</b> en 30 jours, dernier achat le '+esc(shortD(i.dernierAchat))
+    +(i.vCes30?' · cessions '+veMoney(i.vCes30)+' ('+i.cedants30+' personne'+(i.cedants30>1?'s':'')+')':'')+'</span></p>'
+    +(detail?'<ul class="small" style="margin:0 0 8px">'+(i.achats||[]).map(a=>'<li>'+esc(a.nom)+' : '+fmt(a.n,0)+' actions à '+fmt(a.px,2)+' $ le '+esc(shortD(a.d))+' ('+veMoney(a.v)+')</li>').join('')+'</ul>':'')}
+function veNews(){const V=veilleDoc;if(!V||!V.news)return[];const j=(V.etat||{}).jour;
+  return Object.entries(V.news).map(([t,n])=>({t,n,att:n.moy?n.n/n.moy:0})).filter(x=>x.n.maj===j&&x.n.n>0)
+    .map(x=>Object.assign(x,{score:(x.att>=2&&x.n.n>=5?3:0)+Math.abs(x.n.ton||0)*2+Math.min(x.n.n,10)/10}))
+    .sort((a,b)=>b.score-a.score)}
+const veTon=n=>n.ton==null?'':n.ton>=1?'<span class="tag up">Plutôt favorables</span>':n.ton<=-1?'<span class="tag down">Plutôt défavorables</span>':n.ton>0.3?'<span class="tag">Légèrement favorables</span>':n.ton<-0.3?'<span class="tag">Légèrement défavorables</span>':'<span class="tag">Neutres</span>';
+function veNewsLigne(x,nb){const n=x.n;const tt=(n.titres||[]).filter(a=>a.cite||a.s).slice(0,nb||2);
+  return'<div style="margin:8px 0"><button class="chip" data-t="'+esc(x.t)+'">'+esc(x.t)+'</button> '+veTon(n)+' <span class="small">'+n.n+' dépêche'+(n.n>1?'s':'')+(n.moy?' (d\'habitude '+fmt(n.moy,0)+')':'')+(x.att>=2&&n.n>=5?' · <b>afflux</b>':'')+'</span>'
+    +(tt.length?'<ul class="small" style="margin:4px 0 0">'+tt.map(a=>'<li>'+(a.s>0?'▲ ':a.s<0?'▼ ':'')+(safeUrl(a.u)?'<a href="'+esc(a.u)+'" target="_blank" rel="noopener">'+esc(a.fr||a.t)+'</a>':esc(a.fr||a.t))+' <span class="muted">'+esc(a.src||'')+'</span></li>').join('')+'</ul>':'')+'</div>'}
+function veEtat(){const V=veilleDoc;if(!V||!V.etat)return'';const E=V.etat;const err=Object.entries(E.erreurs||{});
+  return'<p class="small muted" style="margin:8px 0 0">Séance du '+esc(shortD(E.jour))+(E.etape==='fini'?'':' · relevé en cours ('+esc(E.etape)+')')+(E.ia?' · tonalité : '+esc(/^Gemini/.test(E.ia)?'Gemini':E.ia):'')+'</p>'
+    +(err.length?'<p class="small err" style="margin:4px 0 0">'+err.map(([k,v])=>esc(k+' : '+v)).join(' ; ')+'</p>':'')}
+function renderVeille(){const box=$('#b-veille');if(!box)return;const V=veilleDoc;
+  if(!V||!V.etat){box.innerHTML='<p class="muted">Le serveur fait son premier relevé le soir, après la clôture de New York (22h15, heure de Paris).</p>';return}
+  const R=veRes(),I=veIns(),N=veNews();
+  const sec=(titre,html,src)=>'<details class="ve-sec" open><summary><b>'+titre+'</b></summary>'+html+'<p class="small muted" style="margin:4px 0 10px">'+esc(src)+'</p></details>';
+  box.innerHTML=sec('Après résultats',R.length?R.slice(0,6).map(x=>veResLigne(x)).join(''):'<p class="small">Aucune publication suivie dans les 40 dernières séances.</p>',VE_SRC.pead)
+    +sec('Achats d\'initiés',I.length?I.slice(0,6).map(x=>veInsLigne(x,false)).join(''):'<p class="small">Aucun achat de dirigeant déclaré en 30 jours sur les titres relus.</p>',VE_SRC.ins)
+    +sec('Dépêches de ta watchlist',N.length?N.slice(0,5).map(x=>veNewsLigne(x,2)).join(''):'<p class="small">Pas de dépêche relevée pour la dernière séance.</p>',VE_SRC.news)
+    +'<p class="small muted">« Confirmé » : surprise d\'au moins 2 % et réaction d\'au moins 3 points contre QQQ dans le même sens. « Groupé » : au moins deux initiés, ou 250 k$, en 30 jours. Des pistes à regarder, jamais un conseil.</p>'+veEtat()}
+/* cartes du fil « Aujourd'hui » : seulement ce qui est nouveau ou fort */
+function veFeed(C){const V=veilleDoc;if(!V||!V.etat)return;
+  const R=veRes().filter(x=>(x.p.sig||x.p.brouille)&&x.p.seances<=10&&(x.wl||x.p.sig)).slice(0,3);
+  if(R.length)C.push(fc('veR'+R.map(x=>x.t).join(),'Veille · après résultats',R.map(x=>veResLigne(x,true)).join('')+'<p class="small muted" style="margin:4px 0 0">'+esc(VE_SRC.pead.split('. ')[0])+'.</p>'));
+  const I=veIns().filter(x=>x.sig&&days(x.i.dernierAchat)>=-14).slice(0,3);
+  if(I.length)C.push(fc('veI'+I.map(x=>x.t).join(),'Veille · achats d\'initiés',I.map(x=>veInsLigne(x,false)).join('')+'<p class="small muted" style="margin:4px 0 0">Des dirigeants qui investissent leur propre argent : l\'un des rares signaux d\'initiés documentés. Les cessions disent peu.</p>'));
+  const N=veNews().filter(x=>(x.att>=2&&x.n.n>=5)||Math.abs(x.n.ton||0)>=1).slice(0,2);
+  if(N.length)C.push(fc('veN'+N.map(x=>x.t).join(),'Veille · dépêches',N.map(x=>veNewsLigne(x,2)).join('')))}
+/* bloc de la fiche Analyse */
+function ficheVeille(t){const box=$('#veille-box');if(!box)return;const V=veilleDoc;if(!V){box.innerHTML='';return}
+  const r=V.res&&V.res[t],i=V.ins&&V.ins[t],n=V.news&&V.news[t];const parts=[];
+  if(r&&r.px&&r.px.rea!=null)parts.push(veResLigne({t,r,p:r.px}));
+  if(i&&i.acheteurs30)parts.push(veInsLigne({t,i,sig:i.acheteurs30>=2||i.vAch30>=250000},true));
+  if(n&&n.maj===(V.etat||{}).jour&&n.n)parts.push(veNewsLigne({t,n,att:n.moy?n.n/n.moy:0},4));
+  box.innerHTML=parts.length?'<div class="card" style="margin:10px 0"><b>Veille événements</b>'+parts.join('')+'<p class="small muted" style="margin:6px 0 0">Relevé du soir, séance du '+esc(shortD((V.etat||{}).jour))+' · une piste à creuser, pas un conseil.</p></div>':''}
 
 /* ---------- fil « Aujourd'hui » ---------- */
 let feedT=null,feedSeen=lsGet('desk-feed-'+TODAY,[]),feedObs=null;
@@ -2314,6 +2379,8 @@ function renderFeed(){const box=$('#feed');if(!box||!feedPret)return;
   if(rs.length)C.push(fc('res','Résultats · ta watchlist','<h3>'+rs.length+' publication'+(rs.length>1?'s':'')+' '+(rs.every(r=>days(r.d)===0)?'aujourd\'hui':'aujourd\'hui ou demain')+'</h3>'+rs.slice(0,4).map(r=>{const b=((brief&&brief.resultats)||[]).find(x=>x.ticker===r.s);return'<p><button class="chip" data-t="'+esc(r.s)+'">'+esc(r.s)+'</button> <span class="small">'+(days(r.d)===0?'aujourd\'hui':'demain')+', '+esc(tmLabel(r.tm||'').toLowerCase())+(r.est?', BPA attendu '+esc(r.est)+' $':'')+'</span>'+(b&&b.aSurveiller?'<br><span class="small">'+esc(b.aSurveiller)+'</span>':'')+'</p>'}).join('')+'<p class="small muted" style="margin:4px 0 0">Le marché réagit à l\'écart avec l\'attendu et à la prévision (guidance), pas au chiffre seul.</p>'));
   /* 4. scanner */
   if(scanDoc&&scanDoc.retenus&&scanDoc.retenus.length){const x=scanDoc.retenus[0];C.push(fc('sc'+x.t,'Scanner · '+esc(shortD(scanDoc.date)),'<h3><button class="chip" data-t="'+esc(x.t)+'">'+esc(x.t)+'</button> <span class="small muted">'+esc(x.nom||'')+'</span></h3><p>'+esc(x.raison)+'</p>'+(scanDoc.retenus.length>1?'<p class="small">Aussi : '+scanDoc.retenus.slice(1).map(y=>'<button class="chip" data-t="'+esc(y.t)+'">'+esc(y.t)+'</button>').join(' ')+'</p>':'')+suiviScanHtml()+'<div class="row" style="margin-top:6px"><button class="ghost" data-idea="'+esc(x.t)+'">Noter une idée</button></div>'))}
+  /* 4 bis. veille événements : réaction aux résultats, initiés, dépêches */
+  try{veFeed(C)}catch(e){}
   /* 5. tes idées en cours */
   const ID=((journal&&journal.entries)||[]).filter(e=>e.dir&&e.e&&e.e.p);const enCours=ID.filter(e=>!HZ_IDEE.filter(h=>h<=(e.h||5)).every(h=>e.m&&e.m[h]));
   const rec=ID.filter(e=>e.m&&Object.values(e.m).some(m=>days(m.d)>=-4)).slice(-3);
@@ -2357,6 +2424,7 @@ renderRoutine();
   db.doc('meta/libIndex').onSnapshot(s=>{libIdx=s.exists?s.data():null;renderLib()},()=>{});
   db.doc('meta/library').get().then(s=>{libMeta=s.exists?s.data():null;renderLib()}).catch(()=>{});
   db.doc('meta/scanner').onSnapshot(s=>{scanDoc=s.exists?s.data():null;renderScan();feedSoon()},()=>{});
+  db.doc('meta/veille').onSnapshot(s=>{veilleDoc=s.exists?s.data():null;renderVeille();feedSoon();if(current&&location.hash==='#titre')try{ficheVeille(current)}catch(x){}},()=>{});
   db.doc('meta/suivi').onSnapshot(s=>{suiviDoc=s.exists?s.data():null;renderScan();renderJournal();feedSoon()},()=>{});
   routineLoad();learnLoad();
   db.doc('meta/chartsIndex').onSnapshot(s=>{cIdx=s.exists?JSON.parse(JSON.stringify(s.data().items||{})):{};renderWL();renderMovers()},()=>{});

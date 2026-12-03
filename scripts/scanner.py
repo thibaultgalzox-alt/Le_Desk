@@ -5,7 +5,9 @@ Lit le dépôt de données (le_desk_data) et écrit data/meta/scanner.json :
 les 3 à 5 titres où se croisent au moins deux familles de signaux parmi
   1. radar fondamental (signaux de la fiche : meta/libIndex.json),
   2. signal technique (charts/T.json : RSI 14, moyenne 50 jours, moyenne 40 semaines, plus haut 3 mois, volume),
-  3. événement proche (résultats dans les 14 jours : lib/T.json cons.next.d, cache/cal2.json).
+  3. événement proche (résultats dans les 14 jours : lib/T.json cons.next.d, cache/cal2.json),
+  4. veille événements (meta/veille.json, écrite chaque soir par le serveur Cloudflare) : réaction aux résultats confirmée
+     (dérive post-résultats), achats d'initiés groupés, dépêches inhabituellement nombreuses ou nettement orientées.
 Aucun conseil : le scanner montre où regarder, la raison en une ligne, et rien d'autre.
 
 Usage : python3 scripts/scanner.py CHEMIN/le_desk_data [AAAA-MM-JJ]
@@ -98,6 +100,34 @@ def technique(ch):
     return out, info
 
 
+def fr1(x):
+    return f"{x:+.1f}".replace(".", ",")
+
+
+def veille_signaux(V, t, auj):
+    """Signaux de la veille événements pour un titre : liste de (id, texte, poids)."""
+    out = []
+    R = (V.get("res") or {}).get(t) or {}
+    px = R.get("px") or {}
+    if px.get("sig") and (px.get("seances") or 99) <= 40 and px.get("au") and px["au"] >= (datetime.date.fromisoformat(auj) - datetime.timedelta(days=5)).isoformat():
+        sens = "hausse" if px["sig"] > 0 else "baisse"
+        out.append(("pead_up" if px["sig"] > 0 else "pead_down",
+                    f"résultats du {jour_fr(R['d'])} : surprise de {fr1(R['sp'])} % et réaction de {fr1(px['reaX'])} points contre QQQ, "
+                    f"la recherche observe souvent une dérive dans le même sens ({sens}) ; depuis : {fr1(px['deriveX'])} points en {px['seances']} séances", 3))
+    I = (V.get("ins") or {}).get(t) or {}
+    if (I.get("acheteurs30") or 0) >= 2 or (I.get("vAch30") or 0) >= 250000:
+        v = I["vAch30"]
+        vt = f"{v / 1e6:.1f} M$".replace(".", ",") if v >= 1e6 else f"{round(v / 1000)} k$"
+        out.append(("inities", f"achats d'initiés sur le marché : {I['acheteurs30']} personne{'s' if I['acheteurs30'] > 1 else ''} pour {vt} en 30 jours", 3))
+    N = (V.get("news") or {}).get(t) or {}
+    if N.get("maj") == auj:
+        if N.get("moy") and N.get("n", 0) >= 5 and N["n"] >= 2 * N["moy"]:
+            out.append(("news_att", f"{N['n']} dépêches dans la journée, {N['n'] / N['moy']:.1f} fois plus que d'habitude".replace(".", ","), 1))
+        if N.get("ia") and N.get("ton") is not None and abs(N["ton"]) >= 1:
+            out.append(("news_pos" if N["ton"] > 0 else "news_neg", "dépêches du jour " + ("nettement favorables" if N["ton"] > 0 else "nettement défavorables"), 1))
+    return out
+
+
 def main():
     base = sys.argv[1] if len(sys.argv) > 1 else "."
     data = os.path.join(base, "data")
@@ -106,8 +136,10 @@ def main():
     idx = (lire(os.path.join(data, "meta/libIndex.json"), {}) or {}).get("items", {})
     cal = {r["s"]: r for r in (lire(os.path.join(data, "cache/cal2.json"), {}) or {}).get("rows", []) if r.get("s")}
     wl = lire(os.path.join(data, "watchlist/main.json"), {}) or {}
+    V = lire(os.path.join(data, "meta/veille.json"), {}) or {}
     noms = {i["t"]: i.get("n") for s in wl.get("sections", []) for i in s.get("items", [])}
-    titres = sorted(set(idx) | {os.path.basename(p)[:-5] for p in glob.glob(os.path.join(data, "charts/*.json"))})
+    titres = sorted(set(idx) | {os.path.basename(p)[:-5] for p in glob.glob(os.path.join(data, "charts/*.json"))}
+                    | set(V.get("ins") or {}) | {t for t, r in (V.get("res") or {}).items() if (r.get("px") or {}).get("sig")})
     res, vus = [], 0
     for t in titres:
         fiche = idx.get(t) or {}
@@ -131,19 +163,24 @@ def main():
         if nd and auj <= nd <= lim:
             fam.append("even"); pts += 2
             raisons.append("résultats le " + jour_fr(nd))
+        # 4. veille événements
+        vs = veille_signaux(V, t, auj)
+        if vs:
+            fam.append("veille"); pts += sum(x[2] for x in vs)
+            raisons.append(", ".join(x[1] for x in vs[:2]))
         if len(fam) < 2:
             continue
         if fiche.get("alertes"):
             raisons.append("attention : " + fiche["alertes"][0]["titre"][0].lower() + fiche["alertes"][0]["titre"][1:])
-        res.append({"t": t, "nom": fiche.get("nom") or noms.get(t) or ch.get("nom") or t, "familles": fam, "points": pts + len(fam) * 3,
+        res.append({"t": t, "nom": fiche.get("nom") or noms.get(t) or ch.get("nom") or (V.get("noms") or {}).get(t) or t, "familles": fam, "points": pts + len(fam) * 3,
                     "raison": (lambda r: r[:1].upper() + r[1:])(" · ".join(raisons)),
-                    "signaux": [{"id": x[0], "texte": x[1]} for x in tech] + [{"id": s["id"], "texte": s["titre"], "detail": s.get("texte")} for s in sig],
+                    "signaux": [{"id": x[0], "texte": x[1]} for x in tech + vs] + [{"id": s["id"], "texte": s["titre"], "detail": s.get("texte")} for s in sig],
                     "resultats": nd if nd and auj <= nd <= lim else None, "cours": info.get("c"), "rsi": info.get("rsi"),
                     "e50": info.get("e50"), "e200": info.get("e200"), "coursAu": info.get("d"), "verif": (fiche.get("verif") or {}).get("statut")})
     res.sort(key=lambda x: (-len(x["familles"]), -x["points"], x["t"]))
     out = {"date": auj, "genereA": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"),
            "titresScannes": len(titres), "avecCours": vus, "retenus": res[:5], "autres": [{"t": x["t"], "raison": x["raison"]} for x in res[5:15]],
-           "methode": "Au moins deux familles parmi : radar fondamental de la fiche, signal technique (RSI, moyennes 50 jours et 40 semaines, plus haut 3 mois, volume), résultats dans les 14 jours. Classement par nombre de familles puis par force des signaux. Ce n'est pas un conseil : une liste de titres à regarder de plus près."}
+           "methode": "Au moins deux familles parmi : radar fondamental de la fiche, signal technique (RSI, moyennes 50 jours et 40 semaines, plus haut 3 mois, volume), résultats dans les 14 jours, veille événements (réaction aux résultats confirmée, achats d'initiés groupés, dépêches inhabituelles). Classement par nombre de familles puis par force des signaux. Ce n'est pas un conseil : une liste de titres à regarder de plus près."}
     p = os.path.join(data, "meta/scanner.json")
     anc = lire(p, {}) or {}
     hist = [h for h in (anc.get("hist") or []) if h.get("date") != auj][-19:]
@@ -165,7 +202,7 @@ def main():
 # Mesures : clôture de la 1re, 5e et 10e séance après le signal (J+1, J+5, J+10, horizon court terme 1 jour à 2 semaines),
 # comparées à QQQ (ETF du Nasdaq 100) sur exactement les mêmes séances. Écart = performance du titre moins celle de QQQ.
 # Lecture du signal : +1 haussière, -1 baissière, 0 neutre ; « juste » = écart dans le sens de la lecture.
-HAUSSE = {"rsi_bas": 1, "mm50_up": 1, "mm200_up": 1, "haut3m": 1, "rsi_haut": -1, "mm50_down": -1, "mm200_down": -1}
+HAUSSE = {"pead_up": 1, "pead_down": -1, "inities": 1, "news_pos": 1, "news_neg": -1, "rsi_bas": 1, "mm50_up": 1, "mm200_up": 1, "haut3m": 1, "rsi_haut": -1, "mm50_down": -1, "mm200_down": -1}
 HORIZONS = (1, 5, 10)
 BENCH = "QQQ"
 
@@ -224,7 +261,9 @@ def suivi(data, auj, res):
     for h in HORIZONS:
         for nom, filtre in (("tous", lambda x: True), ("retenus", lambda x: x["rang"] == "retenu"),
                             ("hausse", lambda x: x["dir"] == 1), ("baisse", lambda x: x["dir"] == -1),
-                            ("fond", lambda x: "fond" in x["fam"]), ("tech", lambda x: "tech" in x["fam"]), ("even", lambda x: "even" in x["fam"])):
+                            ("fond", lambda x: "fond" in x["fam"]), ("tech", lambda x: "tech" in x["fam"]), ("even", lambda x: "even" in x["fam"]),
+                            ("veille", lambda x: "veille" in x["fam"]), ("pead", lambda x: any(i.startswith("pead") for i in x.get("ids", []))),
+                            ("inities", lambda x: "inities" in x.get("ids", []))):
             L = [x for x in sig if filtre(x) and str(h) in (x.get("m") or {})]
             if not L:
                 continue
