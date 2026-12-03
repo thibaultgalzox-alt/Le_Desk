@@ -2,7 +2,8 @@
    Chargé après lib-1 à lib-4 et AVANT le script principal d'index.html. Les fonctions utilisent au moment de l'appel
    les globales du script principal : learn, learnSave, LEIT, addDays, TODAY, esc, $, rtMark, seedRand, isWeekday, renderNotions.
    Rien n'est exécuté au chargement sauf la préparation des données : apInit() est appelé par le script principal.
-   Assistant : jamais d'appel API. Il ouvre l'appli Claude (abonnement) avec un contexte pré-rempli, et copie la demande. */
+   Assistant flottant : répond dans la barre grâce au serveur Cloudflare (/ia : Gemini gratuit, Groq gratuit en secours, jamais d'API payante) ;
+   le lien « Ouvrir dans Claude » (abonnement) reste en option. Les cartes d'Apprendre ouvrent toujours l'appli Claude. */
 (function(){
 const P=APPL.P,F=APPL.F,NIV=APPL.NIV;
 const byId={},byT={};F.forEach(f=>{byId[f.id]=f;byT[f.t]=f});
@@ -12,7 +13,7 @@ const RANGS=[[0,'Novice'],[150,'Apprenti'],[500,'Initié'],[1200,'Analyste junio
 const nf=(v,d)=>Number(v).toLocaleString('fr-FR',{minimumFractionDigits:0,maximumFractionDigits:d==null?2:d});
 const pl=(n,s,p)=>n+' '+(n>1?(p||s+'s'):s);
 /* globales du script principal (dans un bloc, donc passées par apInit) */
-let learn,learnSave,LEIT,addDays,TODAY,esc,$,rtMark,seedRand,isWeekday;
+let learn,learnSave,LEIT,addDays,TODAY,esc,$,rtMark,seedRand,isWeekday,srvUrl,md;
 
 /* ---------- ordre de la notion du jour : niveau 1 de tous les parcours en alternance, puis niveau 2, puis 3 ---------- */
 window.apOrder=function(){const out=[];for(const n of [1,2,3]){const cols=P.map(p=>F.filter(f=>f.p===p.id&&f.n===n));let k=0,left=true;while(left){left=false;for(const c of cols)if(c[k]){out.push(c[k]);left=true}k++}}
@@ -268,8 +269,9 @@ document.addEventListener('input',e=>{if(e.target&&e.target.id==='ap-q'){filtre=
 
 
 /* ---------- assistant flottant (en bas à droite, se cache avec le menu) ----------
-   Abonnement Pro uniquement : la barre se déroule, grandit avec la question, et l'envoi ouvre l'appli Claude
-   avec la question et le contexte de l'écran (aucun appel API). */
+   La barre se déroule, grandit avec la question ; l'envoi part au serveur Cloudflare (/ia) avec le contexte de l'écran
+   et la réponse s'écrit dans la barre au fil de l'eau (Gemini gratuit, Groq gratuit en secours). On peut enchaîner
+   les questions tant que le contexte ne change pas. « Ouvrir dans Claude » reste possible (abonnement, sans API). */
 const AI_CSS=`
 #ai-dock{position:fixed;right:14px;bottom:calc(var(--navh,64px) + 10px);z-index:80;display:flex;align-items:flex-end;gap:8px;transition:bottom .25s,transform .25s,opacity .2s;pointer-events:none}
 #ai-dock>*{pointer-events:auto}
@@ -288,6 +290,12 @@ body.ap-open #ai-dock:not(.x)>*,body.wl-open #ai-dock:not(.x)>*{pointer-events:a
 .ai-row{display:flex;align-items:flex-end;gap:6px}
 .ai-min{width:34px;height:34px;min-height:34px;padding:0;border-radius:50%;justify-content:center;flex:none;background:var(--soft);color:var(--ink);border:1px solid var(--line);font:700 20px/1 var(--f-b)}
 .ai-row textarea:focus,.ai-row textarea:focus-visible{outline:none;box-shadow:none;border:0}
+.ai-out{max-height:52vh;overflow-y:auto;padding:4px 8px 6px 40px;font-size:14px;line-height:1.45;overscroll-behavior:contain}.ai-out:empty{display:none}
+.ai-out p{margin:0 0 7px}.ai-out ul{margin:0 0 7px;padding-left:18px}.ai-out li{margin:0 0 3px}.ai-out h3{font-size:14.5px;margin:8px 0 4px}
+.ai-q{align-self:flex-end;margin:6px 0 8px auto;max-width:85%;width:fit-content;background:var(--soft);border:1px solid var(--line);border-radius:14px 14px 4px 14px;padding:6px 10px;font-size:13.5px;white-space:pre-wrap}
+.ai-a{margin:0 0 8px}.ai-a.wait:after{content:'…';animation:aiw 1s infinite}@keyframes aiw{50%{opacity:.2}}
+.ai-meta{font-size:11.5px;color:var(--mute);margin:-2px 0 10px}.ai-meta a{color:inherit;text-decoration:underline}
+.ai-err{font-size:13px;margin:0 0 10px;padding:7px 9px;border-radius:10px;background:var(--soft);border:1px solid var(--line)}
 .ai-row textarea{flex:1;min-width:0;border:0;background:transparent;resize:none;min-height:34px;max-height:42vh;padding:7px 4px;font:16px/1.35 var(--f-b);outline:none;overflow-y:auto}
 `;
 const ICON_Q='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.8 7L4 20.5l1.5-4.6A8 8 0 1 1 21 12z"/><path d="M9.8 9.6a2.3 2.3 0 0 1 4.4.9c0 1.6-2.2 2-2.2 3.3"/><path d="M12 16.6h.01"/></svg>';
@@ -326,7 +334,7 @@ function aiPrompt(c,question){const r=rang(xpTotal()),vus=Object.keys(learn.cart
   return t.slice(0,7500)}
 function dock(){let d=document.getElementById('ai-dock');if(d)return d;if(!document.getElementById('ai-css')){const s=document.createElement('style');s.id='ai-css';s.textContent=AI_CSS;document.head.appendChild(s)}
   d=document.createElement('div');d.id='ai-dock';d.setAttribute('data-noswipe','');
-  d.innerHTML='<div class="ai-panel" aria-hidden="true"><div class="ai-in"><div class="ai-ctx"></div><div class="ai-note"></div><div class="ai-row"><button type="button" class="ai-min" aria-label="Replier l\'assistant">−</button><textarea rows="1" aria-label="Ta question à Claude"></textarea></div></div></div><button type="button" class="ai-fab" aria-label="Assistant : où ça coince ?">'+ICON_Q+'</button>';
+  d.innerHTML='<div class="ai-panel" aria-hidden="true"><div class="ai-in"><div class="ai-ctx"></div><div class="ai-out" aria-live="polite"></div><div class="ai-note"></div><div class="ai-row"><button type="button" class="ai-min" aria-label="Replier l\'assistant">−</button><textarea rows="1" aria-label="Ta question à Claude"></textarea></div></div></div><button type="button" class="ai-fab" aria-label="Assistant : où ça coince ?">'+ICON_Q+'</button>';
   document.body.appendChild(d);const ta=d.querySelector('textarea');
   const grow=()=>{ta.style.height='auto';ta.style.height=Math.min(ta.scrollHeight,innerHeight*0.42)+'px'};
   ta.addEventListener('input',grow);
@@ -335,21 +343,48 @@ function dock(){let d=document.getElementById('ai-dock');if(d)return d;if(!docum
   ta.addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();aiSend()}});
   return d}
 let ctxCur=null;
-function aiOpen(){const d=dock();ctxCur=aiCtx();d.querySelector('.ai-ctx').textContent='Contexte : '+ctxCur.label;d.querySelector('.ai-note').textContent='';
-  const ta=d.querySelector('textarea');ta.placeholder=ctxCur.ph||'Où ça coince ?';d.classList.add('open');d.querySelector('.ai-panel').setAttribute('aria-hidden','false');
-  d.querySelector('.ai-fab').innerHTML=ICON_UP;d.querySelector('.ai-fab').setAttribute('aria-label','Envoyer à Claude');setTimeout(()=>{try{ta.focus({preventScroll:true})}catch(e){}},280)}
+let hist=[],busy=false;
+function aiOpen(){const d=dock();const c=aiCtx();
+  if(!ctxCur||c.label!==ctxCur.label||!hist.length){if(!busy){hist=[];d.querySelector('.ai-out').innerHTML=''}ctxCur=c}
+  d.querySelector('.ai-ctx').textContent='Contexte : '+ctxCur.label;d.querySelector('.ai-note').textContent='';
+  const ta=d.querySelector('textarea');ta.placeholder=hist.length?'Une autre question ?':(ctxCur.ph||'Où ça coince ?');d.classList.add('open');d.querySelector('.ai-panel').setAttribute('aria-hidden','false');
+  d.querySelector('.ai-fab').innerHTML=ICON_UP;d.querySelector('.ai-fab').setAttribute('aria-label','Envoyer à l\'assistant');setTimeout(()=>{try{ta.focus({preventScroll:true})}catch(e){}},280)}
 function aiClose(){const d=dock();d.classList.remove('open');d.querySelector('.ai-panel').setAttribute('aria-hidden','true');d.querySelector('.ai-fab').innerHTML=ICON_Q;d.querySelector('.ai-fab').setAttribute('aria-label','Assistant : où ça coince ?');const ta=d.querySelector('textarea');ta.blur()}
-function aiSend(){const d=dock(),ta=d.querySelector('textarea');const q=ta.value.trim();const t=aiPrompt(ctxCur||aiCtx(),q);
-  try{navigator.clipboard.writeText(t).catch(()=>{})}catch(e){}
-  const w=window.open('https://claude.ai/new?q='+encodeURIComponent(t),'_blank');
-  d.querySelector('.ai-note').textContent=w?'Ouvert dans l\'appli Claude avec ta question et le contexte. La demande est aussi copiée : si le champ arrive vide, colle-la.':'Le navigateur a bloqué l\'ouverture. La demande est copiée : ouvre Claude et colle-la.';
-  ta.value='';ta.style.height='auto'}
+function claudeLien(t){return 'https://claude.ai/new?q='+encodeURIComponent(t.slice(0,7500))}
+function aiSuite(){const t=hist.map(m=>(m.r==='u'?'Moi : ':'Assistant : ')+m.t).join('\n\n');return t}
+async function aiSend(){const d=dock(),ta=d.querySelector('textarea'),out=d.querySelector('.ai-out');const q=ta.value.trim();
+  if(busy)return;if(!q&&hist.length){ta.focus();return}
+  const c=ctxCur||aiCtx();const premier=!hist.length;const envoi=premier?aiPrompt(c,q):q;
+  const qb=document.createElement('div');qb.className='ai-q';qb.textContent=q||(c.errs&&c.errs.length?'Je ne comprends pas mes erreurs.':'Explique-moi ce que je vois.');
+  const ab=document.createElement('div');ab.className='ai-a wait';out.append(qb,ab);out.scrollTop=out.scrollHeight;
+  ta.value='';ta.style.height='auto';ta.placeholder='Une autre question ?';d.querySelector('.ai-note').textContent='';
+  busy=true;let txt='',modele='',reste='';
+  const fin=(err)=>{busy=false;ab.classList.remove('wait');const m=document.createElement('div');
+    const lien=claudeLien(premier?envoi:(aiPrompt(c,'')+'\n\nNotre échange jusqu\'ici :\n\n'+aiSuite()+(err?'\n\nMoi : '+envoi:'')));
+    if(err){ab.remove();const e=document.createElement('div');e.className='ai-err';e.textContent=err;out.appendChild(e);m.className='ai-meta';m.innerHTML='<a href="'+lien+'" target="_blank" rel="noopener">Ouvrir dans Claude</a>'}
+    else{m.className='ai-meta';m.innerHTML=esc(modele||'Assistant')+(reste!==''?' · '+esc(reste)+' questions restantes aujourd\'hui':'')+' · <a href="'+lien+'" target="_blank" rel="noopener">Ouvrir dans Claude</a>'}
+    out.appendChild(m);out.scrollTop=out.scrollHeight};
+  let base='';try{base=srvUrl?await srvUrl():''}catch(e){}
+  if(!base){hist=[];return fin('Le serveur du Desk n\'est pas encore connu (ouvre une fois son adresse avec ?test=1). Tu peux poser la question dans Claude.')}
+  let r;try{r=await fetch(base+'/ia',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({q:envoi,h:hist})})}
+  catch(e){return fin('Pas de connexion au serveur. Réessaie, ou pose la question dans Claude.')}
+  if(!r.ok||!r.body){let m='';try{const j=await r.json();m=j.message||''}catch(e){}
+    if(r.status===404||(!m&&r.status!==429))m='Le serveur n\'a pas encore le code de l\'assistant (Cloudflare, desk-agenda, Edit code, Deploy).';
+    return fin(m||'Quota atteint pour le moment.')}
+  modele=r.headers.get('X-Modele')||'';reste=r.headers.get('X-Restant')||'';
+  const rd=r.body.getReader(),dec=new TextDecoder();let n=0;
+  try{for(;;){const{done,value}=await rd.read();if(done)break;txt+=dec.decode(value,{stream:true});
+    if(++n%2===0||txt.length<400){const bas=out.scrollHeight-out.scrollTop-out.clientHeight<40;ab.innerHTML=md(txt.replace(/\s*[—–]\s*/g,', '));if(bas)out.scrollTop=out.scrollHeight}}}
+  catch(e){if(!txt)return fin('La réponse a été coupée. Réessaie.')}
+  txt=txt.trim();if(!txt)return fin('Réponse vide (filtre du modèle ou quota). Réessaie, ou pose la question dans Claude.');
+  ab.innerHTML=md(txt.replace(/\s*[—–]\s*/g,', '));hist.push({r:'u',t:envoi},{r:'a',t:txt});if(hist.length>12)hist=hist.slice(0,2).concat(hist.slice(-8));
+  fin('')}
 document.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('[data-aiopen]')){e.preventDefault();aiOpen()}});
 addEventListener('hashchange',()=>{const d=document.getElementById('ai-dock');if(d&&d.classList.contains('open'))aiOpen()});
 window.aiOpen=aiOpen;
 
 let rT=0;window.apRefresh=function(){clearTimeout(rT);rT=setTimeout(()=>{if(document.getElementById('ap-main')&&!stack.length)apRender()},60)};
 window.apRender=apRender;
-window.apInit=function(c){({learn,learnSave,LEIT,addDays,TODAY,esc,$,rtMark,seedRand,isWeekday}=c);st();if(document.body)dock();else addEventListener('DOMContentLoaded',dock)};
+window.apInit=function(c){({learn,learnSave,LEIT,addDays,TODAY,esc,$,rtMark,seedRand,isWeekday,srvUrl,md}=c);st();if(document.body)dock();else addEventListener('DOMContentLoaded',dock)};
 window.apExos=EXOS;window.apExoItem=exoItem;
 })();

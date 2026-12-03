@@ -18,6 +18,8 @@
 //   ANTHROPIC_KEY (secret, facultatif) clé API Claude (console Anthropic) : analyse écrite juste après le chiffre.
 //                 Sans elle, la lecture reste celle préparée le matin et l'analyse arrive par la tâche de 22h37.
 //   FCM_SA       (secret, facultatif) fichier JSON du « compte de service » Firebase, collé en entier : notifications de l'appli Android.
+//   GEMINI_KEY   (secret, facultatif) clé gratuite Google AI Studio : assistant IA de l'appli (voir « Assistant IA gratuit » en bas).
+//   GROQ_KEY     (secret, facultatif) clé gratuite Groq : secours de l'assistant quand le quota Gemini est atteint.
 //   BLS_KEY      (secret, facultatif) clé gratuite du BLS (https://data.bls.gov/registrationEngine/) : relecture plus fréquente du BLS.
 // Les clés des notifications (VAPID) sont créées par le serveur lui-même et gardées dans le dépôt privé (data/meta/vapid.json).
 
@@ -61,6 +63,7 @@ export default {
   // Diagnostic : https://<worker>.workers.dev/?test=1 (aucune écriture)
   async fetch(req, env, ctx) {
     const url = new URL(req.url);
+    if (url.pathname === "/ia") return assistantIA(req, env, ctx);
     if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
     if (url.pathname === "/yq") return coursYahoo(url);
     if (url.pathname === "/ys") return rechercheYahoo(url);
@@ -1045,3 +1048,141 @@ async function alertes(env, now, diag = false) {
   return out;
 }
 
+
+// ---------- Assistant IA gratuit de l'appli (bouton rond en bas à droite) ----------
+// L'appli envoie POST /ia { q: question avec le contexte de l'écran, h: échanges précédents }.
+// Le serveur répond au fil de l'eau (texte brut, mot après mot). Aucune API payante :
+//  1) Google Gemini, offre gratuite (secret GEMINI_KEY, clé sur https://aistudio.google.com/apikey) :
+//     d'abord le modèle Flash (meilleur, quota quotidien faible), puis Flash-Lite (quota plus large) ;
+//  2) Groq, offre gratuite (secret GROQ_KEY, clé sur https://console.groq.com/keys) en secours : gpt-oss-120b puis 20b.
+// Quand un modèle répond « quota atteint » (429), il est mis de côté (2 min pour un quota par minute, 1 h pour un quota du jour)
+// et le suivant prend le relais.
+// Limites côté serveur : IA_MAX_JOUR questions par jour (300 par défaut, compteur data/meta/ia.json de le_desk_data, remis à zéro
+// à minuit heure de Paris)
+// et IA_MAX_MINUTE par minute (8 par défaut). Variables texte facultatives : GEMINI_MODELES, GROQ_MODELES (listes séparées
+// par des virgules), IA_ORIGINES (adresses autorisées en plus de l'appli). État : GET /ia (rien n'est envoyé aux modèles).
+const IA_GEMINI = ["gemini-flash-latest", "gemini-flash-lite-latest"];
+const IA_GROQ = ["openai/gpt-oss-120b", "openai/gpt-oss-20b"];
+const IA_ORIG = ["https://thibaultgalzox-alt.github.io", "capacitor://localhost", "https://localhost", "http://localhost"];
+const IA_SYS = "Tu es l'assistant intégré au Desk, l'appli d'investissement personnelle de tHIBS. Réponds toujours en français, " +
+  "sans tirets cadratins ni demi-cadratins. Il débute en pratique : explique chaque terme technique simplement, avec un exemple chiffré. " +
+  "Jamais de conseil d'achat ou de vente, ni de recommandation sur un titre : explique les mécanismes, les scénarios, et ce qui confirmerait " +
+  "ou invaliderait une lecture. Tu n'as pas accès à Internet : si un chiffre de marché actuel est nécessaire, dis-le et appuie-toi " +
+  "seulement sur le texte de l'écran fourni. Réponse adaptée à un écran de téléphone : courte et structurée (paragraphes brefs, listes, " +
+  "gras avec **), 250 mots au plus sauf demande contraire. Si on te demande de poser des questions, pose-les une à la fois.";
+const IA_PAUSE = new Map(); // modèle -> heure de reprise (après un 429)
+let IA_MIN = [];            // heures des dernières questions (limite par minute, par instance)
+
+function iaCors(req, env) {
+  const o = req.headers.get("Origin") || "";
+  const ok = IA_ORIG.concat(String(env.IA_ORIGINES || "").split(",").map(s => s.trim()).filter(Boolean)).includes(o);
+  return { ok, h: { "Access-Control-Allow-Origin": ok ? o : IA_ORIG[0], "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+    "Access-Control-Allow-Headers": "Content-Type", "Access-Control-Expose-Headers": "X-Modele, X-Restant", "Vary": "Origin" } };
+}
+function iaJour() { return parisJour(Date.now()); }
+// Compteur gardé dans le_desk_data (data/meta/ia.json : jour, questions du jour, du mois, par modèle), relu au plus toutes les 30 s.
+const IA_CPT = "data/meta/ia.json";
+let IA_C = null, IA_LU = 0;
+async function iaCompteur(env, modele) {
+  const j = iaJour();
+  if (!IA_C || Date.now() - IA_LU > 30000 || modele) {
+    try { const r = await gh(env, IA_CPT); if (r.ok) { const x = await r.json(); IA_C = { d: JSON.parse(b64d(x.content)), sha: x.sha }; } else if (r.status === 404) IA_C = { d: {}, sha: undefined }; IA_LU = Date.now(); } catch (e) {}
+  }
+  if (!IA_C) IA_C = { d: {}, sha: undefined };
+  const d = IA_C.d;
+  if (d.jour !== j) { d.jour = j; d.n = 0; d.parModele = {}; }
+  if (d.mois !== j.slice(0, 7)) { d.mois = j.slice(0, 7); d.nMois = 0; }
+  if (modele) {
+    d.n = (d.n || 0) + 1; d.nMois = (d.nMois || 0) + 1; d.parModele = d.parModele || {}; d.parModele[modele] = (d.parModele[modele] || 0) + 1; d.maj = new Date().toISOString();
+    try { const w = await gh(env, IA_CPT, { method: "PUT", body: JSON.stringify({ message: "Compteur assistant", content: b64e(JSON.stringify(d, null, 1) + "\n"), sha: IA_C.sha }) });
+      if (w.ok) IA_C.sha = (await w.json()).content.sha; else IA_LU = 0; } catch (e) { IA_LU = 0; }
+  }
+  return d;
+}
+function iaListe(v, def) { const l = String(v || "").split(",").map(s => s.trim()).filter(Boolean); return l.length ? l : def; }
+function iaMessages(body) {
+  const h = Array.isArray(body.h) ? body.h.slice(-8) : [];
+  const out = [];
+  for (const m of h) if (m && typeof m.t === "string" && m.t.trim()) out.push({ r: m.r === "a" ? "a" : "u", t: m.t.slice(0, 2500) });
+  out.push({ r: "u", t: String(body.q || "").slice(0, 9000) });
+  return out;
+}
+// Lit un flux SSE et renvoie le texte utile au fil de l'eau
+function iaFlux(resp, extraire) {
+  const dec = new TextDecoder(), enc = new TextEncoder();
+  let tampon = "";
+  return resp.body.pipeThrough(new TransformStream({
+    transform(chunk, ctl) {
+      tampon += dec.decode(chunk, { stream: true });
+      let i;
+      while ((i = tampon.indexOf("\n")) >= 0) {
+        const ligne = tampon.slice(0, i).trim(); tampon = tampon.slice(i + 1);
+        if (!ligne.startsWith("data:")) continue;
+        const d = ligne.slice(5).trim(); if (!d || d === "[DONE]") continue;
+        try { const t = extraire(JSON.parse(d)); if (t) ctl.enqueue(enc.encode(t)); } catch (e) {}
+      }
+    }
+  }));
+}
+async function iaGemini(env, modele, msgs) {
+  const r = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(modele) + ":streamGenerateContent?alt=sse", {
+    method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": env.GEMINI_KEY },
+    body: JSON.stringify({ systemInstruction: { parts: [{ text: IA_SYS }] },
+      contents: msgs.map(m => ({ role: m.r === "a" ? "model" : "user", parts: [{ text: m.t }] })),
+      generationConfig: { temperature: 0.4, maxOutputTokens: 4096 } })
+  });
+  return { r, flux: () => iaFlux(r, j => ((((j.candidates || [])[0] || {}).content || {}).parts || []).filter(p => !p.thought).map(p => p.text || "").join("")) };
+}
+async function iaGroq(env, modele, msgs) {
+  const r = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+    method: "POST", headers: { "Content-Type": "application/json", "Authorization": "Bearer " + env.GROQ_KEY },
+    body: JSON.stringify({ model: modele, stream: true, temperature: 0.4, max_completion_tokens: 1500,
+      ...(modele.includes("gpt-oss") ? { reasoning_effort: "low" } : {}),
+      messages: [{ role: "system", content: IA_SYS }].concat(msgs.map(m => ({ role: m.r === "a" ? "assistant" : "user", content: m.t }))) })
+  });
+  return { r, flux: () => iaFlux(r, j => (((j.choices || [])[0] || {}).delta || {}).content || "") };
+}
+async function assistantIA(req, env, ctx) {
+  const { ok, h } = iaCors(req, env);
+  if (req.method === "OPTIONS") return new Response(null, { headers: h });
+  const max = Number(env.IA_MAX_JOUR) || 300, maxMin = Number(env.IA_MAX_MINUTE) || 8;
+  const json = (o, s) => Response.json(o, { status: s || 200, headers: h });
+  if (req.method === "GET") return json({ gemini: !!env.GEMINI_KEY, groq: !!env.GROQ_KEY, compteur: await iaCompteur(env), maxJour: max,
+    modeles: iaListe(env.GEMINI_MODELES, IA_GEMINI).concat(iaListe(env.GROQ_MODELES, IA_GROQ)),
+    enPause: [...IA_PAUSE].filter(([, t]) => t > Date.now()).map(([m]) => m) });
+  if (req.method !== "POST") return json({ erreur: "methode" }, 405);
+  if (!ok) return json({ erreur: "origine", message: "Cette adresse n'est pas autorisée à utiliser l'assistant." }, 403);
+  if (!env.GEMINI_KEY && !env.GROQ_KEY) return json({ erreur: "cles", message: "L'assistant n'est pas encore branché : ajoute GEMINI_KEY (et GROQ_KEY) dans Cloudflare, Settings, Variables and Secrets." }, 503);
+  let body; try { body = await req.json(); } catch (e) { return json({ erreur: "format" }, 400); }
+  if (!String(body.q || "").trim()) return json({ erreur: "vide" }, 400);
+  const t0 = Date.now(); IA_MIN = IA_MIN.filter(t => t0 - t < 60000);
+  if (IA_MIN.length >= maxMin) return json({ erreur: "minute", message: "Trop de questions d'affilée : attends une minute." }, 429);
+  const n = (await iaCompteur(env)).n || 0;
+  if (n >= max) return json({ erreur: "jour", message: "Limite du jour atteinte (" + max + " questions). Elle revient à minuit, heure de Paris. En attendant, le lien « Ouvrir dans Claude » reste possible." }, 429);
+  IA_MIN.push(t0);
+  const msgs = iaMessages(body), essais = [];
+  const file = [];
+  if (env.GEMINI_KEY) for (const m of iaListe(env.GEMINI_MODELES, IA_GEMINI)) file.push(["gemini", m]);
+  if (env.GROQ_KEY) for (const m of iaListe(env.GROQ_MODELES, IA_GROQ)) file.push(["groq", m]);
+  for (const [fourn, m] of file) {
+    if ((IA_PAUSE.get(m) || 0) > Date.now()) { essais.push(m + " en pause"); continue; }
+    let res;
+    try { res = fourn === "gemini" ? await iaGemini(env, m, msgs) : await iaGroq(env, m, msgs); }
+    catch (e) { essais.push(m + " injoignable"); continue; }
+    if (res.r.ok && res.r.body) {
+      ctx.waitUntil(iaCompteur(env, m));
+      return new Response(res.flux(), { headers: { ...h, "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store",
+        "X-Modele": fourn === "gemini" ? "Gemini " + m.replace(/^gemini-|-latest$/g, "").replace(/(^|-)([a-z])/g, (x, a, b) => a + b.toUpperCase()) : "Groq " + m.replace(/^openai\//, ""), "X-Restant": String(Math.max(0, max - n - 1)) } });
+    }
+    const st = res.r.status; let detail = ""; try { detail = await res.r.text(); } catch (e) {}
+    // quota du jour (PerDay, RPD, TPD) : modèle mis de côté 1 h ; quota par minute : 2 min
+    if (st === 429) IA_PAUSE.set(m, Date.now() + (/per ?day|perday|RPD|TPD|daily/i.test(detail) ? 60 : 2) * 60000);
+    detail = detail.slice(0, 160);
+    if (st === 404) IA_PAUSE.set(m, Date.now() + 6 * 3600000); // modèle retiré ou renommé
+    essais.push(m + " " + st + (st === 429 ? " (quota)" : "") + (st >= 400 && st !== 429 ? " " + detail.replace(/\s+/g, " ") : ""));
+  }
+  const quota = essais.length && essais.every(e => /quota|pause/.test(e));
+  return json({ erreur: quota ? "quota" : "modeles", essais,
+    message: quota ? "Les quotas gratuits de Gemini et Groq sont épuisés pour le moment. Réessaie dans quelques minutes, ou ouvre la question dans Claude."
+      : "Aucun modèle n'a répondu (" + essais.join(" ; ") + ")." }, quota ? 429 : 502);
+}
