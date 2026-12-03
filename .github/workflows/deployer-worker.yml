@@ -1,0 +1,36 @@
+name: Déployer le serveur Cloudflare
+# Envoie cloudflare/agenda-worker.js sur le Worker desk-agenda à chaque modification, sans copier-coller.
+# Secrets GitHub nécessaires : CLOUDFLARE_API_TOKEN (modèle « Edit Cloudflare Workers ») et CLOUDFLARE_ACCOUNT_ID.
+# Les secrets du Worker (ANTHROPIC_KEY, GH_TOKEN, FCM_SA...) et ses variables ne sont pas touchés.
+on:
+  push:
+    branches: [main]
+    paths:
+      - cloudflare/agenda-worker.js
+      - cloudflare/preparer-deploiement.mjs
+      - .github/workflows/deployer-worker.yml
+  workflow_dispatch:
+concurrency:
+  group: deployer-worker
+  cancel-in-progress: false
+jobs:
+  deployer:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Vérifier le code
+        run: node --check cloudflare/agenda-worker.js
+      - name: Lire la config en ligne et écrire wrangler.toml
+        run: node cloudflare/preparer-deploiement.mjs avant
+      - name: Déployer
+        working-directory: cloudflare
+        run: npx --yes wrangler@4 deploy
+      - name: Vérifier que rien n'a été perdu
+        run: node cloudflare/preparer-deploiement.mjs apres
