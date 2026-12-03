@@ -115,14 +115,15 @@ label.f{display:flex;flex-direction:column;gap:4px;font-size:12.5px;color:var(--
 .dot{width:8px;height:8px;border-radius:50%;background:currentColor;display:inline-block}
 
 /* bandeau macro */
-.mgroups{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:12px}
+.mgroups{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:8px}
 .mg h4{font:600 11.5px var(--f-b);letter-spacing:.06em;text-transform:uppercase;color:var(--mute);margin:0 0 6px}
 .tile{display:grid;grid-template-columns:minmax(0,1fr) 84px;gap:2px 10px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:9px 12px;margin-bottom:8px;cursor:pointer;text-align:left;width:100%;color:var(--ink);font:inherit;min-height:auto}
 .tile:hover{border-color:var(--hot)}
 .tile .n{font-size:12.5px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tile .v{font:700 20px/1.15 var(--f-d);font-variant-numeric:tabular-nums;white-space:nowrap}
 .tile .c{font:500 12px var(--f-m);white-space:nowrap}
-.tile svg{grid-row:1/4;grid-column:2;width:84px;height:38px}
+.mg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;align-content:start}.mg h4{grid-column:1/-1;margin:4px 0 0}
+.mg .tile{grid-template-columns:minmax(0,1fr);padding:6px 9px;margin:0;border-radius:10px}.mg .tile .v{font-size:16px}.mg .tile .c{font-size:11px;white-space:normal}.mg .tile[aria-expanded=true]{grid-column:1/-1}
 .tile .lec{grid-column:1/-1;font-size:13px;margin-top:6px;border-top:1px solid var(--line);padding-top:6px}
 .regime{background:var(--ink);color:var(--bg);border-radius:14px;padding:16px 18px;margin-bottom:16px}
 .regime p{margin:.35em 0 0}.regime .small{color:inherit;opacity:.75}
@@ -133,6 +134,8 @@ label.f{display:flex;flex-direction:column;gap:4px;font-size:12.5px;color:var(--
 /* agenda */
 .ev{display:grid;grid-template-columns:78px minmax(0,1fr);gap:12px;padding:12px 0;border-top:1px solid var(--line)}
 .ev:first-child{border-top:0}
+.ev.td{border:2px solid var(--hot);border-radius:10px;padding:10px;margin:4px 0}.ev.td+.ev{border-top:0}
+.ern.td{border:2px solid var(--hot)}
 .ev[data-ev]{cursor:pointer;border-radius:8px}.ev[data-ev]:hover h3{color:var(--hot)}
 .ev .t{font:700 22px/1 var(--f-d);white-space:nowrap}.ev .t.tx{font:700 12px/1.2 var(--f-d);white-space:normal;overflow-wrap:anywhere;text-transform:uppercase;letter-spacing:.02em}
 .ev .d{font-size:12px;color:var(--mute);margin-top:4px}
@@ -203,10 +206,10 @@ details.lesson dt{font-weight:600;color:var(--mute);font-size:13.5px}details.les
 #hchart,#pechart{height:300px;width:100%}
 .chrono{list-style:none;padding:0;margin:0}.chrono li{display:grid;grid-template-columns:64px minmax(0,1fr);gap:10px;padding:6px 0;border-top:1px solid var(--line)}.chrono li:first-child{border-top:0}.chrono b{font-family:var(--f-d)}
 .empty{border:1px dashed var(--line);border-radius:12px;padding:14px;color:var(--mute);font-size:14px}
-.rt-card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin:0 0 10px}
+.rt-card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:7px 10px;margin:0 0 10px;font-size:13px}
 .rt-h{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}
-.rt-s{display:flex;gap:6px;overflow-x:auto;margin-top:8px;scrollbar-width:none}.rt-s::-webkit-scrollbar{display:none}
-.rt{flex:none;padding:6px 12px;border-radius:999px;border:1px solid var(--line);font:600 13px var(--f-b);color:var(--ink);text-decoration:none;background:var(--soft)}
+.rt-s{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin-top:5px}
+.rt{min-width:0;padding:4px 3px;border-radius:8px;border:1px solid var(--line);font:600 11px/1.2 var(--f-b);text-align:center;overflow-wrap:anywhere;color:var(--ink);text-decoration:none;background:var(--soft)}
 .rt.ok{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .feed{display:grid;gap:10px;margin:0 0 20px;max-width:720px}
 .fc{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;min-width:0}
@@ -250,8 +253,7 @@ main{overflow-x:clip}.view.sw-in{animation:none!important}
   <div class="rt-card" id="routine"></div>
   <div class="row sp" style="max-width:720px"><h2 style="margin:0 0 8px">Aujourd'hui</h2><span class="small muted">20 secondes par carte</span></div>
   <div class="feed" id="feed"><div class="empty">Le fil se remplit avec l'agenda, ta watchlist, le scanner et ta notion du jour.</div></div>
-  <div class="row sp"><h2 style="margin:0">Macro en un coup d'oeil</h2><span class="small" id="m-meta">Chargement…</span></div>
-  <p class="small" style="margin:2px 0 10px">Touche une tuile pour lire ce que le chiffre veut dire. Variations : sur la dernière séance, puis sur un mois.</p>
+  <div class="row" style="flex-wrap:nowrap;gap:8px;align-items:baseline;margin:0 0 8px"><h2 style="margin:0;white-space:nowrap">Macro en un coup d'oeil</h2><span class="small muted" id="m-meta" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Chargement…</span></div>
   <div id="m-regime"></div>
   <div class="mgroups" id="m-tiles"><div class="empty">Le tableau macro se remplit chaque matin à 7h45 (taux, courbe, dollar, VIX, pétrole, or, banques centrales).</div></div>
   <div class="grid" style="margin-top:18px">
@@ -769,7 +771,7 @@ async function getFond(t){if(t in fonds)return fonds[t];fonds[t]=null;if(!db)ret
 function renderMacro(){
   const box=$('#m-tiles');
   if(!macro||!macro.items||!macro.items.length){$('#m-meta').textContent='Pas encore de données macro';return}
-  $('#m-meta').textContent='Mis à jour '+new Date(macro.generatedAt||macro.asOf).toLocaleString('fr-FR',{weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
+  $('#m-meta').textContent='⟳ '+new Date(macro.generatedAt||macro.asOf).toLocaleString('fr-FR',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
   const R=macro.regime;
   $('#m-regime').innerHTML=R&&R.titre?`<div class="regime"><b>${esc(R.titre)}</b><p>${esc(R.texte||'')}</p></div>`:'';
   const groups=[];for(const it of macro.items){let g=groups.find(x=>x.n===it.groupe);if(!g){g={n:it.groupe||'Autres',a:[]};groups.push(g)}g.a.push(it)}
@@ -777,8 +779,8 @@ function renderMacro(){
     const u=it.unite||'';const isRate=u==='%';
     const f=x=>x==null?'n.d.':(x>0?'+':'')+fmt(x,isRate?2:Math.abs(x)<10?2:1)+(isRate?' pt':u==='$'?' $':'');
     const c=it.sens==='inverse'?cls(-(it.var1j||0)):cls(it.var1j);
-    return`<button class="tile" type="button" aria-expanded="false" data-mt><span class="n">${esc(it.nom)}</span><span class="v">${typeof it.valeur==='number'?fmt(it.valeur,it.dec??2)+(u&&u!=='$'?' '+esc(u):u==='$'?' $':''):esc(it.valeur??'n.d.')}</span><span class="c"><span class="${cls(it.var1j)}">${f(it.var1j)}</span>${it.var1m!=null?' · <span class="'+cls(it.var1m)+'">1 m '+f(it.var1m)+'</span>':''}</span>${spark(it.serie,cls(it.var1m))}<span class="lec" hidden>${esc(it.lecture||'')}<br><span class="small">${esc(it.source||'')}${it.date?' · '+esc(shortD(it.date)):''}</span></span></button>`}).join('')}</div>`).join('')+
-   (macro.banques&&macro.banques.length?`<div class="mg"><h4>Banques centrales</h4>${macro.banques.map(b=>`<div class="tile" style="cursor:default;grid-template-columns:1fr"><span class="n">${esc(b.nom)} · prochaine réunion ${esc(b.prochaine||'n.d.')}</span><span class="v">${esc(b.taux||'')}</span><span class="small">${esc(b.attendu||'')}</span>${b.source?'<span class="small">'+esc(b.source)+'</span>':''}</div>`).join('')}</div>`:'');
+    return`<button class="tile" type="button" aria-expanded="false" data-mt><span class="n">${esc(it.nom)}</span><span class="v">${typeof it.valeur==='number'?fmt(it.valeur,it.dec??2)+(u&&u!=='$'?' '+esc(u):u==='$'?' $':''):esc(it.valeur??'n.d.')}</span><span class="c"><span class="${cls(it.var1j)}">${f(it.var1j)}</span>${it.var1m!=null?' · <span class="'+cls(it.var1m)+'">1 m '+f(it.var1m)+'</span>':''}</span><span class="lec" hidden>${esc(it.lecture||'')}<br><span class="small">${esc(it.source||'')}${it.date?' · '+esc(shortD(it.date)):''}</span></span></button>`}).join('')}</div>`).join('')+
+   (macro.banques&&macro.banques.length?`<div class="mg"><h4>Banques centrales</h4>${macro.banques.map(b=>`<div class="tile" style="cursor:default;grid-column:1/-1"><span class="n">${esc(b.nom)} · prochaine réunion ${esc(b.prochaine||'n.d.')}</span><span class="v">${esc(b.taux||'')}</span><span class="small">${esc(b.attendu||'')}</span>${b.source?'<span class="small">'+esc(b.source)+'</span>':''}</div>`).join('')}</div>`:'');
 }
 
 /* ---------- ATTENTION + BRIEF ---------- */
@@ -806,14 +808,15 @@ function resPied(r){const a=[];const ch=r.chiffreA||(r.par!=='ia'?r.majA:null);i
   if(r.par==='ia'&&r.majA)a.push('analyse écrite à '+hhmm(r.majA));else if(r.par==='serveur')a.push('lecture provisoire du matin, l\'analyse suit en général dans la minute (sinon vers 22h40)');
   if(r.source)a.push('Source : '+esc(r.source));return a.join(' · ')}
 function resBox(e){const r=R(e);if(!r)return'';return`<div class="res"><b>Résultat : ${esc(r.valeur)}</b>${r.sens?'<span class="small"> · '+esc(SENS[r.sens]||r.sens)+'</span>':''}<p style="margin:6px 0 0">${esc(r.lecture||'')}</p>${r.reaction?'<p class="small" style="margin:4px 0 0">Réaction du marché : '+esc(r.reaction)+'</p>':''}<p class="small muted" style="margin:6px 0 0">${resPied(r)}</p></div>`}
-function evHtml(ev){return ev.map(e=>`<div class="ev" role="button" tabindex="0" aria-expanded="false" data-ev><div>${/^\s*\d{1,2}[:h]\d{2}\s*$/.test(e.heure||'')||!e.heure?'<div class="t">'+esc(e.heure||'')+'</div>':'<div class="t tx">'+esc(/apr[eè]s/i.test(e.heure)?'Après la clôture':/avant/i.test(e.heure)?'Avant l\'ouverture':e.heure)+'</div>'}<div class="d">${esc(e.jour||'')}<br>${esc(e.zone||'')}</div></div><div><h3>${esc(e.nom)}</h3><div class="small">${[1,2,3].map(i=>'<span class="imp'+(i<=(e.importance||1)?' on':'')+'"></span>').join('')} ${e.consensus?'Attendu : <b>'+esc(e.consensus)+'</b>':''}${e.precedent?' · Précédent : '+esc(e.precedent):''}</div><div class="evx" hidden><p style="margin:6px 0 0">${esc(e.pourquoi||'')}</p>${e.siPlusHaut||e.siPlusBas?`<div class="ifs"><div class="${R(e)&&R(e).sens==='haut'?'hit':''}"><b class="down">Si plus haut que prévu</b>${esc(e.siPlusHaut||'')}</div><div class="${R(e)&&R(e).sens==='bas'?'hit':''}"><b class="up">Si plus bas que prévu</b>${esc(e.siPlusBas||'')}</div>${resBox(e)}</div>`:(R(e)?`<div class="ifs">${resBox(e)}</div>`:'')}</div></div></div>`).join('')}
+function evToday(e){const m=String(e.jour||'').toLowerCase().match(/(\d{1,2})\s+([a-zéû]+)/);if(!m)return false;const k=Object.keys(MOIS_FR).find(x=>m[2].startsWith(x));const n=new Date();return k!=null&&+m[1]===n.getDate()&&MOIS_FR[k]===n.getMonth()}
+function evHtml(ev){return ev.map(e=>`<div class="ev${evToday(e)?' td':''}" role="button" tabindex="0" aria-expanded="false" data-ev><div>${/^\s*\d{1,2}[:h]\d{2}\s*$/.test(e.heure||'')||!e.heure?'<div class="t">'+esc(e.heure||'')+'</div>':'<div class="t tx">'+esc(/apr[eè]s/i.test(e.heure)?'Après la clôture':/avant/i.test(e.heure)?'Avant l\'ouverture':e.heure)+'</div>'}<div class="d">${esc(e.jour||'')}<br>${esc(e.zone||'')}</div></div><div><h3>${esc(e.nom)}</h3><div class="small">${[1,2,3].map(i=>'<span class="imp'+(i<=(e.importance||1)?' on':'')+'"></span>').join('')} ${e.consensus?'Attendu : <b>'+esc(e.consensus)+'</b>':''}${e.precedent?' · Précédent : '+esc(e.precedent):''}</div><div class="evx" hidden><p style="margin:6px 0 0">${esc(e.pourquoi||'')}</p>${e.siPlusHaut||e.siPlusBas?`<div class="ifs"><div class="${R(e)&&R(e).sens==='haut'?'hit':''}"><b class="down">Si plus haut que prévu</b>${esc(e.siPlusHaut||'')}</div><div class="${R(e)&&R(e).sens==='bas'?'hit':''}"><b class="up">Si plus bas que prévu</b>${esc(e.siPlusBas||'')}</div>${resBox(e)}</div>`:(R(e)?`<div class="ifs">${resBox(e)}</div>`:'')}</div></div></div>`).join('')}
 function renderBrief(){
   if(briefMode==null){const h=new Date().getHours();briefMode=soir&&soir.date===TODAY&&h>=22?'soir':'matin'}
   $('#bm-matin').setAttribute('aria-pressed',briefMode==='matin');$('#bm-soir').setAttribute('aria-pressed',briefMode==='soir');
   const B=briefMode==='soir'?soir:brief;
   const ev=(brief&&brief.semaine)||[];
   $('#b-events').innerHTML=evHtml(ev)||'<p class="muted">Aucun événement.</p>';
-  $('#a-macro').innerHTML='<p class="small muted" style="margin:0 0 6px">Agenda relu à <span class="ev-at">'+(evOkAt?new Date(evOkAt).toLocaleTimeString('fr-FR'):'…')+'</span> · toutes les 5 s autour des annonces</p>'+(evHtml(ev)||'<p class="muted">Aucun événement.</p>');
+  $('#a-macro').innerHTML='<p class="small muted" style="margin:0 0 6px">Agenda relu à <span class="ev-at">'+(evOkAt?new Date(evOkAt).toLocaleTimeString('fr-FR'):'…')+'</span></p>'+(evHtml(ev)||'<p class="muted">Aucun événement.</p>');
   if(!B){$('#b-title').textContent=briefMode==='soir'?'Bilan du soir':'Brief du matin';$('#b-meta').textContent=briefMode==='soir'?'Le bilan du soir arrive chaque jour de semaine vers 22h40, après la clôture de Wall Street.':'Le brief arrive chaque jour de semaine à 7h45.';$('#b-context').innerHTML='';renderAttention();return}
   $('#b-title').textContent=B.titre||(briefMode==='soir'?'Bilan du soir':'Brief du matin');
   $('#b-meta').textContent=(briefMode==='soir'?'Bilan du ':'Brief du ')+new Date(B.generatedAt||B.date).toLocaleString('fr-FR',{weekday:'long',day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'})+(B.date!==TODAY?' · pas encore mis à jour aujourd\'hui':'');
@@ -882,7 +885,7 @@ function renderCal(){
   let h='',last='';
   for(const r of rows){if(r.d!==last){last=r.d;const j=days(r.d);h+='<div class="ern-day"><span>'+esc(frDate(r.d))+'</span><span>'+(j===0?'Aujourd\'hui':j===1?'Demain':'J-'+j)+'</span></div>'}
     const t=r.s,lg=logoOf(t),ini=esc(t.replace(/[^A-Z0-9]/gi,'').slice(0,2)),mo=tmLabel(r.tm);
-    h+='<div class="card ern" data-t="'+esc(t)+'" tabindex="0"><span class="logo">'+(lg?'<img src="'+esc(lg)+'" alt="" loading="lazy" onerror="this.replaceWith(document.createTextNode(\''+ini+'\'))">':ini)+'</span><div style="min-width:0"><span class="tk">'+esc(t)+'</span><span class="nm">'+esc(nameOf(t))+'</span><span class="mo">'+(/Avant/.test(mo)?'☀ ':/Après/.test(mo)?'☾ ':'')+esc(mo)+'</span></div><div class="r">BPA attendu<b>'+(r.est?esc(r.est)+' $':'n.d.')+'</b>'+(r.fe?'exercice '+esc(r.fe):'')+'</div></div>'}
+    h+='<div class="card ern'+(days(r.d)===0?' td':'')+'" data-t="'+esc(t)+'" tabindex="0"><span class="logo">'+(lg?'<img src="'+esc(lg)+'" alt="" loading="lazy" onerror="this.replaceWith(document.createTextNode(\''+ini+'\'))">':ini)+'</span><div style="min-width:0"><span class="tk">'+esc(t)+'</span><span class="nm">'+esc(nameOf(t))+'</span><span class="mo">'+(/Avant/.test(mo)?'☀ ':/Après/.test(mo)?'☾ ':'')+esc(mo)+'</span></div><div class="r">BPA attendu<b>'+(r.est?esc(r.est)+' $':'n.d.')+'</b>'+(r.fe?'exercice '+esc(r.fe):'')+'</div></div>'}
   box.innerHTML=h||'<p class="muted">Aucune publication de ta watchlist dans les 3 mois.</p>';
   renderEarnWeek();renderWL();
 }
@@ -2079,7 +2082,7 @@ function rtBest(){const D=Object.keys(routine.jours).sort();let best=0,cur=0,pre
 function renderRoutine(){const box=$('#routine');if(!box)return;const j=routine.jours[TODAY]||{};const n=RT_STEPS.filter(s=>rtOk(j,s[0])).length;const st=rtStreak(),best=rtBest();
   box.innerHTML='<div class="rt-h"><b>Ta routine de 5 minutes</b><span class="small">'+n+' sur 4'+(st?' · <b>série de '+st+' jour'+(st>1?'s':'')+'</b> 🔥':'')+(best>st?' · record '+best:'')+'</span></div>'
     +'<div class="rt-s">'+RT_STEPS.map(s=>{const ok=rtOk(j,s[0]);return'<a href="'+s[2]+'" class="rt'+(ok?' ok':'')+'" data-rt="'+s[0]+'">'+(ok?'✓ ':'')+esc(s[1])+(s[0]==='cartes'&&!ok?' ('+(j.cartes||0)+')':'')+'</a>'}).join('')+'</div>'
-    +(n===4?'<p class="small" style="margin:6px 0 0">Routine faite pour aujourd\'hui. Un week-end ne casse pas la série.</p>':'')}
+}
 async function routineLoad(){try{const d=await db.doc('routine/main').get();const r=d.exists&&d.data();if(r&&r.jours){for(const[k,v]of Object.entries(r.jours)){const m=routine.jours[k]=routine.jours[k]||{};for(const[a,b]of Object.entries(v))m[a]=Math.max(+m[a]||0,+b||0)}lsSet('desk-routine',routine);renderRoutine()}}catch(e){}}
 
 /* ---------- notion du jour : quiz de 2 questions et répétition espacée (boîtes de Leitner) ---------- */
