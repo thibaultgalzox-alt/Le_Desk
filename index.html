@@ -1971,7 +1971,7 @@ function heatDraw(){const box=$('#hm-box');if(!box||!hmOn)return;const W=box.cli
       h+='<div class="ht" data-t="'+esc(i.t)+'" title="'+esc(i.t+' · '+(i.ch==null?'variation inconnue':pct(i.ch,2)))+'" style="left:'+r.x+'px;top:'+r.y+'px;width:'+r.w+'px;height:'+r.h+'px;background:'+hmColor(i.ch)+'">'+lab+'</div>'}}
   box.innerHTML=h||'<p class="muted" style="padding:14px;color:#ccc">Pas encore de données.</p>';
   if(!(hmScope==='mk'&&hmBusy))$('#hm-meta').textContent=n+' titres · '+up+' en hausse, '+dn+' en baisse'+(hmScope==='mk'?' · 200 plus grosses capitalisations de ta bibliothèque':'')}
-function heatRender(){if(!hmOn)return;if(location.hash==='#watchlist')try{rtMark('blocs')}catch(e){}heatDraw();if(hmScope==='mk')hmFetch().then(heatDraw)}
+function heatRender(){if(!hmOn)return;heatDraw();if(hmScope==='mk')hmFetch().then(heatDraw)}
 (()=>{const tg=()=>{hmOn=!hmOn;$('#wl-blocs').setAttribute('aria-pressed',hmOn);$('#wl-heat').hidden=!hmOn;document.querySelector('#v-watchlist .tvgrid').style.display=hmOn?'none':'';try{localStorage.setItem('desk-blocs',hmOn?'1':'')}catch(e){}heatRender()};
   $('#wl-blocs').onclick=tg;const sc=v=>{hmScope=v;$('#hm-wl').setAttribute('aria-pressed',v==='wl');$('#hm-mk').setAttribute('aria-pressed',v==='mk');try{localStorage.setItem('desk-hmscope',v)}catch(e){}heatRender()};
   $('#hm-wl').onclick=()=>sc('wl');$('#hm-mk').onclick=()=>sc('mk');try{if(localStorage.getItem('desk-hmscope')==='mk')hmScope='mk';if(localStorage.getItem('desk-blocs'))setTimeout(tg,0)}catch(e){}
@@ -2074,7 +2074,7 @@ try{for(let k=localStorage.length-1;k>=0;k--){const x=localStorage.key(k);if(x&&
 
 /* ---------- routine de 5 minutes et série de jours ---------- */
 let routine=lsGet('desk-routine',{jours:{}});routine.jours=routine.jours||{};
-const RT_STEPS=[['agenda','Agenda du jour','#agenda'],['blocs','Marché en blocs','#watchlist'],['cartes','3 cartes lues','#jour'],['notion','Notion du jour','#jour']];
+const RT_STEPS=[['agenda','Agenda du jour','#agenda'],['blocs','Watchlist','#watchlist'],['cartes','3 cartes lues','#jour'],['notion','Notion du jour','#jour']];
 let rtSaveT=null;
 const rtOk=(j,k)=>!!j&&(k==='cartes'?(j.cartes||0)>=3:!!j[k]);
 const rtDone=j=>RT_STEPS.every(s=>rtOk(j,s[0]));
@@ -2087,6 +2087,9 @@ function renderRoutine(){const box=$('#routine');if(!box)return;const j=routine.
   box.innerHTML='<div class="rt-h"><b>Ta routine de 5 minutes</b><span class="small">'+n+' sur 4'+(st?' · <b>série de '+st+' jour'+(st>1?'s':'')+'</b> 🔥':'')+(best>st?' · record '+best:'')+'</span></div>'
     +'<div class="rt-s">'+RT_STEPS.map(s=>{const ok=rtOk(j,s[0]);return'<a href="'+s[2]+'" class="rt'+(ok?' ok':'')+'" data-rt="'+s[0]+'">'+(ok?'✓ ':'')+esc(s[1])+(s[0]==='cartes'&&!ok?' ('+(j.cartes||0)+')':'')+'</a>'}).join('')+'</div>'
 }
+/* étape Watchlist : validée quand au moins la moitié des lignes est passée à l'écran (clé « blocs » gardée pour l'historique) */
+function rtWl(){if(location.hash!=='#watchlist')return;const R=document.querySelectorAll('#v-watchlist [data-tvt]');if(!R.length)return;let n=0;for(const x of R)if(x.getBoundingClientRect().top<innerHeight)n++;if(n>=R.length/2)rtMark('blocs')}
+let rtWlT=null;addEventListener('scroll',()=>{if(rtWlT)return;rtWlT=setTimeout(()=>{rtWlT=null;rtWl()},400)},{capture:true,passive:true});
 let rtTap=[];document.addEventListener('click',e=>{const c=e.target.closest('#routine');if(!c||e.target.closest('[data-rt]'))return;const n=Date.now();rtTap=rtTap.filter(t=>n-t<900);rtTap.push(n);if(rtTap.length<3)return;rtTap=[];
   routine.jours[TODAY]={};lsSet('desk-routine',routine);if(db)db.doc('routine/main').set(routine).catch(()=>{});feedJet=[];feedSeen=[];lsSet('desk-feedjet-'+TODAY,feedJet);lsSet('desk-feed-'+TODAY,feedSeen);renderRoutine();clearTimeout(feedT);renderFeed()});
 async function routineLoad(){try{const d=await db.doc('routine/main').get();const r=d.exists&&d.data();if(r&&r.jours){for(const[k,v]of Object.entries(r.jours)){const m=routine.jours[k]=routine.jours[k]||{};for(const[a,b]of Object.entries(v))m[a]=Math.max(+m[a]||0,+b||0)}lsSet('desk-routine',routine);renderRoutine()}}catch(e){}}
@@ -2238,10 +2241,10 @@ setInterval(()=>{if(location.hash===''||location.hash==='#jour')renderFeed()},60
 document.addEventListener('click',e=>{
   const qa=e.target.closest('[data-qa]');if(qa){const[i,k,m]=qa.dataset.qa.split(':').map(Number);qzAnswer(i,k,m);return}
   const id=e.target.closest('[data-idea]');if(id){const t=id.dataset.idea;location.hash='portefeuille';setTimeout(()=>{$('#j-t').value=t;$('#j-a').value='Idée';$('#j-s').value='1';const f=$('#j-form');f.scrollIntoView({behavior:'smooth',block:'center'});$('#j-r').focus()},80);return}
-  const rt=e.target.closest('[data-rt]');if(rt){const k=rt.dataset.rt;if(k==='blocs')setTimeout(()=>{if(!hmOn)$('#wl-blocs').click()},60);if(k==='notion'||k==='cartes'){e.preventDefault();const el=k==='notion'?$('#fc-notion'):$('#feed');if(el)el.scrollIntoView({behavior:'smooth',block:'start'})}return}
+  const rt=e.target.closest('[data-rt]');if(rt){const k=rt.dataset.rt;if(k==='notion'||k==='cartes'){e.preventDefault();const el=k==='notion'?$('#fc-notion'):$('#feed');if(el)el.scrollIntoView({behavior:'smooth',block:'start'})}return}
 },true);
 document.addEventListener('toggle',e=>{if(e.target.matches&&e.target.matches('[data-agd]')&&e.target.open)rtMark('agenda')},true);
-addEventListener('hashchange',()=>{if(location.hash==='#agenda')rtMark('agenda');if(location.hash==='#watchlist'&&hmOn)rtMark('blocs');if(location.hash==='#apprendre')renderNotions();if(location.hash===''||location.hash==='#jour')renderFeed()});
+addEventListener('hashchange',()=>{if(location.hash==='#agenda')rtMark('agenda');if(location.hash==='#watchlist')setTimeout(rtWl,600);if(location.hash==='#apprendre')renderNotions();if(location.hash===''||location.hash==='#jour')renderFeed()});
 renderRoutine();
 
 /* ---------- démarrage ---------- */
