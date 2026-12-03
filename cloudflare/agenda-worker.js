@@ -70,6 +70,7 @@ export default {
     if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
     if (url.pathname === "/yq") return coursYahoo(url);
     if (url.pathname === "/ys") return rechercheYahoo(url);
+    if (url.pathname === "/yh") return historiqueYahoo(url);
     if (url.pathname === "/vapid") { try { const c = await clesVapid(env); return Response.json({ cle: c.pub }, { headers: CORS }); } catch (e) { return Response.json({ erreur: String(e) }, { status: 500, headers: CORS }); } }
     if (url.pathname === "/alertes-test") { try { return Response.json(await alertes(env, Date.now(), true), { headers: CORS }); } catch (e) { return Response.json({ erreur: String(e) }, { status: 500, headers: CORS }); } }
     // Veille : /veille-test montre ce que ferait le prochain passage (sans écrire) ; /veille-go fait un passage tout de suite
@@ -127,6 +128,21 @@ async function rechercheYahoo(url) {
     const j = await r.json();
     return Response.json({ q: (j.quotes || []).map(x => ({ s: x.symbol, n: x.shortname || x.longname || "", x: x.exchange || "", t: x.quoteType || "" })) }, { headers: CORS });
   } catch (e) { return Response.json({ q: [], erreur: String(e) }, { headers: CORS }); }
+}
+// Testeur de règles : historique journalier d'un symbole (Yahoo, gratuit), relayé tel quel (aucun décodage, presque pas de temps de calcul).
+// /yh?s=QQQ&d=946684800 (début en secondes, 1er janv. 2000 par défaut). Fin arrondie au jour : une même demande reste en cache 6 h.
+async function historiqueYahoo(url) {
+  const s = url.searchParams.get("s") || "";
+  if (!SYM_OK.test(s)) return Response.json({ err: "symbole invalide" }, { status: 400, headers: CORS });
+  const d = Math.max(0, parseInt(url.searchParams.get("d") || "946684800", 10) || 0);
+  const fin = Math.floor(Date.now() / 86400000) * 86400 + 86400;
+  try {
+    const r = await fetch("https://query1.finance.yahoo.com/v8/finance/chart/" + encodeURIComponent(s) + "?period1=" + d + "&period2=" + fin + "&interval=1d",
+      { headers: { "User-Agent": UA, Accept: "application/json" }, cf: { cacheTtl: 21600, cacheEverything: true } });
+    const t = await r.text();
+    if (!r.ok || t[0] !== "{") return Response.json({ s, err: r.status }, { headers: CORS });
+    return new Response(t, { headers: Object.assign({ "Content-Type": "application/json", "Cache-Control": "public, max-age=21600" }, CORS) });
+  } catch (e) { return Response.json({ s, err: String(e) }, { headers: CORS }); }
 }
 async function testYahoo() {
   const t = JSON.parse("[" + (await Promise.all(["AAPL", "^OMXC25", "SI=F"].map(graphique))).join(",") + "]");

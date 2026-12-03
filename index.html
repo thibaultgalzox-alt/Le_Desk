@@ -36,7 +36,7 @@
 .tvl .fu .px{animation:fu 1s}.tvl .fd .px{animation:fd 1s}
 @keyframes fu{from{background:color-mix(in srgb,var(--up) 28%,transparent)}to{background:transparent}}@keyframes fd{from{background:color-mix(in srgb,var(--down) 28%,transparent)}to{background:transparent}}
 .seg a.segb{display:inline-flex;align-items:center;padding:6px 14px;min-height:36px;color:var(--ink);text-decoration:none;font-weight:600;font-size:14px}
-.seg.big{display:grid;grid-template-columns:1fr 1fr;width:100%;border-width:2px;border-color:var(--ink);border-radius:14px}.seg.big a.segb{justify-content:center;text-align:center;font-size:17px;font-weight:800;min-height:52px;padding:8px 10px}.seg a.segb.on{background:var(--ink);color:var(--bg)}
+.seg.big{display:grid;grid-template-columns:1fr 1fr;width:100%;border-width:2px;border-color:var(--ink);border-radius:14px}.seg.big a.segb{justify-content:center;text-align:center;font-size:17px;font-weight:800;min-height:52px;padding:8px 10px}.seg a.segb.on{background:var(--ink);color:var(--bg)}.seg.big.seg3{grid-template-columns:1fr 1fr 1fr}.seg.big.seg3 a.segb{font-size:15px;padding:8px 4px}
 </style></head><body>
 <title>Le Desk</title>
 <link rel="manifest" href="manifest.webmanifest">
@@ -317,14 +317,14 @@ main{overflow-x:clip}.sc-pile a,.sc-pile button,.sc-pile img{-webkit-user-drag:n
 
 <!-- ============ ANALYSE TITRE ============ -->
 <section class="view band" id="v-titre">
-  <div class="seg big" role="tablist" style="margin-bottom:14px"><a role="tab" class="segb on" href="#titre">Un titre</a><a role="tab" class="segb" href="#biblio">Bibliothèque</a></div>
+  <div class="seg big seg3" role="tablist" style="margin-bottom:14px"><a role="tab" class="segb on" href="#titre">Un titre</a><a role="tab" class="segb" href="#biblio">Bibliothèque</a><a role="tab" class="segb" href="#testeur">Testeur</a></div>
   <form id="t-form" autocomplete="off" style="position:relative"><input id="t-in" type="search" enterkeyhint="search" placeholder="Recherche un ticker" aria-label="Recherche un ticker" autocapitalize="characters" spellcheck="false" style="width:100%;font-size:17px;min-height:50px;padding:10px 14px;border-radius:12px"><div id="t-sugg" class="card" hidden style="position:absolute;left:0;right:0;top:56px;z-index:20;padding:0 8px;max-height:60vh;overflow:auto;box-shadow:0 10px 30px rgba(0,0,0,.18)"></div></form>
   <div id="t-body"><p class="muted" style="margin-top:16px">Choisis un titre dans ta watchlist ou tape un ticker.</p></div>
 </section>
 
 <!-- ============ BIBLIOTHEQUE ============ -->
 <section class="view band" id="v-biblio">
-  <div class="seg big" role="tablist" style="margin-bottom:14px"><a role="tab" class="segb" href="#titre">Un titre</a><a role="tab" class="segb on" href="#biblio">Bibliothèque</a></div>
+  <div class="seg big seg3" role="tablist" style="margin-bottom:14px"><a role="tab" class="segb" href="#titre">Un titre</a><a role="tab" class="segb on" href="#biblio">Bibliothèque</a><a role="tab" class="segb" href="#testeur">Testeur</a></div>
   <div class="row sp"><h2 style="margin:0">Bibliothèque Nasdaq-100</h2><span class="small" id="lb-meta">Chargement…</span></div>
   <div class="prog" aria-hidden="true"><span id="lb-bar"></span></div>
   <details class="card" id="suivi" open style="margin-top:12px"><summary style="cursor:pointer"><b style="font-size:18px">Suivi de la collecte</b> <span class="small" id="sv-sum"></span></summary><div id="sv-body" style="margin-top:10px"></div></details>
@@ -349,6 +349,14 @@ main{overflow-x:clip}.sc-pile a,.sc-pile button,.sc-pile img{-webkit-user-drag:n
       <div class="card"><h3>En attente</h3><p class="small">Ordre de remplissage : ta watchlist d'abord, puis par capitalisation. Environ 13 fiches par semaine en mode gratuit.</p><div id="lb-wait"></div></div>
     </aside>
   </div>
+</section>
+
+<!-- ============ TESTEUR DE REGLES (testeur/app.js) ============ -->
+<section class="view band" id="v-testeur">
+  <div class="seg big seg3" role="tablist" style="margin-bottom:14px"><a role="tab" class="segb" href="#titre">Un titre</a><a role="tab" class="segb" href="#biblio">Bibliothèque</a><a role="tab" class="segb on" href="#testeur">Testeur</a></div>
+  <h2 style="margin:0 0 4px">Testeur de règles</h2>
+  <p class="muted" style="margin-top:0;max-width:760px">Avant de te servir d'une règle, regarde ce qu'elle aurait donné sur le passé, en euros, après frais et impôts, face à garder simplement QQQ. Puis vérifie si le résultat tient debout : période de contrôle, hasard, autres titres.</p>
+  <div id="ts-body"><p class="muted">Chargement…</p></div>
 </section>
 
 <!-- ============ PORTEFEUILLE ============ -->
@@ -602,7 +610,7 @@ window.SwipeCarte={brancher:brancher,enCours:bloque};
 })();
 
 </script>
-<script src="apprendre/lib-1.js"></script><script src="apprendre/lib-2.js"></script><script src="apprendre/lib-3.js"></script><script src="apprendre/lib-4.js"></script><script src="apprendre/app.js"></script>
+<script src="apprendre/lib-1.js"></script><script src="apprendre/lib-2.js"></script><script src="apprendre/lib-3.js"></script><script src="apprendre/lib-4.js"></script><script src="apprendre/app.js"></script><script src="testeur/app.js"></script>
 <script>
 {
 const $=s=>document.querySelector(s);
@@ -1027,7 +1035,7 @@ function renderTitre(t,it,C,F){whyFor='';
   ${titreHead(t,it,nm,A)}
   <div id="why-box"></div>
   <div id="veille-box"></div>
-  <div class="tact"><button id="dec-go">Fiche de décision</button><a class="btn ghost tvb" href="${tvUrl(t)}" target="_blank" rel="noopener" title="Ouvrir dans TradingView" aria-label="Ouvrir dans TradingView"><img src="https://www.tradingview.com/favicon.ico" alt="" width="22" height="22" onerror="this.replaceWith(document.createTextNode('TV'))"></a><button class="ghost" data-plprep="${esc(t)}">+ Plan</button></div>
+  <div class="tact"><button id="dec-go">Fiche de décision</button><a class="btn ghost tvb" href="${tvUrl(t)}" target="_blank" rel="noopener" title="Ouvrir dans TradingView" aria-label="Ouvrir dans TradingView"><img src="https://www.tradingview.com/favicon.ico" alt="" width="22" height="22" onerror="this.replaceWith(document.createTextNode('TV'))"></a><button class="ghost" data-plprep="${esc(t)}">+ Plan</button><button class="ghost" data-tstest="${esc(t)}">Tester une règle</button></div>
   <div class="kpis">
     <div class="kpi" id="kpi-clo"><div class="l">Clôture${A?' du '+esc(shortD(A.date)):''}</div><div class="v">${A?fmt(A.last)+' $':'n.d.'}</div><div class="small ${cls(A&&A.ch)}">${A?pct(A.ch,2)+' sur la séance':''}</div></div>
     <div class="kpi"><div class="l">1 mois · 3 mois</div><div class="v"><span class="${cls(A&&A.p1m)}">${A?pct(A.p1m,0):'n.d.'}</span> <span class="${cls(A&&A.p3m)}" style="font-size:.8em">${A?pct(A.p3m,0):''}</span></div><div class="small">${A&&A.p1a!=null?'1 an : '+pct(A.p1a,0):''}</div></div>
@@ -1912,7 +1920,7 @@ if($('#push-out')&&(NATIF||('Notification' in window&&Notification.permission===
 const ALL_L=apOrder(); // bibliothèque Apprendre (apprendre/lib-*.js), niveau 1 de chaque parcours d'abord
 
 /* ---------- navigation ---------- */
-const VIEWS=['jour','agenda','watchlist','titre','biblio','portefeuille','apprendre','reglages'];
+const VIEWS=['jour','agenda','watchlist','titre','biblio','testeur','portefeuille','apprendre','reglages'];
 /* ---------- menu du bas : se cache quand on descend, revient quand on remonte ---------- */
 let navY=scrollY;function navShow(){const n=document.querySelector('nav');if(n)n.classList.remove('hid')}
 {const nh=()=>{const n=document.querySelector('nav');if(n)document.documentElement.style.setProperty('--navh',n.offsetHeight+'px')};nh();addEventListener('resize',nh);addEventListener('load',nh)}
@@ -1962,7 +1970,7 @@ function heatRender(){if(!hmOn)return;heatDraw();if(hmScope==='mk')hmFetch().the
   let rt;addEventListener('resize',()=>{clearTimeout(rt);rt=setTimeout(()=>{if(hmOn&&location.hash==='#watchlist')heatDraw()},150)});
   setInterval(()=>{if(hmOn&&location.hash==='#watchlist'&&document.visibilityState==='visible')heatRender()},15000)})();
 
-function route(){let v=location.hash.slice(1);if(v==='aujourdhui')v='jour';if(!VIEWS.includes(v))v='jour';for(const x of VIEWS)$('#v-'+x).classList.toggle('on',x===v);const navV={portefeuille:'watchlist',biblio:'titre'}[v]||v;document.querySelectorAll('nav a').forEach(a=>a.toggleAttribute('aria-current',a.getAttribute('href')==='#'+navV));if(v==='reglages')fillCfg();navShow();if(v==='watchlist'&&hmOn)setTimeout(heatRender,30);if(v==='watchlist'){renderTVWL();try{renderNative()}catch(e){}}if(v==='titre'&&current&&chartObj)setTimeout(()=>chartObj&&chartObj.timeScale().fitContent(),50)}
+function route(){let v=location.hash.slice(1);if(v==='aujourdhui')v='jour';if(!VIEWS.includes(v))v='jour';for(const x of VIEWS)$('#v-'+x).classList.toggle('on',x===v);const navV={portefeuille:'watchlist',biblio:'titre',testeur:'titre'}[v]||v;if(v==='testeur'&&window.tsShow)tsShow();document.querySelectorAll('nav a').forEach(a=>a.toggleAttribute('aria-current',a.getAttribute('href')==='#'+navV));if(v==='reglages')fillCfg();navShow();if(v==='watchlist'&&hmOn)setTimeout(heatRender,30);if(v==='watchlist'){renderTVWL();try{renderNative()}catch(e){}}if(v==='titre'&&current&&chartObj)setTimeout(()=>chartObj&&chartObj.timeScale().fitContent(),50)}
 window.addEventListener('hashchange',route);route();showQuota();
 document.addEventListener('click',e=>{
   const evb=e.target.closest('[data-ev]');if(evb&&!e.target.closest('a,button')){const x=evb.querySelector('.evx');x.hidden=!x.hidden;evb.setAttribute('aria-expanded',!x.hidden);return}
@@ -2081,6 +2089,7 @@ let learn=lsGet('desk-learn',{cartes:{},jours:{}});learn.cartes=learn.cartes||{}
 const LEIT=[0,1,3,7,14,30,60]; // jours avant la prochaine révision selon la boîte (1 à 6)
 let qzAns={},lnSaveT=null;
 apInit({learn,learnSave,LEIT,addDays,TODAY,esc,$,rtMark,seedRand,isWeekday,srvUrl,md}); // moteur d'Apprendre (apprendre/app.js)
+if(window.tsInit)tsInit({$,esc,srvUrl,ySym,getWl:()=>wl,getLib:()=>libIdx}); // testeur de règles (testeur/app.js)
 setTimeout(()=>{try{renderNotions()}catch(e){}},0);
 function learnSave(){lsSet('desk-learn',learn);clearTimeout(lnSaveT);lnSaveT=setTimeout(()=>{const lim=addDays(TODAY,-60);for(const d of Object.keys(learn.jours))if(d<lim)delete learn.jours[d];if(db)db.doc('learn/main').set(learn).catch(()=>{})},3000)}
 async function learnLoad(){try{const d=await db.doc('learn/main').get();const r=d.exists&&d.data();if(!r)return;
@@ -2442,7 +2451,7 @@ renderRoutine();
 
 /* ---------- swipe entre onglets (gestes repris de la bande d'ecrans de Metanoia) ---------- */
 (function(){
-const TABS=['jour','agenda','watchlist','titre','apprendre'],SUB={portefeuille:'watchlist',biblio:'titre'};
+const TABS=['jour','agenda','watchlist','titre','apprendre'],SUB={portefeuille:'watchlist',biblio:'titre',testeur:'titre'};
 let g=null,vol=false,raf=0;
 const vue=()=>{let v=location.hash.slice(1);if(v==='aujourdhui'||!document.getElementById('v-'+v))v='jour';return v};
 const enCours=()=>window.SwipeCarte&&SwipeCarte.enCours();
