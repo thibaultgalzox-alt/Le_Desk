@@ -1288,7 +1288,8 @@ async function veille(env, now, opts = {}) {
   if (E.jour !== jour) await veilleNouveauJour(env, V, jour, log);
   const max = NREQ + (opts.budget || V_BUDGET), t0 = Date.now();
   for (let tours = 0; tours < 8 && E.etape !== "fini" && NREQ < max - 1 && Date.now() - t0 < 30000; tours++) {
-    try { await VETAPES[E.etape](env, V, jour, now, max, log); }
+    const et = E.etape;
+    try { await VETAPES[et](env, V, jour, now, max, log); if (et === "ia") break; }
     catch (x) { log.push(E.etape + " : " + String(x)); E.erreurs = E.erreurs || {}; E.erreurs[E.etape] = String(x).slice(0, 160); E.etape = VSUITE[E.etape]; }
   }
   V.maj = new Date(now).toISOString();
@@ -1301,20 +1302,22 @@ const VSUITE = { cal: "prix", prix: "ins", ins: "news", news: "ia", ia: "fini" }
 async function veilleNouveauJour(env, V, jour, log) {
   NREQ += 2;
   const [W, L] = await Promise.all([ghBrut(env, "data/watchlist/main.json"), ghBrut(env, "data/meta/libIndex.json")]);
-  const wl = [], noms = {};
-  if (W.ok) for (const s of (await W.json()).sections || []) for (const i of s.items || []) if (i.k === "stock" && !i.eu && /^[A-Z][A-Z0-9.\-]{0,6}$/.test(i.t) && !/\.[A-Z]{1,2}$/.test(i.t)) { wl.push(i.t); noms[i.t] = i.n; }
+  const wl = [], noms = {}, adr = new Set();   // certificats étrangers (ADR) : pas de formulaire 4 fiable, écartés des initiés
+  if (W.ok) for (const s of (await W.json()).sections || []) for (const i of s.items || []) if (i.k === "stock" && !i.eu && /^[A-Z][A-Z0-9.\-]{0,6}$/.test(i.t) && !/\.[A-Z]{1,2}$/.test(i.t)) { wl.push(i.t); noms[i.t] = i.n; if (/\bADR\b/i.test(i.n || "")) adr.add(i.t); }
   let lib = [];
   if (L.ok) { const it = (await L.json()).items || {}; lib = Object.keys(it).filter(t => !t.includes(".")); for (const t of lib) if (!noms[t] && it[t].nom) noms[t] = it[t].nom; }
   const E = V.etat, univ = [...new Set(wl.concat(lib))].sort();
+  E.essaisIa = 0;
   // initiés : la watchlist chaque soir, la bibliothèque par roulement (150 titres par soir, tour complet en 4 à 5 séances)
   const cur = (E.curIns || 0) % Math.max(1, lib.length), rot = lib.slice(cur, cur + 150).concat(lib.slice(0, Math.max(0, cur + 150 - lib.length)));
-  Object.assign(E, { jour, etape: "cal", erreurs: {}, univ, wl, qIns: [...new Set(wl.concat(rot))], qNews: wl.slice(), curIns: (cur + 150) % Math.max(1, lib.length), debut: new Date().toISOString() });
+  Object.assign(E, { jour, etape: "cal", erreurs: {}, univ, wl, qIns: [...new Set(wl.concat(rot))].filter(t => !adr.has(t)), qNews: wl.slice(), curIns: (cur + 150) % Math.max(1, lib.length), debut: new Date().toISOString() });
   V.noms = noms;
   V.res = V.res || {}; V.ins = V.ins || {}; V.news = V.news || {};
   // ménage : résultats de plus de 70 jours, initiés sans achat depuis 90 jours, dépêches des titres sortis de la watchlist
   for (const t in V.res) if (V.res[t].d < vJ(jour, -70)) delete V.res[t];
   for (const t in V.ins) if (!V.ins[t].dernierAchat || V.ins[t].dernierAchat < vJ(jour, -90)) delete V.ins[t];
   for (const t in V.news) if (!wl.includes(t)) delete V.news[t];
+  for (const t of adr) delete V.ins[t];
   log.push("nouvelle séance " + jour + " : " + wl.length + " titres US en watchlist, " + univ.length + " dans l'univers");
 }
 const VETAPES = {
@@ -1363,7 +1366,10 @@ const VETAPES = {
       try { j = await finnhub(env, `stock/insider-transactions?symbol=${encodeURIComponent(t)}&from=${vJ(jour, -90)}&to=${jour}`); }
       catch (x) { if (x.status === 401 || x.status === 403) { E.erreurs.ins = "Finnhub refuse les transactions d'initiés (" + x.status + ")"; E.qIns = []; break; } if (x.status === 429) break; E.qIns.shift(); continue; }
       E.qIns.shift(); n++;
-      const tx = ((j && j.data) || []).filter(x => x.transactionCode === "P" || x.transactionCode === "S");
+      // prix aberrants écartés (certains certificats étrangers mélangent plusieurs déclarations) : plus de 40 % d'écart à la médiane
+      const tx0 = ((j && j.data) || []).filter(x => (x.transactionCode === "P" || x.transactionCode === "S") && x.transactionPrice > 0);
+      const pxs = tx0.map(x => x.transactionPrice).sort((a, b) => a - b), med = pxs[Math.floor(pxs.length / 2)];
+      const tx = tx0.filter(x => Math.abs(x.transactionPrice / med - 1) <= 0.4);
       const ach = tx.filter(x => x.transactionCode === "P" && x.change > 0);
       if (!ach.length) { if (V.ins[t]) delete V.ins[t]; continue; }
       const d30 = vJ(jour, -30), dt = x => x.transactionDate || x.filingDate || "";
@@ -1410,11 +1416,14 @@ const VETAPES = {
     if (!E.qNews.length) E.etape = "ia";
   },
   async ia(env, V, jour, now, max, log) {
-    const E = V.etat; E.etape = "fini"; E.fin = new Date().toISOString();
+    const E = V.etat; E.essaisIa = (E.essaisIa || 0) + 1;
+    // Gemini surchargé (503) ou quota : on réessaie la minute suivante, 5 fois au plus, puis on garde le lexique
+    E.etape = E.essaisIa >= 5 ? "fini" : "ia"; E.fin = new Date().toISOString();
+    if (!env.GEMINI_KEY) E.etape = "fini";
     if (!env.GEMINI_KEY) { E.ia = "lexique (pas de clé Gemini)"; return; }
     const L = [];
     for (const t of Object.keys(V.news)) if (V.news[t].maj === jour) V.news[t].titres.forEach((x, k) => L.push([t, k, x.t]));
-    if (!L.length) { E.ia = "rien à lire"; return; }
+    if (!L.length) { E.ia = "rien à lire"; E.etape = "fini"; return; }
     const lot = L.slice(0, 150);
     const consigne = "Pour chaque titre de dépêche ci-dessous (format : numéro | action concernée | titre en anglais), donne :\n" +
       "s : effet probable sur le cours de CETTE action dans les jours qui viennent, entier de -2 (très défavorable) à 2 (très favorable), 0 si neutre, sans rapport ou simple commentaire de marché ;\n" +
@@ -1442,7 +1451,7 @@ const VETAPES = {
           const ti = V.news[x[0]].titres[x[1]]; ti.s = Math.max(-2, Math.min(2, Math.round(+o.s))); if (o.fr) ti.fr = String(o.fr).replace(/[–—]/g, ",").slice(0, 200); ok++;
         }
         for (const t of Object.keys(V.news)) { const N = V.news[t]; if (N.maj !== jour) continue; N.ia = true; const p = N.titres.filter(x => x.s !== 0 || x.cite); N.ton = p.length ? r1(p.reduce((s, x) => s + x.s, 0) / p.length) : null; }
-        E.ia = "Gemini " + m + " : " + ok + " titres sur " + lot.length; return;
+        E.ia = "Gemini " + m + " : " + ok + " titres sur " + lot.length; E.etape = "fini"; return;
       } catch (x) { E.ia = "réponse Gemini illisible (" + m + ")"; }
     }
   }
