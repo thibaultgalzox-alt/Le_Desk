@@ -1,0 +1,279 @@
+/* Le Desk, moteur de l'onglet Apprendre.
+   Chargé après lib-1 à lib-4 et AVANT le script principal d'index.html. Les fonctions utilisent au moment de l'appel
+   les globales du script principal : learn, learnSave, LEIT, addDays, TODAY, esc, $, rtMark, seedRand, isWeekday, renderNotions.
+   Rien n'est exécuté au chargement sauf la préparation des données : apInit() est appelé par le script principal.
+   Assistant : jamais d'appel API. Il ouvre l'appli Claude (abonnement) avec un contexte pré-rempli, et copie la demande. */
+(function(){
+const P=APPL.P,F=APPL.F,NIV=APPL.NIV;
+const byId={},byT={};F.forEach(f=>{byId[f.id]=f;byT[f.t]=f});
+const pc=id=>P.find(p=>p.id===id)||{t:'',c:'#888'};
+const GOAL=40;
+const RANGS=[[0,'Novice'],[150,'Apprenti'],[500,'Initié'],[1200,'Analyste junior'],[2500,'Analyste'],[4500,'Analyste senior'],[7500,'Gérant'],[12000,'Stratège']];
+const nf=(v,d)=>Number(v).toLocaleString('fr-FR',{minimumFractionDigits:0,maximumFractionDigits:d==null?2:d});
+const pl=(n,s,p)=>n+' '+(n>1?(p||s+'s'):s);
+/* globales du script principal (dans un bloc, donc passées par apInit) */
+let learn,learnSave,LEIT,addDays,TODAY,esc,$,rtMark,seedRand,isWeekday;
+
+/* ---------- ordre de la notion du jour : niveau 1 de tous les parcours en alternance, puis niveau 2, puis 3 ---------- */
+window.apOrder=function(){const out=[];for(const n of [1,2,3]){const cols=P.map(p=>F.filter(f=>f.p===p.id&&f.n===n));let k=0,left=true;while(left){left=false;for(const c of cols)if(c[k]){out.push(c[k]);left=true}k++}}
+  return out.map(f=>Object.assign({g:pc(f.p).t},f))};
+
+/* ---------- état ---------- */
+function st(){learn.hist=learn.hist||{};learn.err=learn.err||{};learn.exam=learn.exam||{};return learn}
+function addXp(n){st();learn.hist[TODAY]=(learn.hist[TODAY]||0)+n}
+function xpTotal(){return Object.values(st().hist).reduce((a,b)=>a+(+b||0),0)}
+function rang(x){let i=0;while(i+1<RANGS.length&&x>=RANGS[i+1][0])i++;const cur=RANGS[i],nx=RANGS[i+1];return{nom:cur[1],min:cur[0],next:nx?nx[0]:null,nextNom:nx?nx[1]:null,pct:nx?Math.round(100*(x-cur[0])/(nx[0]-cur[0])):100}}
+function streak(){const H=st().hist;let n=0,d=(H[TODAY]>0)?TODAY:addDays(TODAY,-1);for(let k=0;k<500;k++){if(H[d]>0)n++;else if(isWeekday(d))break;d=addDays(d,-1)}return n}
+function carte(f){return learn.cartes[f.t]}
+function etat(f){const c=carte(f);if(!c)return{k:'new',txt:'nouvelle'};if(c.b>=4)return{k:'ok',txt:'acquise'};return{k:'wip',txt:'boîte '+c.b+' sur 6'}}
+function dus(){return F.filter(f=>{const c=carte(f);return c&&c.next<=TODAY})}
+function faibles(){const E=st().err;return F.filter(f=>{const e=E[f.t];if(!e||!e.n)return false;const c=carte(f);return!c||c.b<=2}).sort((a,b)=>{const ea=E[a.t],eb=E[b.t];return(eb.d||'').localeCompare(ea.d||'')||eb.n-ea.n})}
+function leitner(f,ok){const C=learn.cartes,prev=C[f.t],c=prev||{b:0,vu:0,ok:0};
+  if(prev&&c.der===TODAY){if(!ok&&c.b>1){c.b=1;c.next=addDays(TODAY,1)}return c}   // déjà compté aujourd'hui : une erreur fait quand même redescendre
+  c.b=ok?Math.min((c.b||0)+1,6):1;c.next=addDays(TODAY,LEIT[c.b]);c.vu=(c.vu||0)+1;c.ok=(c.ok||0)+(ok?1:0);c.der=TODAY;C[f.t]=c;if(!prev)addXp(20);return c}
+/* une réponse à une question rédigée (fiche, révision, examen, notion du jour) */
+function record(f,qi,rep,ok){st();addXp(ok?10:2);const q=f.q[qi];
+  if(!ok){const e=learn.err[f.t]=learn.err[f.t]||{n:0,l:[]};e.n++;e.d=TODAY;e.l=[{q:q[0],r:rep,b:q[1][0],d:TODAY}].concat((e.l||[]).filter(x=>x.q!==q[0])).slice(0,4)}}
+window.apRecord=function(t,qi,rep,ok){const f=byT[t];if(f){record(f,qi,rep,ok);apRefresh()}};
+window.apFiche=t=>byT[t];
+
+/* ---------- questions ---------- */
+function shuffle(a,R){for(let k=a.length-1;k>0;k--){const j=Math.floor(R()*(k+1));[a[k],a[j]]=[a[j],a[k]]}return a}
+function qItem(f,qi,R){const q=f.q[qi];const ch=shuffle(q[1].slice(),R);return{kind:'q',f,qi,q:q[0],ch,ok:ch.indexOf(q[1][0]),x:q[2]}}
+/* notion du jour : 2 des 3 questions, choisies selon la date */
+window.apNotionQuiz=function(t){const f=byT[t];if(!f)return[];const R=seedRand(TODAY+'|'+t);const idx=shuffle([0,1,2].slice(0,f.q.length),R).slice(0,2);return idx.map(i=>qItem(f,i,R))};
+
+/* ---------- exercices chiffrés (nombres tirés au hasard, réponse calculée) ---------- */
+const rnd=(R,a,b,s)=>{s=s||1;return+(a+Math.floor(R()*(Math.round((b-a)/s)+1))*s).toFixed(4)};
+const EXOS=[
+ R=>{const p=rnd(R,20,300),e=rnd(R,1,12,0.5);return{f:'per',q:`Une action cote ${nf(p)} $ et son BPA attendu sur 12 mois est de ${nf(e)} $. Quel est son PER forward ?`,a:p/e,d:1,u:'',w:[e/p*100,p*e/10],x:`PER = cours / BPA = ${nf(p)} / ${nf(e)} = ${nf(p/e,1)}.`}},
+ R=>{const p=rnd(R,15,150),dv=rnd(R,0.5,6,0.1);return{f:'dividende',q:`Cours ${nf(p)} €, dividende annuel ${nf(dv)} €. Rendement du dividende ?`,a:dv/p*100,d:2,u:' %',w:[p/dv,dv/p*10],x:`Rendement = dividende / cours = ${nf(dv)} / ${nf(p)} = ${nf(dv/p*100,2)} %.`}},
+ R=>{const ca=rnd(R,200,5000,10),m=rnd(R,5,45),ro=Math.round(ca*m/100);return{f:'margebrute',q:`Chiffre d'affaires ${nf(ca)} M€, résultat opérationnel ${nf(ro)} M€. Marge opérationnelle ?`,a:ro/ca*100,d:1,u:' %',w:[ca/ro,ro/ca*1000/10*1.5],x:`Marge = ${nf(ro)} / ${nf(ca)} = ${nf(ro/ca*100,1)} %.`}},
+ R=>{const cap=rnd(R,20,400,5),dn=rnd(R,-10,60,5),eb=rnd(R,2,30);return{f:'ev',q:`Capitalisation ${nf(cap)} Md$, dette nette ${nf(dn)} Md$, EBITDA ${nf(eb)} Md$. EV/EBITDA ?`,a:(cap+dn)/eb,d:1,u:'',w:[cap/eb,(cap-dn)/eb],x:`EV = ${nf(cap)} + ${nf(dn)} = ${nf(cap+dn)} Md$ ; EV/EBITDA = ${nf(cap+dn)} / ${nf(eb)} = ${nf((cap+dn)/eb,1)}.${dn<0?' Une dette nette négative (trésorerie nette) réduit l\'EV.':''}`}},
+ R=>{const at=rnd(R,0.5,6,0.05),pu=+(at*(1+rnd(R,-15,25)/100)).toFixed(2);return{f:'surprise',q:`BPA attendu ${nf(at)} $, BPA publié ${nf(pu)} $. Surprise en % ?`,a:(pu-at)/at*100,d:1,u:' %',w:[(pu-at)/pu*100,(pu-at)*100],x:`(${nf(pu)} - ${nf(at)}) / ${nf(at)} = ${nf((pu-at)/at*100,1)} %. On divise par l'attendu, pas par le publié.`}},
+ R=>{const L=rnd(R,10,70,5);return{f:'drawdown',q:`Un portefeuille perd ${L} %. Quelle hausse faut-il ensuite pour revenir au point de départ ?`,a:L/(100-L)*100,d:1,u:' %',w:[L,L*1.5],x:`Il reste ${100-L} sur 100. Pour revenir à 100 : 100 / ${100-L} - 1 = ${nf(L/(100-L)*100,1)} %.`}},
+ R=>{const c=rnd(R,1000,20000,1000),r=rnd(R,3,10),n=rnd(R,5,30,5);const a=c*Math.pow(1+r/100,n);return{f:'rendtotal',q:`${nf(c)} € placés à ${r} % par an, intérêts réinvestis, pendant ${n} ans. Capital final ?`,a,d:0,u:' €',w:[c*(1+r*n/100),c*Math.pow(1+r/100,n-5)],x:`${nf(c)} × 1,${String(r).padStart(2,'0')}^${n} = ${nf(a,0)} €. Sans réinvestir les intérêts, on n'aurait que ${nf(c*(1+r*n/100),0)} €.`}},
+ R=>{const D=rnd(R,2,18),dy=rnd(R,0.25,1.5,0.25)*(R()<0.6?1:-1);return{f:'duration',q:`Une obligation a une duration de ${D}. Les taux ${dy>0?'montent':'baissent'} de ${nf(Math.abs(dy))} point. Variation approximative de son prix ?`,a:-D*dy,d:2,u:' %',w:[D*dy,-dy],x:`Variation ≈ - duration × variation des taux = - ${D} × ${nf(dy)} = ${nf(-D*dy,2)} %. Prix et taux bougent en sens inverse.`}},
+ R=>{const K=rnd(R,80,140,5),pr=rnd(R,1,10,0.5),S=rnd(R,60,170,5);const a=(Math.max(S-K,0)-pr)*100;return{f:'call',q:`Tu achètes 1 contrat de call (100 actions), prix d'exercice ${K} $, prime ${nf(pr)} $. À l'échéance, l'action vaut ${S} $. Résultat du contrat ?`,a,d:0,u:' $',w:[(S-K)*100,Math.max(S-K,0)*100,(Math.max(S-K,0)-pr)],x:`Valeur à l'échéance : max(${S} - ${K}, 0) = ${Math.max(S-K,0)} $ par action. Moins la prime ${nf(pr)} $, fois 100 actions : ${nf(a,0)} $.${S<=K?' Le call expire sans valeur : la perte est la prime.':''}`}},
+ R=>{const K=rnd(R,60,120,5),pr=rnd(R,1,8,0.5),S=rnd(R,40,140,5);const a=(Math.max(K-S,0)-pr)*100;return{f:'put',q:`1 contrat de put (100 actions), prix d'exercice ${K} $, prime ${nf(pr)} $. À l'échéance, l'action vaut ${S} $. Résultat du contrat ?`,a,d:0,u:' $',w:[(K-S)*100,Math.max(K-S,0)*100,(S-K-pr)*100],x:`Valeur : max(${K} - ${S}, 0) = ${Math.max(K-S,0)} $ par action, moins ${nf(pr)} $ de prime, fois 100 : ${nf(a,0)} $.`}},
+ R=>{const c=rnd(R,5000,50000,1000),rk=rnd(R,0.5,2,0.5),e=rnd(R,20,200),sd=rnd(R,1,Math.max(2,Math.round(e*0.12)));const a=Math.floor(c*rk/100/sd);return{f:'taille',q:`Capital ${nf(c)} €, risque accepté ${nf(rk)} % par idée. Entrée à ${e} €, stop à ${e-sd} €. Combien d'actions au maximum ?`,a,d:0,u:' actions',w:[Math.floor(c*rk/100/e),Math.floor(c/e),Math.floor(c*rk/sd)],x:`Risque en euros : ${nf(c)} × ${nf(rk)} % = ${nf(c*rk/100)} €. Risque par action : ${sd} €. ${nf(c*rk/100)} / ${sd} = ${a} actions (arrondi en dessous).`}},
+ R=>{const p=rnd(R,30,70,5),g=rnd(R,1,6,0.5),l=rnd(R,1,4,0.5);const a=p/100*g-(1-p/100)*l;return{f:'esperance',q:`Une méthode gagne ${p} % du temps en moyenne ${nf(g)} %, et perd le reste du temps en moyenne ${nf(l)} %. Espérance par trade (avant frais) ?`,a,d:2,u:' %',w:[p/100*g,p/100*g-l,g-l],x:`${p} % × ${nf(g)} - ${100-p} % × ${nf(l)} = ${nf(p/100*g,3)} - ${nf((1-p/100)*l,3)} = ${nf(a,2)} %.`}},
+ R=>{const pu=rnd(R,-15,25),e0=rnd(R,1.02,1.18,0.01),e1=+(e0+rnd(R,-0.08,0.08,0.01)).toFixed(2);const a=((1+pu/100)*e0/e1-1)*100;return{f:'eurusd',q:`Une action américaine fait ${pu>0?'+':''}${pu} % en dollars. Pendant ce temps, l'EUR/USD passe de ${nf(e0)} à ${nf(e1)}. Performance en euros ?`,a,d:1,u:' %',w:[pu,pu+(e1/e0-1)*100],x:`En euros : (1 ${pu>=0?'+':'-'} ${Math.abs(pu)} %) × ${nf(e0)} / ${nf(e1)} - 1 = ${nf(a,1)} %. ${e1>e0?'L\'euro monte, donc chaque dollar vaut moins d\'euros : perte de change.':e1<e0?'L\'euro baisse, donc chaque dollar vaut plus d\'euros : gain de change.':'Change inchangé.'}`}},
+ R=>{const g=rnd(R,500,20000,100);return{f:'fisc_cto',q:`Plus-value de ${nf(g)} € réalisée en 2026 sur un compte-titres, au prélèvement forfaitaire unique. Impôt total ?`,a:g*0.314,d:0,u:' €',w:[g*0.3,g*0.128,g*0.186],x:`31,4 % (12,8 % d'impôt sur le revenu + 18,6 % de prélèvements sociaux) × ${nf(g)} = ${nf(g*0.314,0)} €.`}},
+ R=>{const V=rnd(R,10000,90000,5000),W=V+rnd(R,5000,60000,5000),X=rnd(R,2000,Math.min(30000,W),1000);const gain=X*(W-V)/W;return{f:'fisc_pea_tax',q:`PEA de plus de 5 ans : ${nf(V)} € versés, valeur ${nf(W)} €. Tu retires ${nf(X)} €. Prélèvements sociaux dus (18,6 %) ?`,a:gain*0.186,d:0,u:' €',w:[X*0.186,(W-V)*0.186,gain*0.314],x:`Part de gain dans le plan : (${nf(W)} - ${nf(V)}) / ${nf(W)} = ${nf((W-V)/W*100,1)} %. Gain contenu dans le retrait : ${nf(gain,0)} €. × 18,6 % = ${nf(gain*0.186,0)} €. Pas d'impôt sur le revenu après 5 ans.`}},
+ R=>{const b=rnd(R,0.4,2,0.1),m=rnd(R,-8,8);if(!m)return null;return{f:'beta',q:`Un titre a un bêta de ${nf(b)}. Le marché fait ${m>0?'+':''}${m} %. Mouvement attendu du titre dû au seul marché ?`,a:b*m,d:1,u:' %',w:[m,m/b],x:`${nf(b)} × ${m} = ${nf(b*m,1)} %. Ce qui dépasse ce chiffre est propre au titre.`}},
+ R=>{const mid=rnd(R,2,200,0.5),s=rnd(R,0.01,0.6,0.01)*mid/100;const bid=+(mid-s/2).toFixed(2),ask=+(mid+s/2).toFixed(2);if(ask<=bid)return null;const a=(ask-bid)/((ask+bid)/2)*100;return{f:'spread',q:`Meilleur acheteur ${nf(bid)} €, meilleur vendeur ${nf(ask)} €. Spread en % du prix milieu ?`,a,d:2,u:' %',w:[(ask-bid)*100,(ask-bid)/ask*1000],x:`(${nf(ask)} - ${nf(bid)}) / ${nf((ask+bid)/2,3)} = ${nf(a,2)} %. C'est le coût d'un aller-retour immédiat, avant frais.`}},
+ R=>{const e=rnd(R,20,200),r=rnd(R,1,Math.max(2,Math.round(e*0.08))),k=rnd(R,-1,4,0.5);const x=e+k*r;return{f:'rr',q:`Entrée ${e} €, stop ${e-r} €, sortie à ${nf(x)} €. Résultat en multiple de R ?`,a:k,d:1,u:' R',w:[(x-e)/e*100,k*2,(x-e)],x:`R = ${e} - ${e-r} = ${r} €. Résultat : (${nf(x)} - ${e}) / ${r} = ${nf(k,1)} R.`}},
+ R=>{const lv=rnd(R,2,10),dr=rnd(R,3,20);const a=-Math.min(100,lv*dr);return{f:'levier',q:`Position avec un levier de ${lv}. Le titre baisse de ${dr} %. Perte sur ton capital ?`,a,d:0,u:' %',w:[-dr,-dr/lv,-lv*dr/2],x:`${lv} × ${dr} % = ${lv*dr} %${lv*dr>=100?' : tout le capital est perdu (et au-delà sans appel de marge).':'.'}`}},
+ R=>{const K=rnd(R,20,200,5),pr=rnd(R,0.5,12,0.5),call=R()<0.5;return{f:call?'call':'put',q:`${call?'Call':'Put'} acheté, prix d'exercice ${K} $, prime ${nf(pr)} $. Point mort à l'échéance ?`,a:call?K+pr:K-pr,d:2,u:' $',w:[call?K-pr:K+pr,K,call?K+pr*100:K-pr/2],x:`${call?'Call : prix d\'exercice + prime':'Put : prix d\'exercice - prime'} = ${nf(call?K+pr:K-pr)} $.`}},
+ R=>{const rn=rnd(R,5,80),cp=rnd(R,50,600,10);return{f:'roe',q:`Résultat net ${rn} M€, capitaux propres ${cp} M€. ROE ?`,a:rn/cp*100,d:1,u:' %',w:[cp/rn,rn/cp*50],x:`${rn} / ${cp} = ${nf(rn/cp*100,1)} %.`}},
+ R=>{const fcf=rnd(R,1,20,0.5),cap=rnd(R,20,600,10);return{f:'fcfyield',q:`Free cash flow ${nf(fcf)} Md$, capitalisation ${cap} Md$. FCF yield ?`,a:fcf/cap*100,d:2,u:' %',w:[cap/fcf,fcf/cap*10],x:`${nf(fcf)} / ${cap} = ${nf(fcf/cap*100,2)} %.`}},
+ R=>{const sr=rnd(R,2,5,0.5),b=rnd(R,0.6,1.8,0.1),pr=rnd(R,4,6,0.5);const a=sr+b*pr;return{f:'wacc',q:`Taux sans risque ${nf(sr)} %, bêta ${nf(b)}, prime de risque du marché ${nf(pr)} %. Coût des fonds propres (MEDAF) ?`,a,d:1,u:' %',w:[sr+pr,b*(sr+pr),sr*b+pr],x:`${nf(sr)} + ${nf(b)} × ${nf(pr)} = ${nf(a,1)} %.`}}
+];
+function exoItem(R,want){for(let t=0;t<30;t++){const g=EXOS[want!=null?want:Math.floor(R()*EXOS.length)];const e=g(R);if(!e||!isFinite(e.a))continue;
+    const f2=v=>nf(+v.toFixed(e.d),e.d)+e.u,good=f2(e.a);const seen=new Set([good]),ch=[good];
+    for(const w of (e.w||[])){if(ch.length>=4)break;if(!isFinite(w))continue;const s=f2(w);if(!seen.has(s)){seen.add(s);ch.push(s)}}
+    for(const k of [1.25,0.8,1.5,0.6,2,0.5,-1]){if(ch.length>=4)break;const s=f2(e.a*k+(e.a===0?k:0));if(!seen.has(s)){seen.add(s);ch.push(s)}}
+    if(ch.length<3)continue;shuffle(ch,R);return{kind:'x',f:byId[e.f],q:e.q,ch,ok:ch.indexOf(good),x:e.x}}return null}
+
+/* ---------- assistant : ouvre l'appli Claude (abonnement), sans API ---------- */
+const AP_STYLE="Tu es mon tuteur en finance de marché. Réponds en français, sans tirets cadratins ni demi-cadratins. Je suis étudiant en master finance mais débutant en pratique : j'investis moi-même, souvent sur un horizon court (1 jour à 2 semaines), et je veux comprendre assez finement pour viser à battre le marché. Explique chaque terme technique en une phrase simple, avec un exemple chiffré. Si tu cites un chiffre de marché actuel, dis d'où il vient ou précise qu'il est illustratif. Pas de conseil d'achat ou de vente : explique les mécanismes et les scénarios.";
+function apPrompt(o){const r=rang(xpTotal()),vus=Object.keys(learn.cartes).length;const fs=o.fiches||[];
+  let t=AP_STYLE+'\n\nMon niveau dans l\'appli : rang « '+r.nom+' », '+pl(vus,'notion')+' travaillée'+(vus>1?'s':'')+' sur '+F.length+'.';
+  for(const f of fs.slice(0,4))t+='\n\nNotion : '+f.t+' ('+pc(f.p).t+', niveau '+NIV[f.n]+').\nCe que dit ma fiche : '+f.s+' '+f.l+'\nExemple de ma fiche : '+f.e;
+  const errs=o.errs||[];if(errs.length){t+='\n\nLà où je me suis trompé :';for(const e of errs.slice(0,8))t+='\n- À la question « '+e.q+' », j\'ai répondu « '+e.r+' » ; la bonne réponse était « '+e.b+' ».'}
+  if(o.question)t+='\n\nMa question : '+o.question;
+  t+='\n\n'+(errs.length?'Commence par identifier précisément la confusion qui explique mes erreurs. ':'')+'Réexplique avec une autre image et un exemple chiffré différent de celui de ma fiche, puis dis ce que ça change concrètement pour quelqu\'un qui décide sur 1 jour à 2 semaines. Termine par 3 questions de difficulté croissante, une à la fois : attends ma réponse avant de corriger et de passer à la suivante.';
+  return t.slice(0,7000)}
+function askBox(id,o,label){return'<div class="ap-ask" data-askid="'+id+'"><textarea rows="2" placeholder="Ta question, ou ce qui coince (facultatif)" aria-label="Ta question"></textarea><div class="row"><a class="btn" href="#" data-apclaude="'+id+'" target="_blank" rel="noopener">'+esc(label||'Ouvrir dans Claude')+'</a><button type="button" class="ghost" data-apcopy="'+id+'">Copier la demande</button><span class="small" data-apmsg></span></div><p class="small muted" style="margin:6px 0 0">Ton abonnement Claude répond dans l\'appli Claude, aucun appel payant. La demande est aussi copiée : si le champ arrive vide, colle-la.</p></div>'}
+const ASK={};
+function askFill(box){const id=box.dataset.askid,o=ASK[id];if(!o)return'';const q=box.querySelector('textarea').value.trim();return apPrompt(Object.assign({},o,{question:q||o.question}))}
+function copier(t,box){try{navigator.clipboard.writeText(t).then(()=>{const m=box.querySelector('[data-apmsg]');if(m)m.textContent='Demande copiée.'}).catch(()=>{})}catch(e){}}
+document.addEventListener('click',e=>{
+  const a=e.target.closest('[data-apclaude]');if(a){const box=a.closest('.ap-ask');const t=askFill(box);a.href='https://claude.ai/new?q='+encodeURIComponent(t);copier(t,box);return}
+  const c=e.target.closest('[data-apcopy]');if(c){const box=c.closest('.ap-ask');copier(askFill(box),box);return}
+},true);
+
+/* ---------- styles ---------- */
+const css=`
+#v-apprendre .ap-h{display:flex;align-items:baseline;justify-content:space-between;gap:10px}
+.ap-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:6px 0 14px}
+.ap-stat{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 12px;min-width:0}
+.ap-stat b{display:block;font:800 22px/1.15 var(--f-d);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ap-stat span{display:block;font-size:12px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ap-bar{height:6px;border-radius:99px;background:var(--soft);overflow:hidden;margin-top:6px;border:1px solid color-mix(in srgb,var(--line) 60%,transparent)}.ap-bar i{display:block;height:100%;background:var(--up);border-radius:99px}
+@media(max-width:600px){.ap-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.ap-go{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0 0 16px}
+.ap-go button{flex-direction:column;align-items:flex-start;gap:2px;min-height:64px;text-align:left;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:14px;padding:10px 12px}
+.ap-go button b{font:800 15px var(--f-d)}.ap-go button span{font:500 12px var(--f-b);color:var(--mute)}
+.ap-go button.hot{background:var(--ink);color:var(--bg);border-color:var(--ink)}.ap-go button.hot span{color:inherit;opacity:.75}
+.ap-search{width:100%;box-sizing:border-box;margin:4px 0 10px;min-height:46px;font-size:16px}
+.ap-res{display:grid;gap:6px;margin-bottom:14px}
+.ap-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px}
+.ap-pc{position:relative;text-align:left;display:block;width:100%;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:16px;padding:14px 14px 12px 18px;min-height:0;font-weight:400;overflow:hidden}
+.ap-pc:before{content:"";position:absolute;left:0;top:0;bottom:0;width:6px;background:var(--pc)}
+.ap-pc h4{margin:0 0 3px;font:800 16.5px/1.2 var(--f-d)}.ap-pc p{margin:0;font-size:13px;color:var(--mute);line-height:1.35}
+@media(max-width:600px){.ap-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.ap-pc{padding:12px 10px 10px 14px}.ap-pc h4{font-size:15px}.ap-pc p{font-size:12px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}.ap-lv{display:flex;margin:4px 0 0}}
+.ap-pc .ap-meta{display:flex;justify-content:space-between;font-size:12px;color:var(--mute);margin-top:8px}
+.ap-lv{display:inline-flex;gap:3px;margin-left:6px;vertical-align:1px}.ap-lv i{width:8px;height:8px;border-radius:50%;border:1.5px solid var(--pc);display:inline-block}.ap-lv i.on{background:var(--pc)}
+.ap-weak{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 10px}
+.ap-chip{display:inline-flex;align-items:center;gap:6px;min-height:34px;padding:5px 12px;border-radius:999px;border:1px solid var(--line);background:var(--soft);color:var(--ink);font:600 13px var(--f-b)}
+.ap-chip .n{font-size:11px;color:var(--down)}
+.ap-ask textarea{width:100%;box-sizing:border-box;margin:4px 0 8px;font-size:15px}
+body.ap-open{overflow:hidden}
+#ap-ov{position:fixed;inset:0;z-index:70;background:var(--bg);overflow:auto;-webkit-overflow-scrolling:touch}
+#ap-ov[hidden]{display:none}
+.ap-ovh{position:sticky;top:0;z-index:2;display:flex;align-items:center;gap:10px;padding:max(10px,env(safe-area-inset-top,0px)) 14px 10px;background:var(--hdr);color:var(--hdrtx)}
+.ap-ovh button{background:transparent;border:1px solid rgba(255,255,255,.25);color:var(--hdrtx);min-height:38px;padding:6px 12px}
+.ap-ovh b{font:700 15px var(--f-d);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:1}
+.ap-ovb{max-width:720px;margin:0 auto;padding:16px 16px calc(40px + env(safe-area-inset-bottom,0px))}
+.ap-tags{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}.ap-tag{font:700 11.5px var(--f-b);letter-spacing:.04em;text-transform:uppercase;padding:3px 9px;border-radius:999px;background:var(--soft);border:1px solid var(--line);color:var(--mute)}
+.ap-tag.pc{background:var(--pc);border-color:var(--pc);color:#fff}
+.ap-f h2{font:800 clamp(24px,6.5vw,32px)/1.12 var(--f-d);margin:2px 0 12px}
+.ap-sec{margin:0 0 14px}.ap-sec h5{margin:0 0 4px;font:700 11.5px var(--f-b);letter-spacing:.06em;text-transform:uppercase;color:var(--mute)}.ap-sec p{margin:0;font-size:16px;line-height:1.55}
+.ap-memo{background:color-mix(in srgb,var(--pc) 12%,var(--card));border:1px solid color-mix(in srgb,var(--pc) 45%,var(--line));border-radius:14px;padding:12px 14px}.ap-memo p{font-weight:700}
+.ap-ex{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;font-variant-numeric:tabular-nums}
+.ap-trap{border-left:4px solid var(--warn);padding:4px 0 4px 12px}
+.ap-cta{display:flex;gap:8px;flex-wrap:wrap;margin:16px 0}.ap-cta button{min-height:48px;font-size:15.5px}.ap-cta .main{flex:1}
+.ap-nav2{display:flex;justify-content:space-between;gap:8px;margin-top:18px}.ap-nav2 button{max-width:48%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ap-path h3{display:flex;justify-content:space-between;align-items:center;margin:22px 0 8px;font:800 15px var(--f-d)}
+.ap-node{display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:10px;align-items:center;width:100%;text-align:left;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin-bottom:6px;min-height:0;font-weight:400}
+.ap-node .dot{width:30px;height:30px;border-radius:50%;border:2.5px solid var(--pc);background:transparent;box-sizing:border-box;display:grid;place-items:center;font:800 12px var(--f-b);color:var(--pc)}
+.ap-node.ok .dot{background:var(--pc);color:#fff}.ap-node.wip .dot{background:color-mix(in srgb,var(--pc) 22%,transparent)}
+.ap-node b{display:block;font:700 15px/1.25 var(--f-b)}.ap-node span{font-size:12.5px;color:var(--mute)}.ap-node em{font-style:normal;font-size:12px;color:var(--down);white-space:nowrap}
+.ap-exam{width:100%;justify-content:center;min-height:46px;margin:2px 0 4px}
+.ap-prog{display:flex;align-items:center;gap:10px;margin-bottom:14px}.ap-prog .ap-bar{flex:1;margin:0;height:8px}.ap-prog span{font:700 13px var(--f-b);color:var(--mute)}
+.ap-q{font:700 18px/1.4 var(--f-b);margin:6px 0 12px}
+.ap-ovb .qa{font-size:15.5px;padding:12px 14px;min-height:48px;border-radius:12px}
+.ap-xp{background:var(--soft);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin:12px 0}
+.ap-xp.good{border-color:var(--up)}.ap-xp.bad{border-color:var(--down)}.ap-xp b{display:block;margin-bottom:4px}
+.ap-score{text-align:center;padding:18px 0 6px}.ap-score b{display:block;font:800 52px/1 var(--f-d)}.ap-score span{color:var(--mute)}
+.ap-err{border-top:1px solid var(--line);padding:10px 0}.ap-err p{margin:2px 0}
+.qx{margin:6px 0 0;padding:8px 10px;border-radius:10px;background:var(--soft);font-size:13.5px}
+`;
+function injectCss(){if(document.getElementById('ap-css'))return;const s=document.createElement('style');s.id='ap-css';s.textContent=css;document.head.appendChild(s)}
+
+/* ---------- vue principale ---------- */
+let filtre='';
+function apRender(){injectCss();const root=document.getElementById('ap-main');if(!root)return;st();
+  const x=xpTotal(),r=rang(x),s=streak(),today=learn.hist[TODAY]||0,D=dus(),W=faibles();
+  const vus=Object.keys(learn.cartes).filter(t=>byT[t]).length;
+  $('#ap-stats').innerHTML=
+    '<div class="ap-stat"><b>'+s+'</b><span>'+(s>1?'jours d\'affilée':'jour d\'affilée')+'</span></div>'
+   +'<div class="ap-stat"><b>'+esc(r.nom)+'</b><span>'+nf(x,0)+' XP'+(r.next?' · '+esc(r.nextNom)+' à '+nf(r.next,0):'')+'</span><div class="ap-bar"><i style="width:'+r.pct+'%"></i></div></div>'
+   +'<div class="ap-stat"><b>'+Math.min(today,GOAL)+' / '+GOAL+'</b><span>objectif du jour (XP)</span><div class="ap-bar"><i style="width:'+Math.min(100,Math.round(100*today/GOAL))+'%"></i></div></div>'
+   +'<div class="ap-stat"><b>'+vus+' / '+F.length+'</b><span>notions travaillées</span><div class="ap-bar"><i style="width:'+Math.round(100*vus/F.length)+'%"></i></div></div>';
+  $('#ap-go').innerHTML='<button type="button" data-apgo="rev"'+(D.length?' class="hot"':'')+'><b>Réviser'+(D.length?' ('+D.length+')':'')+'</b><span>'+(D.length?'à revoir aujourd\'hui':'rien à revoir, reviens demain')+'</span></button>'
+    +'<button type="button" data-apgo="exos"><b>Exercices chiffrés</b><span>5 calculs, jamais les mêmes</span></button>'
+    +'<button type="button" data-apgo="defi"><b>Défi</b><span>10 questions mélangées</span></button>';
+  ASK.main={fiches:W.slice(0,3),errs:W.slice(0,3).flatMap(f=>(learn.err[f.t].l||[]).slice(0,2))};
+  $('#ap-coince').innerHTML='<h3 style="margin:0 0 4px">Assistant : là où ça coince</h3>'
+    +(W.length?'<p class="small" style="margin:0">Tes notions fragiles (erreurs récentes, pas encore ancrées). Touche-en une pour la revoir, ou ouvre Claude avec tes erreurs déjà écrites.</p><div class="ap-weak">'+W.slice(0,6).map(f=>'<button type="button" class="ap-chip" data-apf="'+f.id+'">'+esc(f.t)+' <span class="n">'+learn.err[f.t].n+' erreur'+(learn.err[f.t].n>1?'s':'')+'</span></button>').join('')+'</div>'
+      :'<p class="small" style="margin:0 0 6px">Pas encore d\'erreur enregistrée. Pose ta question : Claude reçoit ton niveau et ce que tu as travaillé.</p>')
+    +askBox('main',ASK.main,W.length?'Travailler mes points faibles avec Claude':'Poser ma question à Claude');
+  drawSearch();
+  $('#ap-parcours').innerHTML=P.map(p=>{const fs=F.filter(f=>f.p===p.id),done=fs.filter(f=>carte(f)).length,acq=fs.filter(f=>{const c=carte(f);return c&&c.b>=4}).length;
+    const lv=[1,2,3].map(n=>'<i class="'+((learn.exam[p.id+':'+n]||0)>=75?'on':'')+'" title="'+NIV[n]+'"></i>').join('');
+    return'<button type="button" class="ap-pc" style="--pc:'+p.c+'" data-app="'+p.id+'"><h4>'+esc(p.t)+'<span class="ap-lv">'+lv+'</span></h4><p>'+esc(p.d)+'</p><div class="ap-bar"><i style="width:'+Math.round(100*done/fs.length)+'%;background:'+p.c+'"></i></div><div class="ap-meta"><span>'+done+' / '+fs.length+' fiches</span><span>'+(acq?acq+' acquise'+(acq>1?'s':''):'')+'</span></div></button>'}).join('');
+}
+function norm(s){return String(s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'')}
+function drawSearch(){const box=$('#ap-res');if(!box)return;const q=norm(filtre).trim();if(q.length<2){box.innerHTML='';return}
+  const words=q.split(/\s+/);const hits=F.map(f=>{const T=norm(f.t),B=norm(f.s+' '+f.l+' '+f.m);let sc=0;for(const w of words){if(T.includes(w))sc+=3;else if(B.includes(w))sc+=1;else return null}return{f,sc}}).filter(Boolean).sort((a,b)=>b.sc-a.sc).slice(0,12);
+  box.innerHTML=hits.length?hits.map(h=>nodeHtml(h.f,true)).join(''):'<p class="small muted">Aucune fiche pour « '+esc(filtre)+' ». Pose la question à l\'assistant juste au-dessus.</p>'}
+function nodeHtml(f,withP){const e=etat(f),p=pc(f.p),er=learn.err&&learn.err[f.t];const c=carte(f);
+  return'<button type="button" class="ap-node '+e.k+'" style="--pc:'+p.c+'" data-apf="'+f.id+'"><span class="dot">'+(e.k==='ok'?'✓':c?c.b:'')+'</span><span><b>'+esc(f.t)+'</b><span>'+(withP?esc(p.t)+' · ':'')+NIV[f.n]+' · '+e.txt+'</span></span>'+(er&&er.n&&(!c||c.b<=2)?'<em>à retravailler</em>':'<span></span>')+'</button>'}
+
+/* ---------- fenêtre (parcours, fiche, séance) ---------- */
+let stack=[],S=null;
+function ov(){let o=document.getElementById('ap-ov');if(!o){o=document.createElement('div');o.id='ap-ov';o.hidden=true;o.setAttribute('data-noswipe','');o.innerHTML='<div class="ap-ovh"><button type="button" data-apback>‹ Retour</button><b id="ap-ovt"></b></div><div class="ap-ovb" id="ap-ovb"></div>';document.body.appendChild(o)}return o}
+function push(v){stack.push(v);try{history.pushState({apov:stack.length},'')}catch(e){}draw(true)}
+function replaceTop(v){stack[stack.length-1]=v;draw(true)}
+function close(){stack=[];S=null;const o=document.getElementById('ap-ov');if(o)o.hidden=true;document.body.classList.remove('ap-open');apRender()}
+addEventListener('popstate',()=>{if(!stack.length)return;const v=stack.pop();if(v&&v.k==='s')S=null;if(stack.length)draw(true);else close()});
+addEventListener('hashchange',()=>{if(stack.length)close()});
+function back(){try{history.back()}catch(e){stack.pop();stack.length?draw(true):close()}}
+function draw(top){injectCss();const o=ov(),v=stack[stack.length-1];if(!v)return close();o.hidden=false;document.body.classList.add('ap-open');
+  const b=$('#ap-ovb'),t=$('#ap-ovt');
+  if(v.k==='p')drawParcours(v.id,b,t);else if(v.k==='f')drawFiche(v.id,b,t);else if(v.k==='s')drawSession(b,t);
+  if(top)o.scrollTop=0}
+
+function drawParcours(id,b,t){const p=pc(id),fs=F.filter(f=>f.p===id);t.textContent=p.t;
+  const done=fs.filter(f=>carte(f)).length;
+  b.innerHTML='<div class="ap-f" style="--pc:'+p.c+'"><div class="ap-tags"><span class="ap-tag pc">Parcours</span></div><h2>'+esc(p.t)+'</h2><p class="muted" style="margin-top:-4px">'+esc(p.d)+'</p>'
+   +'<div class="ap-prog"><div class="ap-bar"><i style="width:'+Math.round(100*done/fs.length)+'%;background:'+p.c+'"></i></div><span>'+done+' / '+fs.length+'</span></div>'
+   +'<div class="ap-path">'+[1,2,3].map(n=>{const L=fs.filter(f=>f.n===n);if(!L.length)return'';const best=learn.exam[id+':'+n];
+      return'<h3><span>Niveau '+n+' · '+NIV[n]+'</span><span class="small muted">'+(best!=null?(best>=75?'validé ':'')+'meilleur examen '+best+' %':'')+'</span></h3>'+L.map(f=>nodeHtml(f)).join('')
+        +'<button type="button" class="ghost ap-exam" data-apexam="'+id+':'+n+'">Examen '+NIV[n]+' · '+Math.min(8,L.length*3)+' questions, 75 % pour valider</button>'}).join('')+'</div></div>'}
+
+function drawFiche(id,b,t){const f=byId[id];if(!f)return back();const p=pc(f.p),e=etat(f),c=carte(f);t.textContent=p.t;
+  const sib=F.filter(x=>x.p===f.p),i=sib.indexOf(f),prev=sib[i-1],next=sib[i+1];
+  const er=learn.err[f.t];ASK['f-'+f.id]={fiches:[f],errs:er?er.l||[]:[]};
+  b.innerHTML='<article class="ap-f" style="--pc:'+p.c+'"><div class="ap-tags"><span class="ap-tag pc">'+esc(p.t)+'</span><span class="ap-tag">'+NIV[f.n]+'</span><span class="ap-tag">'+e.txt+(c?' · révision le '+c.next.slice(8,10)+'/'+c.next.slice(5,7):'')+'</span></div>'
+   +'<h2>'+esc(f.t)+'</h2>'
+   +'<div class="ap-sec"><h5>En bref</h5><p>'+esc(f.s)+'</p></div>'
+   +'<div class="ap-sec"><h5>La logique</h5><p>'+esc(f.l)+'</p></div>'
+   +'<div class="ap-sec ap-memo"><h5>À retenir</h5><p>'+esc(f.m)+'</p></div>'
+   +'<div class="ap-sec ap-ex"><h5>Exemple chiffré</h5><p>'+esc(f.e)+'</p></div>'
+   +(f.x?'<div class="ap-sec ap-trap"><h5>Piège</h5><p>'+esc(f.x)+'</p></div>':'')
+   +'<div class="ap-cta"><button type="button" class="main" data-apquiz="'+f.id+'">Me tester · '+f.q.length+' questions</button></div>'
+   +((f.v||[]).filter(v=>byId[v]).length?'<div class="ap-sec"><h5>Voir aussi</h5><div class="ap-weak">'+f.v.filter(v=>byId[v]).map(v=>'<button type="button" class="ap-chip" data-apf="'+v+'">'+esc(byId[v].t)+'</button>').join('')+'</div></div>':'')
+   +'<div class="card" style="margin-top:14px"><h3 style="margin:0 0 4px">Ça coince ?</h3><p class="small" style="margin:0">Claude reçoit cette fiche'+(er&&er.l&&er.l.length?', tes '+er.l.length+' dernière'+(er.l.length>1?'s':'')+' erreur'+(er.l.length>1?'s':'')+' sur cette notion':'')+' et ton niveau.</p>'+askBox('f-'+f.id,ASK['f-'+f.id])+'</div>'
+   +'<div class="ap-nav2">'+(prev?'<button type="button" class="ghost" data-apf="'+prev.id+'" data-aprep>‹ '+esc(prev.t)+'</button>':'<span></span>')+(next?'<button type="button" class="ghost" data-apf="'+next.id+'" data-aprep>'+esc(next.t)+' ›</button>':'<span></span>')+'</div></article>'}
+
+/* ---------- séances ---------- */
+function startSession(type,opt,remplace){const R=seedRand(Date.now()+'|'+type);let items=[],title='';
+  if(type==='fiche'){const f=byId[opt];title=f.t;items=f.q.map((q,i)=>qItem(f,i,R))}
+  else if(type==='rev'){title='Révisions';const D=shuffle(dus(),R).slice(0,15);items=D.map(f=>qItem(f,Math.floor(R()*f.q.length),R));if(!items.length){title='Révision libre';items=shuffle(F.filter(f=>carte(f)),R).slice(0,8).map(f=>qItem(f,Math.floor(R()*f.q.length),R))}}
+  else if(type==='exos'){title='Exercices chiffrés';const used=new Set();for(let k=0;k<5;k++){let w;do{w=Math.floor(R()*EXOS.length)}while(used.has(w)&&used.size<EXOS.length);used.add(w);const it=exoItem(R,w);if(it)items.push(it)}}
+  else if(type==='defi'){title='Défi';const pool=F.filter(f=>carte(f));const src=pool.length>=6?pool:F.filter(f=>f.n===1);const fs=shuffle(src.slice(),R).slice(0,8);items=fs.map(f=>qItem(f,Math.floor(R()*f.q.length),R));for(let k=0;k<2;k++){const it=exoItem(R);if(it)items.splice(Math.floor(R()*items.length),0,it)}}
+  else if(type==='exam'){const[pid,n]=opt.split(':');title='Examen '+pc(pid).t+' · '+NIV[+n];const fs=F.filter(f=>f.p===pid&&f.n===+n);const all=fs.flatMap(f=>f.q.map((q,i)=>[f,i]));items=shuffle(all,R).slice(0,8).map(([f,i])=>qItem(f,i,R))}
+  if(!items.length)return;S={type,opt,title,items,i:0,ans:[],xp0:xpTotal()};if(remplace&&stack.length)replaceTop({k:'s'});else push({k:'s'})}
+function drawSession(b,t){if(!S)return back();t.textContent=S.title;const N=S.items.length;
+  if(S.i>=N)return drawResult(b);
+  const it=S.items[S.i],a=S.ans[S.i];
+  b.innerHTML='<div class="ap-prog"><div class="ap-bar"><i style="width:'+Math.round(100*S.i/N)+'%"></i></div><span>'+(S.i+1)+' / '+N+'</span></div>'
+   +(it.f?'<div class="ap-tags"><span class="ap-tag pc" style="--pc:'+pc(it.f.p).c+'">'+esc(it.kind==='x'?'Calcul · '+it.f.t:it.f.t)+'</span></div>':'')
+   +'<p class="ap-q">'+esc(it.q)+'</p>'
+   +it.ch.map((c,m)=>'<button type="button" class="qa'+(a!=null?(m===it.ok?' good':a===m?' bad':''):'')+'" data-apans="'+m+'"'+(a!=null?' disabled':'')+'>'+esc(c)+'</button>').join('')
+   +(a!=null?'<div class="ap-xp '+(a===it.ok?'good':'bad')+'"><b>'+(a===it.ok?'Juste.':'Pas tout à fait. Bonne réponse : '+esc(it.ch[it.ok]))+'</b>'+esc(it.x)+'</div><div class="ap-cta"><button type="button" class="main" data-apnext>'+(S.i+1<N?'Question suivante':'Voir le résultat')+'</button>'+(it.f&&S.type!=='fiche'?'<button type="button" class="ghost" data-apf="'+it.f.id+'">Revoir la fiche</button>':'')+'</div>':'')}
+function answer(m){const it=S.items[S.i];if(S.ans[S.i]!=null)return;S.ans[S.i]=m;const ok=m===it.ok;
+  if(it.kind==='q'){record(it.f,it.qi,it.ch[m],ok);if(S.type==='rev'||S.type==='defi')leitner(it.f,ok)}
+  else{addXp(ok?10:2);if(!ok&&it.f){const e=learn.err[it.f.t]=learn.err[it.f.t]||{n:0,l:[]};e.n++;e.d=TODAY;e.l=[{q:it.q,r:it.ch[m],b:it.ch[it.ok],d:TODAY}].concat(e.l||[]).slice(0,4)}}
+  learnSave();draw(false)}
+function finish(){if(S.fini)return;S.fini=true;const N=S.items.length,ok=S.items.filter((it,k)=>S.ans[k]===it.ok).length;S.score=ok;
+  if(S.type==='fiche'){const f=byId[S.opt];S.carte=leitner(f,ok===N)}
+  if(S.type==='exam'){const pct=Math.round(100*ok/N);const prev=learn.exam[S.opt];if((prev||0)<75&&pct>=75)addXp(50);learn.exam[S.opt]=Math.max(prev||0,pct);S.pct=pct}
+  if(S.type==='fiche'||S.type==='rev')rtMark('notion');
+  learnSave()}
+function drawResult(b){finish();const N=S.items.length,ok=S.score,gain=xpTotal()-S.xp0;
+  const errs=S.items.map((it,k)=>({it,a:S.ans[k]})).filter(o=>o.a!==o.it.ok);
+  ASK.sess={fiches:[...new Set(errs.map(o=>o.it.f).filter(Boolean))],errs:errs.map(o=>({q:o.it.q,r:o.it.ch[o.a],b:o.it.ch[o.it.ok]}))};
+  let msg='';if(S.type==='fiche'){const c=S.carte;msg=ok===N?'Fiche réussie. Prochaine révision dans '+pl(LEIT[c.b],'jour')+' (boîte '+c.b+' sur 6).':'La fiche revient demain : c\'est la répétition qui fixe la mémoire.'}
+  else if(S.type==='exam')msg=S.pct>=75?'Niveau validé.':'Il faut 75 % pour valider ce niveau. Revois les fiches où tu as hésité, puis retente.';
+  else if(S.type==='rev')msg='Les notions réussies montent d\'une boîte, les autres reviennent demain.';
+  b.innerHTML='<div class="ap-score"><b>'+ok+' / '+N+'</b><span>+'+gain+' XP · objectif du jour '+Math.min(learn.hist[TODAY]||0,GOAL)+' / '+GOAL+' · '+pl(streak(),'jour')+' d\'affilée</span></div>'
+   +(msg?'<p style="text-align:center">'+esc(msg)+'</p>':'')
+   +(errs.length?'<div class="card"><h3 style="margin:0 0 4px">Tes erreurs</h3>'+errs.map(o=>'<div class="ap-err"><p><b>'+esc(o.it.q)+'</b></p><p class="small">Ta réponse : '+esc(o.it.ch[o.a])+'</p><p class="small">Bonne réponse : <b>'+esc(o.it.ch[o.it.ok])+'</b>. '+esc(o.it.x)+'</p></div>').join('')
+      +askBox('sess',ASK.sess,'Comprendre mes erreurs avec Claude')+'</div>':'')
+   +'<div class="ap-cta"><button type="button" class="main" data-apdone>Terminer</button>'+(S.type!=='fiche'?'<button type="button" class="ghost" data-aprestart>Recommencer</button>':'')+'</div>'}
+
+/* ---------- clics ---------- */
+document.addEventListener('click',e=>{const T=e.target;if(!T.closest)return;
+  let x;
+  if(x=T.closest('[data-apback]')){back();return}
+  if(x=T.closest('[data-apans]')){answer(+x.dataset.apans);return}
+  if(x=T.closest('[data-apnext]')){S.i++;draw(true);return}
+  if(x=T.closest('[data-apdone]')){back();return}
+  if(x=T.closest('[data-aprestart]')){const{type,opt}=S;startSession(type,opt,true);return}
+  if(x=T.closest('[data-apf]')){e.preventDefault();const v={k:'f',id:x.dataset.apf};if(x.hasAttribute('data-aprep')&&stack.length)replaceTop(v);else push(v);return}
+  if(x=T.closest('[data-app]')){push({k:'p',id:x.dataset.app});return}
+  if(x=T.closest('[data-apquiz]')){startSession('fiche',x.dataset.apquiz);return}
+  if(x=T.closest('[data-apexam]')){startSession('exam',x.dataset.apexam);return}
+  if(x=T.closest('[data-apgo]')){startSession(x.dataset.apgo);return}
+});
+document.addEventListener('input',e=>{if(e.target&&e.target.id==='ap-q'){filtre=e.target.value;drawSearch()}});
+
+let rT=0;window.apRefresh=function(){clearTimeout(rT);rT=setTimeout(()=>{if(document.getElementById('ap-main')&&!stack.length)apRender()},60)};
+window.apRender=apRender;
+window.apInit=function(c){({learn,learnSave,LEIT,addDays,TODAY,esc,$,rtMark,seedRand,isWeekday}=c);st()};
+window.apExos=EXOS;window.apExoItem=exoItem;
+})();

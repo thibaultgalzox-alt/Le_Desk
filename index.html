@@ -418,11 +418,19 @@ main{overflow-x:clip}.sc-pile a,.sc-pile button,.sc-pile img{-webkit-user-drag:n
 
 <!-- ============ APPRENDRE ============ -->
 <section class="view band" id="v-apprendre">
-  <h2>Apprendre</h2>
-  <p class="muted">Chaque concept : le sens, la logique, un moyen de le retenir et un exemple chiffré. « Approfondir » demande à Claude un exemple sur ta watchlist et 3 questions pour te tester.</p>
+  <div id="ap-main">
+  <div class="ap-h"><h2>Apprendre</h2><span class="small muted">138 fiches · 16 parcours</span></div>
+  <div class="ap-stats" id="ap-stats"></div>
   <div class="card" id="ap-notion" style="max-width:720px"></div>
   <p class="small" id="ap-prog"></p>
-  <div id="lessons" class="lg"></div>
+  <div class="ap-go" id="ap-go"></div>
+  <div class="card" id="ap-coince"></div>
+  <h3 style="margin:18px 0 6px">Bibliothèque</h3>
+  <input id="ap-q" class="ap-search" type="search" placeholder="Chercher une notion : duration, PEA, delta, BFR…" aria-label="Chercher une notion" autocomplete="off">
+  <div class="ap-res" id="ap-res"></div>
+  <div class="ap-grid" id="ap-parcours"></div>
+  <p class="small muted" style="margin-top:14px">Contenu pédagogique, pas un conseil en investissement. Fiscalité à jour au 3 décembre 2026 (prélèvements sociaux à 18,6 % sur les revenus 2026).</p>
+  </div>
 </section>
 
 <!-- ============ REGLAGES ============ -->
@@ -593,6 +601,7 @@ window.SwipeCarte={brancher:brancher,enCours:bloque};
 })();
 
 </script>
+<script src="apprendre/lib-1.js"></script><script src="apprendre/lib-2.js"></script><script src="apprendre/lib-3.js"></script><script src="apprendre/lib-4.js"></script><script src="apprendre/app.js"></script>
 <script>
 {
 const $=s=>document.querySelector(s);
@@ -611,35 +620,6 @@ const safeUrl=u=>/^https:\/\//.test(String(u||''))?u:null;
 const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
 const AV='Alpha Vantage MCP Server';
 const MKT=new Set(['index','fx','crypto','commo']);
-
-const LESSONS=[
- {t:'BPA (EPS)',s:"Bénéfice par action : le bénéfice net du trimestre divisé par le nombre d'actions. Les entreprises publient souvent deux versions : comptable (GAAP) et « ajustée » (sans certains coûts). Le consensus porte presque toujours sur l'ajusté.",l:"Le prix d'une action, c'est le prix d'une part de bénéfices futurs. Le BPA dit combien de bénéfice revient à chaque part, donc c'est l'unité de base pour comparer prix et profits.",m:"Le gâteau (bénéfice) divisé par le nombre de parts (actions). Si l'entreprise rachète des actions, il y a moins de parts : chaque part grossit même si le gâteau ne change pas.",e:"Broadcom, trimestre clos fin juillet 2026 : BPA publié 3,03 $ contre 2,83 $ attendus."},
- {t:'Consensus',s:"La moyenne des estimations des analystes qui suivent le titre pour un trimestre ou une année.",l:"Le cours d'une action intègre déjà ce consensus. Le marché ne réagit donc pas au chiffre lui-même mais à l'écart avec ce qui était attendu.",m:"C'est la barre du saut en hauteur : sauter 2 m, c'est bien ou nul selon où était posée la barre.",e:"Micron, trimestre clos fin novembre 2026 : 30 analystes, moyenne 38,29 $, fourchette de 35,85 $ à 40,47 $."},
- {t:'Surprise',s:"(BPA publié moins BPA attendu) divisé par BPA attendu, en %.",l:"Une surprise positive est la norme : environ 3 entreprises sur 4 battent le consensus, parce que les directions guident prudemment. Un « beat » de 1 % est donc souvent lu comme décevant pour une valeur de croissance.",m:"Le marché paie la différence, pas le niveau.",e:"Broadcom : (3,03 - 2,83) / 2,83 = +7,1 %. Sur 8 trimestres, Broadcom a battu à chaque fois."},
- {t:'Guidance',s:"Les prévisions que la direction donne pour le trimestre ou l'année qui vient (chiffre d'affaires, marge, BPA).",l:"Le trimestre publié est du passé. La guidance dit le futur, et c'est le futur que le cours actualise. Un bon trimestre avec une guidance sous le consensus fait souvent chuter le titre.",m:"Le rétroviseur (résultats) contre le pare-brise (guidance). On conduit en regardant le pare-brise.",e:"Début novembre 2026, Qualcomm a publié une prévision trimestrielle sous les attentes et a pesé sur tout le secteur des semis."},
- {t:'Révisions du consensus',s:"La façon dont la moyenne des analystes bouge dans le temps : il y a 7, 30, 60, 90 jours, et le nombre d'analystes qui relèvent ou abaissent.",l:"Des révisions en hausse montrent que les fondamentaux s'améliorent, mais elles relèvent aussi la barre pour la prochaine publication.",m:"La barre qui monte pendant l'échauffement : bon signe pour l'athlète, mais le saut sera plus dur.",e:"Micron : 34,88 $ attendus il y a 90 jours, 38,29 $ aujourd'hui (+9,8 %), avec 26 révisions à la hausse sur 30 jours."},
- {t:'Bon chiffre, titre en baisse',s:"Un titre peut baisser après avoir battu le consensus.",l:"Trois raisons : le « whisper number » (l'attente réelle des investisseurs, plus haute que le consensus officiel), une guidance décevante, ou un titre déjà très monté qui avait tout intégré.",m:"Acheter la rumeur, vendre la nouvelle.",e:"Quand un titre a pris +40 % avant ses résultats, un beat de 3 % ne suffit pas : il fallait un beat ET une guidance au-dessus."},
- {t:'PER (P/E)',s:"Cours divisé par le BPA. Le PER « forward » utilise le BPA attendu sur 12 mois.",l:"Il dit combien d'années de bénéfices actuels tu paies. Un PER élevé veut dire que le marché parie sur une forte croissance, donc le titre est sensible à toute déception et à la hausse des taux.",m:"PER 30 = tu paies 30 ans de bénéfices d'aujourd'hui.",e:"Un titre à 120 $ avec un BPA attendu de 4 $ a un PER forward de 30."},
- {t:'Inflation (CPI et PCE)',s:"Le CPI mesure la hausse des prix à la consommation aux US (mi-mois, 14h30 Paris). Le PCE est l'indicateur préféré de la Fed (fin de mois). La version « core » exclut énergie et alimentation, plus volatiles.",l:"Inflation plus haute que prévu, la Fed garde ou monte ses taux. Les taux longs montent, et la valeur actuelle des bénéfices lointains baisse. Les valeurs de croissance (tech, semis, biotech) baissent le plus.",m:"La tech, c'est de l'argent futur. Et l'argent futur vaut moins quand les taux montent.",e:"Semaine du 23 novembre 2026 : PCE core attendue à +0,3 % sur un mois et 3,2 % sur un an, contre 3,1 % avant."},
- {t:'Emploi (NFP)',s:"Les créations d'emplois non agricoles aux US, publiées en général le premier vendredi du mois à 14h30 Paris, avec le taux de chômage et les salaires horaires.",l:"Trop fort, c'est des salaires qui montent, donc de l'inflation et des taux hauts. Trop faible, c'est la peur de la récession. Le marché préfère le milieu.",m:"Boucle d'or : ni trop chaud, ni trop froid.",e:"Un NFP à +300 000 contre 150 000 attendus peut faire baisser le Nasdaq, parce qu'il éloigne les baisses de taux."},
- {t:'Fed, FOMC et BCE',s:"Les banques centrales fixent les taux directeurs. Le FOMC (Fed) se réunit 8 fois par an, la décision tombe à 20h00 Paris, suivie de la conférence de presse.",l:"La décision est presque toujours déjà intégrée dans les prix (outil CME FedWatch). Ce qui fait bouger le marché, c'est le ton et les projections : le « dot plot » et les mots du président.",m:"Le ton compte plus que la décision.",e:"Fin novembre 2026, une hausse de 25 points de base en décembre est intégrée à environ 99 % selon CME FedWatch."},
- {t:'Taux 10 ans US',s:"Le rendement des obligations d'État américaines à 10 ans.",l:"C'est le taux d'actualisation de référence de toute la finance mondiale. Quand il monte, toutes les valorisations sont tirées vers le bas, surtout celles qui reposent sur des bénéfices lointains.",m:"La gravité des valorisations : plus elle est forte, plus il est dur de voler haut.",e:"Le 20 novembre 2026, le 10 ans est retombé vers 4,96 %, car les investisseurs cherchaient la sécurité des obligations."},
- {t:'VIX',s:"La volatilité attendue du S&P 500 sur 30 jours, calculée à partir des prix des options.",l:"Sous 15, le marché est calme. Au-dessus de 30, c'est la peur : les investisseurs paient cher pour se protéger. Les pics de VIX arrivent souvent près des points bas, mais pas toujours.",m:"Le thermomètre de la peur.",e:"Sur ta capture du 21 novembre 2026, le VIX est à 35,90 (+26 %)."},
- {t:'Dollar et EUR/USD',s:"Le taux de change entre euro et dollar.",l:"Tu investis en euros dans des actions en dollars. Si le dollar baisse de 5 %, ton action US perd 5 % en euros même si son cours ne bouge pas. Un dollar fort pèse aussi sur les multinationales US qui vendent à l'étranger.",m:"Deux paris en un : l'action, et la devise.",e:"Une action qui fait +10 % en dollars, avec un EUR/USD qui passe de 1,05 à 1,10, ne rapporte qu'environ +5 % en euros."},
- {t:'Courbe des taux',s:"La différence entre taux longs (10 ans) et taux courts (2 ans).",l:"Normalement, les taux longs sont plus hauts. Quand la courbe s'inverse (courts au-dessus des longs), le marché anticipe des baisses de taux futures, souvent parce qu'il voit venir un ralentissement.",m:"Quand prêter pour 2 ans rapporte plus que pour 10 ans, quelque chose cloche.",e:"Un 2 ans à 4,5 % et un 10 ans à 4,0 % donnent un écart « 2s10s » de -0,5 point : courbe inversée."}
-];
-const LESSONS_PLUS=[
- {g:'Analyse graphique',t:'Moyennes mobiles 50 jours et 200 jours',s:"La moyenne des cours de clôture sur les 50 (ou 200) dernières séances. La 40 semaines est l'équivalent hebdomadaire de la 200 jours.",l:"Elle lisse le bruit et montre la tendance. Au-dessus de sa 200 jours, un titre est en tendance haussière de fond ; beaucoup d'investisseurs institutionnels s'en servent comme repère, ce qui en fait un niveau où les ordres se concentrent.",m:"La 50 jours, c'est la météo de la saison ; la 200 jours, c'est le climat.",e:"Un titre à 120 $ avec une 50 jours à 110 $ et une 200 jours à 95 $ : tendance haussière sur les deux horizons, mais il est 26 % au-dessus de son climat, donc étiré.",x:"Ce que ça ne dit pas : une moyenne suit le cours avec retard. Elle confirme une tendance, elle ne la prédit pas."},
- {g:'Analyse graphique',t:'RSI (indice de force relative)',s:"Un indicateur de 0 à 100 qui compare la taille des hausses et des baisses récentes (14 séances en général).",l:"Au-dessus de 70, le titre a monté vite (suracheté) ; sous 30, il a baissé vite (survendu). C'est une mesure de vitesse, pas de valeur.",m:"Le compte-tours du moteur : dans le rouge, il chauffe, mais une voiture de course roule longtemps dans le rouge.",e:"RSI à 78 sur NVDA après +25 % en un mois : le mouvement est rapide. En tendance forte, le RSI peut rester au-dessus de 70 des semaines.",x:"Erreur classique : vendre parce que le RSI dépasse 70. Ce signal marche mieux dans un marché sans tendance."},
- {g:'Analyse graphique',t:'Supports et résistances',s:"Un support est une zone de prix où un titre a plusieurs fois arrêté sa baisse ; une résistance, une zone où il a arrêté sa hausse.",l:"Ces zones reflètent la mémoire du marché : des acheteurs qui regrettent de ne pas avoir acheté plus bas, des vendeurs qui attendent de revenir à leur prix. Plus une zone a été testée souvent et avec du volume, plus elle compte.",m:"Le plancher et le plafond. Un plafond traversé devient souvent le nouveau plancher.",e:"Un titre rebondit trois fois vers 100 $ : 100 $ devient un support. S'il casse 100 $ avec un gros volume, ce niveau peut devenir une résistance.",x:"Ce sont des zones, pas des lignes au centime près."},
- {g:'Analyse graphique',t:'Volume',s:"Le nombre d'actions échangées sur une séance.",l:"Le volume dit combien d'argent soutient un mouvement. Une hausse avec un volume deux fois supérieur à la moyenne montre que de gros acteurs achètent ; une hausse avec peu de volume est plus fragile.",m:"Le volume, c'est le nombre de votants : une décision prise à 3 contre 2 pèse moins qu'à 3 000 contre 2 000.",e:"Volume relatif 2,3 : 2,3 fois la moyenne des 20 dernières séances.",x:"Les jours fériés et les séances raccourcies ont toujours peu de volume, sans signification."},
- {g:'Fondamentaux',t:'Marges (brute, opérationnelle, nette)',s:"Brute : ce qui reste du chiffre d'affaires après le coût de fabrication. Opérationnelle : après tous les coûts d'exploitation (R&D, ventes). Nette : après impôts et intérêts.",l:"La marge mesure le pouvoir de fixer ses prix. Une marge brute de 75 % (NVDA) signifie que les clients paient bien plus que le coût de fabrication : signe d'un produit difficile à remplacer.",m:"Combien de centimes il reste sur chaque euro vendu, étage par étage.",e:"CA 10 Md$, marge brute 7 Md$ (70 %), résultat opérationnel 4 Md$ (40 %).",x:"Comparer les marges entre secteurs n'a pas de sens : un fondeur (TSM) et un éditeur de logiciel n'ont pas la même structure de coûts."},
- {g:'Fondamentaux',t:'EV/EBITDA et EV/Ventes',s:"EV (valeur d'entreprise) = capitalisation + dette nette. On la divise par l'EBITDA (bénéfice avant intérêts, impôts et amortissements) ou par le chiffre d'affaires.",l:"Contrairement au PER, l'EV tient compte de la dette, ce qui permet de comparer des entreprises plus ou moins endettées. EV/Ventes sert quand l'entreprise ne gagne pas encore d'argent (IONQ, RGTI).",m:"Le prix de toute la maison, crédit compris, rapporté au loyer qu'elle rapporte.",e:"Capitalisation 100 Md$, dette nette 10 Md$, EBITDA 5 Md$ : EV/EBITDA = 110 / 5 = 22.",x:"Un EV/Ventes de 50 n'est pas « cher » ou « pas cher » en soi : il dit quelle croissance le marché exige."},
- {g:'Fondamentaux',t:'Free cash flow',s:"La trésorerie générée par l'activité moins les investissements (usines, serveurs).",l:"Le bénéfice comptable peut être embelli ; le cash est plus dur à maquiller. C'est le free cash flow qui finance rachats d'actions, dividendes et acquisitions.",m:"Le bénéfice est une opinion, le cash est un fait.",e:"Un hyperscaler qui investit massivement dans les data centers peut afficher un gros bénéfice et un free cash flow en baisse.",x:"Un free cash flow négatif n'est pas toujours mauvais : il peut refléter un investissement qui rapportera plus tard."},
- {g:'Biais à éviter',t:'Biais de confirmation',s:"Chercher et retenir surtout les informations qui confirment ce qu'on pense déjà.",l:"Une fois qu'on aime un titre, on lit les bonnes nouvelles en détail et on survole les mauvaises. Les colonnes « thèse baissière » du Desk existent pour ça.",m:"Avant d'acheter, sois capable d'écrire la thèse baissière mieux que celui qui la défend.",e:"Tu détiens IONQ et tu ne lis que les annonces de contrats, pas la dilution (émission de nouvelles actions).",x:"Le remède : noter dans le journal ce qui invaliderait ton idée, avant d'acheter."},
- {g:'Biais à éviter',t:'Ancrage',s:"Se fixer sur un prix de référence (prix d'achat, plus haut historique) qui n'a aucun rapport avec la valeur actuelle.",l:"« J'attends de revenir à mon prix pour vendre » : le marché ne connaît pas ton prix de revient. La seule question est : à ce prix, avec ce que je sais aujourd'hui, est-ce que je l'achèterais ?",m:"Le marché n'a pas de mémoire de ton ticket de caisse.",e:"Un titre acheté 50 $, à 30 $ aujourd'hui : la décision doit dépendre des perspectives, pas des 50 $.",x:""},
- {g:'Biais à éviter',t:'Biais de récence et FOMO',s:"Donner trop de poids à ce qui vient de se passer, et la peur de rater un mouvement.",l:"Après +60 % en trois mois, un titre semble destiné à monter encore. C'est souvent quand il est le plus risqué, car beaucoup de bonnes nouvelles sont déjà dans le prix.",m:"Le meilleur moment pour regarder un titre est quand personne n'en parle.",e:"Le quantique en 2025 : des hausses de plusieurs centaines de pour cent, suivies de chutes de plus de 50 %.",x:""}
-];
 
 let db=null,mcp=null,sample=null;
 let wlErr=null,wl=null,brief=null,soir=null,macro=null,cal=null,pf=null,journal=null,editing=false,current=null,briefMode=null;
@@ -1926,9 +1906,7 @@ setTimeout(()=>{try{const ok=+localStorage.getItem('desk-push-ok')||0;if(ok&&Dat
 if($('#push-out')&&(NATIF||('Notification' in window&&Notification.permission==='granted'))){try{if(localStorage.getItem('desk-push-ok'))$('#push-out').textContent='Activées sur cet appareil.'}catch(e){}}
 
 /* ---------- APPRENDRE ---------- */
-const ALL_L=[...LESSONS.map(l=>({g:'Macro et résultats',...l})),...LESSONS_PLUS];
-const groupsL=[...new Set(ALL_L.map(l=>l.g))];
-$('#lessons').innerHTML=groupsL.map(g=>`<h3>${esc(g)}</h3>`+ALL_L.map((L,i)=>L.g!==g?'':`<details class="lesson"><summary>${esc(L.t)}</summary><dl><dt>Sens</dt><dd>${esc(L.s)}</dd><dt>Logique</dt><dd>${esc(L.l)}</dd><dt>À retenir</dt><dd><b>${esc(L.m)}</b></dd><dt>Exemple</dt><dd>${esc(L.e)}</dd>${L.x?'<dt>Attention</dt><dd>'+esc(L.x)+'</dd>':''}</dl><div class="row" style="margin-bottom:12px"><button class="ghost" data-deep="${i}">Approfondir</button></div><div class="md" id="deep-${i}"></div></details>`).join('')).join('');
+const ALL_L=apOrder(); // bibliothèque Apprendre (apprendre/lib-*.js), niveau 1 de chaque parcours d'abord
 
 /* ---------- navigation ---------- */
 const VIEWS=['jour','agenda','watchlist','titre','biblio','portefeuille','apprendre','reglages'];
@@ -1995,7 +1973,6 @@ document.addEventListener('click',e=>{
   const pp=e.target.closest('[data-plprep]');if(pp){prefillPlan(pp.dataset.plprep);return}
   const rlb=e.target.closest('[data-rl]');if(rlb){e.stopPropagation();liveAdd(rlb.dataset.rl);return}
   const c=e.target.closest('[data-t]');if(c&&!editing){if(c.dataset.hist)sub='hist';else if(c.closest('#wl'))sub='graph';openTicker(c.dataset.t);return}
-  const d=e.target.closest('[data-deep]');if(d){const L=ALL_L[+d.dataset.deep];const tick=allItems().filter(i=>i.k==='stock').map(i=>i.t).slice(0,40).join(', ');ask(`Approfondis le concept « ${L.t} ». Base : ${L.s} ${L.l}. Donne : 1) un exemple concret sur un titre de cette watchlist (${tick}), 2) l'erreur classique d'un investisseur particulier sur ce concept, 3) trois questions pour me tester, avec les réponses à la fin sous un titre « Réponses ».`,$('#deep-'+d.dataset.deep),d)}
 });
 document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches('[data-ev]')){e.preventDefault();e.target.click();return}if((e.key==='Enter'||e.key===' ')&&e.target.matches('tr.r[data-t]')&&!editing){e.preventDefault();openTicker(e.target.dataset.t)}});
 document.addEventListener('submit',e=>{const f=e.target.closest('[data-add]');if(!f)return;e.preventDefault();const v=f.querySelector('input').value.trim().toUpperCase();if(!v)return;wl.sections[+f.dataset.add].items.push({t:v,k:'stock'});renderWL();saveWL()});
@@ -2100,34 +2077,36 @@ async function routineLoad(){try{const d=await db.doc('routine/main').get();cons
 let learn=lsGet('desk-learn',{cartes:{},jours:{}});learn.cartes=learn.cartes||{};learn.jours=learn.jours||{};
 const LEIT=[0,1,3,7,14,30,60]; // jours avant la prochaine révision selon la boîte (1 à 6)
 let qzAns={},lnSaveT=null;
+apInit({learn,learnSave,LEIT,addDays,TODAY,esc,$,rtMark,seedRand,isWeekday}); // moteur d'Apprendre (apprendre/app.js)
+setTimeout(()=>{try{renderNotions()}catch(e){}},0);
 function learnSave(){lsSet('desk-learn',learn);clearTimeout(lnSaveT);lnSaveT=setTimeout(()=>{const lim=addDays(TODAY,-60);for(const d of Object.keys(learn.jours))if(d<lim)delete learn.jours[d];if(db)db.doc('learn/main').set(learn).catch(()=>{})},3000)}
 async function learnLoad(){try{const d=await db.doc('learn/main').get();const r=d.exists&&d.data();if(!r)return;
   for(const[k,v]of Object.entries(r.cartes||{})){const m=learn.cartes[k];if(!m||(v.vu||0)>(m.vu||0))learn.cartes[k]=v}
   for(const[k,v]of Object.entries(r.jours||{})){const m=learn.jours[k];if(!m||(v.res&&!m.res))learn.jours[k]=v}
-  lsSet('desk-learn',learn);renderNotions()}catch(e){}}
+  learn.hist=learn.hist||{};for(const[k,v]of Object.entries(r.hist||{}))if((v||0)>(learn.hist[k]||0))learn.hist[k]=v;
+  learn.err=learn.err||{};for(const[k,v]of Object.entries(r.err||{})){const m=learn.err[k];if(!m||(v.n||0)>(m.n||0))learn.err[k]=v}
+  learn.exam=learn.exam||{};for(const[k,v]of Object.entries(r.exam||{}))if((v||0)>(learn.exam[k]||0))learn.exam[k]=v;
+  lsSet('desk-learn',learn);renderNotions();apRefresh()}catch(e){}}
 function seedRand(s){let h=2166136261;for(const c of s)h=Math.imul(h^c.charCodeAt(0),16777619);return()=>{h+=0x6D2B79F5;let t=h;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return((t^t>>>14)>>>0)/4294967296}}
 function notionIdx(){const J=learn.jours[TODAY];if(J){const i=ALL_L.findIndex(l=>l.t===J.t);if(i>=0)return i}
   const C=learn.cartes;const due=ALL_L.map((l,i)=>({i,c:C[l.t]})).filter(x=>x.c&&x.c.next<=TODAY).sort((a,b)=>a.c.next<b.c.next?-1:a.c.next>b.c.next?1:a.c.b-b.c.b);
   let i=due.length?due[0].i:ALL_L.findIndex(l=>!C[l.t]);
   if(i<0)i=ALL_L.map((l,k)=>({k,n:C[l.t].next})).sort((a,b)=>a.n<b.n?-1:1)[0].k;
   learn.jours[TODAY]={t:ALL_L[i].t};return i}
-const firstSent=s=>{const x=String(s||'');const m=x.match(/^.+?[.!?](\s|$)/);return(m?m[0]:x).trim()};
-function quiz(i){const L=ALL_L[i];const R=seedRand(TODAY+'|'+L.t);const others=ALL_L.filter((x,k)=>k!==i);
-  const pick=f=>{const pool=[...new Set(others.map(f).filter(Boolean))];const out=[];while(out.length<2&&pool.length)out.push(pool.splice(Math.floor(R()*pool.length),1)[0]);return out};
-  const mk=(q,good,bad)=>{const ch=[good,...bad];for(let k=ch.length-1;k>0;k--){const j=Math.floor(R()*(k+1));[ch[k],ch[j]]=[ch[j],ch[k]]}return{q,ch,ok:ch.indexOf(good)}};
-  return[mk('Quelle définition correspond à « '+L.t+' » ?',firstSent(L.s),pick(x=>firstSent(x.s))),mk('Quelle image aide à retenir « '+L.t+' » ?',L.m,pick(x=>x.m))]}
+function quiz(i){return apNotionQuiz(ALL_L[i].t)} // 2 des 3 questions rédigées de la fiche, choisies selon la date
 function notionHtml(){const i=notionIdx();const L=ALL_L[i];const c=learn.cartes[L.t];const J=learn.jours[TODAY]||{};const fait=J.res;const ans=fait?fait.r:qzAns;const Q=quiz(i);
   return'<div class="fc-k">Notion du jour · '+esc(L.g)+(c?' · révision (boîte '+c.b+' sur 6)':' · nouvelle')+'</div><h3>'+esc(L.t)+'</h3><p>'+esc(L.s)+'</p>'
     +'<details class="fc-more"><summary class="small">Logique, image et exemple</summary><p><b>Logique.</b> '+esc(L.l)+'</p><p><b>À retenir.</b> '+esc(L.m)+'</p><p class="small">'+esc(L.e)+'</p>'+(L.x?'<p class="small"><b>Attention.</b> '+esc(L.x)+'</p>':'')+'</details>'
-    +Q.map((q,k)=>{const a=ans[k];return'<div class="qz"><p class="small" style="margin:10px 0 4px"><b>Question '+(k+1)+'.</b> '+esc(q.q)+'</p>'+q.ch.map((t,m)=>'<button type="button" class="qa'+(a!=null?(m===q.ok?' good':a===m?' bad':''):'')+'" data-qa="'+i+':'+k+':'+m+'"'+(a!=null?' disabled':'')+'>'+esc(t)+'</button>').join('')+'</div>'}).join('')
-    +(fait?'<p class="small" style="margin-bottom:0">'+(fait.ok?'Deux bonnes réponses. Prochaine révision dans '+LEIT[c?c.b:1]+' jour'+(LEIT[c?c.b:1]>1?'s':'')+'.':'Une erreur : la notion revient demain. C\'est la répétition qui fixe la mémoire.')+'</p>':'')}
-function qzAnswer(i,k,m){const L=ALL_L[i];const J=learn.jours[TODAY];if(!J||J.t!==L.t||J.res)return;qzAns[k]=m;const Q=quiz(i);
+    +Q.map((q,k)=>{const a=ans[k];return'<div class="qz"><p class="small" style="margin:10px 0 4px"><b>Question '+(k+1)+'.</b> '+esc(q.q)+'</p>'+q.ch.map((t,m)=>'<button type="button" class="qa'+(a!=null?(m===q.ok?' good':a===m?' bad':''):'')+'" data-qa="'+i+':'+k+':'+m+'"'+(a!=null?' disabled':'')+'>'+esc(t)+'</button>').join('')+(a!=null?'<p class="qx">'+esc(q.x)+'</p>':'')+'</div>'}).join('')
+    +(fait?'<p class="small" style="margin-bottom:0">'+(fait.ok?'Deux bonnes réponses. Prochaine révision dans '+LEIT[c?c.b:1]+' jour'+(LEIT[c?c.b:1]>1?'s':'')+'.':'Une erreur : la notion revient demain. C\'est la répétition qui fixe la mémoire.')+'</p>':'')
+    +'<p class="small" style="margin:8px 0 0"><a href="#apprendre" data-apf="'+esc((apFiche(L.t)||{}).id||'')+'">Fiche complète</a>'+(fait&&!fait.ok?' · <a href="#apprendre" data-apf="'+esc((apFiche(L.t)||{}).id||'')+'">Ça coince ? Demander à Claude depuis la fiche</a>':'')+'</p>'}
+function qzAnswer(i,k,m){const L=ALL_L[i];const J=learn.jours[TODAY];if(!J||J.t!==L.t||J.res||qzAns[k]!=null)return;qzAns[k]=m;const Q=quiz(i);apRecord(L.t,Q[k].qi,Q[k].ch[m],m===Q[k].ok);
   if(qzAns[0]!=null&&qzAns[1]!=null){const ok=qzAns[0]===Q[0].ok&&qzAns[1]===Q[1].ok;const c=learn.cartes[L.t]||{b:0,vu:0,ok:0};c.b=ok?Math.min(c.b+1,6):1;c.next=addDays(TODAY,LEIT[c.b]);c.vu=(c.vu||0)+1;c.ok=(c.ok||0)+(ok?1:0);c.der=TODAY;learn.cartes[L.t]=c;J.res={r:[qzAns[0],qzAns[1]],ok};qzAns={};learnSave();rtMark('notion')}
   renderNotions()}
 function renderNotions(){const h=notionHtml();const a=$('#fc-notion');if(a)a.innerHTML=h;const b=$('#ap-notion');if(b)b.innerHTML=h;
   const C=learn.cartes,vus=Object.keys(C).length,mait=Object.values(C).filter(c=>c.b>=4).length,dus=Object.values(C).filter(c=>c.next<=TODAY).length;
   const p=$('#ap-prog');if(p)p.textContent=vus+' notion'+(vus>1?'s':'')+' vue'+(vus>1?'s':'')+' sur '+ALL_L.length+', '+mait+' bien ancrée'+(mait>1?'s':'')+' (boîte 4 ou plus), '+dus+' à revoir aujourd\'hui.';
-  document.querySelectorAll('#lessons details.lesson').forEach(d=>{const b=d.querySelector('[data-deep]');const L=b&&ALL_L[+b.dataset.deep];const c=L&&C[L.t];const s=d.querySelector('summary');if(!s)return;let t=s.querySelector('.lb');if(!t){t=document.createElement('span');t.className='lb tag';t.style.marginLeft='8px';s.appendChild(t)}t.textContent=c?'boîte '+c.b:'';t.hidden=!c})}
+  apRefresh()}
 
 /* ---------- pourquoi ça bouge (titres qui varient de plus de 3 %) ---------- */
 const NEWS={};
