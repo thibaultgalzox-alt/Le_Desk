@@ -223,6 +223,7 @@ details.lesson dt{font-weight:600;color:var(--mute);font-size:13.5px}details.les
 .fc-more summary{cursor:pointer;margin:6px 0}
 .why ul{margin:6px 0;padding-left:1.1em}.why li{margin:3px 0}
 .news a{display:block;margin:5px 0;font-size:14px;color:var(--ink)}
+.recap{margin:8px 0 4px;padding:9px 11px;border-left:3px solid var(--ink);background:var(--soft);border-radius:8px}.recap p{margin:2px 0}.rc-k{font:700 11.5px var(--f-b);letter-spacing:.05em;text-transform:uppercase;color:var(--mute)}.rc-h{font-weight:700;font-size:15px;line-height:1.35}.rc-r{font-size:14.5px;line-height:1.45}
 .qa{display:block;width:100%;text-align:left;margin:5px 0;background:var(--soft);color:var(--ink);border:1px solid var(--line);font-weight:500;white-space:normal;height:auto}
 .qa.good{border-color:var(--up);box-shadow:inset 5px 0 0 var(--up)}.qa.bad{border-color:var(--down);box-shadow:inset 5px 0 0 var(--down)}.qa:disabled{opacity:1;cursor:default}
 .mz{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}.tag.up{color:var(--up)}.tag.down{color:var(--down)}
@@ -2111,8 +2112,32 @@ function renderNotions(){const h=notionHtml();const a=$('#fc-notion');if(a)a.inn
 const NEWS={};
 async function newsOf(t){const c=NEWS[t];if(c&&Date.now()-c.at<18e5)return c.v;const k=DESK_CFG.get().fhKey;let v=[];
   if(k&&!/\.[A-Z]{1,3}$/.test(t)){try{const r=await fetch('https://finnhub.io/api/v1/company-news?symbol='+encodeURIComponent(t)+'&from='+addDays(TODAY,-3)+'&to='+TODAY+'&token='+encodeURIComponent(k));const j=r.ok?await r.json():[];
-    v=(Array.isArray(j)?j:[]).filter(n=>n.headline&&safeUrl(n.url)).sort((a,b)=>b.datetime-a.datetime).slice(0,3).map(n=>({h:n.headline,s:n.source||'',u:n.url,at:n.datetime*1000}))}catch(e){}}
+    v=(Array.isArray(j)?j:[]).filter(n=>n.headline&&safeUrl(n.url)).sort((a,b)=>b.datetime-a.datetime).slice(0,40).map(n=>({h:n.headline,s:n.source||'',u:n.url,at:n.datetime*1000,r:n.summary||''}))}catch(e){}}
   NEWS[t]={v,at:Date.now()};return v}
+/* choix de la dépêche qui explique le mouvement, sans IA : le titre ou le nom cité, mots de mouvement, sens cohérent, la plus récente */
+const decodeTxt=x=>{try{return new DOMParser().parseFromString('<p>'+String(x||'')+'</p>','text/html').body.textContent.replace(/\s+/g,' ').trim()}catch(e){return String(x||'')}};
+function shortNm(t){const n=String(nameOf(t)||'').replace(/[,.]/g,' ').replace(/\b(inc|corp|corporation|co|company|holdings?|group|ltd|limited|plc|sa|se|nv|ag|the|class [a-z]|incorporated|technologies|international)\b/gi,' ').replace(/\s+/g,' ').trim();return n.length>=3?n:''}
+const reEsc=x=>x.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+const MV_UP=/\b(soar|surg|jump|rall|spik|climb|gain|rise|rising|rose|rocket|skyrocket|higher|up \d|upgrade|beat|record high|pop)/i,MV_DN=/\b(tumbl|plung|sink|sank|slid|slump|drop|fall|fell|crash|lower|down \d|downgrade|miss|cut|sell-?off|halt)/i;
+const MV_ANY=/\b(shares?|stock|why|trading|price target|earnings|results|guidance|contract|deal|acqui|merger|partner|award|offering|lawsuit|fda|approval|order)/i;
+function pickNews(t,ch,v){const nm=shortNm(t);const reN=new RegExp('(^|[^A-Za-z])('+reEsc(t)+(nm?'|'+reEsc(nm):'')+')([^A-Za-z]|$)',nm?'i':'');
+  const sc=v.map(n=>{const r=decodeTxt(n.r);const inH=reN.test(n.h),inR=reN.test(r);let s=0;
+    if(inH)s+=6+(n.h.search(reN)<40?2:0);else if(inR)s+=2;
+    if(MV_ANY.test(n.h))s+=2;if(/\bwhy\b.*\b(stock|shares)\b|\b(stock|shares)\b.*\b(soar|jump|surg|rall|tumbl|plung|fall|drop|slid|trading (higher|lower))/i.test(n.h))s+=3;
+    const up=MV_UP.test(n.h),dn=MV_DN.test(n.h);if(ch>0&&up&&!dn||ch<0&&dn&&!up)s+=2;else if(ch>0&&dn&&!up||ch<0&&up&&!dn)s-=2;
+    const age=(Date.now()-n.at)/36e5;s+=age<24?2:age<48?1:0;if(n.h.length>150)s-=2;
+    return{n,r,s,tier:inH?2:inR?1:0}}).sort((a,b)=>b.tier-a.tier||b.s-a.s||b.n.at-a.n.at);
+  const best=sc[0]&&sc[0].tier>0&&sc[0].s>=7?sc[0]:null;return{best,nm:nm||t,others:sc.filter(x=>x!==best).slice(0,2).map(x=>x.n)}}
+function recap(h,r){r=String(r||'').trim();if(!r||r.toLowerCase().startsWith(h.toLowerCase().slice(0,40)))return'';const ph=r.split(/(?<![A-Z]\.[A-Z]\.)(?<!\b(?:Inc|Corp|Co|Ltd|Mr|Ms|Dr|St|vs|Jr|No|approx)\.)(?<=[.!?])\s+(?=[A-Z0-9"“'])/);let o='';for(const p of ph){if((o+' '+p).length>300&&o)break;o+=(o?' ':'')+p}o=o.trim();return o.length>320?o.slice(0,o.lastIndexOf(' ',310))+'…':o}
+/* traduction gratuite : traducteur intégré du navigateur s'il est prêt, sinon MyMemory (gratuit, sans clé), sinon texte original */
+const TRC={};const hashS=x=>{let h=0;for(let i=0;i<x.length;i++)h=(h*31+x.charCodeAt(i))|0;return h.toString(36)};
+let trApi=null;
+async function trFr(x){if(!x)return'';const k='desk-tr:'+hashS(x);if(TRC[k])return TRC[k];const c=lsGet(k,null);if(c&&c.v){TRC[k]=c.v;return c.v}let v='';
+  try{if(self.Translator){if(!trApi&&await Translator.availability({sourceLanguage:'en',targetLanguage:'fr'})==='available')trApi=await Translator.create({sourceLanguage:'en',targetLanguage:'fr'});if(trApi)v=await trApi.translate(x)}}catch(e){}
+  if(!v){try{const j=await (await fetch('https://api.mymemory.translated.net/get?langpair=en%7Cfr&q='+encodeURIComponent(x.slice(0,490)))).json();const tt=decodeTxt(j&&j.responseData&&j.responseData.translatedText);
+    if(+j.responseStatus===200&&tt&&!/MYMEMORY|QUERY LENGTH|INVALID/i.test(tt)&&tt!==x&&tt.length>x.length*.5&&tt.length<x.length*2)v=tt}catch(e){}}
+  if(v){TRC[k]=v;lsSet(k,{v,at:TODAY})}return v}
+function trFill(root){root.querySelectorAll('[data-tr]').forEach(el=>{const o=el.dataset.tr;el.removeAttribute('data-tr');trFr(o).then(v=>{if(v){el.textContent=v;const m=el.closest('.recap')&&el.closest('.recap').querySelector('.tr-m');if(m)m.hidden=false}})})}
 function chgOf(t){const i=findItem(t);if(i){try{const v=nativeVals(i);if(v.chp!=null&&isFinite(v.chp))return v.chp}catch(e){}}const q=FQ[t]&&FQ[t].q;if(q&&q.pc)return(q.p/q.pc-1)*100;return null}
 function mktChg(){for(const t of['NDQ','QQQ','SPX','SPY']){const c=chgOf(t);if(c!=null)return{t,c}}const m=macro&&(macro.items||[]).find(x=>x.id==='NDQ');const v=m?num(m.var1j):null;return v!=null?{t:'NDQ',c:v}:null}
 const secteurOf=t=>{const L=libIdx&&libIdx.items&&libIdx.items[t];return L&&L.secteur||null};
@@ -2124,15 +2149,23 @@ function whyMove(t,ch){const out=[];let cause='';
     if(Math.sign(a)===Math.sign(ch)&&Math.abs(a)>=1.2){out.push('Tout son secteur ('+sn+') bouge : '+pct(a,1)+' en moyenne sur '+P.length+' titres de ta watchlist.');cause=cause||'sect'}
     else if(Math.abs(a)<1){out.push('Son secteur ('+sn+') ne suit pas ('+pct(a,1)+' en moyenne) : le mouvement est propre au titre, la cause est sans doute une nouvelle qui le concerne.');cause=cause||'propre'}}}
   const mv=soir&&(soir.mouvements||[]).find(x=>x.t===t);if(mv&&mv.pourquoi&&days(soir.date)>=-3&&!/^pas de nouvelle/i.test(mv.pourquoi))out.push('Bilan du soir ('+shortD(soir.date)+') : '+mv.pourquoi);
-  if(!cause)out.push('Ni le marché ni le secteur ne l\'expliquent : la cause est sans doute une nouvelle propre au titre, regarde les titres d\'actualité.');
+  if(!cause)out.push('Ni le marché ni le secteur ne l\'expliquent : la cause est sans doute une nouvelle propre au titre.');
   const lec=cause==='res'?'Ce que dit la recherche : après des résultats, le cours a tendance à continuer quelques semaines dans le sens de la surprise (dérive après résultats, une anomalie bien documentée).'
     :cause==='mkt'||cause==='sect'?'Ce que dit la recherche : un mouvement porté par le marché ou le secteur, sans nouvelle propre, a plus de chances de s\'effacer en partie qu\'un mouvement dû à une vraie information.'
     :'Ce que dit la recherche : un mouvement fort justifié par une nouvelle a tendance à se prolonger ; sans nouvelle identifiable, il a tendance à se corriger en partie dans le mois (Chan, 2003).';
   return{lignes:out,lec}}
-function newsHtml(v){return!v?'<p class="small muted">Recherche des nouvelles…</p>':v.length?'<div class="news">'+v.map(n=>'<a href="'+esc(n.u)+'" target="_blank" rel="noopener">'+esc(n.h)+' <span class="small muted">'+esc(n.s)+', '+esc(ago(n.at))+'</span></a>').join('')+'</div>':'<p class="small muted">Aucun titre d\'actualité trouvé sur 3 jours'+(DESK_CFG.get().fhKey?'':' (clé Finnhub absente)')+'.</p>'}
+function newsHtml(v,t,ch){if(!v)return'<p class="small muted">Recherche de la cause…</p>';
+  if(!v.length)return'<p class="small muted">Aucune dépêche trouvée sur 3 jours'+(DESK_CFG.get().fhKey?(/\.[A-Z]{1,3}$/.test(t||'')?' (titre hors US, non couvert par Finnhub gratuit)':''):' (clé Finnhub absente)')+' : cause non identifiée.</p>';
+  const P=pickNews(t,ch||0,v);const lnk=n=>'<a href="'+esc(n.u)+'" target="_blank" rel="noopener">'+esc(n.h)+' <span class="small muted">'+esc(n.s)+', '+esc(ago(n.at))+'</span></a>';
+  let h='';if(P.best){const n=P.best.n,r=recap(n.h,P.best.r);
+    h='<div class="recap"><p class="rc-k">Cause probable</p><p class="rc-h" data-tr="'+esc(n.h)+'">'+esc(n.h)+'</p>'+(r?'<p class="rc-r" data-tr="'+esc(r)+'">'+esc(r)+'</p>':'')
+      +'<p class="small muted" style="margin:4px 0 0">Source : <a href="'+esc(n.u)+'" target="_blank" rel="noopener">'+esc(n.s||'dépêche')+'</a>, '+esc(ago(n.at))+'<span class="tr-m" hidden> · traduction automatique</span></p></div>'}
+  else h='<p class="small muted" style="margin:4px 0">Aucune dépêche des 3 derniers jours ne cite clairement '+esc(P.nm)+' avec un motif : cause non identifiée.</p>';
+  if(P.others.length)h+='<details class="fc-more"><summary class="small">'+(P.best?'Autres dépêches':'Dépêches reçues, sans lien évident')+'</summary><div class="news">'+P.others.map(lnk).join('')+'</div></details>';
+  return h}
 function whyHtml(t,ch,head){const W=whyMove(t,ch);const c=NEWS[t];
-  return'<div class="why">'+(head?'<b>Pourquoi ça bouge : '+esc(t)+' <span class="'+cls(ch)+'">'+pct(ch,1)+'</span></b>':'')+'<ul>'+W.lignes.map(l=>'<li>'+esc(l)+'</li>').join('')+'</ul><div class="why-n" data-news="'+esc(t)+'">'+newsHtml(c&&c.v)+'</div><p class="small muted" style="margin:6px 0 0">'+esc(W.lec)+'</p></div>'}
-function fillNews(root){(root||document).querySelectorAll('[data-news]').forEach(el=>{const t=el.dataset.news;if(NEWS[t]&&Date.now()-NEWS[t].at<18e5){el.innerHTML=newsHtml(NEWS[t].v);return}newsOf(t).then(v=>{document.querySelectorAll('[data-news="'+t+'"]').forEach(x=>x.innerHTML=newsHtml(v))})})}
+  return'<div class="why">'+(head?'<b>Pourquoi ça bouge : '+esc(t)+' <span class="'+cls(ch)+'">'+pct(ch,1)+'</span></b>':'')+'<ul>'+W.lignes.map(l=>'<li>'+esc(l)+'</li>').join('')+'</ul><div class="why-n" data-news="'+esc(t)+'" data-ch="'+(+ch||0)+'">'+newsHtml(c&&c.v,t,ch)+'</div><p class="small muted" style="margin:6px 0 0">'+esc(W.lec)+'</p></div>'}
+function fillNews(root){(root||document).querySelectorAll('[data-news]').forEach(el=>{const t=el.dataset.news,ch=+el.dataset.ch||0;if(NEWS[t]&&Date.now()-NEWS[t].at<18e5){el.innerHTML=newsHtml(NEWS[t].v,t,ch);trFill(el);return}newsOf(t).then(v=>{document.querySelectorAll('[data-news="'+t+'"]').forEach(x=>{x.innerHTML=newsHtml(v,t,+x.dataset.ch||0);trFill(x)})})})}
 let whyFor='';
 function ficheWhy(t,q){const box=$('#why-box');if(!box||!q||!q.pc)return;const ch=(q.p/q.pc-1)*100;if(Math.abs(ch)<3){box.innerHTML='';whyFor='';return}if(whyFor===t+Math.round(ch))return;whyFor=t+Math.round(ch);
   box.innerHTML='<div class="card" style="margin:10px 0">'+whyHtml(t,ch,true)+'<div class="row" style="margin-top:8px"><button class="ghost" data-idea="'+esc(t)+'">Noter une idée sur '+esc(t)+'</button></div></div>';fillNews(box)}
