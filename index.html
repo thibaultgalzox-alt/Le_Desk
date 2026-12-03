@@ -256,7 +256,7 @@ main{overflow-x:clip}.view.sw-in{animation:none!important}
   <div class="rt-card" id="routine"></div>
   <div class="row sp" id="feed-h" style="max-width:720px"><h2 style="margin:0 0 8px">Aujourd'hui</h2><span class="small muted">20 secondes par carte</span></div>
   <div class="feed" id="feed"><div class="empty">Le fil se remplit avec l'agenda, ta watchlist, le scanner et ta notion du jour.</div></div>
-  <div class="row" style="flex-wrap:nowrap;gap:8px;align-items:baseline;margin:0 0 8px"><h2 style="margin:0;white-space:nowrap">Macro en un coup d'oeil</h2><span class="small muted" id="m-meta" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Chargement…</span></div>
+  <div class="row" style="flex-wrap:nowrap;gap:8px;align-items:baseline;margin:0 0 8px;background:#f7931e;color:#06222e;border-radius:12px;padding:7px 12px"><h2 style="margin:0;white-space:nowrap;color:#06222e">Macro en un coup d'oeil</h2><span class="small" id="m-meta" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#06222e;opacity:.8">Chargement…</span></div>
   <div id="m-regime"></div>
   <div class="mgroups" id="m-tiles"><div class="empty">Le tableau macro se remplit chaque matin à 7h45 (taux, courbe, dollar, VIX, pétrole, or, banques centrales).</div></div>
   <div class="grid" style="margin-top:18px">
@@ -2091,7 +2091,7 @@ function renderRoutine(){const box=$('#routine');if(!box)return;const j=routine.
 function rtWl(){if(location.hash!=='#watchlist')return;const R=document.querySelectorAll('#v-watchlist [data-tvt]');if(!R.length)return;let n=0;for(const x of R)if(x.getBoundingClientRect().top<innerHeight)n++;if(n>=R.length/2)rtMark('blocs')}
 let rtWlT=null;addEventListener('scroll',()=>{if(rtWlT)return;rtWlT=setTimeout(()=>{rtWlT=null;rtWl()},400)},{capture:true,passive:true});
 let rtTap=[];document.addEventListener('click',e=>{const c=e.target.closest('#routine');if(!c||e.target.closest('[data-rt]'))return;const n=Date.now();rtTap=rtTap.filter(t=>n-t<900);rtTap.push(n);if(rtTap.length<3)return;rtTap=[];
-  routine.jours[TODAY]={};lsSet('desk-routine',routine);if(db)db.doc('routine/main').set(routine).catch(()=>{});feedJet=[];feedSeen=[];lsSet('desk-feedjet-'+TODAY,feedJet);lsSet('desk-feed-'+TODAY,feedSeen);renderRoutine();clearTimeout(feedT);renderFeed()});
+  routine.jours[TODAY]={};lsSet('desk-routine',routine);if(db)db.doc('routine/main').set(routine).catch(()=>{});feedJet=[];feedSeen=[];if(learn.jours[TODAY]){delete learn.jours[TODAY].res;qzAns={};learnSave();renderNotions()}lsSet('desk-feedjet-'+TODAY,feedJet);lsSet('desk-feed-'+TODAY,feedSeen);renderRoutine();clearTimeout(feedT);renderFeed()});
 async function routineLoad(){try{const d=await db.doc('routine/main').get();const r=d.exists&&d.data();if(r&&r.jours){for(const[k,v]of Object.entries(r.jours)){const m=routine.jours[k]=routine.jours[k]||{};for(const[a,b]of Object.entries(v))m[a]=Math.max(+m[a]||0,+b||0)}lsSet('desk-routine',routine);renderRoutine()}}catch(e){}}
 
 /* ---------- notion du jour : quiz de 2 questions et répétition espacée (boîtes de Leitner) ---------- */
