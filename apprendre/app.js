@@ -165,11 +165,6 @@ function apRender(){injectCss();const root=document.getElementById('ap-main');if
   $('#ap-go').innerHTML='<button type="button" data-apgo="rev"'+(D.length?' class="hot"':'')+'><b>Réviser'+(D.length?' ('+D.length+')':'')+'</b><span>'+(D.length?'à revoir aujourd\'hui':'rien à revoir, reviens demain')+'</span></button>'
     +'<button type="button" data-apgo="exos"><b>Exercices chiffrés</b><span>5 calculs, jamais les mêmes</span></button>'
     +'<button type="button" data-apgo="defi"><b>Défi</b><span>10 questions mélangées</span></button>';
-  ASK.main={fiches:W.slice(0,3),errs:W.slice(0,3).flatMap(f=>(learn.err[f.t].l||[]).slice(0,2))};
-  $('#ap-coince').innerHTML='<h3 style="margin:0 0 4px">Assistant : là où ça coince</h3>'
-    +(W.length?'<p class="small" style="margin:0">Tes notions fragiles (erreurs récentes, pas encore ancrées). Touche-en une pour la revoir, ou ouvre Claude avec tes erreurs déjà écrites.</p><div class="ap-weak">'+W.slice(0,6).map(f=>'<button type="button" class="ap-chip" data-apf="'+f.id+'">'+esc(f.t)+' <span class="n">'+learn.err[f.t].n+' erreur'+(learn.err[f.t].n>1?'s':'')+'</span></button>').join('')+'</div>'
-      :'<p class="small" style="margin:0 0 6px">Pas encore d\'erreur enregistrée. Pose ta question : Claude reçoit ton niveau et ce que tu as travaillé.</p>')
-    +askBox('main',ASK.main,W.length?'Travailler mes points faibles avec Claude':'Poser ma question à Claude');
   drawSearch();
   $('#ap-parcours').innerHTML=P.map(p=>{const fs=F.filter(f=>f.p===p.id),done=fs.filter(f=>carte(f)).length,acq=fs.filter(f=>{const c=carte(f);return c&&c.b>=4}).length;
     const lv=[1,2,3].map(n=>'<i class="'+((learn.exam[p.id+':'+n]||0)>=75?'on':'')+'" title="'+NIV[n]+'"></i>').join('');
@@ -216,7 +211,6 @@ function drawFiche(id,b,t){const f=byId[id];if(!f)return back();const p=pc(f.p),
    +(f.x?'<div class="ap-sec ap-trap"><h5>Piège</h5><p>'+esc(f.x)+'</p></div>':'')
    +'<div class="ap-cta"><button type="button" class="main" data-apquiz="'+f.id+'">Me tester · '+f.q.length+' questions</button></div>'
    +((f.v||[]).filter(v=>byId[v]).length?'<div class="ap-sec"><h5>Voir aussi</h5><div class="ap-weak">'+f.v.filter(v=>byId[v]).map(v=>'<button type="button" class="ap-chip" data-apf="'+v+'">'+esc(byId[v].t)+'</button>').join('')+'</div></div>':'')
-   +'<div class="card" style="margin-top:14px"><h3 style="margin:0 0 4px">Ça coince ?</h3><p class="small" style="margin:0">Claude reçoit cette fiche'+(er&&er.l&&er.l.length?', tes '+er.l.length+' dernière'+(er.l.length>1?'s':'')+' erreur'+(er.l.length>1?'s':'')+' sur cette notion':'')+' et ton niveau.</p>'+askBox('f-'+f.id,ASK['f-'+f.id])+'</div>'
    +'<div class="ap-nav2">'+(prev?'<button type="button" class="ghost" data-apf="'+prev.id+'" data-aprep>‹ '+esc(prev.t)+'</button>':'<span></span>')+(next?'<button type="button" class="ghost" data-apf="'+next.id+'" data-aprep>'+esc(next.t)+' ›</button>':'<span></span>')+'</div></article>'}
 
 /* ---------- séances ---------- */
@@ -253,7 +247,7 @@ function drawResult(b){finish();const N=S.items.length,ok=S.score,gain=xpTotal()
   b.innerHTML='<div class="ap-score"><b>'+ok+' / '+N+'</b><span>+'+gain+' XP · objectif du jour '+Math.min(learn.hist[TODAY]||0,GOAL)+' / '+GOAL+' · '+pl(streak(),'jour')+' d\'affilée</span></div>'
    +(msg?'<p style="text-align:center">'+esc(msg)+'</p>':'')
    +(errs.length?'<div class="card"><h3 style="margin:0 0 4px">Tes erreurs</h3>'+errs.map(o=>'<div class="ap-err"><p><b>'+esc(o.it.q)+'</b></p><p class="small">Ta réponse : '+esc(o.it.ch[o.a])+'</p><p class="small">Bonne réponse : <b>'+esc(o.it.ch[o.it.ok])+'</b>. '+esc(o.it.x)+'</p></div>').join('')
-      +askBox('sess',ASK.sess,'Comprendre mes erreurs avec Claude')+'</div>':'')
+      +'<button type="button" class="ap-exam" data-aiopen>Comprendre mes erreurs avec l\'assistant</button></div>':'')
    +'<div class="ap-cta"><button type="button" class="main" data-apdone>Terminer</button>'+(S.type!=='fiche'?'<button type="button" class="ghost" data-aprestart>Recommencer</button>':'')+'</div>'}
 
 /* ---------- clics ---------- */
@@ -272,8 +266,90 @@ document.addEventListener('click',e=>{const T=e.target;if(!T.closest)return;
 });
 document.addEventListener('input',e=>{if(e.target&&e.target.id==='ap-q'){filtre=e.target.value;drawSearch()}});
 
+
+/* ---------- assistant flottant (en bas à droite, se cache avec le menu) ----------
+   Abonnement Pro uniquement : la barre se déroule, grandit avec la question, et l'envoi ouvre l'appli Claude
+   avec la question et le contexte de l'écran (aucun appel API). */
+const AI_CSS=`
+#ai-dock{position:fixed;right:14px;bottom:calc(var(--navh,64px) + 10px);z-index:80;display:flex;align-items:flex-end;gap:8px;transition:bottom .25s,transform .25s,opacity .2s;pointer-events:none}
+#ai-dock>*{pointer-events:auto}
+body.navhid #ai-dock{bottom:calc(10px + env(safe-area-inset-bottom,0px))}
+body.navhid #ai-dock:not(.open){transform:translateY(140%);opacity:0}
+body.navhid #ai-dock:not(.open)>*{pointer-events:none}
+body.ap-open #ai-dock:not(.x),body.wl-open #ai-dock:not(.x){bottom:calc(14px + env(safe-area-inset-bottom,0px));transform:none;opacity:1}
+body.ap-open #ai-dock:not(.x)>*,body.wl-open #ai-dock:not(.x)>*{pointer-events:auto}
+.ai-fab{width:52px;height:52px;min-height:52px;padding:0;border-radius:50%;justify-content:center;flex:none;box-shadow:0 4px 14px rgba(0,0,0,.28);background:var(--ink);color:var(--bg);border:0}
+.ai-fab svg{width:24px;height:24px}
+.ai-panel{width:0;max-width:640px;overflow:hidden;opacity:0;transition:width .3s cubic-bezier(.2,.9,.3,1),opacity .2s;background:var(--card);border:1px solid var(--line);border-radius:22px;box-shadow:0 6px 24px rgba(0,0,0,.22)}
+#ai-dock.open .ai-panel{width:calc(100vw - 28px - 60px);opacity:1}
+.ai-in{width:calc(100vw - 30px - 60px);max-width:638px;box-sizing:border-box;padding:8px 10px 8px 6px}
+.ai-ctx{font:600 11.5px var(--f-b);color:var(--mute);padding:2px 6px 6px 40px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ai-note{font-size:12.5px;line-height:1.4;padding:0 6px 8px 40px;color:var(--ink)}.ai-note:empty{display:none}
+.ai-row{display:flex;align-items:flex-end;gap:6px}
+.ai-min{width:34px;height:34px;min-height:34px;padding:0;border-radius:50%;justify-content:center;flex:none;background:var(--soft);color:var(--ink);border:1px solid var(--line);font:700 20px/1 var(--f-b)}
+.ai-row textarea:focus,.ai-row textarea:focus-visible{outline:none;box-shadow:none;border:0}
+.ai-row textarea{flex:1;min-width:0;border:0;background:transparent;resize:none;min-height:34px;max-height:42vh;padding:7px 4px;font:16px/1.35 var(--f-b);outline:none;overflow-y:auto}
+`;
+const ICON_Q='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.8 7L4 20.5l1.5-4.6A8 8 0 1 1 21 12z"/><path d="M9.8 9.6a2.3 2.3 0 0 1 4.4.9c0 1.6-2.2 2-2.2 3.3"/><path d="M12 16.6h.01"/></svg>';
+const ICON_UP='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5.5 11.5L12 5l6.5 6.5"/></svg>';
+const VUES={jour:'Accueil',agenda:'Agenda',watchlist:'Watchlist',titre:'Analyse',biblio:'Analyse',portefeuille:'Portefeuille',apprendre:'Apprendre',reglages:'Réglages'};
+function vue(){let v=location.hash.slice(1);if(!v||v==='aujourdhui'||!document.getElementById('v-'+v))v='jour';return v}
+/* le texte réellement visible à l'écran (ce que tHIBS a sous les yeux) */
+function ecran(root){if(!root)return'';const H=innerHeight,out=[],vu=new Set();let n=0;
+  const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT,{acceptNode:t=>{const x=t.nodeValue.trim();if(x.length<2)return NodeFilter.FILTER_REJECT;const el=t.parentElement;if(!el||el.closest('script,style,svg,button,textarea,input,select,[hidden],#ai-dock,nav'))return NodeFilter.FILTER_REJECT;const r=el.getBoundingClientRect();return(r.bottom>0&&r.top<H&&r.width>0)?NodeFilter.FILTER_ACCEPT:NodeFilter.FILTER_REJECT}});
+  while(w.nextNode()&&n<2200){const x=w.currentNode.nodeValue.replace(/\s+/g,' ').trim();if(vu.has(x))continue;vu.add(x);out.push(x);n+=x.length+1}
+  return out.join(' · ').slice(0,2200)}
+function errsOf(f){return((learn.err[f.t]||{}).l)||[]}
+function aiCtx(){const v=stack[stack.length-1];
+  if(v&&v.k==='f'){const f=byId[v.id];const E=errsOf(f);return{label:'Fiche « '+f.t+' »'+(E.length?' · '+pl(E.length,'erreur')+' notée'+(E.length>1?'s':''):''),fiches:[f],errs:E,ph:'Où ça coince ?'}}
+  if(v&&v.k==='s'&&S){if(S.i>=S.items.length){const errs=S.items.map((it,k)=>({it,a:S.ans[k]})).filter(o=>o.a!==o.it.ok);
+      return{label:S.title+' · '+pl(errs.length,'erreur'),fiches:[...new Set(errs.map(o=>o.it.f).filter(Boolean))],errs:errs.map(o=>({q:o.it.q,r:o.it.ch[o.a],b:o.it.ch[o.it.ok]})),ph:errs.length?'Ce que tu n\'as pas compris ?':'Une question ?'}}
+    const it=S.items[S.i],a=S.ans[S.i];
+    if(a==null)return{label:'Question '+(S.i+1)+' en cours'+(it.f?' · '+it.f.t:''),fiches:it.f?[it.f]:[],errs:[],extra:'Je bloque sur cette question de mon quiz : « '+it.q+' ». Choix proposés : '+it.ch.join(' / ')+'. Ne me donne pas la réponse directement : aide-moi à raisonner pour la trouver.',ph:'Où tu bloques ?'};
+    return{label:'Question '+(S.i+1)+(it.f?' · '+it.f.t:''),fiches:it.f?[it.f]:[],errs:a!==it.ok?[{q:it.q,r:it.ch[a],b:it.ch[it.ok]}]:[],extra:'Explication donnée par l\'appli : '+it.x,ph:a!==it.ok?'Ce qui t\'a trompé ?':'Une question ?'}}
+  if(v&&v.k==='p'){const p=pc(v.id),fs=F.filter(f=>f.p===v.id),W=faibles().filter(f=>f.p===v.id);return{label:'Parcours « '+p.t+' »'+(W.length?' · '+W.length+' fragile'+(W.length>1?'s':''):''),fiches:W.slice(0,3),errs:W.slice(0,3).flatMap(f=>errsOf(f).slice(0,2)),extra:'Je travaille le parcours « '+p.t+' » ('+fs.filter(f=>carte(f)).length+' fiches faites sur '+fs.length+').'}}
+  const h=vue();
+  if(h==='apprendre'){const W=faibles();return{label:W.length?'Tes points faibles · '+W.slice(0,3).map(f=>f.t).join(', '):'Apprendre',fiches:W.slice(0,3),errs:W.slice(0,3).flatMap(f=>errsOf(f).slice(0,2)),ph:W.length?'Où ça coince ?':'Ta question'}}
+  const scr=ecran(document.getElementById('v-'+h));
+  if(h==='jour'){const J=learn.jours[TODAY],f=J&&byT[J.t];const rate=f&&J.res&&!J.res.ok;
+    return{label:'Accueil'+(f?' · notion du jour « '+f.t+' »'+(rate?', ratée':''):''),fiches:rate?[f]:[],errs:rate?errsOf(f).filter(e=>e.d===TODAY):[],screen:scr,ph:'Une question sur cet écran ?'}}
+  const tk=h==='titre'&&document.querySelector('#v-titre .thead h2');return{label:(VUES[h]||'Le Desk')+(tk&&tk.textContent.trim()?' · '+tk.textContent.trim():'')+' · ce qui est à l\'écran',fiches:[],errs:[],screen:scr,ph:'Une question sur cet écran ?'}}
+function aiPrompt(c,question){const r=rang(xpTotal()),vus=Object.keys(learn.cartes).length;
+  let t=AP_STYLE+'\n\nMon niveau dans l\'appli : rang « '+r.nom+' », '+pl(vus,'notion')+' travaillée'+(vus>1?'s':'')+' sur '+F.length+'.\nOù je suis dans l\'appli : '+c.label+'.';
+  for(const f of (c.fiches||[]).slice(0,3))t+='\n\nNotion : '+f.t+' ('+pc(f.p).t+', niveau '+NIV[f.n]+').\nCe que dit ma fiche : '+f.s+' '+f.l+'\nExemple de ma fiche : '+f.e;
+  const E=c.errs||[];if(E.length){t+='\n\nLà où je me suis trompé :';for(const e of E.slice(0,8))t+='\n- À « '+e.q+' », j\'ai répondu « '+e.r+' » ; la bonne réponse était « '+e.b+' ».'}
+  if(c.extra)t+='\n\n'+c.extra;
+  if(c.screen)t+='\n\nCe que j\'ai à l\'écran dans mon appli (texte brut) : '+c.screen;
+  t+='\n\nMa question : '+(question||(E.length?'Je ne comprends pas mes erreurs.':'Explique-moi ce que je vois.'));
+  if((c.fiches||[]).length||E.length)t+='\n\n'+(E.length?'Commence par identifier la confusion qui explique mes erreurs. ':'')+'Réexplique avec une autre image et un exemple chiffré différent de ma fiche, dis ce que ça change pour une décision sur 1 jour à 2 semaines, puis pose-moi 3 questions de difficulté croissante, une à la fois, en attendant ma réponse.';
+  else t+='\n\nAppuie-toi sur ce que j\'ai à l\'écran, explique les termes au passage, et termine par ce qui confirmerait ou invaliderait la lecture.';
+  return t.slice(0,7500)}
+function dock(){let d=document.getElementById('ai-dock');if(d)return d;if(!document.getElementById('ai-css')){const s=document.createElement('style');s.id='ai-css';s.textContent=AI_CSS;document.head.appendChild(s)}
+  d=document.createElement('div');d.id='ai-dock';d.setAttribute('data-noswipe','');
+  d.innerHTML='<div class="ai-panel" aria-hidden="true"><div class="ai-in"><div class="ai-ctx"></div><div class="ai-note"></div><div class="ai-row"><button type="button" class="ai-min" aria-label="Replier l\'assistant">−</button><textarea rows="1" aria-label="Ta question à Claude"></textarea></div></div></div><button type="button" class="ai-fab" aria-label="Assistant : où ça coince ?">'+ICON_Q+'</button>';
+  document.body.appendChild(d);const ta=d.querySelector('textarea');
+  const grow=()=>{ta.style.height='auto';ta.style.height=Math.min(ta.scrollHeight,innerHeight*0.42)+'px'};
+  ta.addEventListener('input',grow);
+  d.querySelector('.ai-min').addEventListener('click',()=>aiClose());
+  d.querySelector('.ai-fab').addEventListener('click',()=>{if(!d.classList.contains('open'))return aiOpen();aiSend()});
+  ta.addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();aiSend()}});
+  return d}
+let ctxCur=null;
+function aiOpen(){const d=dock();ctxCur=aiCtx();d.querySelector('.ai-ctx').textContent='Contexte : '+ctxCur.label;d.querySelector('.ai-note').textContent='';
+  const ta=d.querySelector('textarea');ta.placeholder=ctxCur.ph||'Où ça coince ?';d.classList.add('open');d.querySelector('.ai-panel').setAttribute('aria-hidden','false');
+  d.querySelector('.ai-fab').innerHTML=ICON_UP;d.querySelector('.ai-fab').setAttribute('aria-label','Envoyer à Claude');setTimeout(()=>{try{ta.focus({preventScroll:true})}catch(e){}},280)}
+function aiClose(){const d=dock();d.classList.remove('open');d.querySelector('.ai-panel').setAttribute('aria-hidden','true');d.querySelector('.ai-fab').innerHTML=ICON_Q;d.querySelector('.ai-fab').setAttribute('aria-label','Assistant : où ça coince ?');const ta=d.querySelector('textarea');ta.blur()}
+function aiSend(){const d=dock(),ta=d.querySelector('textarea');const q=ta.value.trim();const t=aiPrompt(ctxCur||aiCtx(),q);
+  try{navigator.clipboard.writeText(t).catch(()=>{})}catch(e){}
+  const w=window.open('https://claude.ai/new?q='+encodeURIComponent(t),'_blank');
+  d.querySelector('.ai-note').textContent=w?'Ouvert dans l\'appli Claude avec ta question et le contexte. La demande est aussi copiée : si le champ arrive vide, colle-la.':'Le navigateur a bloqué l\'ouverture. La demande est copiée : ouvre Claude et colle-la.';
+  ta.value='';ta.style.height='auto'}
+document.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('[data-aiopen]')){e.preventDefault();aiOpen()}});
+addEventListener('hashchange',()=>{const d=document.getElementById('ai-dock');if(d&&d.classList.contains('open'))aiOpen()});
+window.aiOpen=aiOpen;
+
 let rT=0;window.apRefresh=function(){clearTimeout(rT);rT=setTimeout(()=>{if(document.getElementById('ap-main')&&!stack.length)apRender()},60)};
 window.apRender=apRender;
-window.apInit=function(c){({learn,learnSave,LEIT,addDays,TODAY,esc,$,rtMark,seedRand,isWeekday}=c);st()};
+window.apInit=function(c){({learn,learnSave,LEIT,addDays,TODAY,esc,$,rtMark,seedRand,isWeekday}=c);st();if(document.body)dock();else addEventListener('DOMContentLoaded',dock)};
 window.apExos=EXOS;window.apExoItem=exoItem;
 })();
