@@ -251,7 +251,7 @@ main{overflow-x:clip}.view.sw-in{animation:none!important}
 <section class="view band" id="v-jour">
   <div id="al-dash"></div>
   <div class="rt-card" id="routine"></div>
-  <div class="row sp" style="max-width:720px"><h2 style="margin:0 0 8px">Aujourd'hui</h2><span class="small muted">20 secondes par carte</span></div>
+  <div class="row sp" id="feed-h" style="max-width:720px"><h2 style="margin:0 0 8px">Aujourd'hui</h2><span class="small muted">20 secondes par carte</span></div>
   <div class="feed" id="feed"><div class="empty">Le fil se remplit avec l'agenda, ta watchlist, le scanner et ta notion du jour.</div></div>
   <div class="row" style="flex-wrap:nowrap;gap:8px;align-items:baseline;margin:0 0 8px"><h2 style="margin:0;white-space:nowrap">Macro en un coup d'oeil</h2><span class="small muted" id="m-meta" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Chargement…</span></div>
   <div id="m-regime"></div>
@@ -262,12 +262,12 @@ main{overflow-x:clip}.view.sw-in{animation:none!important}
       <div class="row sp"><h2 id="b-title" style="margin:0;font-size:19px;max-width:60ch">Brief</h2><div class="seg" role="group" aria-label="Moment"><button id="bm-matin" aria-pressed="true">Matin</button><button id="bm-soir" aria-pressed="false">Soir</button></div></div>
       <p class="muted" id="b-meta">Chargement du brief…</p>
       <div id="b-context"></div>
-      <div class="card"><h3>Ce qui peut bouger le marché</h3><div id="b-events"><p class="muted">Aucun événement pour l'instant.</p></div></div>
+      <div class="card" hidden><h3>Ce qui peut bouger le marché</h3><div id="b-events"><p class="muted">Aucun événement pour l'instant.</p></div></div>
     </div>
     <aside>
-      <div class="card"><h3>Ta watchlist publie bientôt</h3><div id="b-earn"><p class="muted">Calendrier en cours de chargement…</p></div></div>
+      <div class="card" hidden><h3>Ta watchlist publie bientôt</h3><div id="b-earn"><p class="muted">Calendrier en cours de chargement…</p></div></div>
       <div class="card" id="scan-card"><h3>Scanner du soir</h3><div id="b-scan"><p class="muted">Le scanner passe chaque soir après la clôture.</p></div></div>
-      <div class="card"><h3>Mouvements notables</h3><div id="b-movers"><p class="muted">Calculés à partir des graphiques stockés.</p></div></div>
+      <div class="card" hidden><h3>Mouvements notables</h3><div id="b-movers"><p class="muted">Calculés à partir des graphiques stockés.</p></div></div>
       <div class="card"><h3>Le concept du jour</h3><div id="b-lesson"></div></div>
       <div class="card"><h3>Pose ta question</h3>
         <p class="small">Claude répond avec la macro, le brief et ta watchlist en contexte.</p>
@@ -771,7 +771,7 @@ async function getFond(t){if(t in fonds)return fonds[t];fonds[t]=null;if(!db)ret
 function renderMacro(){
   const box=$('#m-tiles');
   if(!macro||!macro.items||!macro.items.length){$('#m-meta').textContent='Pas encore de données macro';return}
-  $('#m-meta').textContent='⟳ '+new Date(macro.generatedAt||macro.asOf).toLocaleString('fr-FR',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
+  {const d=new Date(macro.generatedAt||macro.asOf),z=x=>String(x).padStart(2,'0');$('#m-meta').textContent='⟳ '+z(d.getDate())+'/'+z(d.getMonth()+1)+' '+d.getHours()+':'+z(d.getMinutes())}
   const R=macro.regime;
   $('#m-regime').innerHTML=R&&R.titre?`<div class="regime"><b>${esc(R.titre)}</b><p>${esc(R.texte||'')}</p></div>`:'';
   const groups=[];for(const it of macro.items){let g=groups.find(x=>x.n===it.groupe);if(!g){g={n:it.groupe||'Autres',a:[]};groups.push(g)}g.a.push(it)}
@@ -2083,6 +2083,8 @@ function renderRoutine(){const box=$('#routine');if(!box)return;const j=routine.
   box.innerHTML='<div class="rt-h"><b>Ta routine de 5 minutes</b><span class="small">'+n+' sur 4'+(st?' · <b>série de '+st+' jour'+(st>1?'s':'')+'</b> 🔥':'')+(best>st?' · record '+best:'')+'</span></div>'
     +'<div class="rt-s">'+RT_STEPS.map(s=>{const ok=rtOk(j,s[0]);return'<a href="'+s[2]+'" class="rt'+(ok?' ok':'')+'" data-rt="'+s[0]+'">'+(ok?'✓ ':'')+esc(s[1])+(s[0]==='cartes'&&!ok?' ('+(j.cartes||0)+')':'')+'</a>'}).join('')+'</div>'
 }
+let rtTap=[];document.addEventListener('click',e=>{const c=e.target.closest('#routine');if(!c||e.target.closest('[data-rt]'))return;const n=Date.now();rtTap=rtTap.filter(t=>n-t<900);rtTap.push(n);if(rtTap.length<3)return;rtTap=[];
+  routine.jours[TODAY]={};lsSet('desk-routine',routine);if(db)db.doc('routine/main').set(routine).catch(()=>{});feedJet=[];feedSeen=[];lsSet('desk-feedjet-'+TODAY,feedJet);lsSet('desk-feed-'+TODAY,feedSeen);renderRoutine();clearTimeout(feedT);renderFeed()});
 async function routineLoad(){try{const d=await db.doc('routine/main').get();const r=d.exists&&d.data();if(r&&r.jours){for(const[k,v]of Object.entries(r.jours)){const m=routine.jours[k]=routine.jours[k]||{};for(const[a,b]of Object.entries(v))m[a]=Math.max(+m[a]||0,+b||0)}lsSet('desk-routine',routine);renderRoutine()}}catch(e){}}
 
 /* ---------- notion du jour : quiz de 2 questions et répétition espacée (boîtes de Leitner) ---------- */
@@ -2219,9 +2221,9 @@ function renderFeed(){const box=$('#feed');if(!box)return;
   C.push(fcPile('notion','<article class="fc sc-carte" data-fc="notion" id="fc-notion"></article>'));
   /* 7. à retenir de la dernière séance */
   if(soir&&soir.retenir&&days(soir.date)>=-3)C.push(fc('ret','À retenir · séance du '+esc(shortD(soir.date)),'<p>'+esc(soir.retenir)+'</p>'));
-  const nj=feedJet.length;box.innerHTML=C.join('')+(nj?'<p class="fc-jet">'+nj+' carte'+(nj>1?'s':'')+' jetée'+(nj>1?'s':'')+' aujourd\'hui · <button data-unjet>Les remettre</button></p>':'')||'<div class="empty">Tout est lu pour aujourd\'hui.</div>';renderNotions();fillNews(box);feedWatch();feedSwipe()}
+  const nj=feedJet.length,vide=!C.join('');box.hidden=vide;const fh=$('#feed-h');if(fh)fh.hidden=vide;if(vide){box.innerHTML='';return}box.innerHTML=C.join('')+(nj?'<p class="fc-jet">'+nj+' carte'+(nj>1?'s':'')+' jetée'+(nj>1?'s':'')+' aujourd\'hui · <button data-unjet>Les remettre</button></p>':'')||'<div class="empty">Tout est lu pour aujourd\'hui.</div>';renderNotions();fillNews(box);feedWatch();feedSwipe()}
 function feedSwipe(){if(!window.SwipeCarte)return;document.querySelectorAll('#feed .fc-pile').forEach(p=>SwipeCarte.brancher(p,{sens:1,tampon:null,onPartir:p=>{const id=p.dataset.p;if(!feedJet.includes(id)){feedJet.push(id);lsSet('desk-feedjet-'+TODAY,feedJet)}if(!feedSeen.includes(id)){feedSeen.push(id);lsSet('desk-feed-'+TODAY,feedSeen);rtMark('cartes',Math.min(feedSeen.length,3))}
-  p.style.height=p.offsetHeight+'px';p.offsetHeight;p.style.height='0';p.style.opacity='0';p.style.marginBottom='-10px';setTimeout(()=>{p.remove();const b=$('#feed');if(b&&!b.querySelector('.fc-pile')&&!b.querySelector('[data-unjet]'))renderFeed();else{const j=b&&b.querySelector('.fc-jet');const n=feedJet.length;const t=n+' carte'+(n>1?'s':'')+' jetée'+(n>1?'s':'')+' aujourd\'hui · <button data-unjet>Les remettre</button>';if(j)j.innerHTML=t;else if(b)b.insertAdjacentHTML('beforeend','<p class="fc-jet">'+t+'</p>')}},260)}}))}
+  p.style.height=p.offsetHeight+'px';p.offsetHeight;p.style.height='0';p.style.opacity='0';p.style.marginBottom='-10px';setTimeout(()=>{p.remove();const b=$('#feed');if(b&&!b.querySelector('.fc-pile'))renderFeed();else{const j=b&&b.querySelector('.fc-jet');const n=feedJet.length;const t=n+' carte'+(n>1?'s':'')+' jetée'+(n>1?'s':'')+' aujourd\'hui · <button data-unjet>Les remettre</button>';if(j)j.innerHTML=t;else if(b)b.insertAdjacentHTML('beforeend','<p class="fc-jet">'+t+'</p>')}},260)}}))}
 document.addEventListener('click',e=>{if(e.target.closest('[data-unjet]')){feedJet=[];lsSet('desk-feedjet-'+TODAY,feedJet);if(document.activeElement)document.activeElement.blur();clearTimeout(feedT);renderFeed()}});
 function feedWatch(){if(!('IntersectionObserver' in window))return;if(feedObs)feedObs.disconnect();const tm={};
   feedObs=new IntersectionObserver(es=>{for(const e of es){const id=e.target.dataset.fc;if(e.isIntersecting&&e.intersectionRatio>=.6){if(!tm[id])tm[id]=setTimeout(()=>{if(!feedSeen.includes(id)){feedSeen.push(id);lsSet('desk-feed-'+TODAY,feedSeen);rtMark('cartes',Math.min(feedSeen.length,3))}},1200)}else{clearTimeout(tm[id]);delete tm[id]}}},{threshold:[0,.6,1]});
