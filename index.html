@@ -2195,6 +2195,7 @@ function suiviScanHtml(){const S=suiviDoc&&suiviDoc.stats||{};const hs=HZ_IDEE.f
 
 /* ---------- fil « Aujourd'hui » ---------- */
 let feedT=null,feedSeen=lsGet('desk-feed-'+TODAY,[]),feedObs=null;
+let feedPret=false;setTimeout(()=>{if(!feedPret){feedPret=true;feedSoon()}},5000);
 function feedSoon(){clearTimeout(feedT);feedT=setTimeout(renderFeed,400)}
 let feedJet=lsGet('desk-feedjet-'+TODAY,[]);
 const fcPile=(id,inner)=>feedJet.includes(id)?'':'<div class="sc-pile fc-pile" data-p="'+esc(id)+'">'+inner+'</div>';
@@ -2205,7 +2206,7 @@ function evCard(e){const r=R(e);const lab=(e.heure?esc(e.heure)+' · ':'')+esc(e
   return'<h3>'+esc(e.nom)+'</h3><p class="small">'+lab+(e.consensus?' · attendu '+esc(e.consensus):'')+(e.precedent?' · précédent '+esc(e.precedent):'')+'</p>'
     +(r?'<p><b>Publié : '+esc(r.valeur)+'</b>'+(r.sens?' · '+esc(SENS[r.sens]||r.sens):'')+'</p>'+(r.lecture?'<p class="small">'+esc(r.lecture)+'</p>':''):'<p class="small">'+esc(e.pourquoi||'')+'</p>')
     +(!r&&(e.siPlusHaut||e.siPlusBas)?'<details class="fc-more" data-agd><summary class="small">Si c\'est plus haut, si c\'est plus bas</summary>'+(e.siPlusHaut?'<p class="small"><b>Plus haut.</b> '+esc(e.siPlusHaut)+'</p>':'')+(e.siPlusBas?'<p class="small"><b>Plus bas.</b> '+esc(e.siPlusBas)+'</p>':'')+'</details>':'')}
-function renderFeed(){const box=$('#feed');if(!box)return;
+function renderFeed(){const box=$('#feed');if(!box||!feedPret)return;
   if(box.contains(document.activeElement)&&document.activeElement.tagName!=='BODY'||box.querySelector('details[open]'))return void(feedT=setTimeout(renderFeed,20000));
   const C=[];
   /* 1. agenda */
@@ -2282,7 +2283,7 @@ renderRoutine();
   plans.plans=plans.plans||[];
   try{const a=await db.doc('alerts/main').get();alerts=a.exists?JSON.parse(JSON.stringify(a.data())):{items:[]}}catch(e){alerts={items:[]}}alerts.items=alerts.items||[];renderAlerts();
   await Promise.all([...new Set(plans.plans.map(p=>p.t))].map(t=>getChart(t)));
-  renderCal();renderPF();renderJournal();renderPlans();renderPlanCalc();feedSoon();setTimeout(evalIdees,3000);setInterval(evalIdees,30*60000);
+  renderCal();renderPF();renderJournal();renderPlans();renderPlanCalc();feedPret=true;feedSoon();setTimeout(evalIdees,3000);setInterval(evalIdees,30*60000);
   // précharge les fondamentaux des pairs pour les comparaisons
   try{const fi=await db.doc('meta/fondIndex').get();if(fi.exists)for(const t of fi.data().tickers||[])getFond(t)}catch(e){}
   if(mcp)loadCal(false);else $('#cal-meta').textContent='Connecteurs indisponibles dans cette vue.';
