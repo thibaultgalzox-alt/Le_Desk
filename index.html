@@ -880,12 +880,12 @@ function renderTitre(t,it,C,F){
   ${titreHead(t,it,nm,A)}
   <div class="tact"><button id="dec-go">Fiche de décision</button><a class="btn ghost tvb" href="${tvUrl(t)}" target="_blank" rel="noopener" title="Ouvrir dans TradingView" aria-label="Ouvrir dans TradingView"><img src="https://www.tradingview.com/favicon.ico" alt="" width="22" height="22" onerror="this.replaceWith(document.createTextNode('TV'))"></a><button class="ghost" data-plprep="${esc(t)}">+ Plan</button></div>
   <div class="kpis">
-    <div class="kpi"><div class="l">Clôture${A?' du '+esc(shortD(A.date)):''}</div><div class="v">${A?fmt(A.last)+' $':'n.d.'}</div><div class="small ${cls(A&&A.ch)}">${A?pct(A.ch,2)+' sur la séance':''}</div></div>
+    <div class="kpi" id="kpi-clo"><div class="l">Clôture${A?' du '+esc(shortD(A.date)):''}</div><div class="v">${A?fmt(A.last)+' $':'n.d.'}</div><div class="small ${cls(A&&A.ch)}">${A?pct(A.ch,2)+' sur la séance':''}</div></div>
     <div class="kpi"><div class="l">1 mois · 3 mois</div><div class="v"><span class="${cls(A&&A.p1m)}">${A?pct(A.p1m,0):'n.d.'}</span> <span class="${cls(A&&A.p3m)}" style="font-size:.8em">${A?pct(A.p3m,0):''}</span></div><div class="small">${A&&A.p1a!=null?'1 an : '+pct(A.p1a,0):''}</div></div>
     <div class="kpi"><div class="l">Tendance</div><div class="v ${A?A.trend.c:''}">${A?esc(A.trend.t):'n.d.'}</div><div class="small">${A&&A.rsi!=null?'RSI '+fmt(A.rsi,0):''}</div></div>
     <div class="kpi"><div class="l">PER attendu · objectif analystes</div><div class="v">${o&&o.perFwd?fmt(o.perFwd,1):'n.d.'}</div><div class="small">${o&&o.objectif?'Objectif moyen '+fmt(o.objectif)+' $'+(A?' ('+pct((o.objectif/A.last-1)*100,0)+')':''):''}</div></div>
   </div>
-  ${att.length?'<div>'+att.map(a=>`<div class="att"><b>Attention</b> ${esc(typeof a==='string'?a:a.texte||'')}</div>`).join('')+'</div>':''}
+  ${att.length?'<div>'+att.map(a=>`<div class="att${/^Dernière clôture stockée/.test(typeof a==='string'?a:'')?' att-stale':''}"><b>Attention</b> ${esc(typeof a==='string'?a:a.texte||'')}</div>`).join('')+'</div>':''}
   <div id="dec-box"></div>
   <div class="sub" role="tablist"><button role="tab" data-sub="graph" aria-selected="${sub==='graph'}">Graphique et technique</button><button role="tab" data-sub="fond" aria-selected="${sub==='fond'}">Fondamentaux</button><button role="tab" data-sub="these" aria-selected="${sub==='these'}">Thèses</button><button role="tab" data-sub="hist" aria-selected="${sub==='hist'}">Historique</button><button role="tab" data-sub="cons" aria-selected="${sub==='cons'}">Consensus et résultats</button><button role="tab" data-sub="tv" aria-selected="${sub==='tv'}">TradingView</button></div>
   <div id="sub-graph" ${sub!=='graph'?'hidden':''}></div><div id="sub-fond" ${sub!=='fond'?'hidden':''}></div><div id="sub-these" ${sub!=='these'?'hidden':''}></div><div id="sub-hist" ${sub!=='hist'?'hidden':''}></div><div id="sub-cons" ${sub!=='cons'?'hidden':''}></div><div id="sub-tv" ${sub!=='tv'?'hidden':''}></div>`;
@@ -1330,6 +1330,12 @@ async function ficheLive(t){
     const age=q.t?new Date(q.t):null,dl=q.dl?', différé de '+q.dl+' min':'';
     el.innerHTML='<span class="p">'+fmt(q.p,dg)+(cur?' '+esc(cur):'')+'</span><span class="c '+cl+'">'+(ab!=null?(ab>0?'+':'')+fmt(ab,dg)+' ':'')+(ch!=null?pct(ch,2):'')+'</span>'+ext+
       '<span class="small muted" style="flex-basis:100%">Cours '+esc(q.src==='Finnhub'?'Finnhub':'Yahoo')+(age?' à '+age.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})+(age.toDateString()!==new Date().toDateString()?' le '+age.toLocaleDateString('fr-FR',{day:'numeric',month:'short'}):''):'')+dl+', actualisé toutes les 30 s</span>'}
+  const k=$('#kpi-clo');
+  if(q&&k&&q.t){const dg=q.p<10?3:2,cur=CURS[q.cur]||q.cur||'',fin=Date.now()-q.t>(20+(q.dl||0))*60000;
+    /* séance terminée : le dernier cours est la clôture du jour ; séance en cours : la clôture est celle de la veille */
+    const v=fin?q.p:q.pc,ch=fin&&q.pc?(q.p/q.pc-1)*100:null;
+    if(v!=null){k.innerHTML='<div class="l">'+(fin?'Dernière clôture du '+new Date(q.t).toLocaleDateString('fr-FR',{day:'numeric',month:'short'}):'Clôture précédente')+'</div><div class="v">'+fmt(v,dg)+(cur?' '+esc(cur):'')+'</div><div class="small '+cls(ch)+'">'+(ch!=null?pct(ch,2)+' sur la séance':'Yahoo')+'</div>';
+      document.querySelectorAll('#t-body .att-stale').forEach(e=>e.remove())}}
   fqTimer=setTimeout(()=>{if(current===t&&location.hash==='#titre'&&document.visibilityState==='visible')ficheLive(t);else if(current===t)fqTimer=setTimeout(()=>ficheLive(t),30000)},30000)}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&current&&location.hash==='#titre')ficheLive(current)});
 
