@@ -21,6 +21,7 @@
 //   GEMINI_KEY   (secret, facultatif) clé gratuite Google AI Studio : assistant IA de l'appli (voir « Assistant IA gratuit » en bas).
 //   GROQ_KEY     (secret, facultatif) clé gratuite Groq : secours de l'assistant quand le quota Gemini est atteint.
 //   BLS_KEY      (secret, facultatif) clé gratuite du BLS (https://data.bls.gov/registrationEngine/) : relecture plus fréquente du BLS.
+//   BEA_KEY      (secret, facultatif) clé gratuite du BEA (https://apps.bea.gov/API/signup/) : PIB et inflation PCE américains à la source.
 // Les clés des notifications (VAPID) sont créées par le serveur lui-même et gardées dans le dépôt privé (data/meta/vapid.json).
 
 const PATH = "data/briefs/latest.json";
@@ -157,6 +158,7 @@ async function tour(env, now, ecrire, essaiClaude = false, st = { k: 0 }) {
   }
   st.off = st.off || {};
   if (tourOff) for (const sp of offs) {
+    if (sp.cle && !env.BEA_KEY) { diag.bea = "clé BEA_KEY absente"; continue; }
     const e = macros.find(x => specOfficielle(x) === sp);
     const t = evAt(e, now);
     if (ecrire && now - t > 20 * 60000) continue;             // la source officielle n'est relue que 20 min après l'heure
@@ -357,6 +359,8 @@ function specOfficielle(e) {
   const n = String(e.nom || "") + " " + String(e.tv || ""), z = String(e.zone || "").toLowerCase();
   const us = /[ée]tats-unis|usa|us\b/.test(z), ez = /zone euro/.test(z);
   if (us && /inscriptions|demandes d'allocations|jobless claims|ch[ôo]mage hebdo/i.test(n)) return SPECS.claimsUS;
+  if (us && /\bpib\b|\bgdp\b|croissance du pib|croissance am[ée]ricaine/i.test(n)) return SPECS.pibUS;
+  if (us && /\bpce\b|d[ée]penses de consommation|revenus et d[ée]penses/i.test(n)) return SPECS.pceUS;
   if (us && /d[ée]cision.*fed|fed\b.*taux|fomc|taux directeur/i.test(n)) return SPECS.fed;
   if (ez && /d[ée]cision.*bce|bce\b.*taux|ecb|taux directeur/i.test(n)) return SPECS.bce;
   if (us) for (const c of CENSUS) if (c.fr.test(n)) return c;
@@ -375,6 +379,8 @@ const SPECS = {
   cpiUS: { groupe: "blsCpi", nom: "BLS", series: ["CUSR0000SA0", "CUUR0000SA0", "CUSR0000SA0L1E", "CUUR0000SA0L1E"], quoi: "cpi" },
   ppiUS: { groupe: "blsPpi", nom: "BLS", series: ["WPSFD4"], quoi: "ppi" },
   chomageEZ: { groupe: "eurostatChomage", nom: "Eurostat", quoi: "chomageEZ" },
+  pibUS: { groupe: "beaPib", nom: "BEA (source officielle du PIB)", quoi: "pib", table: "T10101", freq: "Q", cle: true },
+  pceUS: { groupe: "beaPce", nom: "BEA (source officielle des prix PCE)", quoi: "pce", table: "T20804", freq: "M", cle: true },
   claimsUS: { groupe: "dolClaims", nom: "ministère du Travail américain (DOL)", quoi: "claims" },
   fed: { groupe: "fed", nom: "Réserve fédérale", quoi: "fed" },
   bce: { groupe: "bce", nom: "BCE", quoi: "bce" },
@@ -407,6 +413,32 @@ async function textePdf(b) {
 const MOIS_FR = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
 async function lireOfficiel(env, sp, t) {
   const jour = nyJour(t);
+  if (sp.groupe.startsWith("bea")) {
+    // API du BEA (clé gratuite). Le chiffre n'est gardé que si la table a été révisée ce jour-là (notes « Last Revised »),
+    // sinon, pour le PIB, si le trimestre attendu est présent et, pour le PCE, si le mois attendu est présent.
+    const [y, m] = jour.split("-").map(Number);
+    const r = await fetch(`https://apps.bea.gov/api/data?UserID=${env.BEA_KEY}&method=GetData&datasetname=NIPA&TableName=${sp.table}&Frequency=${sp.freq}&Year=${y - 1},${y}&ResultFormat=JSON`, { headers: { "User-Agent": UA } });
+    if (!r.ok) throw new Error("BEA " + r.status);
+    const res = ((await r.json()).BEAAPI || {}).Results || {};
+    if (res.Error || !res.Data) throw new Error("BEA : " + JSON.stringify(res.Error || "pas de données").slice(0, 160));
+    const notes = JSON.stringify(res.Notes || "");
+    const dates = [...notes.matchAll(/(January|February|March|April|May|June|July|August|September|October|November|December) (\d{1,2}), (\d{4})/g)]
+      .map(x => x[3] + "-" + String(MOIS_EN.indexOf(x[1].toLowerCase()) + 1).padStart(2, "0") + "-" + x[2].padStart(2, "0"));
+    const serie = re => { const o = {}; for (const d of res.Data) if (re.test(d.LineDescription || "") && !o[d.TimePeriod]) o[d.TimePeriod] = parseFloat(String(d.DataValue).replace(/,/g, "")); return o; };
+    if (sp.quoi === "pib") {
+      const g = serie(/^Gross domestic product/i), per = Object.keys(g).sort(), der = per[per.length - 1];
+      const attendu = (m <= 3 ? (y - 1) + "Q4" : y + "Q" + Math.floor((m - 1) / 3));
+      if (!der || (dates.length ? !dates.includes(jour) : der !== attendu)) return null;
+      const q = der.slice(-1);
+      return { bea: { quoi: "pib", v: g[der], prev: g[per[per.length - 2]] }, ref: q + (q === "1" ? "er" : "e") + " trimestre " + der.slice(0, 4) };
+    }
+    const a = serie(/^Personal consumption expenditures(?! excluding)/i), c = serie(/excluding food and energy/i), per = Object.keys(a).sort(), der = per[per.length - 1];
+    const mAtt = m === 1 ? (y - 1) + "M12" : y + "M" + String(m - 1).padStart(2, "0");
+    if (!der || (dates.length ? !dates.includes(jour) : der !== mAtt)) return null;
+    const dec = (p, n) => { let [yy, mm] = p.split("M").map(Number); mm -= n; while (mm < 1) { mm += 12; yy--; } return yy + "M" + String(mm).padStart(2, "0"); };
+    const ch = (s2, n) => s2[der] != null && s2[dec(der, n)] != null ? Math.round((s2[der] / s2[dec(der, n)] - 1) * 1000) / 10 : null;
+    return { bea: { quoi: "pce", aM: ch(a, 1), aA: ch(a, 12), cM: ch(c, 1), cA: ch(c, 12) }, ref: MOIS_FR[+der.slice(5) - 1] + " " + der.slice(0, 4) };
+  }
   if (sp.groupe === "dolClaims") {
     // Communiqué du jeudi (PDF), mis en ligne à 8h30:00 heure de New York pile ; la première page suffit (60 Ko)
     const r = await fetch("https://www.dol.gov/ui/data.pdf?t=" + Date.now(), { headers: { "User-Agent": UA, Range: "bytes=0-60000" } });
@@ -503,6 +535,18 @@ const sg = (v, d = 1) => (v > 0 ? "+" : "") + v.toFixed(d).replace(".", ",");
 function chiffresOfficiels(sp, d) {
   if (!d) return null;
   const figs = [];
+  if (d.bea && d.bea.quoi === "pib") {
+    figs.push({ label: "Croissance du PIB américain en rythme annualisé (" + d.ref + ")", v: d.bea.v, txt: pc(d.bea.v), prev: d.bea.prev != null ? pc(d.bea.prev) : null, unite: "%", tol: 0.11, tv: /^gdp growth rate qoq/i });
+    return { nom: sp.nom, figs };
+  }
+  if (d.bea && d.bea.quoi === "pce") {
+    const b = d.bea;
+    if (b.cM != null) figs.push({ label: "Prix PCE hors énergie et alimentation sur un mois (" + d.ref + ")", v: b.cM, txt: sg(b.cM) + " %", unite: "%", tol: 0.11, tv: /^core pce price index mom/i });
+    if (b.cA != null) figs.push({ label: "Prix PCE hors énergie et alimentation sur un an", v: b.cA, txt: pc(b.cA), unite: "%", tol: 0.11, tv: /^core pce price index yoy/i });
+    if (b.aA != null) figs.push({ label: "Prix PCE sur un an", v: b.aA, txt: pc(b.aA), unite: "%", tol: 0.11, tv: /^pce price index yoy/i });
+    if (b.aM != null) figs.push({ label: "Prix PCE sur un mois", v: b.aM, txt: sg(b.aM) + " %", unite: "%", tol: 0.11, tv: /^pce price index mom/i });
+    return figs.length ? { nom: sp.nom, figs } : null;
+  }
   if (d.claims) {
     const c = d.claims, ki = x => Math.round(x * 1000).toLocaleString("fr-FR").replace(/[\u202f\u00a0]/g, " ");
     figs.push({ label: "Inscriptions hebdomadaires au chômage (semaine au " + d.ref + ")", v: c.init, txt: ki(c.init), prev: c.prev != null ? ki(c.prev) + ", révisé" : null, unite: "K", tol: 1.5, tv: /^initial jobless claims$/i });
