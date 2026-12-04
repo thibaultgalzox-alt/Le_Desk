@@ -168,7 +168,8 @@ async function tour(env, now, ecrire, essaiClaude = false, st = { k: 0 }) {
   const diag = { ok: true, maintenant: new Date(now).toISOString(), jeton: !!env.GH_TOKEN, finnhub: !!env.FINNHUB_KEY, claude: !!env.ANTHROPIC_KEY, fcm: !!env.FCM_SA, bls: env.BLS_KEY ? "clé" : "sans clé",
     evenements: ev.map(e => ({ nom: e.nom, jour: e.jour, heure: e.heure, a: evAt(e, now) && new Date(evAt(e, now)).toISOString(), importance: e.importance, resultat: !!(e.resultat && e.resultat.valeur) })), essais: [] };
   // En diagnostic, on essaie aussi la dernière annonce passée, pour vérifier la correspondance avec le calendrier
-  const essai = ecrire ? dus : ev.filter(e => evAt(e, now) && evAt(e, now) < now && (e.importance || 1) >= IMPORTANCE_MIN).slice(-3);
+  const essai = ecrire ? dus : ev.filter(e => evAt(e, now) && evAt(e, now) < now && (e.importance || 1) >= IMPORTANCE_MIN).slice(-3)
+    .concat(ev.filter(e => { const h = estDepot(e) && depotEcheance(e, now); return h && now > h - 11 * 36e5 && now < h + 3 * 36e5; }));
   // Une seule source relue par tour (en diagnostic : toutes)
   const macros = essai.filter(e => !/watchlist/i.test(e.zone || ""));
   const offs = macros.map(e => specOfficielle(e)).filter(Boolean);
@@ -198,6 +199,8 @@ async function tour(env, now, ecrire, essaiClaude = false, st = { k: 0 }) {
     try {
       const watch = /watchlist/i.test(e.zone || "");
       // Événement sans chiffre (audition, conférence, discours d'un dirigeant) : dépêches et mouvement du cours, puis analyse Claude
+      // Dépôt réglementaire attendu (10-Q, 10-K, 20-F) : vérifié sur EDGAR, pas de chiffre ni d'heure précise
+      if (estDepot(e)) { diag.essais.push(await depot(env, e, doc, now, ecrire)); continue; }
       if (watch && !/r[ée]sultat/i.test(e.nom || "")) { diag.essais.push(await evenement(env, e, doc, now, ecrire)); continue; }
       let r;
       if (watch) { NREQ += 2; r = await resultatsEntreprise(env, e, doc, now); }
@@ -245,8 +248,15 @@ let V_FINI = null;   // séance dont la veille est terminée (évite de relire l
 
 // Chaque minute pendant 30 min après l'heure, puis toutes les 5 min jusqu'à 3 h après.
 function aTraiter(e, now) {
-  if (e.resultat && e.resultat.valeur) return false;
+  if (e.resultat && e.resultat.valeur && !e.resultat.provisoire) return false;
   if ((e.importance || 1) < IMPORTANCE_MIN) return false;
+  if (estDepot(e)) {
+    // Dépôt SEC : pas d'heure. Relu toutes les 10 min de 11 h avant la date limite (17h30 à New York) à 3 h après ;
+    // conclusion écrite dès que le rapport (ou l'avis de retard NT) apparaît, sinon 10 min après la limite.
+    const h = depotEcheance(e, now); if (!h) return false;
+    const m = Math.floor((now - h) / 60000);
+    return m >= -660 && m <= 180 && (m % 10 === 0 || (m >= 10 && m <= 14));
+  }
   const t = evAt(e, now); if (!t) return false;
   const min = Math.floor((now - t) / 60000);
   return (min >= 0 && min <= 30) || (min > 30 && min <= 180 && min % 5 === 0);
@@ -732,6 +742,95 @@ async function evenement(env, e, doc, now, ecrire) {
   if (await ecrireRes(env, e, r, now, par)) { e.resultat = { valeur }; d.trouve = r; await notifier(env, e, r, par === "ia" ? "analyse" : "chiffre"); }
   return d;
 }
+// ---------- Dépôts réglementaires attendus de la watchlist (10-Q, 10-K, 20-F) ----------
+// Ajouté le 4 déc. 2026 : l'événement « NVDA : date limite de dépôt du 10-Q » n'avait pas d'heure, donc il n'était jamais traité.
+// On vérifie sur EDGAR (registre officiel de la SEC, gratuit, sans clé) si le rapport ou l'avis de retard (NT 10-Q, formulaire 12b-25)
+// a été déposé. Date limite : 17h30 à New York le jour indiqué. Si le rapport est là, on en lit la partie II (procédures judiciaires,
+// facteurs de risque) pour l'analyse Claude, avec les dépêches du jour et le cours.
+const FORMES = /\b(10-Q|10-K|20-F|40-F)\b/i;
+const estDepot = e => /watchlist/i.test(e.zone || "") && FORMES.test(e.nom || "") && /d[ée]p[ôo]t|dépos|filing|rapport/i.test(e.nom || "");
+function depotEcheance(e, now) {
+  const midi = evAt(Object.assign({}, e, { heure: "12:00" }), now); if (!midi) return null;
+  return nyVersUtc(new Date(midi).toLocaleDateString("en-CA", { timeZone: "Europe/Paris" }), "17:30");
+}
+const SEC_H = env => ({ "User-Agent": "LeDesk-agenda/1.0 (outil personnel) " + (env.SEC_CONTACT || "github.com/thibaultgalzox-alt/Le_Desk"), Accept: "application/json, text/html, */*" });
+const CIKS = {};
+async function cikDe(env, tick) {
+  if (CIKS[tick]) return CIKS[tick];
+  // 1) fiche de la bibliothèque (lien EDGAR avec le CIK) ; 2) recherche EDGAR par symbole
+  try { const r = await gh(env, "data/lib/" + tick + ".json"); NREQ++;
+    if (r.ok) { const m = b64d((await r.json()).content).match(/CIK=0*(\d{3,10})/); if (m) return (CIKS[tick] = m[1]); } } catch (x) {}
+  try { NREQ++; const r = await fetch("https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=" + encodeURIComponent(tick) + "&type=10-Q&count=1&output=atom", { headers: SEC_H(env) });
+    if (r.ok) { const m = (await r.text()).match(/<cik>0*(\d+)<\/cik>/i); if (m) return (CIKS[tick] = m[1]); } } catch (x) {}
+  return null;
+}
+async function depotsEdgar(env, cik) {
+  NREQ++;
+  const r = await fetch("https://data.sec.gov/submissions/CIK" + String(cik).padStart(10, "0") + ".json", { headers: SEC_H(env) });
+  if (!r.ok) throw new Error("EDGAR " + r.status);
+  const f = ((await r.json()).filings || {}).recent || {}, out = [];
+  for (let i = 0; i < Math.min(60, (f.form || []).length); i++) out.push({ forme: f.form[i], accepte: f.acceptanceDateTime[i], date: f.filingDate[i], num: f.accessionNumber[i], doc: f.primaryDocument[i] });
+  return out;
+}
+// Partie II du rapport (procédures judiciaires, facteurs de risque) : on lit la fin du document seulement
+async function extraitRapport(env, cik, x) {
+  try {
+    NREQ++;
+    const r = await fetch("https://www.sec.gov/Archives/edgar/data/" + cik + "/" + x.num.replace(/-/g, "") + "/" + x.doc, { headers: Object.assign(SEC_H(env), { Range: "bytes=-700000" }) });
+    if (!r.ok) return null;
+    const t = (await r.text()).replace(/<[^>]+>/g, " ").replace(/&#160;|&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&#8217;/g, "'").replace(/&#\d+;/g, " ").replace(/\s+/g, " ");
+    const re = /PART II\W{0,10}OTHER INFORMATION/gi; let k = -1, m;
+    while ((m = re.exec(t))) k = m.index;
+    if (k < 0) { k = t.search(/Item 1A\W{0,5}Risk Factors/i); if (k < 0) return null; }
+    return t.slice(k, k + 5000);
+  } catch (x) { return null; }
+}
+async function coursJour(tick) {
+  try {
+    NREQ++; const r = await fetch("https://query1.finance.yahoo.com/v8/finance/chart/" + encodeURIComponent(tick) + "?range=1d&interval=5m", { headers: { "User-Agent": UA, Accept: "application/json" } });
+    if (!r.ok) return null;
+    const m = (await r.json()).chart.result[0].meta, a = m.chartPreviousClose || m.previousClose, b = m.regularMarketPrice;
+    if (!a || !b) return null;
+    return { avant: Math.round(a * 100) / 100, dernier: Math.round(b * 100) / 100, var: Math.round((b / a - 1) * 1000) / 10, devise: m.currency || "" };
+  } catch (x) { return null; }
+}
+const hParis = t => new Date(t).toLocaleString("fr-FR", { timeZone: "Europe/Paris", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).replace(":", "h").replace(", ", " à ") + " (Paris)";
+async function depot(env, e, doc, now, ecrire) {
+  const tick = ((e.nom || "").match(/^\s*([A-Z][A-Z0-9]{0,5}(?:[.-][A-Z]{1,2})?)\b/) || [])[1];
+  const forme = (e.nom.match(FORMES) || [])[1].toUpperCase(), ech = depotEcheance(e, now);
+  const d = { nom: e.nom, genre: "dépôt SEC", ticker: tick || null, forme, echeance: new Date(ech).toISOString() };
+  if (!tick) return Object.assign(d, { rien: "pas de titre reconnu dans le nom" });
+  const cik = await cikDe(env, tick);
+  if (!cik) return Object.assign(d, { rien: "CIK introuvable (société non américaine ?)" });
+  let liste;
+  try { liste = await depotsEdgar(env, cik); } catch (x) { return Object.assign(d, { erreur: String(x) }); }
+  const recent = x => Date.parse(x.accepte) > ech - 12 * 864e5;
+  const rap = liste.find(x => x.forme === forme && recent(x)), nt = liste.find(x => x.forme === "NT " + forme && recent(x));
+  Object.assign(d, { cik, rapport: rap ? rap.accepte : null, avisRetard: nt ? nt.accepte : null });
+  const fini = rap || nt || now >= ech + 10 * 60000;
+  if (!ecrire || !fini) return d;
+  const statut = rap ? forme + " déposé sur EDGAR le " + hParis(Date.parse(rap.accepte)) + (Date.parse(rap.accepte) > ech ? " (après la date limite)" : "")
+    : nt ? forme + " non déposé ; avis de retard (NT " + forme + ") déposé le " + hParis(Date.parse(nt.accepte)) + " : délai supplémentaire de " + (forme === "10-Q" ? "5" : "15") + " jours"
+    : forme + " non déposé à la date limite (17h30 à New York, " + hParis(ech).replace(/^.* à /, "").replace(" (Paris)", "") + " à Paris) ; aucun avis de retard (NT " + forme + ") sur EDGAR à cette heure";
+  const px = await coursJour(tick);
+  const news = await depeches(env, tick, ech - 15 * 36e5);
+  const extrait = rap ? await extraitRapport(env, cik, rap) : null;
+  const valeur = statut + (px ? " ; " + tick + " " + sg(px.var) + " % sur la séance (" + String(px.avant).replace(".", ",") + " puis " + String(px.dernier).replace(".", ",") + " " + px.devise + ")" : "");
+  const r = { valeur, sens: null, source: "SEC EDGAR" + (news.length ? " ; dépêches " + [...new Set(news.map(x => x.source))].slice(0, 3).join(", ") : "") + (px ? " ; cours Yahoo" : ""),
+    lecture: rap ? "Le rapport est déposé : " + (e.siPlusBas && !extrait ? e.siPlusBas : "voir les procédures judiciaires et les facteurs de risque dans le document.")
+      : "Le rapport n'est pas déposé à temps. " + (news.length ? "Dernières dépêches : " + news.slice(0, 3).map(x => x.titre).join(" ; ") : "") };
+  Object.assign(d, { depeches: news.length, cours: px, extrait: extrait ? extrait.length : 0 });
+  let par = "serveur";
+  if (env.ANTHROPIC_KEY && NREQ < 42) {
+    NREQ += 6;
+    const a = await analyseSure(env, e, Object.assign({}, r, { depot: { statut, extraitDuRapport: extrait, lien: rap ? "https://www.sec.gov/Archives/edgar/data/" + cik + "/" + rap.num.replace(/-/g, "") + "/" + rap.doc : null }, depeches: news, cours: px }), doc, "annonce");
+    d.claude = a;
+    if (a.texte) { r.lecture = a.texte; r.source += " ; analyse Claude"; par = "ia"; }
+  }
+  NREQ += 2;
+  if (await ecrireRes(env, e, r, now, par)) { e.resultat = { valeur }; d.trouve = r; await notifier(env, e, r, par === "ia" ? "analyse" : "chiffre"); }
+  return d;
+}
 
 // ---------- GitHub (dépôt de données) ----------
 function gh(env, path, init = {}) {
@@ -752,7 +851,7 @@ async function ecrireRes(env, e, r, now, par = "serveur") {
     const c = (doc.semaine || []).find(x => x.nom === e.nom && x.jour === e.jour && x.heure === e.heure);
     if (!c) return false;
     // le chiffre s'écrit une seule fois ; l'analyse Claude remplace seulement la lecture provisoire du serveur
-    if (c.resultat && c.resultat.valeur && !(par === "ia" && c.resultat.par === "serveur")) return false;
+    if (c.resultat && c.resultat.valeur && !c.resultat.provisoire && !(par === "ia" && c.resultat.par === "serveur")) return false;
     const chiffreA = (c.resultat && (c.resultat.chiffreA || c.resultat.majA)) || new Date(now).toISOString();
     c.resultat = { valeur: r.valeur, sens: r.sens, lecture: r.lecture, source: r.source, majA: new Date(now).toISOString(), chiffreA, par };
     const w = await gh(env, PATH, { method: "PUT", body: JSON.stringify({ message: "Agenda : résultat " + e.nom, content: b64e(JSON.stringify(doc, null, 2) + "\n"), sha }) });
@@ -848,12 +947,20 @@ async function appelClaude(env, e, r, doc) {
     publie: r.valeur, sens: r.sens, pourquoiCestSuivi: e.pourquoi || null, scenarioSiPlusHaut: e.siPlusHaut || null, scenarioSiPlusBas: e.siPlusBas || null,
     contexteDuMatin: ctx, watchlist: tickers.join(" ") };
   let sys = consigne;
-  if (r.depeches) {
+  if (r.depeches && !r.depot) {
     // événement sans chiffre : on résume ce que disent les dépêches parues depuis le début, sans rien inventer
     sys = consigne.replace(/Une annonce économique[^.]*\./, "Un événement sans chiffre (audition, conférence, discours) vient d'avoir lieu.")
       .replace(/dans cet ordre : 1\)[^;]*;/, "dans cet ordre : 1) ce qui ressort de l'événement selon les dépêches fournies (seulement celles qui en parlent), comparé aux deux scénarios préparés le matin ;")
       .replace("ne décris pas la réaction du marché (tu ne la connais pas)", "pour la réaction du marché, cite seulement la variation du cours fournie, sans en déduire de cause certaine ; si aucune dépêche ne parle vraiment de l'événement, dis-le simplement");
     donnees = Object.assign(donnees, { publie: null, depeches: r.depeches, coursDepuisLeDebut: r.cours ? { variationPct: r.cours.var, avant: r.cours.avant, dernier: r.cours.dernier, devise: r.cours.devise } : null });
+  }
+  if (r.depot) {
+    // dépôt réglementaire (10-Q, 10-K) : statut vérifié sur EDGAR, extrait de la partie II du rapport s'il est déposé, dépêches du jour
+    sys = consigne.replace(/Une annonce économique[^.]*\./, "Un dépôt réglementaire attendu (rapport trimestriel ou annuel auprès de la SEC, le gendarme de la Bourse américaine) vient d'être vérifié sur EDGAR, le registre officiel de la SEC.")
+      .replace(/dans cet ordre : 1\)[^;]*;/, "dans cet ordre : 1) le statut du dépôt (déposé ou non à la date limite, avis de retard) et, si un extrait du rapport est fourni, ce qu'il dit des procédures judiciaires et des risques nouveaux ; sinon ce qu'en disent les dépêches fournies (seulement celles qui en parlent), comparé aux deux scénarios préparés le matin ;")
+      .replace("ne décris pas la réaction du marché (tu ne la connais pas)", "pour la réaction du marché, cite seulement la variation du cours fournie, sans en déduire de cause certaine ; distingue ce qui est officiel (EDGAR, extrait du rapport) de ce que rapportent les dépêches");
+    donnees = Object.assign(donnees, { publie: r.depot.statut, extraitDuRapport: r.depot.extraitDuRapport, depeches: r.depeches,
+      coursDeLaSeance: r.cours ? { variationPct: r.cours.var, veille: r.cours.avant, dernier: r.cours.dernier, devise: r.cours.devise } : null });
   }
   let res, j;
   try {
