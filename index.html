@@ -326,7 +326,7 @@ main{overflow-x:clip}.sc-pile a,.sc-pile button,.sc-pile img{-webkit-user-drag:n
 <!-- ============ BIBLIOTHEQUE ============ -->
 <section class="view band" id="v-biblio">
   <div class="seg big seg3" role="tablist" style="margin-bottom:14px"><a role="tab" class="segb" href="#titre">Un titre</a><a role="tab" class="segb on" href="#biblio">Bibliothèque</a><a role="tab" class="segb" href="#testeur">Testeur</a></div>
-  <div class="row sp"><h2 style="margin:0">Bibliothèque Nasdaq-100</h2><span class="small" id="lb-meta">Chargement…</span></div>
+  <div class="row sp"><h2 style="margin:0">Bibliothèque</h2><span class="small" id="lb-meta">Chargement…</span></div>
   <div class="prog" aria-hidden="true"><span id="lb-bar"></span></div>
   <details class="card" id="suivi" open style="margin-top:12px"><summary style="cursor:pointer"><b style="font-size:18px">Suivi de la collecte</b> <span class="small" id="sv-sum"></span></summary><div id="sv-body" style="margin-top:10px"></div></details>
   <p class="muted">Une fiche par société : cours mensuels depuis le début des données, bénéfices par action trimestriels depuis les années 1990 pour les plus anciennes, comptes annuels récents, profil et chronologie. Le radar repère les sociétés qui méritent d'être étudiées selon des critères fixes et expliqués.</p>
@@ -1226,13 +1226,14 @@ function fmtV(v,u){if(v==null)return'n.d.';if(Math.abs(v)>=1e6)return big(v)+(u=
 function verifCard(L){
   const V=L.verif;const A=audit&&audit.tickers&&audit.tickers[L.t];
   if(!V&&!A)return'';
-  const rows=(V&&V.checks||[]).map(c=>`<tr><td>${esc(c.nom)}${c.critique?' <span class="small">(clé)</span>':''}</td><td class="small">${esc(c.s1||'')}${c.v1!=null?'<br><b>'+fmtV(c.v1,c.unite)+'</b>':''}</td><td class="small">${esc(c.s2||'')}${c.v2!=null?'<br><b>'+fmtV(c.v2,c.unite)+'</b>':''}</td><td class="num">${c.ecart!=null?pct(c.ecart,1):''}</td><td>${c.ok===true&&c.niveau==='ecart'?'<span class="pill warn">Écart &gt; 1 %</span>':c.ok===true?'<span class="pill up">OK</span>':c.cause==='decalage'?'<span class="pill warn">Décalage</span>':c.ok===false?'<span class="pill down">Écart</span>':'<span class="pill">n.d.</span>'}</td></tr>${c.note?`<tr><td colspan="5" class="small" style="border-top:0;padding-top:0">${esc(c.note)}</td></tr>`:''}`).join('');
+  const rows=(V&&V.checks||[]).map(c=>`<tr><td>${esc(c.nom)}${c.critique?' <span class="small">(clé)</span>':''}</td><td class="small">${esc(c.s1||'')}${c.v1!=null?'<br><b>'+fmtV(c.v1,c.unite)+'</b>':''}</td><td class="small">${esc(c.s2||'')}${c.v2!=null?'<br><b>'+fmtV(c.v2,c.unite)+'</b>':''}</td><td class="num">${c.ecart!=null?pct(c.ecart,1):''}</td><td>${c.ok===true&&c.niveau==='ecart'?'<span class="pill warn">Écart &gt; 1 %</span>':c.ok===true?'<span class="pill up">OK</span>':c.cause==='corrige'?'<span class="pill warn">Corrigé</span>':c.cause==='decalage'?'<span class="pill warn">Décalage</span>':c.ok===false?'<span class="pill down">Écart</span>':'<span class="pill">n.d.</span>'}</td></tr>${c.note?`<tr><td colspan="5" class="small" style="border-top:0;padding-top:0">${esc(c.note)}</td></tr>`:''}`).join('');
   return`<div class="card"><div class="row sp"><h3 style="margin:0">Vérification des sources</h3>${vBadge(V)}</div>${V&&V.note?'<p class="note">'+esc(V.note)+'</p>':''}<p class="small">Chaque chiffre clé est comparé entre deux sources indépendantes. Vert : écart de 1 % au plus. Orange : écart de plus de 1 %, encore dans la tolérance (1 % sur le cours, 2 à 6 % sur les comptes). Rouge : un chiffre clé hors tolérance.</p>${rows?`<div class="scroll"><table class="tbl"><thead><tr><th>Contrôle</th><th>Source 1</th><th>Source 2</th><th class="num">Écart</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`:''}${A?`<p class="note">3e source : ${esc(A.source)} le ${esc(shortD(A.date))}, ${A.ok} chiffres sur ${A.total} identiques (chiffre d'affaires et résultat net des 4 derniers trimestres).</p>`:''}<p class="small">Vérifié le ${esc(shortD((V&&V.date)||(A&&A.date)))}.</p></div>`;
 }
 function renderLib(){try{renderSuivi()}catch(e){}
   const items=(libIdx&&libIdx.items)||{};const U=(libMeta&&libMeta.univers)||[];const done=Object.keys(items);
-  $('#lb-meta').textContent=done.length+' fiche'+(done.length>1?'s':'')+' sur '+(U.length||100);
-  $('#lb-bar').style.width=(U.length?done.length/U.length*100:0)+'%';
+  const nV=done.filter(t=>((items[t].verif||{}).statut)==='vert').length;
+  $('#lb-meta').textContent=done.length.toLocaleString('fr-FR')+' fiche'+(done.length>1?'s':'')+' · '+nV.toLocaleString('fr-FR')+' vérifiée'+(nV>1?'s':'')+' sans écart';
+  $('#lb-bar').style.width=(done.length?nV/done.length*100:0)+'%';
   const secs=[...new Set(done.map(t=>items[t].secteur).filter(Boolean))].sort();const sel=$('#lb-sec');const cur=sel.value;
   sel.innerHTML='<option value="">Tous secteurs</option>'+secs.map(s=>`<option ${s===cur?'selected':''}>${esc(s)}</option>`).join('');
   const q=$('#lb-q').value.trim().toUpperCase();
@@ -1699,8 +1700,8 @@ function svData(){
   const L=(libIdx&&libIdx.items)||{},E=(etfIdx&&etfIdx.items)||{},now=Date.now();const age=d=>d?Math.round((now-new Date(d))/864e5):null;
   const done=Object.keys(L).map(t=>({t,n:L[t].nom,typ:'action',d:L[t].asOf,v:L[t].verif||{}})).concat(Object.keys(E).map(t=>({t,n:E[t].nom,typ:'ETF',d:E[t].asOf,v:{}})));
   const redo=[];for(const x of done){const v=x.v,a=age(x.d);
-    if(v.statut==='rouge')redo.push(Object.assign({why:'Écarts entre sources ('+v.ok+' contrôles sur '+v.total+' concordants) : à recollecter et vérifier',lvl:2},x));
-    else if(v.statut==='incomplet')redo.push(Object.assign({why:'Vérification incomplète : moins de 2 chiffres comparés entre deux sources (pas de comptes SEC). À passer dans verif',lvl:1},x));
+    if(v.statut==='rouge')redo.push(Object.assign({why:'Écarts entre sources ('+v.ok+' contrôles sur '+v.total+' concordants)'+(v.departage?' : départagé le '+v.departage+', chiffre clé encore contesté':' : à départager (lancer_departage.bat)'),lvl:2},x));
+    else if(v.statut==='incomplet')redo.push(Object.assign({why:'Vérification incomplète : moins de 2 chiffres comparés entre deux sources'+(v.departage?' (aucune autre source trouvée au départage)':'. À départager (lancer_departage.bat)'),lvl:1},x));
     else if(v.statut==='orange')redo.push(Object.assign({why:'À surveiller : '+(v.ecarts?v.ecarts+' écart'+(v.ecarts>1?'s':'')+' de plus de 1 %, ':'')+v.ok+' contrôles sur '+v.total+' dans la tolérance',lvl:1},x));
     else if(a!=null&&a>100)redo.push(Object.assign({why:'Fiche de plus de '+a+' jours : à actualiser',lvl:1},x))}
   redo.sort((a,b)=>b.lvl-a.lvl||a.t.localeCompare(b.t));
