@@ -24,9 +24,14 @@ jobs:
           key: retro-${{ github.run_id }}
           restore-keys: retro-
       - name: Collecte (Yahoo, SEC)
+        env:
+          SEC_CONTACT: ${{ secrets.SEC_CONTACT }}
         run: python3 scripts/retro.py collecte retro-donnees
       - name: Calcul
         run: python3 scripts/retro.py calcul retro-donnees
+      - name: Résultat dans le journal
+        if: always()
+        run: echo "RETRO_DEBUT"; cat retro-donnees/retro.json; echo; echo "RETRO_FIN"
       - uses: actions/upload-artifact@v4
         if: always()
         with:

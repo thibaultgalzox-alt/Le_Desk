@@ -20,7 +20,8 @@ DEBUT = "2018-01-01"         # cours chargés depuis cette date (200 séances de
 MESURE = "2019-01-02"        # signaux mesurés à partir de cette date
 HORIZONS = (1, 5, 10)
 FRAIS = 0.4                  # aller-retour en % : 1 € + 0,1 % par ordre, pour un ordre de 1 000 €
-UA = {"User-Agent": "LeDesk-retro/1.0 recherche personnelle (contact via github.com/thibaultgalzox-alt)"}
+# La SEC demande un contact dans l'en-tête : adresse lue dans le secret GitHub SEC_CONTACT (jamais écrite dans le dépôt public)
+UA = {"User-Agent": ("LeDesk personal research " + os.environ.get("SEC_CONTACT", "")).strip()}
 ICI = os.path.dirname(os.path.abspath(__file__))
 
 
@@ -78,6 +79,12 @@ def collecte(dos):
         time.sleep(0.25)
     print(f"Cours : {ok} titres sur {len(univ) + 1}", flush=True)
 
+    if not os.environ.get("SEC_CONTACT"):
+        print("SEC : pas de contact (secret SEC_CONTACT), résultats et initiés non collectés", flush=True)
+        for n, v in (("resultats.json", {}), ("inities.json", {"faits": [], "trimestres": []})):
+            if not os.path.exists(os.path.join(dos, n)):
+                json.dump(v, open(os.path.join(dos, n), "w"))
+        return
     # Dates de publication des résultats : formulaires 8-K, rubrique 2.02 (« Results of Operations »), SEC EDGAR
     pe = os.path.join(dos, "resultats.json")
     res = json.load(open(pe)) if os.path.exists(pe) else {}
