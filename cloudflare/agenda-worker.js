@@ -753,7 +753,9 @@ function depotEcheance(e, now) {
   const midi = evAt(Object.assign({}, e, { heure: "12:00" }), now); if (!midi) return null;
   return nyVersUtc(new Date(midi).toLocaleDateString("en-CA", { timeZone: "Europe/Paris" }), "17:30");
 }
-const SEC_H = env => ({ "User-Agent": "LeDesk-agenda/1.0 (outil personnel) " + (env.SEC_CONTACT || "github.com/thibaultgalzox-alt/Le_Desk"), Accept: "application/json, text/html, */*" });
+// La SEC refuse (403) les robots sans adresse de contact dans le User-Agent : adresse « noreply » publique du compte GitHub par défaut,
+// remplaçable par la variable SEC_CONTACT dans Cloudflare. Si la SEC refuse quand même, on lit la liste des dépôts chez Finnhub.
+const SEC_H = env => ({ "User-Agent": "LeDesk agenda " + (env.SEC_CONTACT || "270027704+thibaultgalzox-alt@users.noreply.github.com"), Accept: "application/json, text/html, */*" });
 const CIKS = {};
 async function cikDe(env, tick) {
   if (CIKS[tick]) return CIKS[tick];
@@ -764,7 +766,19 @@ async function cikDe(env, tick) {
     if (r.ok) { const m = (await r.text()).match(/<cik>0*(\d+)<\/cik>/i); if (m) return (CIKS[tick] = m[1]); } } catch (x) {}
   return null;
 }
-async function depotsEdgar(env, cik) {
+async function depotsFinnhub(env, tick) {
+  if (!env.FINNHUB_KEY) throw new Error("pas de clé Finnhub");
+  const f = new Date(Date.now() - 40 * 864e5).toISOString().slice(0, 10), t = new Date(Date.now() + 864e5).toISOString().slice(0, 10);
+  NREQ++; const r = await fetch(`https://finnhub.io/api/v1/stock/filings?symbol=${encodeURIComponent(tick)}&from=${f}&to=${t}&token=${env.FINNHUB_KEY}`);
+  if (!r.ok) throw new Error("Finnhub dépôts " + r.status);
+  return ((await r.json()) || []).slice(0, 60).map(x => { const [j, h] = String(x.acceptedDate || x.filedDate || "").split(" ");
+    return { forme: x.form, accepte: j ? new Date(nyVersUtc(j, (h || "00:00").slice(0, 5))).toISOString() : null, date: j, num: x.accessNumber || "", doc: null, url: x.reportUrl || x.filingUrl || null, via: "Finnhub" }; });
+}
+async function depotsEdgar(env, cik, tick) {
+  try { return await depotsSec(env, cik); }
+  catch (x) { const l = await depotsFinnhub(env, tick); l.secErreur = String(x); return l; }
+}
+async function depotsSec(env, cik) {
   NREQ++;
   const r = await fetch("https://data.sec.gov/submissions/CIK" + String(cik).padStart(10, "0") + ".json", { headers: SEC_H(env) });
   if (!r.ok) throw new Error("EDGAR " + r.status);
@@ -803,7 +817,8 @@ async function depot(env, e, doc, now, ecrire) {
   const cik = await cikDe(env, tick);
   if (!cik) return Object.assign(d, { rien: "CIK introuvable (société non américaine ?)" });
   let liste;
-  try { liste = await depotsEdgar(env, cik); } catch (x) { return Object.assign(d, { erreur: String(x) }); }
+  try { liste = await depotsEdgar(env, cik, tick); } catch (x) { return Object.assign(d, { erreur: String(x) }); }
+  if (liste.secErreur) d.source = "Finnhub (SEC refusée : " + liste.secErreur + ")";
   const recent = x => Date.parse(x.accepte) > ech - 12 * 864e5;
   const rap = liste.find(x => x.forme === forme && recent(x)), nt = liste.find(x => x.forme === "NT " + forme && recent(x));
   Object.assign(d, { cik, rapport: rap ? rap.accepte : null, avisRetard: nt ? nt.accepte : null });
@@ -814,16 +829,16 @@ async function depot(env, e, doc, now, ecrire) {
     : forme + " non déposé à la date limite (17h30 à New York, " + hParis(ech).replace(/^.* à /, "").replace(" (Paris)", "") + " à Paris) ; aucun avis de retard (NT " + forme + ") sur EDGAR à cette heure";
   const px = await coursJour(tick);
   const news = await depeches(env, tick, ech - 15 * 36e5);
-  const extrait = rap ? await extraitRapport(env, cik, rap) : null;
+  const extrait = rap && rap.doc ? await extraitRapport(env, cik, rap) : null;
   const valeur = statut + (px ? " ; " + tick + " " + sg(px.var) + " % sur la séance (" + String(px.avant).replace(".", ",") + " puis " + String(px.dernier).replace(".", ",") + " " + px.devise + ")" : "");
-  const r = { valeur, sens: null, source: "SEC EDGAR" + (news.length ? " ; dépêches " + [...new Set(news.map(x => x.source))].slice(0, 3).join(", ") : "") + (px ? " ; cours Yahoo" : ""),
+  const r = { valeur, sens: null, source: (liste.secErreur ? "Dépôts SEC lus chez Finnhub" : "SEC EDGAR") + (news.length ? " ; dépêches " + [...new Set(news.map(x => x.source))].slice(0, 3).join(", ") : "") + (px ? " ; cours Yahoo" : ""),
     lecture: rap ? "Le rapport est déposé : " + (e.siPlusBas && !extrait ? e.siPlusBas : "voir les procédures judiciaires et les facteurs de risque dans le document.")
       : "Le rapport n'est pas déposé à temps. " + (news.length ? "Dernières dépêches : " + news.slice(0, 3).map(x => x.titre).join(" ; ") : "") };
   Object.assign(d, { depeches: news.length, cours: px, extrait: extrait ? extrait.length : 0 });
   let par = "serveur";
   if (env.ANTHROPIC_KEY && NREQ < 42) {
     NREQ += 6;
-    const a = await analyseSure(env, e, Object.assign({}, r, { depot: { statut, extraitDuRapport: extrait, lien: rap ? "https://www.sec.gov/Archives/edgar/data/" + cik + "/" + rap.num.replace(/-/g, "") + "/" + rap.doc : null }, depeches: news, cours: px }), doc, "annonce");
+    const a = await analyseSure(env, e, Object.assign({}, r, { depot: { statut, extraitDuRapport: extrait, lien: rap ? (rap.doc ? "https://www.sec.gov/Archives/edgar/data/" + cik + "/" + rap.num.replace(/-/g, "") + "/" + rap.doc : rap.url) : null }, depeches: news, cours: px }), doc, "annonce");
     d.claude = a;
     if (a.texte) { r.lecture = a.texte; r.source += " ; analyse Claude"; par = "ia"; }
   }
