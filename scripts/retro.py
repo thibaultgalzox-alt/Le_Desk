@@ -26,13 +26,16 @@ ICI = os.path.dirname(os.path.abspath(__file__))
 
 
 def get(url, essais=4, pause=1.5):
+    h = UA if "sec.gov" in url else {"User-Agent": "LeDesk-retro/1.0"}
     for k in range(essais):
         try:
-            with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=60) as r:
+            with urllib.request.urlopen(urllib.request.Request(url, headers=h), timeout=60) as r:
                 return r.read()
         except urllib.error.HTTPError as e:
             if e.code == 404:
                 return None
+            if k == essais - 1:
+                print("  HTTP", e.code, url[:90], flush=True)
             time.sleep(pause * (k + 1) * (3 if e.code == 429 else 1))
         except Exception:
             time.sleep(pause * (k + 1))
