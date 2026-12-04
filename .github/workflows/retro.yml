@@ -1,0 +1,37 @@
+name: Bilan rétrospectif des signaux
+# Reconstruit les signaux du scanner et de la veille sur l'historique et les mesure contre QQQ (scripts/retro.py).
+on:
+  workflow_dispatch:
+  push:
+    branches: ['claude/**']
+    paths: ['scripts/retro.py', 'scripts/retro_univers.txt', '.github/workflows/retro.yml']
+concurrency:
+  group: retro
+  cancel-in-progress: true
+jobs:
+  retro:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install numpy
+      - uses: actions/cache@v4
+        with:
+          path: retro-donnees
+          key: retro-${{ github.run_id }}
+          restore-keys: retro-
+      - name: Collecte (Yahoo, SEC)
+        run: python3 scripts/retro.py collecte retro-donnees
+      - name: Calcul
+        run: python3 scripts/retro.py calcul retro-donnees
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: retro
+          path: |
+            retro-donnees/retro.json
+            retro-donnees/resultats.json
+            retro-donnees/inities.json
