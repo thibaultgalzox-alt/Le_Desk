@@ -770,12 +770,14 @@ async function ecrireRes(env, e, r, now, par = "serveur") {
 //     Un appel raté n'est jamais refait par le serveur (la tâche de 22h37 complète).
 //  2. Plafonds : 8 annonces par jour, 60 par mois, 2 essais (?test=2) par jour, et 3 $ de dépense estimée par mois.
 //  3. Taille fixe : chaque appel part de zéro (aucune mémoire), titre du brief coupé à 600 caractères, réponse plafonnée
-//     (max_tokens 450, réflexion comprise) : environ 1,3 centime au plus par analyse, sans 2e essai. Le coût ne grossit pas avec le temps.
+//     (max_tokens 600, sans réflexion) : environ 1 centime au plus par analyse, sans 2e essai. Le coût ne grossit pas avec le temps.
+//     4 déc. 2026 : Opus 5.5 ne permet pas de couper la réflexion ; à effort bas elle a mangé les 450 jetons et l'analyse de l'emploi
+//     US s'est arrêtée au milieu de la 1re phrase (« texte vide »). Sonnet 5.5 avec thinking between_tools écrit directement le texte.
 //  4. Crédit épuisé, clé refusée ou trop de requêtes : le serveur s'arrête 24 h et le note dans le compteur.
 //  5. Contrôle du texte : aucune formule de conseil d'achat ou de vente, aucun chiffre absent des données. Un texte trop long est
 //     coupé à la dernière phrase complète, jamais jeté. Un texte écarté reste lisible dans le compteur (champ ecartes).
 const PLAF = { jour: 8, mois: 60, essaisJour: 2, dollarsMois: 3 };
-const PRIX = { entree: 4 / 1e6, sortie: 20 / 1e6 };   // Claude Opus 5.5, $ par jeton
+const PRIX = { entree: 2 / 1e6, sortie: 10 / 1e6 };   // Claude Sonnet 5.5, $ par jeton
 const CPT = "data/meta/claude.json";
 const parisJour = t => new Date(t).toLocaleDateString("fr-CA", { timeZone: "Europe/Paris" });
 async function lireCompteur(env) {
@@ -858,7 +860,7 @@ async function appelClaude(env, e, r, doc) {
     res = await fetch("https://api.anthropic.com/v1/messages", {
       method: "POST",
       headers: { "content-type": "application/json", "x-api-key": env.ANTHROPIC_KEY, "anthropic-version": "2026-10-21", "anthropic-beta": "server-side-fallback-2026-07-01" },
-      body: JSON.stringify({ model: "claude-opus-5-5", max_tokens: 450, output_config: { effort: "low" }, fallbacks: "default",
+      body: JSON.stringify({ model: "claude-sonnet-5-5", max_tokens: 600, thinking: { type: "between_tools" }, output_config: { effort: "low" }, fallbacks: "default",
         system: sys, messages: [{ role: "user", content: JSON.stringify(donnees, null, 1) }] })
     });
     j = await res.json();
@@ -874,6 +876,7 @@ async function appelClaude(env, e, r, doc) {
   let texte = (j.content || []).filter(b => b.type === "text").map(b => b.text).join(" ").replace(/[\u2013\u2014]/g, ",").replace(/\s+/g, " ").trim();
   // texte coupé ou trop long : on garde jusqu'à la dernière phrase complète (on ne jette jamais un texte payé pour sa longueur)
   if (j.stop_reason === "max_tokens" || texte.length > 1200) { const k = texte.slice(0, 1200).lastIndexOf(". "); texte = k > 80 ? texte.slice(0, k + 1) : texte.slice(0, 1200); }
+  if (j.stop_reason === "max_tokens" && texte.length < 60) return { rejet: "coupé avant la fin de la 1re phrase (jetons épuisés)", jetons, texteEcarte: texte };
   const rejet = controle(texte, donnees);
   return rejet ? { rejet, jetons, texteEcarte: texte } : { texte, jetons };
 }
