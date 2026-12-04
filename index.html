@@ -140,6 +140,7 @@ label.f{display:flex;flex-direction:column;gap:4px;font-size:12.5px;color:var(--
 #a-macro .ev{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin:0 0 10px;grid-template-columns:70px minmax(0,1fr)}
 #a-macro .ev{position:relative}#a-macro .ev.td{border:2px solid var(--hot)}#a-macro .ev.imp3::before{content:'';position:absolute;top:-7px;left:-7px;width:22px;height:22px;border-radius:50%;background:#f7931e url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M13 2 4 14h7l-1 8 9-12h-7z' fill='%23fff'/%3E%3C/svg%3E") center/14px no-repeat;box-shadow:0 1px 3px rgba(0,0,0,.25)}
 #a-macro .ev .t{font-size:26px}#a-macro .ev .t.tx{font-size:11px;text-transform:none;letter-spacing:0;overflow-wrap:normal}#a-macro .ev h3{font-size:18px;line-height:1.25;margin-bottom:6px}#a-macro .imp{width:11px;height:11px}#a-macro .ern-day:first-child{margin-top:8px}
+.ag-pl{font:inherit;font-size:12.5px;background:none;border:0;color:var(--mute);text-decoration:underline;cursor:pointer;padding:0;white-space:nowrap}.ag-sep{text-align:center;font-size:12px;color:var(--mute);margin:14px 0 4px;border-top:1px solid var(--line);padding-top:10px}
 .ev[data-ev]{cursor:pointer;border-radius:8px}.ev[data-ev]:hover h3{color:var(--hot)}
 .ev .t{font:700 22px/1 var(--f-d);white-space:nowrap}.ev .t.tx{font:700 12px/1.2 var(--f-d);white-space:normal;overflow-wrap:anywhere;text-transform:uppercase;letter-spacing:.02em}
 .ev .d{font-size:12px;color:var(--mute);margin-top:4px}
@@ -801,6 +802,21 @@ function resPied(r){const a=[];const ch=r.chiffreA||(r.par!=='ia'?r.majA:null);i
   if(r.par==='ia'&&r.majA)a.push('analyse écrite à '+hhmm(r.majA));else if(r.par==='serveur')a.push('lecture provisoire du matin, l\'analyse suit en général dans la minute (sinon vers 22h40)');
   if(r.source)a.push('Source : '+esc(r.source));return a.join(' · ')}
 function resBox(e){const r=R(e);if(!r)return'';return`<div class="res"><b>Résultat : ${esc(r.valeur)}</b>${r.sens?'<span class="small"> · '+esc(SENS[r.sens]||r.sens)+'</span>':''}<p style="margin:6px 0 0">${esc(r.lecture||'')}</p>${r.reaction?'<p class="small" style="margin:4px 0 0">Réaction du marché : '+esc(r.reaction)+'</p>':''}<p class="small muted" style="margin:6px 0 0">${resPied(r)}</p></div>`}
+// Jours passés de l'Agenda : masqués par défaut, « Voir les 30 derniers jours » les déplie (archive data/agenda/archive.json écrite par scripts/scanner.py, plus le brief et le calendrier en mémoire)
+let agArc=null,agArcLd=false;const agPast={macro:false,res:false};
+const isoAdd=n=>{const d=new Date(TODAY+'T12:00:00');d.setDate(d.getDate()+n);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+function evISO(e){if(e.d)return e.d;const m=String(e.jour||'').toLowerCase().match(/(\d{1,2})\s+([a-zéû]+)/);if(!m)return null;const k=Object.keys(MOIS_FR).find(x=>m[2].startsWith(x));if(k==null)return null;
+  const ref=new Date(((brief&&brief.date)||TODAY).slice(0,10)+'T12:00:00');let b=null;for(const y of[ref.getFullYear()-1,ref.getFullYear(),ref.getFullYear()+1]){const d=new Date(y,MOIS_FR[k],+m[1],12);if(!b||Math.abs(d-ref)<Math.abs(b-ref))b=d}
+  return b.getFullYear()+'-'+String(b.getMonth()+1).padStart(2,'0')+'-'+String(b.getDate()).padStart(2,'0')}
+function agLoadArc(){if(agArcLd||!db)return;agArcLd=true;db.doc('agenda/archive').get().then(s=>{agArc=s.exists?s.data():{};renderAgMacro();try{renderCal()}catch(e){}}).catch(()=>{agArc={};renderAgMacro();try{renderCal()}catch(e){}})}
+function agLink(k){return'<button class="ag-pl" data-agp="'+k+'">'+(agPast[k]?'Masquer les jours passés':'Voir les 30 derniers jours')+'</button>'}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-agp]');if(!b)return;const k=b.dataset.agp;agPast[k]=!agPast[k];if(agPast[k])agLoadArc();if(k==='macro')renderAgMacro();else renderCal()});
+function agPastMacro(){const lim=isoAdd(-30),m=new Map();((agArc&&agArc.macro)||[]).forEach(e=>m.set(e.d+'|'+e.nom,e));
+  ((brief&&brief.semaine)||[]).forEach(e=>{const d=evISO(e);if(!d||d>=TODAY)return;const k=d+'|'+e.nom,o=m.get(k);if(!(o&&o.resultat&&!e.resultat))m.set(k,Object.assign({},e,{d}))});
+  return[...m.values()].filter(e=>e.d>=lim&&e.d<TODAY).sort((a,b)=>a.d!==b.d?(a.d<b.d?1:-1):String(a.heure||'').localeCompare(String(b.heure||'')))}
+function renderAgMacro(){const box=$('#a-macro');if(!box)return;const ev=(brief&&brief.semaine)||[];const fut=ev.filter(e=>{const d=evISO(e);return!d||d>=TODAY});
+  let past='';if(agPast.macro){const L=agPastMacro();past=(L.length?evDays(L):'<p class="muted">'+(agArc||!db?'Aucune annonce sur les 30 derniers jours.':'Chargement…')+'</p>')+'<div class="ag-sep">Aujourd\'hui et à venir</div>'}
+  box.innerHTML='<div class="row sp" style="margin:0 0 6px;gap:8px;align-items:baseline"><p class="small muted" style="margin:0">Agenda relu à <span class="ev-at">'+(evOkAt?new Date(evOkAt).toLocaleTimeString('fr-FR'):'…')+'</span></p>'+agLink('macro')+'</div>'+past+(evDays(fut)||'<p class="muted">Aucun événement à venir.</p>')}
 function evDays(ev){let h='',last=null;for(const e of ev){if(e.jour!==last){last=e.jour;h+='<div class="ern-day"><span>'+esc(e.jour||'')+'</span><span>'+(evIsToday(e)?'Aujourd\'hui':'')+'</span></div>'}h+=evHtml([e])}return h}
 function evIsToday(e){const m=String(e.jour||'').toLowerCase().match(/(\d{1,2})\s+([a-zéû]+)/);if(!m)return false;const k=Object.keys(MOIS_FR).find(x=>m[2].startsWith(x));const n=new Date();return k!=null&&+m[1]===n.getDate()&&MOIS_FR[k]===n.getMonth()}
 function evHtml(ev){return ev.map(e=>`<div class="ev${evIsToday(e)?' td':''}${(e.importance||0)>=3?' imp3':''}" role="button" tabindex="0" aria-expanded="false" data-ev><div>${/^\s*\d{1,2}[:h]\d{2}\s*$/.test(e.heure||'')||!e.heure?'<div class="t">'+esc(e.heure||'')+'</div>':'<div class="t tx">'+esc(/apr[eè]s/i.test(e.heure)?'After-market':/avant/i.test(e.heure)?'Pre-market':e.heure)+'</div>'}<div class="d">${esc(e.jour||'')}<br>${esc(e.zone||'')}</div></div><div><h3>${esc(e.nom)}</h3><div class="small">${[1,2,3].map(i=>'<span class="imp'+(i<=(e.importance||1)?' on':'')+'"></span>').join('')} ${e.consensus?'Attendu : <b>'+esc(e.consensus)+'</b>':''}${e.precedent?' · Précédent : '+esc(e.precedent):''}</div><div class="evx" hidden><p style="margin:6px 0 0">${esc(e.pourquoi||'')}</p>${e.siPlusHaut||e.siPlusBas?`<div class="ifs"><div class="${R(e)&&R(e).sens==='haut'?'hit':''}"><b class="down">Si plus haut que prévu</b>${esc(e.siPlusHaut||'')}</div><div class="${R(e)&&R(e).sens==='bas'?'hit':''}"><b class="up">Si plus bas que prévu</b>${esc(e.siPlusBas||'')}</div>${resBox(e)}</div>`:(R(e)?`<div class="ifs">${resBox(e)}</div>`:'')}</div></div></div>`).join('')}
@@ -810,7 +826,7 @@ function renderBrief(){
   const B=briefMode==='soir'?soir:brief;
   const ev=(brief&&brief.semaine)||[];
   $('#b-events').innerHTML=evHtml(ev)||'<p class="muted">Aucun événement.</p>';
-  $('#a-macro').innerHTML='<p class="small muted" style="margin:0 0 6px">Agenda relu à <span class="ev-at">'+(evOkAt?new Date(evOkAt).toLocaleTimeString('fr-FR'):'…')+'</span></p>'+(evDays(ev)||'<p class="muted">Aucun événement.</p>');
+  renderAgMacro();
   if(!B){$('#b-title').textContent=briefMode==='soir'?'Bilan du soir':'Brief du matin';$('#b-meta').textContent=briefMode==='soir'?'Le bilan du soir arrive chaque jour de semaine vers 22h40, après la clôture de Wall Street.':'Le brief arrive chaque jour de semaine à 7h45.';$('#b-context').innerHTML='';renderAttention();return}
   $('#b-title').textContent=B.titre||(briefMode==='soir'?'Bilan du soir':'Brief du matin');
   $('#b-meta').textContent=(briefMode==='soir'?'Bilan du ':'Brief du ')+new Date(B.generatedAt||B.date).toLocaleString('fr-FR',{weekday:'long',day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'})+(B.date!==TODAY?' · pas encore mis à jour aujourd\'hui':'');
@@ -871,16 +887,28 @@ async function loadCal(force){
 }
 function logoOf(t){try{return FHP[t]&&FHP[t].logo||''}catch(e){return''}}
 function nameOf(t){try{const i=findItem(t)||{t,k:'stock'};return fullName(i)}catch(e){return''}}
+function agPastRes(){const lim=isoAdd(-30),m=new Map();((agArc&&agArc.res)||[]).forEach(r=>m.set(r.d+'|'+r.s,r));
+  (cal?cal.rows:[]).forEach(r=>{if(r.d<TODAY&&r.d>=lim&&!m.has(r.d+'|'+r.s))m.set(r.d+'|'+r.s,r)});
+  const V=(typeof veilleDoc!=='undefined'&&veilleDoc&&veilleDoc.res)||{};for(const s in V){const v=V[s];if(!v||!v.d||v.d>=TODAY||v.d<lim)continue;const k=v.d+'|'+s,o=m.get(k)||{};
+    m.set(k,Object.assign({},o,{s,d:v.d,tm:v.h==='bmo'?'pre-market':v.h==='amc'?'post-market':(o.tm||''),est:v.e!=null?v.e:o.est,a:v.a,sp:v.sp,rea:v.px&&v.px.rea}))}
+  return[...m.values()].filter(r=>r.d>=lim&&r.d<TODAY).sort((a,b)=>a.d!==b.d?(a.d<b.d?1:-1):a.s.localeCompare(b.s))}
+const bpa=x=>x==null||x===''?'n.d.':typeof x==='number'?fmt(x,2)+' $':esc(x)+' $';
+function ernCard(r,past){const t=r.s,lg=logoOf(t),ini=esc(t.replace(/[^A-Z0-9]/gi,'').slice(0,2)),mo=tmLabel(r.tm||'');
+  return'<div class="card ern'+(!past&&days(r.d)===0?' td':'')+'" data-t="'+esc(t)+'" tabindex="0"><span class="logo">'+(lg?'<img src="'+esc(lg)+'" alt="" loading="lazy" onerror="this.replaceWith(document.createTextNode(\''+ini+'\'))">':ini)+'</span><div style="min-width:0"><span class="tk">'+esc(t)+'</span><span class="nm">'+esc(nameOf(t))+'</span><span class="mo">'+(/Avant/.test(mo)?'☀ ':/Après/.test(mo)?'☾ ':'')+esc(mo)+'</span></div>'
+    +(past&&r.a!=null?'<div class="r">BPA publié<b>'+bpa(r.a)+'</b>attendu '+bpa(r.est)+(r.sp!=null?' · écart '+pct(r.sp,1):'')+(r.rea!=null?'<br>réaction <span class="'+cls(r.rea)+'">'+pct(r.rea,1)+'</span>':'')+'</div>'
+      :'<div class="r">BPA attendu<b>'+(r.est!=null&&r.est!==''?bpa(r.est):'n.d.')+'</b>'+(r.fe?'exercice '+esc(r.fe):'')+'</div>')+'</div>'}
 function renderCal(){
   const box=$('#a-cal');
-  if(!cal){box.innerHTML='<p class="muted">Pas encore de calendrier.</p>';return}
+  let past='';if(agPast.res){const L=agPastRes();let last='';for(const r of L){if(r.d!==last){last=r.d;const j=-days(r.d);past+='<div class="ern-day"><span>'+esc(frDate(r.d))+'</span><span>'+(j===1?'Hier':'Il y a '+j+' j')+'</span></div>'}past+=ernCard(r,true)}
+    past='<div class="row sp" style="margin:10px 0 0"><span></span>'+agLink('res')+'</div>'+(past||'<p class="muted">'+(agArc||!db?'Aucune publication sur les 30 derniers jours.':'Chargement…')+'</p>')+'<div class="ag-sep">Aujourd\'hui et à venir</div>'}
+  else past='<div class="row sp" style="margin:10px 0 0"><span></span>'+agLink('res')+'</div>';
+  if(!cal){box.innerHTML=past+'<p class="muted">Pas encore de calendrier.</p>';return}
   const rows=cal.rows.filter(r=>days(r.d)>=0).sort((a,b)=>a.d<b.d?-1:a.d>b.d?1:0);
   $('#cal-meta').textContent=rows.length+' publication'+(rows.length>1?'s':'')+' à venir · données du '+new Date(cal.fetchedAt||cal.date).toLocaleString('fr-FR',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
-  let h='',last='';
+  let h=past,last='';
   for(const r of rows){if(r.d!==last){last=r.d;const j=days(r.d);h+='<div class="ern-day"><span>'+esc(frDate(r.d))+'</span><span>'+(j===0?'Aujourd\'hui':j===1?'Demain':'J-'+j)+'</span></div>'}
-    const t=r.s,lg=logoOf(t),ini=esc(t.replace(/[^A-Z0-9]/gi,'').slice(0,2)),mo=tmLabel(r.tm);
-    h+='<div class="card ern'+(days(r.d)===0?' td':'')+'" data-t="'+esc(t)+'" tabindex="0"><span class="logo">'+(lg?'<img src="'+esc(lg)+'" alt="" loading="lazy" onerror="this.replaceWith(document.createTextNode(\''+ini+'\'))">':ini)+'</span><div style="min-width:0"><span class="tk">'+esc(t)+'</span><span class="nm">'+esc(nameOf(t))+'</span><span class="mo">'+(/Avant/.test(mo)?'☀ ':/Après/.test(mo)?'☾ ':'')+esc(mo)+'</span></div><div class="r">BPA attendu<b>'+(r.est?esc(r.est)+' $':'n.d.')+'</b>'+(r.fe?'exercice '+esc(r.fe):'')+'</div></div>'}
-  box.innerHTML=h||'<p class="muted">Aucune publication de ta watchlist dans les 3 mois.</p>';
+    h+=ernCard(r,false)}
+  box.innerHTML=h+(rows.length?'':'<p class="muted">Aucune publication de ta watchlist dans les 3 mois.</p>');
   renderEarnWeek();renderWL();
 }
 (()=>{const set=v=>{$('#ag-macro').setAttribute('aria-pressed',v==='macro');$('#ag-res').setAttribute('aria-pressed',v==='res');$('#ag-p-macro').hidden=v!=='macro';$('#ag-p-res').hidden=v!=='res';try{localStorage.setItem('desk-agtab',v)}catch(e){}if(v==='res')try{renderCal()}catch(e){}};

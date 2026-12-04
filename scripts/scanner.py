@@ -13,7 +13,7 @@ Aucun conseil : le scanner montre où regarder, la raison en une ligne, et rien 
 Usage : python3 scripts/scanner.py CHEMIN/le_desk_data [AAAA-MM-JJ]
 Sans appel réseau, sans clé. Calcul déterministe, relançable autant de fois que voulu.
 """
-import json, os, sys, glob, datetime
+import json, os, re, sys, glob, datetime
 
 MOIS = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."]
 
@@ -193,7 +193,73 @@ def main():
         n_suivi = suivi(data, auj, res[:15])
     except Exception as e:  # le suivi ne doit jamais empêcher le scanner
         n_suivi = "erreur " + str(e)
-    print(f"Scanner {auj} : {len(titres)} titres, {len(res)} avec au moins deux familles, retenus : " + ", ".join(x["t"] for x in out["retenus"]) + f" ; suivi : {n_suivi}")
+    try:
+        n_arc = archive_agenda(data, auj)
+    except Exception as e:  # l'archive de l'agenda ne doit jamais empêcher le scanner
+        n_arc = "erreur " + str(e)
+    print(f"Scanner {auj} : {len(titres)} titres, {len(res)} avec au moins deux familles, retenus : " + ", ".join(x["t"] for x in out["retenus"]) + f" ; suivi : {n_suivi} ; archive agenda : {n_arc}")
+
+
+# ---------- Archive de l'Agenda (jours passés, affichés par « Voir les 30 derniers jours ») ----------
+MOIS_NUM = {"jan": 1, "fév": 2, "fev": 2, "mar": 3, "avr": 4, "mai": 5, "juin": 6, "juil": 7, "aoû": 8, "aou": 8, "sep": 9, "oct": 10, "nov": 11, "déc": 12, "dec": 12}
+
+
+def jour_iso(jour, ref):
+    """« Jeu 3 déc » -> date ISO, l'année prise au plus près de la date du brief (ref)."""
+    m = re.search(r"(\d{1,2})\s+([a-zéû]+)", str(jour or "").lower())
+    if not m:
+        return None
+    mo = next((v for k, v in MOIS_NUM.items() if m.group(2).startswith(k)), None)
+    if not mo:
+        return None
+    r = datetime.date.fromisoformat(ref[:10])
+    best = None
+    for y in (r.year - 1, r.year, r.year + 1):
+        try:
+            d = datetime.date(y, mo, int(m.group(1)))
+        except ValueError:
+            continue
+        if best is None or abs((d - r).days) < abs((best - r).days):
+            best = d
+    return best.isoformat() if best else None
+
+
+def fusion_archive(arc, brief, cal, auj, garder=45, veille=None):
+    """Ajoute à l'archive les annonces macro du brief, les publications du calendrier et celles de la veille (chiffre publié, réaction) passées (date < auj)."""
+    mac = {(e.get("d"), e.get("nom")): e for e in arc.get("macro") or []}
+    res = {(r.get("d"), r.get("s")): r for r in arc.get("res") or []}
+    ref = (brief or {}).get("date") or auj
+    for e in (brief or {}).get("semaine") or []:
+        d = jour_iso(e.get("jour"), ref)
+        if d and d < auj and e.get("nom"):
+            anc = mac.get((d, e["nom"])) or {}
+            if anc.get("resultat") and not e.get("resultat"):
+                continue
+            mac[(d, e["nom"])] = dict(e, d=d)
+    for r in (cal or {}).get("rows") or []:
+        if r.get("d") and r.get("s") and r["d"] < auj:
+            res[(r["d"], r["s"])] = dict(res.get((r["d"], r["s"])) or {}, **r)
+    for t, v in ((veille or {}).get("res") or {}).items():
+        if v.get("d") and v["d"] < auj:
+            o = res.get((v["d"], t)) or {}
+            res[(v["d"], t)] = dict(o, s=t, d=v["d"], tm={"bmo": "pre-market", "amc": "post-market"}.get(v.get("h"), o.get("tm", "")),
+                                    est=v.get("e", o.get("est")), a=v.get("a"), sp=v.get("sp"), rea=(v.get("px") or {}).get("rea"))
+    lim = (datetime.date.fromisoformat(auj) - datetime.timedelta(days=garder)).isoformat()
+    cle = lambda e: (e.get("d") or "", str(e.get("heure") or ""))
+    return {"macro": sorted([e for k, e in mac.items() if k[0] >= lim], key=cle),
+            "res": sorted([r for k, r in res.items() if k[0] >= lim], key=lambda r: (r["d"], r["s"]))}
+
+
+def archive_agenda(data, auj):
+    p = os.path.join(data, "agenda/archive.json")
+    arc = fusion_archive(lire(p, {}) or {}, lire(os.path.join(data, "briefs/latest.json"), {}),
+                         lire(os.path.join(data, "cache/cal2.json"), {}), auj, veille=lire(os.path.join(data, "meta/veille.json"), {}))
+    arc["majA"] = datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds")
+    os.makedirs(os.path.dirname(p), exist_ok=True)
+    with open(p, "w", encoding="utf-8") as f:
+        json.dump(arc, f, ensure_ascii=False, separators=(",", ":"))
+        f.write("\n")
+    return f"{len(arc['macro'])} annonces, {len(arc['res'])} publications"
 
 
 # ---------- Suivi des signaux (mesure honnête du scanner) ----------
