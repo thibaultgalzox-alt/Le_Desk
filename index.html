@@ -865,8 +865,9 @@ function renderScan(d0){
   box.innerHTML='<p class="small muted" style="margin-top:0">'+esc(shortD(d.date))+' · '+d.titresScannes+' titres passés au crible</p>'
     +(n?d.retenus.map(it).join(''):'<p>Aucun titre ne croise deux familles de signaux ce soir. C\'est une information aussi : rien ne presse.</p>')
     +((d.autres||[]).length?'<details'+(scanPlus?' open':'')+' id="scan-plus"><summary class="small">'+d.autres.length+' autres titres à deux familles</summary>'+d.autres.map(x=>'<p class="small" style="margin:6px 0"><button class="chip" data-t="'+esc(x.t)+'">'+esc(x.t)+'</button> '+esc(x.raison)+'</p>').join('')+'</details>':'')
-    +suiviScanHtml()+'<p class="small muted">Retenus : les titres où se croisent au moins deux familles (fondamental, technique, résultats proches, veille événements). Une piste à creuser, pas un conseil : ouvre la fiche, puis fais ta fiche de décision.</p>';
+    +suiviScanHtml()+retroHtml()+'<p class="small muted">Retenus : les titres où se croisent au moins deux familles (fondamental, technique, résultats proches, veille événements). Une piste à creuser, pas un conseil : ouvre la fiche, puis fais ta fiche de décision.</p>';
   const pl=$('#scan-plus');if(pl)pl.ontoggle=()=>{scanPlus=pl.open};
+  retroBind(box);
 }
 async function renderMovers(){
   const box=$('#b-movers');const ts=cIdx?Object.keys(cIdx):[];if(!ts.length){box.innerHTML='<p class="muted">Pas encore de graphiques stockés.</p>';return}
@@ -2331,6 +2332,32 @@ function jStatsHtml(){const I=ideeStats(),S=suiviDoc&&suiviDoc.stats||{};const h
 
 /* ---------- suivi des signaux du scanner (data/meta/suivi.json, calculé chaque soir par scripts/scanner.py) ---------- */
 let suiviDoc=null;
+/* ---------- bilan rétrospectif (data/meta/retro.json, calculé par scripts/retro.py sur GitHub Actions) ---------- */
+let retroDoc=null,retroH='5',retroP='tout';
+const RETRO_P={tout:'Depuis 2019','12mois':'12 derniers mois',controle:'Période de contrôle'};
+function retroVerdict(x,s){if(!x)return['n.d.',''];const zc=3.0,a=s.m.avant&&s.m.avant[retroH],c=s.m.controle&&s.m.controle[retroH];
+  const tient=a&&c&&a.auDela>0&&c.auDela>0;
+  if(x.n<30)return['Trop peu de cas',''];
+  if(x.z>=zc&&tient)return[x.net!=null&&x.net<=0?'Réel mais mangé par les frais':'Bat le hasard','up'];
+  if(x.z>=2)return['Piste faible, pas prouvée',''];
+  if(x.z<=-2)return['Fait plutôt l\'inverse','down'];
+  return['Rien de net (hasard)','']}
+function retroHtml(){const R=retroDoc;if(!R||!R.signaux)return'';
+  const rows=Object.entries(R.signaux).map(([k,s])=>{const x=s.m[retroP]&&s.m[retroP][retroH];if(!x)return'';const v=retroVerdict(x,s);
+    return'<tr><td>'+esc(s.lib)+(s.sens===-1?' <span class="small muted">(lecture baissière)</span>':'')+'</td><td class="num">'+x.n.toLocaleString('fr-FR')+'</td><td class="num '+cls(x.ecart)+'">'+pct(x.ecart,2)+'</td><td class="num '+cls(x.auDela)+'">'+pct(x.auDela,2)+'</td><td class="num '+cls(x.net)+'">'+(x.net==null?'·':pct(x.net,2))+'</td><td class="small '+v[1]+'">'+v[0]+'</td></tr>'}).join('');
+  if(!rows)return'';
+  const pf=R.portefeuilles||{},pfr=Object.entries(pf).map(([k,p])=>{const y=p[retroP];if(!y||!y.investi)return'';const s=R.signaux[k];
+    return'<tr><td>'+esc(s?s.lib:k)+'</td><td class="num">'+(y.brut!=null?pct(y.brut,1):'·')+'</td><td class="num">'+(y.fraisAn!=null?'-'+fmt(y.fraisAn,1)+' %':'·')+'</td><td class="num '+cls(y.annuel-y.qqqAnnuel)+'">'+pct(y.annuel,1)+'</td><td class="num">'+pct(y.qqqAnnuel,1)+'</td><td class="num">'+pct(y.baisseMax,0)+'</td></tr>'}).join('');
+  const b=(k,v,on,a)=>'<button class="'+(on?'':'ghost ')+'small" data-'+a+'="'+k+'" style="padding:2px 8px;min-height:28px">'+v+'</button>';
+  const P=R.periodes&&R.periodes[retroP];
+  return'<details class="fc-more" id="retro-box"'+(retroDoc._open?' open':'')+'><summary class="small">Sur des années, reconstitué : les signaux battent-ils QQQ ?</summary>'
+    +'<div class="row" style="gap:4px;flex-wrap:wrap;margin:6px 0">'+R.horizons.map(h=>b(h,'J+'+h,String(h)===retroH,'rh')).join('')+' '+Object.keys(RETRO_P).map(k=>b(k,RETRO_P[k],k===retroP,'rp')).join('')+'</div>'
+    +'<p class="small muted" style="margin:2px 0">'+(P?esc(shortD(P[0]))+' '+P[0].slice(0,4)+' au '+esc(shortD(P[1]))+' '+P[1].slice(0,4):'')+' · '+R.titres+' titres · QQQ '+pct(R.qqq&&R.qqq[retroP],0)+' sur la période</p>'
+    +'<div class="scroll"><table class="tbl"><thead><tr><th>Signal</th><th class="num">Cas</th><th class="num">Écart vs QQQ</th><th class="num">Au-delà du hasard</th><th class="num">Après frais</th><th>Verdict</th></tr></thead><tbody>'+rows+'</tbody></table></div>'
+    +(pfr?'<p class="small" style="margin:10px 0 4px"><b>Si on avait suivi chaque signal haussier</b> (positions gardées 5 séances, le reste dans QQQ, frais compris), rendement par an :</p><div class="scroll"><table class="tbl"><thead><tr><th>Signal</th><th class="num">Sans frais</th><th class="num">Frais</th><th class="num">Net par an</th><th class="num">QQQ</th><th class="num">Pire baisse</th></tr></thead><tbody>'+pfr+'</tbody></table></div>':'')
+    +'<p class="small muted">Écart vs QQQ : moyenne, dans le sens de la lecture du signal, entrée à l\'ouverture du lendemain. Au-delà du hasard : écart moins celui obtenu en décalant 400 fois tout le calendrier des signaux au hasard (les mêmes titres, à d\'autres dates). Après frais : 0,4 % aller-retour pour un ordre de 1 000 €. « Bat le hasard » exige un écart très improbable par chance (plus de 3 écarts types, car '+R.ntests+' tests ont été faits) et positif avant comme pendant la période de contrôle. Limites : titres d\'aujourd\'hui (les sociétés disparues manquent), radar fondamental et ton des dépêches non reconstituables, dérive après résultats sans le chiffre attendu. Le suivi au jour le jour ci-dessus reste la mesure qui compte.</p></details>'}
+function retroBind(box){box.querySelectorAll('[data-rh]').forEach(x=>x.onclick=()=>{retroH=x.dataset.rh;retroDoc._open=1;renderScan()});box.querySelectorAll('[data-rp]').forEach(x=>x.onclick=()=>{retroP=x.dataset.rp;retroDoc._open=1;renderScan()});
+  const d=box.querySelector('#retro-box');if(d)d.ontoggle=()=>{retroDoc._open=d.open}}
 function suiviScanHtml(){const S=suiviDoc&&suiviDoc.stats||{};const hs=HZ_IDEE.filter(h=>S[h]&&S[h].tous);const nSig=suiviDoc&&suiviDoc.signaux?suiviDoc.signaux.length:0;
   if(!hs.length)return'<p class="small muted">Suivi des signaux lancé le 3 déc. : '+(nSig?nSig+' signaux notés. ':'')+'Chaque signal est mesuré à J+1, J+5 et J+10 contre QQQ, entrée à l\'ouverture du lendemain. Premiers résultats après la prochaine séance.</p>';
   const row=(lab,x)=>x?'<tr><td>'+lab+'</td><td class="num">'+x.n+'</td><td class="num '+cls(x.ecart)+'">'+pct(x.ecart,2)+'</td><td class="num">'+(x.justes!=null?x.justes+' %':'n.d.')+'</td></tr>':'';
@@ -2476,6 +2503,7 @@ renderRoutine();
   db.doc('meta/library').get().then(s=>{libMeta=s.exists?s.data():null;renderLib()}).catch(()=>{});
   db.doc('meta/scanner').onSnapshot(s=>{scanDoc=s.exists?s.data():null;renderScan();feedSoon()},()=>{});
   db.doc('meta/veille').onSnapshot(s=>{veilleDoc=s.exists?s.data():null;renderVeille();feedSoon();if(current&&location.hash==='#titre')try{ficheVeille(current)}catch(x){}},()=>{});
+  db.doc('meta/retro').get().then(s=>{retroDoc=s.exists?JSON.parse(JSON.stringify(s.data())):null;renderScan()}).catch(()=>{});
   db.doc('meta/suivi').onSnapshot(s=>{suiviDoc=s.exists?s.data():null;renderScan();renderJournal();feedSoon()},()=>{});
   routineLoad();learnLoad();
   db.doc('meta/chartsIndex').onSnapshot(s=>{cIdx=s.exists?JSON.parse(JSON.stringify(s.data().items||{})):{};renderWL();renderMovers()},()=>{});

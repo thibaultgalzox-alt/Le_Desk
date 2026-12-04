@@ -413,7 +413,7 @@ def calcul(dos):
         coh = {}
         for kk, jj in zip(k, j):
             coh.setdefault(jj, []).append(kk)
-        tot = np.zeros(D)
+        tot = np.zeros(D); frais = np.zeros(D)
         for jj, ks in coh.items():
             e = jj + 1
             if e + h - 1 >= D or e < a or e >= b:
@@ -425,16 +425,18 @@ def calcul(dos):
                 else:
                     r = C[ks, d] / C[ks, d - 1] - 1
                 r = np.nan_to_num(r)
-                f = r.mean() - (FRAIS / 2 / 100 if d == e else 0) - (FRAIS / 2 / 100 if d == e + h - 1 else 0)
-                tot[d] += f / h; poids[d] += 1 / h
+                fr = (FRAIS / 2 / 100 if d == e else 0) + (FRAIS / 2 / 100 if d == e + h - 1 else 0)
+                tot[d] += (r.mean() - fr) / h; frais[d] += fr / h; poids[d] += 1 / h
         strat = tot + (1 - np.minimum(poids, 1)) * dq
         sr, br = strat[a:b], dq[a:b]
         ans = (b - a) / 252
         cs, cb = np.prod(1 + sr), np.prod(1 + br)
+        csb = np.prod(1 + sr + frais[a:b])
         eq = np.cumprod(1 + sr); dd = float((eq / np.maximum.accumulate(eq) - 1).min())
         eqb = np.cumprod(1 + br); ddb = float((eqb / np.maximum.accumulate(eqb) - 1).min())
         ex = sr - br
         return {"annuel": round((cs ** (1 / ans) - 1) * 100, 1), "qqqAnnuel": round((cb ** (1 / ans) - 1) * 100, 1),
+                "brut": round((csb ** (1 / ans) - 1) * 100, 1), "fraisAn": round(float(frais[a:b].sum()) / ans * 100, 1),
                 "total": round((cs - 1) * 100, 1), "qqqTotal": round((cb - 1) * 100, 1), "baisseMax": round(dd * 100, 1),
                 "qqqBaisseMax": round(ddb * 100, 1), "investi": round(float(np.minimum(poids[a:b], 1).mean()) * 100),
                 "ir": round(float(ex.mean() / ex.std() * math.sqrt(252)), 2) if ex.std() > 0 else None}
