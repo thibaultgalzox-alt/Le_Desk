@@ -448,6 +448,12 @@ def calcul(dos):
         m, sens = SIG[nom][0], SIG[nom][1]
         pf[nom] = {pn: portefeuille(m, sens, 5, a, b) for pn, (a, b) in per.items()}
         print("pf", nom, pf[nom]["tout"], flush=True)
+    # variantes exploratoires : garder plus longtemps les achats d'initiés (moins d'opérations, donc moins de frais)
+    for h in (10, 20):
+        m, sens = SIG["inities"][0], SIG["inities"][1]
+        pf[f"inities_{h}"] = {pn: portefeuille(m, sens, h, a, b) for pn, (a, b) in per.items()}
+        pf[f"inities_{h}"]["lib"] = f"Achats d'initiés groupés, gardés {h} séances"
+        print("pf", f"inities_{h}", pf[f"inities_{h}"]["tout"], flush=True)
 
     R = {"genere": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"), "debut": dates[i0], "fin": dates[-1],
          "periodes": {k: [dates[a], dates[b - 1]] for k, (a, b) in per.items()}, "titres": N, "frais": FRAIS, "horizons": list(HORIZONS),
