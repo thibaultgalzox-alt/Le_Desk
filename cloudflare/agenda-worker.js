@@ -68,6 +68,7 @@ export default {
     const url = new URL(req.url);
     if (url.pathname === "/ia") return assistantIA(req, env, ctx);
     if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
+    if (url.pathname === "/fh") return chiffresFinnhub(url, env);
     if (url.pathname === "/yq") return coursYahoo(url);
     if (url.pathname === "/ys") return rechercheYahoo(url);
     if (url.pathname === "/yh") return historiqueYahoo(url);
@@ -1650,4 +1651,23 @@ function pead(R, s, qm) {
   o.sig = R.sp != null && Math.abs(R.sp) >= 2 && Math.abs(o.reaX) >= 3 && Math.sign(o.reaX) === sg ? sg : 0;
   o.brouille = R.sp != null && Math.abs(R.sp) >= 2 && Math.abs(o.reaX) >= 3 && Math.sign(o.reaX) !== sg;
   return o;
+}
+
+// Chiffres clés Finnhub (gratuit, fournisseur indépendant de Yahoo) pour le départage du script du PC :
+// /fh?s=BMW.DE renvoie {metric:{epsTTM, bookValuePerShareQuarterly, revenuePerShareTTM, netProfitMarginTTM, peTTM...}}.
+// Lecture seule, la clé reste dans le Worker.
+async function chiffresFinnhub(url, env) {
+  const s = (url.searchParams.get("s") || "").toUpperCase();
+  if (!/^[A-Z0-9][A-Z0-9.\-]{0,14}$/.test(s)) return Response.json({ erreur: "symbole invalide" }, { status: 400, headers: CORS });
+  if (!env.FINNHUB_KEY) return Response.json({ erreur: "pas de clé Finnhub" }, { status: 500, headers: CORS });
+  const r = await fetch(`https://finnhub.io/api/v1/stock/metric?symbol=${encodeURIComponent(s)}&metric=all&token=${env.FINNHUB_KEY}`);
+  let j = null; try { j = await r.json(); } catch (e) {}
+  if (!r.ok) return Response.json({ erreur: "Finnhub " + r.status, detail: j && j.error }, { status: r.status === 429 ? 429 : 502, headers: CORS });
+  const m = (j && j.metric) || {};
+  const garder = ["epsTTM", "epsBasicExclExtraItemsTTM", "epsInclExtraItemsTTM", "epsExclExtraItemsTTM", "epsAnnual", "bookValuePerShareQuarterly", "bookValuePerShareAnnual",
+    "revenuePerShareTTM", "revenueTTM", "netProfitMarginTTM", "netProfitMarginAnnual", "peTTM", "peBasicExclExtraTTM", "peExclExtraTTM", "psTTM", "pbQuarterly", "pb", "marketCapitalization"];
+  const out = {}; for (const k of garder) if (m[k] != null) out[k] = m[k];
+  const ser = (j && j.series && j.series.quarterly) || {};
+  const der = k => { const a = ser[k]; return Array.isArray(a) && a.length ? a[0] : null; };
+  return Response.json({ symbole: j && j.symbol, metric: out, trimestre: { eps: der("eps"), bookValue: der("bookValue"), salesPerShare: der("salesPerShare"), netMargin: der("netMargin") } }, { headers: CORS });
 }
