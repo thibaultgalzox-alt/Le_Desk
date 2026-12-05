@@ -26,6 +26,7 @@ SERVEUR = os.environ.get("DESK_SERVEUR", "https://desk-agenda.thibault-galzox-f8
 UA = {"User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124 Safari/537.36",
       "Accept": "*/*"}
 ERREURS = []
+SOURCES = {}
 
 SERIES = {  # id FRED : nom
     "VIXCLS": "VIX", "VXVCLS": "VIX à 3 mois", "VXNCLS": "VIX du Nasdaq 100", "BAMLH0A0HYM2": "écart de crédit à haut rendement",
@@ -49,10 +50,11 @@ RECHERCHE = {
 
 
 # ---------------------------------------------------------------- réseau
-def get(url, essais=3, delai=4):
+def get(url, essais=2, delai=3, timeout=25):
+    err = None
     for k in range(essais):
         try:
-            with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=60) as r:
+            with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=timeout) as r:
                 return r.read().decode("utf-8", "replace")
         except Exception as e:
             err = e
@@ -61,10 +63,38 @@ def get(url, essais=3, delai=4):
     return None
 
 
+YAHOO = {"VIXCLS": "^VIX", "VXVCLS": "^VIX3M", "VXNCLS": "^VXN", "NASDAQ100": "^NDX", "DGS10": "^TNX", "DGS3MO": "^IRX", "DTWEXBGS": "DX-Y.NYB"}
+
+
+def yahoo(sid, depuis):
+    """secours : historique journalier Yahoo relayé par le serveur Cloudflare (route /yh)"""
+    sym = YAHOO.get(sid)
+    if not sym:
+        return []
+    d0 = int(datetime.datetime.fromisoformat(depuis).replace(tzinfo=datetime.timezone.utc).timestamp())
+    t = get(SERVEUR + "/yh?" + urllib.parse.urlencode({"s": sym, "d": d0}))
+    try:
+        r = json.loads(t)["chart"]["result"][0]
+        ts, cl = r["timestamp"], r["indicators"]["quote"][0]["close"]
+    except Exception:
+        ERREURS.append(f"Yahoo {sym} : réponse illisible"); return []
+    out = {}
+    for a, c in zip(ts, cl):
+        if c is not None:
+            out[datetime.datetime.fromtimestamp(a + 6 * 3600, datetime.timezone.utc).date().isoformat()] = float(c)
+    return sorted(out.items())
+
+
+FRED_KO = [0]
+
+
 def fred(sid, depuis):
+    if FRED_KO[0] >= 2:      # FRED ne répond pas ce matin : inutile d'attendre pour chaque série
+        return []
     t = get("https://fred.stlouisfed.org/graph/fredgraph.csv?" + urllib.parse.urlencode({"id": sid, "cosd": depuis}))
     out = []
     if not t:
+        FRED_KO[0] += 1
         return out
     for row in list(csv.reader(io.StringIO(t)))[1:]:
         if len(row) >= 2 and row[1] not in ("", "."):
@@ -199,7 +229,7 @@ def noter(d, S, ndx_idx, complet=False):
                               "sous sa moyenne 200 séances : tendance de fond baissière" if p == 2 else
                               "sous sa moyenne 50 séances mais au-dessus de la 200 : tendance qui faiblit" if p == 1 else
                               "au-dessus de ses moyennes 50 et 200 séances : tendance haussière"))
-    if complet and len(det) < 5:
+    if complet and len(det) < sum(1 for k in ("VXVCLS", "BAMLH0A0HYM2", "NFCI", "NASDAQ100") if S[k]) + 1:
         return None
     return pts, det
 
@@ -220,9 +250,16 @@ def main():
     depuis = (datetime.date.today() - datetime.timedelta(days=4 * 365)).isoformat()
     S = {}
     for sid in SERIES:
+        t0 = time.time()
         S[sid] = fred(sid, depuis)
-        print(f"FRED {sid} : {len(S[sid])} valeurs, dernière {S[sid][-1] if S[sid] else None}", flush=True)
-        time.sleep(0.5)
+        src = "FRED"
+        if len(S[sid]) < 30 and sid in YAHOO:
+            S[sid], src = yahoo(sid, depuis), "Yahoo"
+        SOURCES[sid] = src if S[sid] else None
+        print(f"{src} {sid} : {len(S[sid])} valeurs en {time.time() - t0:.0f} s, dernière {S[sid][-1] if S[sid] else None}", flush=True)
+    if not S["T10Y3M"] and S["DGS10"] and S["DGS3MO"]:
+        m3 = dict(S["DGS3MO"])
+        S["T10Y3M"] = [(d, round(v - m3[d], 2)) for d, v in S["DGS10"] if d in m3]
     nd = S["NASDAQ100"]
     if not S["VIXCLS"] or len(nd) < 260:
         raise SystemExit("FRED illisible : " + "; ".join(ERREURS))
@@ -293,7 +330,7 @@ def main():
          "phrase": phrase, "recherche": RECHERCHE[t], "extremes": extremes,
          "points": [{"id": x[0], "nom": x[1], "valeur": x[2], "unite": x[3], "pts": x[4], "texte": x[5]} for x in det],
          "infos": infos, "cftc": cf, "hist": hist[-260:], "bilan": bilan, "moy10Tous": round(sum(tous) / len(tous), 2) if tous else None,
-         "depuis": hist[0][0] if hist else None, "methode": METHODE, "erreurs": ERREURS}
+         "depuis": hist[0][0] if hist else None, "methode": METHODE, "sources": SOURCES, "erreurs": ERREURS}
     print(json.dumps({k: v for k, v in E.items() if k not in ("hist", "cftc")}, ensure_ascii=False, indent=1), flush=True)
     if sans_ecrire or not TOK:
         return

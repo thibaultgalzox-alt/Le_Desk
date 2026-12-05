@@ -128,6 +128,10 @@ label.f{display:flex;flex-direction:column;gap:4px;font-size:12.5px;color:var(--
 .mg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;align-content:start}.mg h4{grid-column:1/-1;margin:4px 0 0}
 .mg .tile{grid-template-columns:minmax(0,1fr);padding:6px 9px;margin:0;border-radius:10px}.mg .tile .v{font-size:16px}.mg .tile .c{font-size:11px;white-space:normal}.mg .tile[aria-expanded=true]{grid-column:1/-1}
 .tile .lec{grid-column:1/-1;font-size:13px;margin-top:6px;border-top:1px solid var(--line);padding-top:6px}
+.mt-card{border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin:0 0 16px;max-width:720px}
+.mt-card h2{margin:0;font-size:18px}.mt-beau{border-left:6px solid #2e9d5b}.mt-variable{border-left:6px solid #d99a1e}.mt-orage{border-left:6px solid #c8453b}
+.mt-bar{display:flex;gap:2px;margin:8px 0 4px}.mt-bar i{flex:1;height:6px;border-radius:3px;background:var(--line)}.mt-bar i.on{background:currentColor}
+.mt-pt{display:flex;gap:8px;align-items:baseline;margin:4px 0}.mt-pt b{min-width:1.6em;text-align:center}
 .regime{background:#f3dfae;color:#3a2a10;border-radius:14px;padding:16px 18px;margin-bottom:16px}
 .regime p{margin:.35em 0 0}.regime .small{color:inherit;opacity:.75}
 .att{border:1px solid var(--warn);border-left-width:5px;border-radius:12px;padding:12px 14px;background:var(--card);margin-bottom:10px}
@@ -261,6 +265,7 @@ main{overflow-x:clip}.sc-pile a,.sc-pile button,.sc-pile img{-webkit-user-drag:n
   <div class="rt-card" id="routine"></div>
   <div class="row sp" id="feed-h" style="max-width:720px"><h2 style="margin:0 0 8px">Aujourd'hui</h2><span class="small muted">20 secondes par carte</span></div>
   <div class="feed" id="feed"><div class="empty">Le fil se remplit avec l'agenda, ta watchlist, le scanner et ta notion du jour.</div></div>
+  <div id="meteo" hidden></div>
   <div class="row" style="flex-wrap:nowrap;gap:8px;align-items:baseline;margin:0 0 8px"><h2 style="margin:0;white-space:nowrap">Macro en un coup d'oeil</h2><span class="small muted" id="m-meta" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Chargement…</span></div>
   <div id="m-regime"></div>
   <div class="mgroups" id="m-tiles"><div class="empty">Le tableau macro se remplit chaque matin à 7h45 (taux, courbe, dollar, VIX, pétrole, or, banques centrales).</div></div>
@@ -2343,7 +2348,7 @@ function suiviScanHtml(){const S=suiviDoc&&suiviDoc.stats||{};const hs=HZ_IDEE.f
   if(!hs.length)return'<p class="small muted">Suivi des signaux lancé le 3 déc. : '+(nSig?nSig+' signaux notés. ':'')+'Chaque signal est mesuré à J+1, J+5 et J+10 contre QQQ, entrée à l\'ouverture du lendemain. Premiers résultats après la prochaine séance.</p>';
   const row=(lab,x)=>x?'<tr><td>'+lab+'</td><td class="num">'+x.n+'</td><td class="num '+cls(x.ecart)+'">'+pct(x.ecart,2)+'</td><td class="num">'+(x.justes!=null?x.justes+' %':'n.d.')+'</td></tr>':'';
   return'<details class="fc-more"><summary class="small">Le scanner bat-il le marché ? '+hs.map(h=>'J+'+h+' <b class="'+cls(S[h].tous.ecart)+'">'+pct(S[h].tous.ecart,1)+'</b>').join(' · ')+'</summary><div class="scroll"><table class="tbl"><thead><tr><th>Signaux</th><th class="num">Mesures</th><th class="num">Écart vs QQQ</th><th class="num">Justes</th></tr></thead><tbody>'
-    +hs.map(h=>'<tr><td colspan="4"><b>J+'+h+'</b></td></tr>'+row('Tous',S[h].tous)+row('Les 5 retenus',S[h].retenus)+row('Lecture haussière',S[h].hausse)+row('Lecture baissière',S[h].baisse)+row('Avec fondamental',S[h].fond)+row('Avec technique',S[h].tech)+row('Avec résultats proches',S[h].even)+row('Avec veille événements',S[h].veille)+row('Dérive après résultats',S[h].pead)+row('Achats d\'initiés',S[h].inities)).join('')
+    +hs.map(h=>'<tr><td colspan="4"><b>J+'+h+'</b></td></tr>'+row('Tous',S[h].tous)+row('Les 5 retenus',S[h].retenus)+row('Lecture haussière',S[h].hausse)+row('Lecture baissière',S[h].baisse)+row('Avec fondamental',S[h].fond)+row('Avec technique',S[h].tech)+row('Avec résultats proches',S[h].even)+row('Avec veille événements',S[h].veille)+row('Dérive après résultats',S[h].pead)+row('Achats d\'initiés',S[h].inities)+row('Par beau temps',S[h].beau)+row('Par temps variable',S[h].variable)+row('Par temps orageux',S[h].orage)).join('')
     +'</tbody></table></div><p class="small muted">'+esc(suiviDoc.methode||'')+' Il faut des dizaines de mesures avant de conclure : un écart sur 10 signaux peut être du hasard.</p></details>'}
 
 /* ================= VEILLE ÉVÉNEMENTS (chantier 6) =================
@@ -2442,6 +2447,33 @@ function initFeed(C){const D=initDoc;if(!D||!D.signaux)return;const L=D.signaux.
   C.push(fc('in'+L.map(s=>s.id).join(),'Initiés groupés · dépôts SEC',L.map(s=>initLigne(s,true)).join('')+'<p class="small muted" style="margin:4px 0 0">Bilan 2019 à 2026 T1 : '+inPts((D.rappel||{}).j1)+' contre QQQ le lendemain en moyenne. '+(D.stats&&D.stats['1']?'Hors échantillon : '+inPts(D.stats['1'].ecart)+' sur '+D.stats['1'].n+' grappes. ':'')+'Une piste mesurée, pas un conseil.</p>'))}
 function ficheInit(t){const box=$('#veille-box');if(!box||!initDoc||!initDoc.signaux)return;const L=initDoc.signaux.filter(s=>s.t===t).slice(0,2);if(!L.length||box.querySelector('[data-init]'))return;
   box.insertAdjacentHTML('beforeend','<div class="card" data-init style="margin:10px 0"><b>Initiés groupés</b>'+L.map(s=>initLigne(s,true)).join('')+'<p class="small muted" style="margin:6px 0 0">'+esc((initDoc.rappel||{}).texte||'')+'</p></div>')}
+/* ================= MÉTÉO DU MARCHÉ =================
+   Écrite chaque matin de semaine par GitHub Actions (scripts/meteo.py, sources FRED, CFTC, Cboe) dans data/meta/meteo.json :
+   un temps (beau, variable, orageux) par barème fixe, son bilan sur l'historique, et ce qu'en dit la recherche. */
+let meteoDoc=null;
+const MT_COUL={beau:'#2e9d5b',variable:'#d99a1e',orage:'#c8453b'},MT_ICO={beau:'☀',variable:'⛅',orage:'⛈'};
+function mtHist(H){if(!H||H.length<20)return'';const W=320,h=40,n=H.length;
+  const bars=H.map((x,i)=>{const t=x[1]<=2?'beau':x[1]<=5?'variable':'orage';const y=h-(x[1]/10)*h;return'<rect x="'+(i/n*W).toFixed(1)+'" y="'+y.toFixed(1)+'" width="'+Math.max(W/n,1).toFixed(2)+'" height="'+(h-y+1).toFixed(1)+'" fill="'+MT_COUL[t]+'"/>'}).join('');
+  return'<svg viewBox="0 0 '+W+' '+h+'" style="width:100%;max-width:420px;height:auto;display:block;margin:6px 0 2px" role="img" aria-label="Temps du marché sur un an">'+bars+'</svg><p class="small muted" style="margin:0">Un an de météo, du '+esc(shortD(H[0][0]))+' au '+esc(shortD(H[n-1][0]))+' : plus la barre est haute, plus le marché est tendu.</p>'}
+function mtBilan(D){const B=D.bilan||{};const L=['beau','variable','orage'].filter(k=>B[k]);if(!L.length)return'';
+  return'<div class="scroll"><table class="tbl"><thead><tr><th>Temps</th><th class="num">Séances</th><th class="num">Nasdaq 100 à 10 séances</th><th class="num">En hausse</th><th class="num">Pire</th></tr></thead><tbody>'
+    +L.map(k=>'<tr><td>'+MT_ICO[k]+' '+({beau:'Beau',variable:'Variable',orage:'Orageux'})[k]+'</td><td class="num">'+B[k].n+'</td><td class="num '+cls(B[k].moy10)+'">'+pct(B[k].moy10,2)+'</td><td class="num">'+B[k].hausse+' %</td><td class="num">'+pct(B[k].pire,1)+'</td></tr>').join('')
+    +'</tbody></table></div><p class="small muted" style="margin:2px 0 6px">Depuis le '+esc(shortD(D.depuis))+', toutes séances : '+pct(D.moy10Tous,2)+'. Calculé après coup sur environ 2 ans : une indication, pas une preuve. Le suivi du scanner le mesure désormais en direct.</p>'}
+function renderMeteo(){const box=$('#meteo');if(!box)return;const D=meteoDoc;if(!D||!D.temps){box.hidden=true;return}box.hidden=false;
+  const vieux=days(D.date)<-5;
+  box.className='mt-card mt-'+D.temps;
+  box.innerHTML='<div class="row sp" style="gap:8px;align-items:baseline"><h2>'+MT_ICO[D.temps]+' Météo du marché : '+esc((D.libelle||'').replace(/^Temps /,'').toLowerCase())+'</h2><span class="small muted">'+esc(shortD(D.date))+(vieux?' · <b style="color:#d99a1e">pas à jour</b>':'')+'</span></div>'
+    +'<div class="mt-bar" style="color:'+MT_COUL[D.temps]+'" title="'+D.score+' sur 10">'+Array.from({length:10},(_,i)=>'<i class="'+(i<D.score?'on':'')+'"></i>').join('')+'</div>'
+    +'<p class="small" style="margin:4px 0">'+esc(D.phrase||'')+'</p>'+(D.extremes?'<p class="small"><b>'+esc(D.extremes)+'</b></p>':'')
+    +'<details class="fc-more"><summary class="small">Les 5 mesures, les à-côtés et le bilan</summary>'
+    +(D.points||[]).map(x=>'<div class="mt-pt small"><b class="'+(x.pts?'down':'up')+'">'+x.pts+'</b><span><b>'+esc(x.nom)+'</b> '+esc(String(x.valeur).replace('.',','))+esc(x.unite||'')+' : '+esc(x.texte)+'</span></div>').join('')
+    +((D.infos||[]).length?'<p class="small" style="margin:8px 0 2px"><b>À côté du barème</b></p>'+D.infos.map(x=>'<p class="small" style="margin:3px 0"><b>'+esc(x.nom)+'</b> '+esc(x.valeur)+' ('+esc(shortD(x.date))+') : '+esc(x.texte)+'</p>').join(''):'')
+    +mtHist(D.hist)+mtBilan(D)
+    +'<p class="small muted">'+esc(D.methode||'')+'</p>'+((D.erreurs||[]).length?'<p class="small muted">Sources en panne ce matin : '+esc(D.erreurs.join(' ; ').slice(0,300))+'</p>':'')+'</details>'}
+function meteoFeed(C){const D=meteoDoc;if(!D||!D.temps||days(D.date)<-4)return;const H=D.hist||[];const prev=H.length>1?H[H.length-2][1]:null;
+  const t=s=>s<=2?'beau':s<=5?'variable':'orage';const change=prev!=null&&t(prev)!==D.temps;
+  if(D.temps!=='orage'&&!change)return;
+  C.push(fc('mt'+D.date+D.temps,'Météo du marché'+(change?' · changement':''),'<h3>'+MT_ICO[D.temps]+' '+esc(D.libelle||'')+' ('+D.score+' sur 10)</h3><p class="small">'+esc(D.recherche||'')+'</p>'))}
 /* ---------- fil « Aujourd'hui » ---------- */
 let feedT=null,feedSeen=lsGet('desk-feed-'+TODAY,[]),feedObs=null;
 let feedPret=false;setTimeout(()=>{if(!feedPret){feedPret=true;feedSoon()}},5000);
@@ -2473,6 +2505,7 @@ function renderFeed(){const box=$('#feed');if(!box||!feedPret)return;
   /* 4. scanner */
   if(scanDoc&&scanDoc.retenus&&scanDoc.retenus.length){const x=scanDoc.retenus[0];C.push(fc('sc'+x.t,'Scanner · '+esc(shortD(scanDoc.date)),'<h3><button class="chip" data-t="'+esc(x.t)+'">'+esc(x.t)+'</button> <span class="small muted">'+esc(x.nom||'')+'</span></h3><p>'+esc(x.raison)+'</p>'+(scanDoc.retenus.length>1?'<p class="small">Aussi : '+scanDoc.retenus.slice(1).map(y=>'<button class="chip" data-t="'+esc(y.t)+'">'+esc(y.t)+'</button>').join(' ')+'</p>':'')+suiviScanHtml()+'<div class="row" style="margin-top:6px"><button class="ghost" data-idea="'+esc(x.t)+'">Noter une idée</button></div>'))}
   /* 4 bis. veille événements : réaction aux résultats, initiés, dépêches */
+  try{meteoFeed(C)}catch(e){}
   try{initFeed(C)}catch(e){}
   try{veFeed(C)}catch(e){}
   /* 5. tes idées en cours */
@@ -2519,6 +2552,7 @@ renderRoutine();
   db.doc('meta/library').get().then(s=>{libMeta=s.exists?s.data():null;renderLib()}).catch(()=>{});
   db.doc('meta/scanner').onSnapshot(s=>{scanDoc=s.exists?s.data():null;renderScan();feedSoon()},()=>{});
   db.doc('meta/veille').onSnapshot(s=>{veilleDoc=s.exists?s.data():null;renderVeille();feedSoon();if(current&&location.hash==='#titre')try{ficheVeille(current);ficheInit(current)}catch(x){}},()=>{});
+  db.doc('meta/meteo').onSnapshot(s=>{meteoDoc=s.exists?s.data():null;renderMeteo();feedSoon()},()=>{});
   db.doc('meta/inities').onSnapshot(s=>{initDoc=s.exists?s.data():null;renderInit();feedSoon();if(current&&location.hash==='#titre')try{ficheInit(current)}catch(x){}},()=>{});
   db.doc('meta/suivi').onSnapshot(s=>{suiviDoc=s.exists?s.data():null;renderScan();renderJournal();feedSoon()},()=>{});
   routineLoad();learnLoad();

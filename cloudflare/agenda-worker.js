@@ -84,6 +84,7 @@ export default {
     }
     // Initiés groupés : appelé par GitHub Actions (scripts/inities.py) après l'écriture de data/meta/inities.json ;
     // notifie une seule fois chaque nouvelle grappe (liste des envois dans data/meta/inities_notif.json)
+    if (url.pathname === "/meteo-copier") { try { return Response.json(await copierMeteo(env), { headers: CORS }); } catch (e) { return Response.json({ erreur: String(e) }, { status: 500, headers: CORS }); } }
     if (url.pathname === "/inities-notifier") { try { return Response.json(await notifierInities(env), { headers: CORS }); } catch (e) { return Response.json({ erreur: String(e) }, { status: 500, headers: CORS }); } }
     if (url.pathname === "/push-test") {
       // n'envoie qu'à l'appareil qui le demande (identifiant connu), avec un texte fixe
@@ -1132,6 +1133,33 @@ async function notifierInities(env) {
   const liste = [...deja, ...nv.map(s => s.id)].slice(-300);
   await gh(env, "data/meta/inities_notif.json", { method: "PUT", body: JSON.stringify({ message: "Initiés : notification " + nv.map(s => s.id).join(", "), content: b64e(JSON.stringify({ envoyes: liste, maj: new Date().toISOString() }) + "\n"), sha }) });
   return { envoyes: n, copie, grappes: nv.map(s => s.id), erreurs: err };
+}
+
+// ---------- Météo du marché : recopie de data/meta/meteo.json (branche donnees-meteo, écrite par GitHub Actions) ----------
+// Notifie une seule fois quand le temps change de catégorie (beau, variable, orageux).
+async function copierMeteo(env) {
+  if (!env.GH_TOKEN) return { copie: "pas de jeton GitHub" };
+  const src = "https://api.github.com/repos/thibaultgalzox-alt/Le_Desk/contents/data/meta/meteo.json?ref=donnees-meteo";
+  const h = { Accept: "application/vnd.github.raw+json", "User-Agent": "le-desk-agenda" };
+  let r = await fetch(src, { headers: Object.assign({ Authorization: "Bearer " + env.GH_TOKEN }, h) });
+  if (!r.ok) r = await fetch(src, { headers: h });
+  if (!r.ok) return { copie: "branche donnees-meteo " + r.status };
+  const texte = await r.text();
+  const M = JSON.parse(texte);
+  if (!M.temps) return { copie: "meteo.json sans temps" };
+  const dst = await gh(env, "data/meta/meteo.json");
+  const ancien = dst.ok ? await dst.json() : null;
+  let avant = null;
+  try { avant = ancien && ancien.content ? JSON.parse(b64d(ancien.content)).temps : null; } catch (e) { }
+  let copie = "inchangé";
+  if (!ancien || b64d(ancien.content || "") !== texte) {
+    const w = await gh(env, "data/meta/meteo.json", { method: "PUT", body: JSON.stringify({ message: "Météo : " + M.date + ", " + String(M.libelle || M.temps).toLowerCase() + " (" + M.score + " sur 10)", content: b64e(texte), ...(ancien ? { sha: ancien.sha } : {}) }) });
+    copie = w.ok ? "recopié" : "écriture " + w.status;
+  }
+  if (!avant || avant === M.temps) return { copie, temps: M.temps };
+  const err = [];
+  const n = await pousser(env, { title: "Météo du marché : " + String(M.libelle || M.temps).toLowerCase(), body: String(M.phrase || "").slice(0, 230), tag: "desk-meteo", url: "./#jour" }, null, err);
+  return { copie, temps: M.temps, avant, envoyes: n, erreurs: err };
 }
 
 // ---------- Notifications de l'appli Android (Firebase Cloud Messaging, API v1, gratuite) ----------
