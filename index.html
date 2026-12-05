@@ -266,7 +266,7 @@ main{overflow-x:clip}.sc-pile a,.sc-pile button,.sc-pile img{-webkit-user-drag:n
   <div class="row sp" id="feed-h" style="max-width:720px"><h2 style="margin:0 0 8px">Aujourd'hui</h2><span class="small muted">20 secondes par carte</span></div>
   <div class="feed" id="feed"><div class="empty">Le fil se remplit avec l'agenda, ta watchlist, le scanner et ta notion du jour.</div></div>
   <div id="meteo" hidden></div>
-  <div class="row" style="flex-wrap:nowrap;gap:8px;align-items:baseline;margin:0 0 8px"><h2 style="margin:0;white-space:nowrap">Macro en un coup d'oeil</h2><span class="small muted" id="m-meta" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Chargement…</span></div>
+  <div class="row" style="flex-wrap:nowrap;gap:8px;align-items:baseline;margin:0 0 8px"><h2 style="margin:0;white-space:nowrap;flex-shrink:0">Macro en un coup d'oeil</h2><span class="small muted" id="m-meta" style="min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Chargement…</span></div>
   <div id="m-regime"></div>
   <div class="mgroups" id="m-tiles"><div class="empty">Le tableau macro se remplit chaque matin à 7h45 (taux, courbe, dollar, VIX, pétrole, or, banques centrales).</div></div>
   <div class="grid" style="margin-top:18px">
@@ -779,9 +779,9 @@ function renderMacro(){
   {const d=new Date(macro.generatedAt||macro.asOf),z=x=>String(x).padStart(2,'0');const M=$('#m-meta');M.textContent='⟳ '+z(d.getDate())+'/'+z(d.getMonth()+1)+' '+d.getHours()+':'+z(d.getMinutes());
    /* Macro périmée : dernier jour de semaine attendu (avant 9h, celui d'avant), comparé à asOf */
    const e=new Date();if(e.getHours()<9)e.setDate(e.getDate()-1);while(e.getDay()===0||e.getDay()===6)e.setDate(e.getDate()-1);
-   const old=String(macro.asOf||'')<ymd(e);M.style.color=old?'#c77700':'';M.title=old?'Le brief du matin ne s\'est pas mis à jour depuis cette date : chiffres et analyses peuvent être dépassés.':'';if(old)M.textContent+=' · pas à jour'}
+   const old=String(macro.asOf||'')<ymd(e);M.style.color=old?'#c77700':'';M.title='';macro._old=old?z(d.getDate())+'/'+z(d.getMonth()+1):''}
   const R=macro.regime;
-  $('#m-regime').innerHTML=R&&R.titre?`<div class="regime"><b>${esc(R.titre)}</b><p>${esc(R.texte||'')}</p></div>`:'';
+  $('#m-regime').innerHTML=(macro._old?`<div class="note" style="color:#c77700;margin:0 0 8px">Brief du matin pas mis à jour depuis le ${macro._old} : les chiffres et l'analyse ci-dessous peuvent être dépassés.</div>`:'')+(R&&R.titre?`<div class="regime"><b>${esc(R.titre)}</b><p>${esc(R.texte||'')}</p></div>`:'');
   const groups=[];for(const it of macro.items){let g=groups.find(x=>x.n===it.groupe);if(!g){g={n:it.groupe||'Autres',a:[]};groups.push(g)}g.a.push(it)}
   box.innerHTML=groups.map(g=>`<div class="mg"><h4>${esc(g.n)}</h4>${g.a.map((it,i)=>{
     const u=it.unite||'';const isRate=u==='%';
