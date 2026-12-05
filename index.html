@@ -275,6 +275,7 @@ main{overflow-x:clip}.sc-pile a,.sc-pile button,.sc-pile img{-webkit-user-drag:n
     <aside>
       <div class="card" hidden><h3>Ta watchlist publie bientôt</h3><div id="b-earn"><p class="muted">Calendrier en cours de chargement…</p></div></div>
       <div class="card" id="scan-card"><h3>Scanner du soir</h3><div id="b-scan"><p class="muted">Le scanner passe chaque soir après la clôture.</p></div></div>
+      <div class="card" id="init-card"><h3>Initiés groupés</h3><div id="b-init"><p class="muted">Relevé chaque matin de semaine dans les dépôts de la SEC, avant l'ouverture de New York.</p></div></div>
       <div class="card" id="veille-card"><h3>Veille événements</h3><div id="b-veille"><p class="muted">Relevé chaque soir après la clôture de New York.</p></div></div>
       <div class="card" hidden><h3>Mouvements notables</h3><div id="b-movers"><p class="muted">Calculés à partir des graphiques stockés.</p></div></div>
       <div class="card"><h3>Le concept du jour</h3><div id="b-lesson"></div></div>
@@ -1535,7 +1536,7 @@ async function ficheLive(t){
   clearTimeout(fqTimer);const q=await ficheQuote(t);
   if(current!==t||location.hash!=='#titre')return;
   try{ficheWhy(t,q)}catch(x){}
-  try{ficheVeille(t)}catch(x){}
+  try{ficheVeille(t);ficheInit(t)}catch(x){}
   const el=$('#t-body .tprice');
   if(q&&el){const dg=q.p<10?3:2,cur=CURS[q.cur]||q.cur||'',ab=q.pc?q.p-q.pc:null,ch=q.pc?(q.p/q.pc-1)*100:null,cl=ch>0?'up':ch<0?'down':'';
     const ext=q.ex&&q.ex.p?'<span class="small" style="color:#f0a020;font-weight:700">'+'☾ Hors séance '+fmt(q.ex.p,dg)+' '+pct((q.ex.p/q.p-1)*100,2)+'</span>':'';
@@ -2404,6 +2405,40 @@ function ficheVeille(t){const box=$('#veille-box');if(!box)return;const V=veille
   if(n&&n.maj===(V.etat||{}).jour&&n.n)parts.push(veNewsLigne({t,n,att:n.moy?n.n/n.moy:0},4));
   box.innerHTML=parts.length?'<div class="card" style="margin:10px 0"><b>Veille événements</b>'+parts.join('')+'<p class="small muted" style="margin:6px 0 0">Relevé du soir, séance du '+esc(shortD((V.etat||{}).jour))+' · une piste à creuser, pas un conseil.</p></div>':''}
 
+
+/* ================= INITIÉS GROUPÉS =================
+   Seul signal du bilan rétrospectif qui bat le hasard. Détecté chaque matin de semaine par GitHub Actions (scripts/inities.py)
+   dans les formulaires 4 de la SEC, mêmes critères que le bilan, puis suivi en direct contre QQQ (data/meta/inities.json). */
+let initDoc=null;
+const inPts=v=>v==null?'n.d.':(v>0?'+':'')+fmt(v,2)+' pt';
+function initLigne(s,detail){const u=s.suivi||{};
+  const mes=u.k?(u.k>=10?'10 séances mesurées depuis l\'ouverture du '+esc(shortD(u.entree))+' : <b class="'+cls(u['10'])+'">'+inPts(u['10'])+'</b> contre QQQ'+(u['1']!=null?' (J+1 '+inPts(u['1'])+')':''):'J+'+u.k+' sur 10 depuis l\'ouverture du '+esc(shortD(u.entree))+' : <b class="'+cls(u.now)+'">'+inPts(u.now)+'</b> contre QQQ')
+    :'Mesure à partir de l\'ouverture de la séance qui suit le dépôt';
+  return'<div style="margin:8px 0"><button class="chip" data-t="'+esc(s.t)+'">'+esc(s.t)+'</button> '+(s.nouveau?'<span class="tag up">Nouveau</span> ':'')+'<span class="small">'+esc(s.nom||nameOf(s.t)||'')+'</span>'
+    +'<p class="small" style="margin:3px 0">'+s.personnes+' initié'+(s.personnes>1?'s':'')+' ont acquis pour <b>'+veMoney(s.montant||0)+'</b> d\'actions sur le marché en 30 jours, grappe formée par le dépôt du '+esc(shortD(s.d))+'<br>'+mes+'</p>'
+    +(detail?'<ul class="small" style="margin:2px 0 6px">'+(s.achats||[]).map(a=>'<li>'+esc(a.nom||'n.d.')+(a.q?' ('+esc(a.q)+')':'')+' : '+veMoney(a.v||0)+(a.dT?', opération du '+esc(shortD(a.dT)):'')+', déposé le '+esc(shortD(a.dep))+'</li>').join('')+'</ul>':'')+'</div>'}
+function initCourbe(pf){const S=(pf&&pf.serie)||[];if(S.length<3)return'';const W=320,H=90;const v=S.flatMap(x=>[x[1],x[2]]);const lo=Math.min(0,...v),hi=Math.max(0,...v),sp=hi-lo||1;
+  const pts=k=>S.map((x,i)=>(i/(S.length-1)*W).toFixed(1)+','+(H-(x[k]-lo)/sp*H).toFixed(1)).join(' ');const z=(H-(0-lo)/sp*H).toFixed(1);
+  return'<svg viewBox="0 0 '+W+' '+H+'" style="width:100%;max-width:420px;height:auto;display:block;margin:6px 0" role="img" aria-label="Grappes gardées 10 séances contre QQQ"><line x1="0" x2="'+W+'" y1="'+z+'" y2="'+z+'" style="stroke:var(--line)"/><polyline fill="none" style="stroke:var(--mute)" stroke-width="1.5" points="'+pts(2)+'"/><polyline fill="none" style="stroke:var(--up)" stroke-width="2" points="'+pts(1)+'"/></svg>'
+    +'<p class="small muted" style="margin:0">Trait vert : grappes gardées 10 séances, frais déduits, le reste dans QQQ. Trait gris : QQQ seul.</p>'}
+function initStats(){const D=initDoc,S=D.stats||{},R=D.rappel||{},pf=D.pf;const hs=['1','5','10'].filter(h=>S[h]);
+  const tab=hs.length?'<div class="scroll"><table class="tbl"><thead><tr><th>Horizon</th><th class="num">Grappes</th><th class="num">Écart vs QQQ</th><th class="num">Gagnantes</th><th class="num">Bilan 8 ans</th></tr></thead><tbody>'
+    +hs.map(h=>'<tr><td>J+'+h+'</td><td class="num">'+S[h].n+'</td><td class="num '+cls(S[h].ecart)+'">'+inPts(S[h].ecart)+'</td><td class="num">'+S[h].justes+' %</td><td class="num">'+(h==='1'?inPts(R.j1):'')+'</td></tr>').join('')+'</tbody></table></div>':'<p class="small">Pas encore de grappe mesurée.</p>';
+  return'<p class="small" style="margin:6px 0 4px"><b>Hors échantillon, depuis le '+esc(shortD(D.horsEchantillon))+'</b> (des données que le bilan n\'a jamais vues)</p>'+tab
+    +(pf?'<p class="small" style="margin:6px 0">Gardées 10 séances depuis le '+esc(shortD(pf.debut))+' : <b class="'+cls(pf.total-pf.qqqTotal)+'">'+pct(pf.total,1)+'</b> contre '+pct(pf.qqqTotal,1)+' pour QQQ, baisse maximale '+pct(pf.baisseMax,1)+', investi en moyenne à '+pf.investi+' % (le reste dans QQQ).</p>'+initCourbe(pf):'')}
+function renderInit(){const box=$('#b-init');if(!box)return;const D=initDoc;
+  if(!D||!D.signaux){box.innerHTML='<p class="muted">Premier relevé en cours : la lecture des dépôts de la SEC depuis mars 2026 prend une à deux heures.</p>';return}
+  const R=D.rappel||{},L=D.signaux.filter(s=>days(s.d)>=-21);
+  box.innerHTML='<p class="small muted" style="margin-top:0">Dépôts lus jusqu\'au '+esc(shortD(D.lusJusqua))+' · '+D.signaux.length+' grappes depuis le '+esc(shortD(D.horsEchantillon))+'</p>'
+    +(L.length?L.slice(0,6).map(s=>initLigne(s,false)).join(''):'<p>Aucune grappe dans les trois dernières semaines. C\'est un signal rare : quelques-uns par semaine sur un millier de titres.</p>')
+    +(L.length>6?'<details><summary class="small">'+(L.length-6)+' autres grappes récentes</summary>'+L.slice(6).map(s=>initLigne(s,false)).join('')+'</details>':'')
+    +'<details class="fc-more"><summary class="small">Le signal tient-il hors échantillon ? '+(D.stats&&D.stats['1']?'J+1 <b class="'+cls(D.stats['1'].ecart)+'">'+inPts(D.stats['1'].ecart)+'</b> sur '+D.stats['1'].n+' grappes':'')+'</summary>'+initStats()+'</details>'
+    +'<p class="small" style="margin:8px 0 4px"><b>Ce que dit le bilan.</b> '+esc(R.texte||'')+'</p>'
+    +'<p class="small muted">'+esc(D.methode||'')+' Les dirigeants qui engagent leur propre argent, à plusieurs en peu de temps, ont historiquement précédé de meilleurs rendements (Lakonishok et Lee, 2001 ; Cohen, Malloy et Pomorski, 2012). Une piste mesurée, jamais un conseil.</p>'}
+function initFeed(C){const D=initDoc;if(!D||!D.signaux)return;const L=D.signaux.filter(s=>s.nouveau||days(s.d)>=-3).slice(0,3);if(!L.length)return;
+  C.push(fc('in'+L.map(s=>s.id).join(),'Initiés groupés · dépôts SEC',L.map(s=>initLigne(s,true)).join('')+'<p class="small muted" style="margin:4px 0 0">Bilan 2019 à 2026 T1 : '+inPts((D.rappel||{}).j1)+' contre QQQ le lendemain en moyenne. '+(D.stats&&D.stats['1']?'Hors échantillon : '+inPts(D.stats['1'].ecart)+' sur '+D.stats['1'].n+' grappes. ':'')+'Une piste mesurée, pas un conseil.</p>'))}
+function ficheInit(t){const box=$('#veille-box');if(!box||!initDoc||!initDoc.signaux)return;const L=initDoc.signaux.filter(s=>s.t===t).slice(0,2);if(!L.length||box.querySelector('[data-init]'))return;
+  box.insertAdjacentHTML('beforeend','<div class="card" data-init style="margin:10px 0"><b>Initiés groupés</b>'+L.map(s=>initLigne(s,true)).join('')+'<p class="small muted" style="margin:6px 0 0">'+esc((initDoc.rappel||{}).texte||'')+'</p></div>')}
 /* ---------- fil « Aujourd'hui » ---------- */
 let feedT=null,feedSeen=lsGet('desk-feed-'+TODAY,[]),feedObs=null;
 let feedPret=false;setTimeout(()=>{if(!feedPret){feedPret=true;feedSoon()}},5000);
@@ -2435,6 +2470,7 @@ function renderFeed(){const box=$('#feed');if(!box||!feedPret)return;
   /* 4. scanner */
   if(scanDoc&&scanDoc.retenus&&scanDoc.retenus.length){const x=scanDoc.retenus[0];C.push(fc('sc'+x.t,'Scanner · '+esc(shortD(scanDoc.date)),'<h3><button class="chip" data-t="'+esc(x.t)+'">'+esc(x.t)+'</button> <span class="small muted">'+esc(x.nom||'')+'</span></h3><p>'+esc(x.raison)+'</p>'+(scanDoc.retenus.length>1?'<p class="small">Aussi : '+scanDoc.retenus.slice(1).map(y=>'<button class="chip" data-t="'+esc(y.t)+'">'+esc(y.t)+'</button>').join(' ')+'</p>':'')+suiviScanHtml()+'<div class="row" style="margin-top:6px"><button class="ghost" data-idea="'+esc(x.t)+'">Noter une idée</button></div>'))}
   /* 4 bis. veille événements : réaction aux résultats, initiés, dépêches */
+  try{initFeed(C)}catch(e){}
   try{veFeed(C)}catch(e){}
   /* 5. tes idées en cours */
   const ID=((journal&&journal.entries)||[]).filter(e=>e.dir&&e.e&&e.e.p);const enCours=ID.filter(e=>!HZ_IDEE.filter(h=>h<=(e.h||5)).every(h=>e.m&&e.m[h]));
@@ -2479,7 +2515,8 @@ renderRoutine();
   db.doc('meta/libIndex').onSnapshot(s=>{libIdx=s.exists?s.data():null;renderLib()},()=>{});
   db.doc('meta/library').get().then(s=>{libMeta=s.exists?s.data():null;renderLib()}).catch(()=>{});
   db.doc('meta/scanner').onSnapshot(s=>{scanDoc=s.exists?s.data():null;renderScan();feedSoon()},()=>{});
-  db.doc('meta/veille').onSnapshot(s=>{veilleDoc=s.exists?s.data():null;renderVeille();feedSoon();if(current&&location.hash==='#titre')try{ficheVeille(current)}catch(x){}},()=>{});
+  db.doc('meta/veille').onSnapshot(s=>{veilleDoc=s.exists?s.data():null;renderVeille();feedSoon();if(current&&location.hash==='#titre')try{ficheVeille(current);ficheInit(current)}catch(x){}},()=>{});
+  db.doc('meta/inities').onSnapshot(s=>{initDoc=s.exists?s.data():null;renderInit();feedSoon();if(current&&location.hash==='#titre')try{ficheInit(current)}catch(x){}},()=>{});
   db.doc('meta/suivi').onSnapshot(s=>{suiviDoc=s.exists?s.data():null;renderScan();renderJournal();feedSoon()},()=>{});
   routineLoad();learnLoad();
   db.doc('meta/chartsIndex').onSnapshot(s=>{cIdx=s.exists?JSON.parse(JSON.stringify(s.data().items||{})):{};renderWL();renderMovers()},()=>{});
