@@ -41,6 +41,7 @@ MIN_REG = 40           # séances minimum pour la régression par facteurs
 KF = "https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/ftp/"
 ETF = ["QQQ", "SPY", "IWM", "IWD", "IWF", "MTUM"]
 ERREURS, SOURCES = [], {}
+YAHOO_DIRECT = True
 NOMS = {"scanner": "Scanner, tous les signaux", "retenus": "Scanner, les 5 retenus", "idees": "Tes idées du journal",
         "inities": "Achats d'initiés groupés"}
 FACT = {"mkt": "Marché", "smb": "Petites capitalisations", "hml": "Valeur (titres bon marché)", "mom": "Momentum (gagnants récents)",
@@ -78,8 +79,14 @@ def ysym(t):
 
 def yahoo(t, p1):
     """{date: (ouverture ajustée, clôture ajustée)}"""
+    global YAHOO_DIRECT
     s = urllib.parse.quote(ysym(t))
-    b = get(f"https://query2.finance.yahoo.com/v8/finance/chart/{s}?period1={p1}&period2={int(time.time())}&interval=1d&events=div%2Csplit")
+    b = None
+    if YAHOO_DIRECT:  # Yahoo refuse souvent GitHub Actions (429) : au premier refus, tout passe par le serveur (route /yh)
+        b = get(f"https://query2.finance.yahoo.com/v8/finance/chart/{s}?period1={p1}&period2={int(time.time())}&interval=1d&events=div%2Csplit", essais=1)
+        if not b:
+            YAHOO_DIRECT = False
+            ERREURS.pop()
     if not b:
         b = get(SERVEUR + "/yh?" + urllib.parse.urlencode({"s": ysym(t), "d": p1}))
     if not b:
@@ -94,7 +101,7 @@ def yahoo(t, p1):
             c, o, a = q["close"][i], q["open"][i], adj[i]
             if c is None or o is None or a is None or c <= 0 or o <= 0:
                 continue
-            out[datetime.datetime.utcfromtimestamp(ts + off).strftime("%Y-%m-%d")] = (o * a / c, a)
+            out[datetime.datetime.fromtimestamp(ts + off, datetime.timezone.utc).strftime("%Y-%m-%d")] = (o * a / c, a)
         return out
     except Exception as e:
         ERREURS.append(f"Yahoo {t} : {e}")
