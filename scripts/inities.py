@@ -12,10 +12,10 @@ Mêmes critères que le bilan rétrospectif (scripts/retro.py, branche du 4 déc
     sur les mêmes séances (cours ajustés Yahoo). Frais 0,4 % aller-retour pour le portefeuille gardé 10 séances.
 
 Source : index quotidien d'EDGAR (form.AAAAMMJJ.idx) puis le dépôt complet de chaque formulaire 4 des sociétés de
-l'univers. Rien de payant. Écrit data/meta/inities.json dans le dépôt de données, puis demande au serveur
-Cloudflare d'envoyer la notification des nouvelles grappes (route /inities-notifier).
+l'univers. Rien de payant. Écrit data/meta/inities.json dans la branche donnees-inities, puis demande au serveur
+Cloudflare de le recopier dans le dépôt de données et de notifier les nouvelles grappes (route /inities-notifier).
 
-Usage : python3 scripts/inities.py            (secrets DATA_TOKEN et SEC_CONTACT dans l'environnement)
+Usage : python3 scripts/inities.py            (GITHUB_TOKEN de l'Action et secret SEC_CONTACT dans l'environnement)
         python3 scripts/inities.py --sans-ecrire  (calcule et affiche, n'écrit rien, ne notifie pas)
 """
 import base64, bisect, datetime, json, os, re, sys, threading, time, urllib.error, urllib.parse, urllib.request
@@ -23,8 +23,11 @@ import xml.etree.ElementTree as ET
 from concurrent.futures import ThreadPoolExecutor
 
 ICI = os.path.dirname(os.path.abspath(__file__))
-TOK = os.environ.get("DATA_TOKEN", "")
-REPO = os.environ.get("DATA_REPO", "thibaultgalzox-alt/le_desk_data")
+# L'état est gardé dans la branche donnees-inities de ce dépôt (jeton GITHUB_TOKEN de l'Action, aucun secret à créer) ;
+# le serveur Cloudflare le recopie dans le dépôt privé de données (data/meta/inities.json), où l'appli le lit.
+TOK = os.environ.get("GITHUB_TOKEN", "")
+REPO = os.environ.get("GITHUB_REPOSITORY", "thibaultgalzox-alt/Le_Desk")
+BRANCHE = "donnees-inities"
 OUT = "data/meta/inities.json"
 CONTACT = os.environ.get("SEC_CONTACT", "").strip()
 UA_SEC = {"User-Agent": ("LeDesk personal research " + CONTACT).strip(), "Accept-Encoding": "identity"}
@@ -82,7 +85,31 @@ def get(url, essais=4):
     return None
 
 
+def api(chemin, method="GET", body=None):
+    req = urllib.request.Request("https://api.github.com/repos/" + REPO + "/" + chemin, method=method,
+                                 data=json.dumps(body).encode() if body else None,
+                                 headers={"Authorization": "Bearer " + TOK, "Accept": "application/vnd.github+json",
+                                          "X-GitHub-Api-Version": "2022-11-28", "User-Agent": "le-desk-inities"})
+    with urllib.request.urlopen(req, timeout=60) as r:
+        return json.loads(r.read())
+
+
+def branche():
+    """crée la branche de données (à partir du commit lancé) si elle n'existe pas encore"""
+    try:
+        api("git/ref/heads/" + BRANCHE)
+    except urllib.error.HTTPError as e:
+        if e.code != 404:
+            raise
+        api("git/refs", "POST", {"ref": "refs/heads/" + BRANCHE, "sha": os.environ["GITHUB_SHA"]})
+        print("Branche", BRANCHE, "créée", flush=True)
+
+
 def gh(path, method="GET", body=None):
+    if method == "GET":
+        path += "?ref=" + BRANCHE
+    else:
+        body = dict(body, branch=BRANCHE)
     req = urllib.request.Request("https://api.github.com/repos/" + REPO + "/contents/" + path, method=method,
                                  data=json.dumps(body).encode() if body else None,
                                  headers={"Authorization": "Bearer " + TOK, "Accept": "application/vnd.github+json",
@@ -103,7 +130,7 @@ def lire_etat():
     if j.get("content"):
         return json.loads(base64.b64decode(j["content"]).decode()), j["sha"]
     # fichier de plus de 1 Mo : contenu par l'adresse brute
-    req = urllib.request.Request("https://api.github.com/repos/" + REPO + "/contents/" + OUT,
+    req = urllib.request.Request("https://api.github.com/repos/" + REPO + "/contents/" + OUT + "?ref=" + BRANCHE,
                                  headers={"Authorization": "Bearer " + TOK, "Accept": "application/vnd.github.raw+json", "User-Agent": "le-desk-inities"})
     with urllib.request.urlopen(req, timeout=60) as r:
         return json.loads(r.read()), j["sha"]
@@ -336,8 +363,10 @@ def main():
         print("Secret SEC_CONTACT absent : la SEC refuse les requêtes sans contact. Rien à faire.")
         return
     if not TOK and not sans_ecrire:
-        print("Secret DATA_TOKEN absent : rien à faire.")
+        print("Jeton GITHUB_TOKEN absent : rien à faire.")
         return
+    if TOK and not sans_ecrire:
+        branche()
     univ = {l.strip() for l in open(os.path.join(ICI, "retro_univers.txt")) if l.strip()}
     E, sha = (lire_etat() if TOK else (None, None))
     E = E or {}
@@ -424,7 +453,7 @@ def main():
     if sans_ecrire or not TOK:
         return
     sha = ecrire_etat(E, sha, f"Initiés : {E['lusJusqua']}, {len(E['nouveaux'])} nouvelle(s) grappe(s)")
-    if E["nouveaux"] and os.environ.get("DESK_NOTIFIER", "1") == "1":
+    if os.environ.get("DESK_NOTIFIER", "1") == "1":   # recopie dans le dépôt de données, puis notification des nouvelles grappes
         try:
             with urllib.request.urlopen(urllib.request.Request(SERVEUR + "/inities-notifier", headers=UA_WEB), timeout=60) as r:
                 print("Notification :", r.read().decode()[:300], flush=True)

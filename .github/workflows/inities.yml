@@ -1,7 +1,7 @@
 name: Initiés groupés
 # Chaque matin de semaine avant l'ouverture de New York : lit les formulaires 4 déposés la veille à la SEC,
-# détecte les grappes d'achats d'initiés (mêmes critères que le bilan rétrospectif), suit les grappes contre QQQ,
-# écrit data/meta/inities.json dans le dépôt de données et fait notifier les nouvelles grappes par le serveur Cloudflare.
+# détecte les grappes d'achats d'initiés (mêmes critères que le bilan rétrospectif), suit les grappes contre QQQ et écrit
+# data/meta/inities.json dans la branche donnees-inities ; le serveur Cloudflare le recopie dans le dépôt de données et notifie.
 # Le premier passage rattrape depuis mars 2026 (une à deux heures), les suivants une minute.
 on:
   schedule:
@@ -11,6 +11,8 @@ on:
   push:
     branches: ['claude/**']
     paths: ['scripts/inities.py', '.github/workflows/inities.yml']
+permissions:
+  contents: write      # état gardé dans la branche donnees-inities de ce dépôt
 concurrency:
   group: inities
   cancel-in-progress: false
@@ -25,6 +27,6 @@ jobs:
           python-version: '3.12'
       - name: Formulaires 4 de la SEC, grappes et suivi
         env:
-          DATA_TOKEN: ${{ secrets.DATA_TOKEN }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           SEC_CONTACT: ${{ secrets.SEC_CONTACT || vars.SEC_CONTACT }}
         run: python3 scripts/inities.py

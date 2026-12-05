@@ -82,6 +82,9 @@ export default {
         return Response.json(r, { headers: CORS }); }
       catch (e) { return Response.json({ erreur: String(e) }, { status: 500, headers: CORS }); }
     }
+    // Initiés groupés : appelé par GitHub Actions (scripts/inities.py) après l'écriture de data/meta/inities.json ;
+    // notifie une seule fois chaque nouvelle grappe (liste des envois dans data/meta/inities_notif.json)
+    if (url.pathname === "/inities-notifier") { try { return Response.json(await notifierInities(env), { headers: CORS }); } catch (e) { return Response.json({ erreur: String(e) }, { status: 500, headers: CORS }); } }
     if (url.pathname === "/push-test") {
       // n'envoie qu'à l'appareil qui le demande (identifiant connu), avec un texte fixe
       try { const err = []; const n = await pousser(env, { title: "Le Desk", body: "Notifications activées : tu seras prévenu à chaque chiffre de l'Agenda, puis à chaque analyse.", tag: "desk-test" }, url.searchParams.get("id") || "-", err);
@@ -1092,6 +1095,43 @@ async function notifier(env, e, r, quoi) {
       : { title: fleche + e.nom, body: court(r.valeur) + (r.divergence ? " (sources en désaccord, à vérifier)" : ""), tag: "desk-" + (e.jour + e.nom).replace(/\W+/g, "").slice(0, 40), url: "./#agenda" };
     await pousser(env, msg);
   } catch (x) {}
+}
+
+// ---------- Alerte « initiés groupés » (signal du bilan rétrospectif) ----------
+async function notifierInities(env) {
+  if (!env.GH_TOKEN) return { envoyes: 0, raison: "pas de jeton GitHub" };
+  // 1. l'état écrit par GitHub Actions dans la branche donnees-inities du dépôt de l'appli (public), recopié dans le dépôt de données
+  const src = "https://api.github.com/repos/thibaultgalzox-alt/Le_Desk/contents/data/meta/inities.json?ref=donnees-inities";
+  const h = { Accept: "application/vnd.github.raw+json", "User-Agent": "le-desk-agenda" };
+  let r = await fetch(src, { headers: Object.assign({ Authorization: "Bearer " + env.GH_TOKEN }, h) });
+  if (!r.ok) r = await fetch(src, { headers: h });
+  if (!r.ok) return { envoyes: 0, raison: "branche donnees-inities " + r.status };
+  const texte = await r.text();
+  const I = JSON.parse(texte);
+  if (!Array.isArray(I.signaux)) return { envoyes: 0, raison: "inities.json sans signaux" };
+  const dst = await gh(env, "data/meta/inities.json");
+  const ancien = dst.ok ? await dst.json() : null;
+  let copie = "inchangé";
+  if (!ancien || ancien.content == null || b64d(ancien.content || "") !== texte) {
+    const w = await gh(env, "data/meta/inities.json", { method: "PUT", body: JSON.stringify({ message: "Initiés : " + (I.lusJusqua || "") + ", " + (I.nouveaux || []).length + " nouvelle(s) grappe(s)", content: b64e(texte), ...(ancien ? { sha: ancien.sha } : {}) }) });
+    copie = w.ok ? "recopié" : "écriture " + w.status;
+  }
+  const { v, sha } = await lireJson(env, "data/meta/inities_notif.json");
+  const deja = new Set((v && v.envoyes) || []);
+  const nv = (I.signaux || []).filter(s => (I.nouveaux || []).includes(s.id) && !deja.has(s.id));
+  if (!nv.length) return { envoyes: 0, copie, raison: "rien de nouveau" };
+  const m = x => x >= 1e6 ? (Math.round(x / 1e5) / 10).toString().replace(".", ",") + " M$" : Math.round(x / 1e3) + " k$";
+  const lig = s => s.t + " : " + s.personnes + " initié" + (s.personnes > 1 ? "s" : "") + ", " + m(s.montant) + " en 30 jours";
+  const R = I.rappel || {};
+  const msg = { title: nv.length === 1 ? "Initiés groupés : " + nv[0].t + (nv[0].nom ? " (" + nv[0].nom + ")" : "") : "Initiés groupés : " + nv.map(s => s.t).join(", "),
+    body: nv.slice(0, 4).map(lig).join(" ; ") + ". Bilan sur 8 ans : +" + String(R.j1 || 0.25).replace(".", ",") + " pt contre QQQ le lendemain en moyenne. Une piste mesurée, pas un conseil.",
+    tag: "desk-inities-" + nv.map(s => s.id).join("").replace(/\W+/g, "").slice(0, 40), url: "./#jour" };
+  const err = [];
+  const n = await pousser(env, msg, null, err);
+  if (!n && err.length) return { envoyes: 0, copie, erreurs: err };   // réessayé au passage suivant
+  const liste = [...deja, ...nv.map(s => s.id)].slice(-300);
+  await gh(env, "data/meta/inities_notif.json", { method: "PUT", body: JSON.stringify({ message: "Initiés : notification " + nv.map(s => s.id).join(", "), content: b64e(JSON.stringify({ envoyes: liste, maj: new Date().toISOString() }) + "\n"), sha }) });
+  return { envoyes: n, copie, grappes: nv.map(s => s.id), erreurs: err };
 }
 
 // ---------- Notifications de l'appli Android (Firebase Cloud Messaging, API v1, gratuite) ----------
