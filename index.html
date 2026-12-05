@@ -771,7 +771,10 @@ async function getFond(t){if(t in fonds)return fonds[t];fonds[t]=null;if(!db)ret
 function renderMacro(){
   const box=$('#m-tiles');
   if(!macro||!macro.items||!macro.items.length){$('#m-meta').textContent='Pas encore de données macro';return}
-  {const d=new Date(macro.generatedAt||macro.asOf),z=x=>String(x).padStart(2,'0');$('#m-meta').textContent='⟳ '+z(d.getDate())+'/'+z(d.getMonth()+1)+' '+d.getHours()+':'+z(d.getMinutes())}
+  {const d=new Date(macro.generatedAt||macro.asOf),z=x=>String(x).padStart(2,'0');const M=$('#m-meta');M.textContent='⟳ '+z(d.getDate())+'/'+z(d.getMonth()+1)+' '+d.getHours()+':'+z(d.getMinutes());
+   /* Macro périmée : dernier jour de semaine attendu (avant 9h, celui d'avant), comparé à asOf */
+   const e=new Date();if(e.getHours()<9)e.setDate(e.getDate()-1);while(e.getDay()===0||e.getDay()===6)e.setDate(e.getDate()-1);
+   const old=String(macro.asOf||'')<ymd(e);M.style.color=old?'#c77700':'';M.title=old?'Le brief du matin ne s\'est pas mis à jour depuis cette date : chiffres et analyses peuvent être dépassés.':'';if(old)M.textContent+=' · pas à jour'}
   const R=macro.regime;
   $('#m-regime').innerHTML=R&&R.titre?`<div class="regime"><b>${esc(R.titre)}</b><p>${esc(R.texte||'')}</p></div>`:'';
   const groups=[];for(const it of macro.items){let g=groups.find(x=>x.n===it.groupe);if(!g){g={n:it.groupe||'Autres',a:[]};groups.push(g)}g.a.push(it)}
