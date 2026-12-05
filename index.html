@@ -874,7 +874,7 @@ function renderScan(d0){
   box.innerHTML='<p class="small muted" style="margin-top:0">'+esc(shortD(d.date))+' · '+d.titresScannes+' titres passés au crible</p>'
     +(n?d.retenus.map(it).join(''):'<p>Aucun titre ne croise deux familles de signaux ce soir. C\'est une information aussi : rien ne presse.</p>')
     +((d.autres||[]).length?'<details'+(scanPlus?' open':'')+' id="scan-plus"><summary class="small">'+d.autres.length+' autres titres à deux familles</summary>'+d.autres.map(x=>'<p class="small" style="margin:6px 0"><button class="chip" data-t="'+esc(x.t)+'">'+esc(x.t)+'</button> '+esc(x.raison)+'</p>').join('')+'</details>':'')
-    +suiviScanHtml()+'<p class="small muted">Retenus : les titres où se croisent au moins deux familles (fondamental, technique, résultats proches, veille événements). Une piste à creuser, pas un conseil : ouvre la fiche, puis fais ta fiche de décision.</p>';
+    +suiviScanHtml()+mesureHtml()+'<p class="small muted">Retenus : les titres où se croisent au moins deux familles (fondamental, technique, résultats proches, veille événements). Une piste à creuser, pas un conseil : ouvre la fiche, puis fais ta fiche de décision.</p>';
   const pl=$('#scan-plus');if(pl)pl.ontoggle=()=>{scanPlus=pl.open};
 }
 async function renderMovers(){
@@ -1340,7 +1340,7 @@ async function renderPF(){
 }
 async function savePF(){pf.majA=new Date().toISOString();if(db)try{await db.doc('portfolio/main').set(pf)}catch(e){}renderPF()}
 function jHtml(e){return`<div class="note"><b>${esc(e.date)} · ${esc(e.action)}${e.t?' · '+esc(e.t):''}${e.prix?' à '+esc(e.prix):''}</b><br>${esc(e.raison||'')}${e.invalidation?'<br><span class="small">Invalidation : '+esc(e.invalidation)+'</span>':''}${ideeHtml(e)}${e.relire?'<br><span class="small'+(e.relire<=TODAY?' warn':'')+'">À relire le '+esc(e.relire)+(e.relire<=TODAY?' : c\'est le moment':'')+'</span>':''}</div>`}
-function renderJournal(){try{const js=$('#j-stats');if(js)js.innerHTML=jStatsHtml()}catch(x){}const E=(journal&&journal.entries)||[];$('#j-list').innerHTML=E.length?E.slice().reverse().map(jHtml).join(''):'<div class="empty">Ton journal est vide. Première entrée conseillée : une observation sur un titre de ta watchlist, avec ce qui te ferait changer d\'avis.</div>'}
+function renderJournal(){try{const js=$('#j-stats');if(js)js.innerHTML=jStatsHtml()+mesureHtml(['idees'])}catch(x){}const E=(journal&&journal.entries)||[];$('#j-list').innerHTML=E.length?E.slice().reverse().map(jHtml).join(''):'<div class="empty">Ton journal est vide. Première entrée conseillée : une observation sur un titre de ta watchlist, avec ce qui te ferait changer d\'avis.</div>'}
 
 /* ---------- PLAN DE TRADE, BILAN, FICHE DE DÉCISION ---------- */
 let plans=null;
@@ -2351,6 +2351,34 @@ function suiviScanHtml(){const S=suiviDoc&&suiviDoc.stats||{};const hs=HZ_IDEE.f
     +hs.map(h=>'<tr><td colspan="4"><b>J+'+h+'</b></td></tr>'+row('Tous',S[h].tous)+row('Les 5 retenus',S[h].retenus)+row('Lecture haussière',S[h].hausse)+row('Lecture baissière',S[h].baisse)+row('Avec fondamental',S[h].fond)+row('Avec technique',S[h].tech)+row('Avec résultats proches',S[h].even)+row('Avec veille événements',S[h].veille)+row('Dérive après résultats',S[h].pead)+row('Achats d\'initiés',S[h].inities)+row('Par beau temps',S[h].beau)+row('Par temps variable',S[h].variable)+row('Par temps orageux',S[h].orage)).join('')
     +'</tbody></table></div><p class="small muted">'+esc(suiviDoc.methode||'')+' Il faut des dizaines de mesures avant de conclure : un écart sur 10 signaux peut être du hasard.</p></details>'}
 
+/* ---------- mesure honnête (data/meta/mesure.json, calculée chaque matin par scripts/mesure.py dans GitHub Actions) ----------
+   Portefeuilles fictifs du scanner, des idées et des initiés : rapport QuantStats contre QQQ et décomposition par facteurs Ken French. */
+let mesureDoc=null;
+function mesCourbe(c){if(!c||c.length<2)return'';const W=300,H=90,v=c.flatMap(x=>[x[1],x[2]]),lo=Math.min(0,...v),hi=Math.max(0,...v),sp=hi-lo||1;
+  const X=i=>(i/(c.length-1)*W).toFixed(1),Y=y=>(H-4-(y-lo)/sp*(H-8)).toFixed(1),ln=k=>c.map((x,i)=>(i?'L':'M')+X(i)+' '+Y(x[k])).join('');
+  return'<svg viewBox="0 0 '+W+' '+H+'" style="width:100%;max-width:420px;height:auto;display:block;margin:4px 0" role="img" aria-label="Courbe cumulée du portefeuille et de QQQ"><line x1="0" x2="'+W+'" y1="'+Y(0)+'" y2="'+Y(0)+'" stroke="currentColor" stroke-opacity=".25" stroke-dasharray="3 3"/><path d="'+ln(2)+'" fill="none" stroke="currentColor" stroke-opacity=".45" stroke-width="1.5"/><path d="'+ln(1)+'" fill="none" stroke="var(--acc,#3b82f6)" stroke-width="2"/></svg>'
+    +'<p class="small muted" style="margin:0 0 6px"><b style="color:var(--acc,#3b82f6)">━</b> portefeuille '+pct(c[c.length-1][1],1)+' · <span style="opacity:.6">━</span> QQQ '+pct(c[c.length-1][2],1)+', du '+esc(shortD(c[0][0]))+' au '+esc(shortD(c[c.length-1][0]))+'</p>'}
+function mesPf(k,P){if(!P||!P.positions)return'<p class="small"><b>'+esc(P&&P.nom||k)+'</b> : '+esc(P&&P.verdict||'rien à mesurer pour l\'instant.')+'</p>';
+  const S=P.stats||{},Q=P.qqq||{},an=P.jours>=60,p100=v=>v==null?'n.d.':pct(v*100,1),n2=v=>v==null?'n.d.':fmt(v,2),gr=x=>an?x:'<span class="muted">'+x+'</span>';
+  const L=[['Rendement total',p100(S.total),p100(Q.total),'Gain ou perte cumulé, frais compris.'],['Rendement annuel',gr(p100(S.cagr)),gr(p100(Q.cagr)),'Rythme ramené à un an : trompeur sur peu de séances.'],
+    ['Pire baisse',p100(S.pireBaisse),p100(Q.pireBaisse),'La plus forte chute depuis un sommet : ce qu\'il aurait fallu encaisser.'],['Volatilité',gr(p100(S.vol)),gr(p100(Q.vol)),'Ampleur des secousses quotidiennes, sur un an.'],
+    ['Ratio de Sharpe',gr(n2(S.sharpe)),gr(n2(Q.sharpe)),'Rendement par unité de risque. Au-dessus de 1 : bon ; QQQ tourne souvent autour de 0,5 à 1 sur longue période.'],['Ratio de Sortino',gr(n2(S.sortino)),gr(n2(Q.sortino)),'Comme le Sharpe, mais ne compte que les secousses à la baisse.'],
+    ['Séances gagnantes',p100(S.joursPositifs),p100(Q.joursPositifs),'Part des séances en hausse (régularité).']];
+  const F=P.facteurs||{};
+  return'<div style="margin:10px 0 14px"><p style="margin:0 0 2px"><b>'+esc(P.nom)+'</b> <span class="small muted">'+P.positions+' positions'+(P.garde?', gardées '+P.garde+' séances':'')+', '+P.jours+' séances, '+fmt(P.moyOuvertes,1)+' ouvertes en moyenne</span></p>'
+    +'<p class="small" style="margin:2px 0 4px">'+esc(P.verdict)+'</p>'+mesCourbe(P.courbe)
+    +'<div class="scroll"><table class="tbl"><thead><tr><th>QuantStats</th><th class="num">Portefeuille</th><th class="num">QQQ</th></tr></thead><tbody>'
+    +L.map(r=>'<tr title="'+esc(r[3])+'"><td>'+r[0]+'</td><td class="num">'+r[1]+'</td><td class="num">'+r[2]+'</td></tr>').join('')
+    +(S.beta!=null?'<tr title="Bêta : sensibilité aux mouvements de QQQ (1 = suit QQQ). Alpha : ce qui reste une fois cette sensibilité retirée, par an."><td>Bêta, alpha contre QQQ</td><td class="num">'+n2(S.beta)+' · '+gr(p100(S.alpha))+'</td><td class="num">1 · 0 %</td></tr>':'')
+    +'</tbody></table></div>'
+    +'<p class="small" style="margin:6px 0 2px"><b>Décomposition par facteurs</b>'+(F.source?' <span class="muted">('+esc(F.source)+', '+F.jours+' séances, du '+esc(shortD(F.debut))+' au '+esc(shortD(F.fin))+')</span>':'')+'</p><p class="small" style="margin:0">'+esc(F.lecture||'')+'</p>'
+    +(F.betas?'<div class="scroll"><table class="tbl"><thead><tr><th>Facteur</th><th class="num">Exposition</th><th class="num">t</th></tr></thead><tbody>'+Object.values(F.betas).map(b=>'<tr><td>'+esc(b.nom)+'</td><td class="num">'+fmt(b.b,2)+'</td><td class="num'+(Math.abs(b.t)>=2?'':' muted')+'">'+fmt(b.t,1)+'</td></tr>').join('')+'</tbody></table></div>':'')
+    +'</div>'}
+function mesureHtml(cles){const M=mesureDoc;if(!M||!M.pf)return'';cles=cles||['scanner','retenus','inities'];const ks=cles.filter(k=>M.pf[k]);if(!ks.length)return'';
+  return'<details class="fc-more"><summary class="small">Mesure honnête face à QQQ : '+ks.map(k=>{const P=M.pf[k];return({scanner:'scanner',retenus:'5 retenus',idees:'tes idées',inities:'initiés'}[k]||k)+(P.stats&&P.stats.total!=null?' <b class="'+cls(P.stats.total-(P.qqq&&P.qqq.total||0))+'">'+pct((P.stats.total-(P.qqq&&P.qqq.total||0))*100,1)+'</b>':'')}).join(' · ')+'</summary>'
+    +ks.map(k=>mesPf(k,M.pf[k])).join('')
+    +'<p class="small muted">'+esc(M.methode||'')+' Facteurs : t mesure la solidité (au moins 2 en valeur absolue, sinon ce peut être du hasard). Ken French publié jusqu\'au '+esc(shortD(M.kenFrenchJusqua||''))+'. Calcul du '+esc(shortD(String(M.maj||'').slice(0,10)))+'.</p></details>'}
+
 /* ================= VEILLE ÉVÉNEMENTS (chantier 6) =================
    Écrite chaque soir après la clôture de New York par le serveur Cloudflare dans data/meta/veille.json :
    réaction des cours après résultats (dérive post-résultats), achats d'initiés (formulaire 4 de la SEC, via Finnhub),
@@ -2555,6 +2583,7 @@ renderRoutine();
   db.doc('meta/meteo').onSnapshot(s=>{meteoDoc=s.exists?s.data():null;renderMeteo();feedSoon()},()=>{});
   db.doc('meta/inities').onSnapshot(s=>{initDoc=s.exists?s.data():null;renderInit();feedSoon();if(current&&location.hash==='#titre')try{ficheInit(current)}catch(x){}},()=>{});
   db.doc('meta/suivi').onSnapshot(s=>{suiviDoc=s.exists?s.data():null;renderScan();renderJournal();feedSoon()},()=>{});
+  db.doc('meta/mesure').onSnapshot(s=>{mesureDoc=s.exists?s.data():null;renderScan();renderJournal()},()=>{});
   routineLoad();learnLoad();
   db.doc('meta/chartsIndex').onSnapshot(s=>{cIdx=s.exists?JSON.parse(JSON.stringify(s.data().items||{})):{};renderWL();renderMovers()},()=>{});
   const loadWL=async()=>{try{const w=await db.doc('watchlist/main').get();wl=w.exists?JSON.parse(JSON.stringify(w.data())):{sections:[{name:'Ma liste',items:[]}]};wlErr=null}catch(e){wlErr=(window.DESK_LASTERR||e.message||String(e));if(!wl)wl=null;setTimeout(()=>loadWL().then(()=>{renderWL()}),30000)}};

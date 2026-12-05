@@ -86,6 +86,9 @@ export default {
     // Initiés groupés : appelé par GitHub Actions (scripts/inities.py) après l'écriture de data/meta/inities.json ;
     // notifie une seule fois chaque nouvelle grappe (liste des envois dans data/meta/inities_notif.json)
     if (url.pathname === "/meteo-copier") { try { return Response.json(await copierMeteo(env), { headers: CORS }); } catch (e) { return Response.json({ erreur: String(e) }, { status: 500, headers: CORS }); } }
+    // Mesure honnête (scripts/mesure.py, GitHub Actions) : lecture des signaux et des idées, puis recopie du résultat
+    if (url.pathname === "/mesure-donnees") { try { return Response.json(await donneesMesure(env), { headers: CORS }); } catch (e) { return Response.json({ erreur: String(e) }, { status: 500, headers: CORS }); } }
+    if (url.pathname === "/mesure-copier") { try { return Response.json(await copierMesure(env), { headers: CORS }); } catch (e) { return Response.json({ erreur: String(e) }, { status: 500, headers: CORS }); } }
     if (url.pathname === "/inities-notifier") { try { return Response.json(await notifierInities(env), { headers: CORS }); } catch (e) { return Response.json({ erreur: String(e) }, { status: 500, headers: CORS }); } }
     if (url.pathname === "/push-test") {
       // n'envoie qu'à l'appareil qui le demande (identifiant connu), avec un texte fixe
@@ -1172,6 +1175,33 @@ async function copierMeteo(env) {
   const err = [];
   const n = await pousser(env, { title: "Météo du marché : " + String(M.libelle || M.temps).toLowerCase(), body: String(M.phrase || "").slice(0, 230), tag: "desk-meteo", url: "./#jour" }, null, err);
   return { copie, temps: M.temps, avant, envoyes: n, erreurs: err };
+}
+
+// ---------- Mesure honnête des signaux (scripts/mesure.py) ----------
+// Ne renvoie que le strict nécessaire au calcul : titre, date, sens, durée ; jamais les notes du journal.
+async function donneesMesure(env) {
+  if (!env.GH_TOKEN) return { erreur: "pas de jeton GitHub" };
+  const lit = async p => { const r = await gh(env, p); if (!r.ok) return null; const j = await r.json(); try { return JSON.parse(b64d(j.content || "")); } catch (e) { return null; } };
+  const [S, J] = await Promise.all([lit("data/meta/suivi.json"), lit("data/journal/main.json")]);
+  const scanner = ((S && S.signaux) || []).map(x => ({ t: x.t, au: x.au, dir: x.dir, rang: x.rang }));
+  const idees = ((J && J.entries) || []).filter(e => e && e.t && e.dir && e.e && e.e.at).map(e => ({ t: e.t, at: e.e.at, dir: e.dir, h: e.h || 5, p: e.e.p || null }));
+  return { scanner, idees };
+}
+async function copierMesure(env) {
+  if (!env.GH_TOKEN) return { copie: "pas de jeton GitHub" };
+  const src = "https://api.github.com/repos/thibaultgalzox-alt/Le_Desk/contents/data/meta/mesure.json?ref=donnees-mesure";
+  const h = { Accept: "application/vnd.github.raw+json", "User-Agent": "le-desk-agenda" };
+  let r = await fetch(src, { headers: Object.assign({ Authorization: "Bearer " + env.GH_TOKEN }, h) });
+  if (!r.ok) r = await fetch(src, { headers: h });
+  if (!r.ok) return { copie: "branche donnees-mesure " + r.status };
+  const texte = await r.text();
+  const M = JSON.parse(texte);
+  if (!M.pf) return { copie: "mesure.json sans portefeuilles" };
+  const dst = await gh(env, "data/meta/mesure.json");
+  const ancien = dst.ok ? await dst.json() : null;
+  if (ancien && b64d(ancien.content || "") === texte) return { copie: "inchangé" };
+  const w = await gh(env, "data/meta/mesure.json", { method: "PUT", body: JSON.stringify({ message: "Mesure honnête : " + String(M.maj || "").slice(0, 10), content: b64e(texte), ...(ancien ? { sha: ancien.sha } : {}) }) });
+  return { copie: w.ok ? "recopié" : "écriture " + w.status };
 }
 
 // ---------- Notifications de l'appli Android (Firebase Cloud Messaging, API v1, gratuite) ----------
