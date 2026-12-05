@@ -64,6 +64,9 @@ class Cadence:
 SEC = Cadence(8)
 
 
+ABSENT = set()   # adresses qui ont répondu 404 (un jour férié n'a pas d'index)
+
+
 def get(url, essais=4):
     sec = "sec.gov" in url
     for k in range(essais):
@@ -74,10 +77,11 @@ def get(url, essais=4):
                 return r.read()
         except urllib.error.HTTPError as e:
             if e.code == 404:
+                ABSENT.add(url)
                 return None
             if k == essais - 1:
                 print("  HTTP", e.code, url[:100], flush=True)
-            time.sleep(1.5 * (k + 1) * (4 if e.code in (403, 429) else 1))
+            time.sleep(1.5 * (k + 1) * (4 if e.code in (403, 429) else 1) * (5 if e.code == 429 and not sec else 1))
         except Exception as e:
             if k == essais - 1:
                 print("  échec", url[:100], e, flush=True)
@@ -174,9 +178,10 @@ def jours_ouvres(a, b):
 def index_du_jour(jour, ciks):
     """formulaires 4 du jour dont l'émetteur (ou un déclarant) est une société de l'univers : liste de chemins .txt"""
     d = datetime.date.fromisoformat(jour)
-    b = get(f"https://www.sec.gov/Archives/edgar/daily-index/{d.year}/QTR{(d.month - 1) // 3 + 1}/form.{d.strftime('%Y%m%d')}.idx")
+    u = f"https://www.sec.gov/Archives/edgar/daily-index/{d.year}/QTR{(d.month - 1) // 3 + 1}/form.{d.strftime('%Y%m%d')}.idx"
+    b = get(u)
     if b is None:
-        return None
+        return "absent" if u in ABSENT else None
     vus, out, corps = set(), [], False
     for l in b.decode("latin-1").splitlines():
         if not corps:
@@ -247,8 +252,14 @@ def lire_formulaire(chemin, jour, univ):
 
 
 # ---------------------------------------------------------------- cours (Yahoo, ajustés)
+YAHOO_DIRECT = True
 def yahoo(t, p1):
-    b = get(f"https://query2.finance.yahoo.com/v8/finance/chart/{urllib.parse.quote(t.replace('.', '-'))}?period1={p1}&period2={int(time.time())}&interval=1d&events=div%2Csplit")
+    q = f"/v8/finance/chart/{urllib.parse.quote(t.replace('.', '-'))}?period1={p1}&period2={int(time.time())}&interval=1d&events=div%2Csplit"
+    global YAHOO_DIRECT
+    b = get("https://query2.finance.yahoo.com" + q, essais=2) if YAHOO_DIRECT else None
+    if not b:   # Yahoo refuse souvent GitHub Actions (429) : au premier refus, tout passe par le serveur Cloudflare (route /yh)
+        YAHOO_DIRECT = False
+        b = get(SERVEUR + "/yh?" + urllib.parse.urlencode({"s": t.replace(".", "-"), "d": p1}))
     if not b:
         return {}
     try:
@@ -383,11 +394,11 @@ def main():
     with ThreadPoolExecutor(8) as pool:
         for n, d in enumerate(a_lire):
             chemins = index_du_jour(d, ciks)
-            if chemins is None:
-                # index absent : jour férié (ancien) ou pas encore publié (récent)
-                if d < (datetime.date.today() - datetime.timedelta(days=4)).isoformat():
+            if chemins is None or chemins == "absent":
+                # index absent (404) : jour férié s'il est ancien, pas encore publié s'il est récent ; autre échec : relu au prochain passage
+                if chemins == "absent" and d < (datetime.date.today() - datetime.timedelta(days=4)).isoformat():
                     lus.add(d)
-                print(f"  {d} : pas d'index", flush=True)
+                print(f"  {d} : pas d'index" + ("" if chemins == "absent" else " (échec, relu au prochain passage)"), flush=True)
                 continue
             res = list(pool.map(lambda c: lire_formulaire(c, d, univ), chemins))
             if any(r is None for r in res) and d >= (datetime.date.today() - datetime.timedelta(days=4)).isoformat():
@@ -404,12 +415,14 @@ def main():
                 print("  arrêt avant la limite de temps, la suite au prochain passage", flush=True)
                 break
     E["lus"] = sorted(lus)
+    if TOK and not sans_ecrire and a_lire:
+        sha = ecrire_etat(E, sha, f"Initiés : lecture jusqu'au {max(lus) if lus else ''}")
 
     # 2. calendrier des séances et grappes
     p1 = int(datetime.datetime.fromisoformat(DEPUIS).timestamp()) - 40 * 86400
     Q = yahoo("QQQ", p1)
     if not Q:
-        raise SystemExit("Yahoo : pas de cours de QQQ")
+        raise SystemExit("Yahoo : pas de cours de QQQ (lecture SEC gardée, calcul au prochain passage)")
     dates = sorted(Q)
     G = grappes(E["faits"], dates)
     # les faits ne sont gardés que 100 jours : au-delà de 40 jours, un signal n'est plus recalculable, on garde celui enregistré
