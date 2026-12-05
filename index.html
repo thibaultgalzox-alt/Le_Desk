@@ -2458,7 +2458,7 @@ function mtHist(H){if(!H||H.length<20)return'';const W=320,h=40,n=H.length;
 function mtBilan(D){const B=D.bilan||{};const L=['beau','variable','orage'].filter(k=>B[k]);if(!L.length)return'';
   return'<div class="scroll"><table class="tbl"><thead><tr><th>Temps</th><th class="num">Séances</th><th class="num">Nasdaq 100 à 10 séances</th><th class="num">En hausse</th><th class="num">Pire</th></tr></thead><tbody>'
     +L.map(k=>'<tr><td>'+MT_ICO[k]+' '+({beau:'Beau',variable:'Variable',orage:'Orageux'})[k]+'</td><td class="num">'+B[k].n+'</td><td class="num '+cls(B[k].moy10)+'">'+pct(B[k].moy10,2)+'</td><td class="num">'+B[k].hausse+' %</td><td class="num">'+pct(B[k].pire,1)+'</td></tr>').join('')
-    +'</tbody></table></div><p class="small muted" style="margin:2px 0 6px">Depuis le '+esc(shortD(D.depuis))+', toutes séances : '+pct(D.moy10Tous,2)+'. Calculé après coup sur environ 2 ans : une indication, pas une preuve. Le suivi du scanner le mesure désormais en direct.</p>'}
+    +'</tbody></table></div><p class="small muted" style="margin:2px 0 6px">Depuis le '+esc(shortD(D.depuis))+', toutes séances : '+pct(D.moy10Tous,2)+'. Calculé après coup avec le même barème : une indication, pas une preuve. Le suivi du scanner le mesure désormais en direct.</p>'}
 function renderMeteo(){const box=$('#meteo');if(!box)return;const D=meteoDoc;if(!D||!D.temps){box.hidden=true;return}box.hidden=false;
   const vieux=days(D.date)<-5;
   box.className='mt-card mt-'+D.temps;
@@ -2466,7 +2466,7 @@ function renderMeteo(){const box=$('#meteo');if(!box)return;const D=meteoDoc;if(
     +'<div class="mt-bar" style="color:'+MT_COUL[D.temps]+'" title="'+D.score+' sur 10">'+Array.from({length:10},(_,i)=>'<i class="'+(i<D.score?'on':'')+'"></i>').join('')+'</div>'
     +'<p class="small" style="margin:4px 0">'+esc(D.phrase||'')+'</p>'+(D.extremes?'<p class="small"><b>'+esc(D.extremes)+'</b></p>':'')
     +'<details class="fc-more"><summary class="small">Les 5 mesures, les à-côtés et le bilan</summary>'
-    +(D.points||[]).map(x=>'<div class="mt-pt small"><b class="'+(x.pts?'down':'up')+'">'+x.pts+'</b><span><b>'+esc(x.nom)+'</b> '+esc(String(x.valeur).replace('.',','))+esc(x.unite||'')+' : '+esc(x.texte)+'</span></div>').join('')
+    +(D.points||[]).map(x=>'<div class="mt-pt small"><b class="'+(x.pts?'down':'up')+'">'+x.pts+' pt</b> <span><b>'+esc(x.nom)+'</b> '+esc(String(x.valeur).replace('.',','))+esc(x.unite||'')+' : '+esc(x.texte)+'</span></div>').join('')
     +((D.infos||[]).length?'<p class="small" style="margin:8px 0 2px"><b>À côté du barème</b></p>'+D.infos.map(x=>'<p class="small" style="margin:3px 0"><b>'+esc(x.nom)+'</b> '+esc(x.valeur)+' ('+esc(shortD(x.date))+') : '+esc(x.texte)+'</p>').join(''):'')
     +mtHist(D.hist)+mtBilan(D)
     +'<p class="small muted">'+esc(D.methode||'')+'</p>'+((D.erreurs||[]).length?'<p class="small muted">Sources en panne ce matin : '+esc(D.erreurs.join(' ; ').slice(0,300))+'</p>':'')+'</details>'}

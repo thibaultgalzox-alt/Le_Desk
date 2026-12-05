@@ -72,6 +72,7 @@ export default {
     if (url.pathname === "/yq") return coursYahoo(url);
     if (url.pathname === "/ys") return rechercheYahoo(url);
     if (url.pathname === "/yh") return historiqueYahoo(url);
+    if (url.pathname === "/fred") return serieFred(url);
     if (url.pathname === "/vapid") { try { const c = await clesVapid(env); return Response.json({ cle: c.pub }, { headers: CORS }); } catch (e) { return Response.json({ erreur: String(e) }, { status: 500, headers: CORS }); } }
     if (url.pathname === "/alertes-test") { try { return Response.json(await alertes(env, Date.now(), true), { headers: CORS }); } catch (e) { return Response.json({ erreur: String(e) }, { status: 500, headers: CORS }); } }
     // Veille : /veille-test montre ce que ferait le prochain passage (sans écrire) ; /veille-go fait un passage tout de suite
@@ -148,6 +149,17 @@ async function historiqueYahoo(url) {
     if (!r.ok || t[0] !== "{") return Response.json({ s, err: r.status }, { headers: CORS });
     return new Response(t, { headers: Object.assign({ "Content-Type": "application/json", "Cache-Control": "public, max-age=21600" }, CORS) });
   } catch (e) { return Response.json({ s, err: String(e) }, { headers: CORS }); }
+}
+// Séries FRED (Fed de Saint-Louis, gratuites, sans clé) relayées pour la météo du marché : GitHub Actions n'y accède pas.
+async function serieFred(url) {
+  const id = url.searchParams.get("id") || "", cosd = url.searchParams.get("cosd") || "2020-01-01";
+  if (!/^[A-Z0-9]{2,24}$/.test(id) || !/^\d{4}-\d{2}-\d{2}$/.test(cosd)) return new Response("paramètres invalides", { status: 400, headers: CORS });
+  try {
+    const r = await fetch("https://fred.stlouisfed.org/graph/fredgraph.csv?id=" + id + "&cosd=" + cosd,
+      { headers: { "User-Agent": UA, Accept: "text/csv,*/*" }, cf: { cacheTtl: 10800, cacheEverything: true } });
+    const t = await r.text();
+    return new Response(t, { status: r.ok ? 200 : r.status, headers: Object.assign({ "Content-Type": "text/csv; charset=utf-8", "Cache-Control": "public, max-age=10800" }, CORS) });
+  } catch (e) { return new Response("erreur " + e, { status: 502, headers: CORS }); }
 }
 async function testYahoo() {
   const t = JSON.parse("[" + (await Promise.all(["AAPL", "^OMXC25", "SI=F"].map(graphique))).join(",") + "]");

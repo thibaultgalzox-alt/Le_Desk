@@ -40,7 +40,7 @@ METHODE = ("Barème fixe, de 0 à 10 points de tension : VIX (moins de 16 : 0, 1
            "conditions financières plus serrées que la moyenne (NFCI au-dessus de 0 : 1) ; "
            "Nasdaq 100 sous sa moyenne 200 séances : 2, sinon sous sa moyenne 50 séances : 1. "
            "Beau de 0 à 2, variable de 3 à 5, orageux à partir de 6. Le même barème est recalculé sur chaque séance passée "
-           "pour mesurer le Nasdaq 100 sur les 10 séances suivantes. Sources : FRED, CFTC, Cboe. Ce n'est pas un conseil.")
+           "pour mesurer le Nasdaq 100 sur les 10 séances suivantes. Sources : FRED (Yahoo en secours), CFTC, Cboe. Ce n'est pas un conseil.")
 
 RECHERCHE = {
     "beau": "Par temps calme, les tendances et les cassures de plus haut tiennent mieux (momentum, Jegadeesh et Titman 1993 ; filtre de tendance, Faber 2007).",
@@ -91,7 +91,10 @@ FRED_KO = [0]
 def fred(sid, depuis):
     if FRED_KO[0] >= 2:      # FRED ne répond pas ce matin : inutile d'attendre pour chaque série
         return []
-    t = get("https://fred.stlouisfed.org/graph/fredgraph.csv?" + urllib.parse.urlencode({"id": sid, "cosd": depuis}))
+    q = urllib.parse.urlencode({"id": sid, "cosd": depuis})
+    t = get(SERVEUR + "/fred?" + q, essais=2, timeout=40)          # relais du serveur Cloudflare (GitHub n'atteint pas FRED)
+    if not t or not t.startswith(("DATE", "observation_date")):
+        t = get("https://fred.stlouisfed.org/graph/fredgraph.csv?" + q, essais=1, timeout=20)
     out = []
     if not t:
         FRED_KO[0] += 1
@@ -302,7 +305,7 @@ def main():
     dx = S["DTWEXBGS"]
     if len(dx) > 21:
         ch = (dx[-1][1] / dx[-21][1] - 1) * 100
-        infos.append({"id": "dollar", "nom": "Dollar (indice large)", "valeur": fr(dx[-1][1]), "date": dx[-1][0],
+        infos.append({"id": "dollar", "nom": "Dollar (indice DXY)" if SOURCES.get("DTWEXBGS") == "Yahoo" else "Dollar (indice large)", "valeur": fr(dx[-1][1]), "date": dx[-1][0],
                       "texte": f"{ch:+.1f} % en un mois".replace(".", ",") + " ; un dollar qui monte réduit tes gains en euros sur les actions américaines"})
     vxn = S["VXNCLS"]
     if vxn:
