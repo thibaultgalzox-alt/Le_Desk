@@ -258,6 +258,11 @@ def main():
         src = "FRED"
         if len(S[sid]) < 30 and sid in YAHOO:
             S[sid], src = yahoo(sid, depuis), "Yahoo"
+        if src == "FRED" and S[sid] and sid in ("VIXCLS", "VXVCLS", "VXNCLS", "NASDAQ100"):
+            # FRED publique avec un jour de retard : on complète les dernières séances par Yahoo (même indice)
+            frais = [x for x in yahoo(sid, (datetime.date.today() - datetime.timedelta(days=12)).isoformat()) if x[0] > S[sid][-1][0]]
+            if frais:
+                S[sid] = S[sid] + frais; src = "FRED + Yahoo"
         SOURCES[sid] = src if S[sid] else None
         print(f"{src} {sid} : {len(S[sid])} valeurs en {time.time() - t0:.0f} s, dernière {S[sid][-1] if S[sid] else None}", flush=True)
     if not S["T10Y3M"] and S["DGS10"] and S["DGS3MO"]:
