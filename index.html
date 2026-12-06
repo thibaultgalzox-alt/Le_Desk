@@ -45,6 +45,10 @@
 <meta name="theme-color" content="#06222e">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Le Desk">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <script src="desk-shim.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;600&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
@@ -457,6 +461,7 @@ main{overflow-x:clip}.sc-pile a,.sc-pile button,.sc-pile img{-webkit-user-drag:n
 <!-- ============ REGLAGES ============ -->
 <section class="view band" id="v-reglages">
   <h2>Réglages</h2>
+  <div class="card" id="maj-card" style="margin-bottom:12px"><div class="row sp" style="gap:8px;flex-wrap:wrap"><p class="small" style="margin:0" id="maj-ver"></p><button class="ghost small" id="maj-force" type="button">Forcer la mise à jour</button></div></div>
   <p class="small" id="t-quota"></p>
   <p class="muted">Le Desk tourne dans ton navigateur avec tes propres clés. Elles restent sur cet appareil et ne partent que vers le service concerné (GitHub, Twelve Data, Alpha Vantage, Finnhub, Anthropic). Sur un nouvel appareil, il faut les ressaisir.</p>
   <div class="grid">
@@ -1928,7 +1933,26 @@ $('#cfg-test').onclick=async e=>{
   b.disabled=false;
 };
 $('#cfg-show')&&($('#cfg-show').onclick=e=>{const f=[...document.querySelectorAll('#cfg-form input[id^="cfg-"]')].filter(i=>i.id!=='cfg-ghRepo');const vis=f.some(i=>i.type==='text');f.forEach(i=>i.type=vis?'password':'text');e.target.textContent=vis?'Afficher les clés':'Masquer les clés'});
-if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+/* ---------- Version de l'appli et mise à jour (même site pour le web, l'iPhone et l'APK Android) ---------- */
+const DESK_VER='2026-12-06 a';
+if('serviceWorker' in navigator&&location.protocol==='https:'){
+  const hadCtl=!!navigator.serviceWorker.controller;let reloaded=false;
+  navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadCtl&&!reloaded){reloaded=true;location.reload()}});
+  navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>{
+    const chk=()=>r.update().catch(()=>{});chk();
+    document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')chk()});
+    setInterval(chk,30*60*1000);
+  }).catch(()=>{});
+}
+async function majInfo(){const el=$('#maj-ver');if(!el)return;el.textContent='Version de l\'appli : '+DESK_VER+' · recherche de la dernière en ligne…';
+  try{const r=await fetch('version.txt?'+Date.now(),{cache:'no-store'});const v=r.ok?(await r.text()).trim():'';
+    el.innerHTML='Version de l\'appli : <b>'+esc(DESK_VER)+'</b>'+(v?(v===DESK_VER?' · à jour':' · <span class="warn">dernière en ligne : '+esc(v)+', touche « Forcer la mise à jour »</span>'):'')}
+  catch(e){el.textContent='Version de l\'appli : '+DESK_VER+' (hors ligne)'}}
+$('#maj-force')&&($('#maj-force').onclick=async e=>{e.target.disabled=true;e.target.textContent='Mise à jour…';
+  try{if('serviceWorker' in navigator){const rs=await navigator.serviceWorker.getRegistrations();await Promise.all(rs.map(r=>r.unregister()))}
+    if(window.caches){const ks=await caches.keys();await Promise.all(ks.map(k=>caches.delete(k)))}}catch(x){}
+  location.replace(location.pathname+'?maj='+Date.now()+location.hash)});
+window.addEventListener('hashchange',()=>{if(location.hash==='#reglages')majInfo()});if(location.hash==='#reglages')setTimeout(majInfo,0);
 
 /* ---------- Notifications de l'Agenda (Web Push envoyé par le serveur Cloudflare) ---------- */
 const pushId=()=>{let i=null;try{i=localStorage.getItem('desk-push-id');if(!i){i=Array.from(crypto.getRandomValues(new Uint8Array(12)),b=>b.toString(16).padStart(2,'0')).join('');localStorage.setItem('desk-push-id',i)}}catch(e){i=i||'appareil'}return i};
