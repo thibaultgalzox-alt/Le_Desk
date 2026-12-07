@@ -2147,9 +2147,9 @@ async function fEtapes(env, now, offP, offNY) {
   const tsJour = s => s ? fYmd(Date.parse(s) + offP) : null;
   await ajoute("brief", "Brief du matin", "data/briefs/latest.json", v => v.date, fJourOuvre(now, offP, 9.5));
   await ajoute("macro", "Macro en un coup d'œil", "data/macro/latest.json", v => v.asOf, fJourOuvre(now, offP, 9.5));
-  await ajoute("graphiques", "Graphiques du soir", "data/meta/graphiques.json", v => v.fin ? v.jour : fJourPrec(v.jour || "2000-01-02"), fSeance(now, offNY, 40));
-  await ajoute("veille", "Veille événements", VEILLE, v => v.etat && (v.etat.etape === "fini" ? v.etat.jour : fJourPrec(v.etat.jour || "2000-01-02")), fSeance(now, offNY, 60));
-  await ajoute("bilan", "Bilan du soir", "data/briefs/soir.json", v => v.date, fSeance(now, offNY, 90));
+  await ajoute("graphiques", "Graphiques du soir", "data/meta/graphiques.json", v => v.fin ? v.jour : fJourPrec(v.jour || "2000-01-02"), fSeance(now, offNY, 90));
+  await ajoute("veille", "Veille événements", VEILLE, v => v.etat && (v.etat.etape === "fini" ? v.etat.jour : fJourPrec(v.etat.jour || "2000-01-02")), fSeance(now, offNY, 120));
+  await ajoute("bilan", "Bilan du soir", "data/briefs/soir.json", v => v.date, fSeance(now, offNY, 150));
   await ajoute("scanner", "Scanner", "data/meta/scanner.json", v => v.date, fJourOuvre(now, offP, 9.5));
   await ajoute("inities", "Initiés groupés", "data/meta/inities.json", v => tsJour(v.maj), fJourOuvre(now, offP, 15));
   const m3 = fJourOuvre(now - 2 * 864e5, offP, 9.5);

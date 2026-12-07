@@ -2263,7 +2263,7 @@ $('#cfg-test').onclick=async e=>{
 };
 $('#cfg-show')&&($('#cfg-show').onclick=e=>{const f=[...document.querySelectorAll('#cfg-form input[id^="cfg-"]')].filter(i=>i.id!=='cfg-ghRepo');const vis=f.some(i=>i.type==='text');f.forEach(i=>i.type=vis?'password':'text');e.target.textContent=vis?'Afficher les clés':'Masquer les clés'});
 /* ---------- Version de l'appli et mise à jour (même site pour le web, l'iPhone et l'APK Android) ---------- */
-const DESK_VER='2026-12-07 z2';
+const DESK_VER='2026-12-07 z3';
 if('serviceWorker' in navigator&&location.protocol==='https:'){
   const hadCtl=!!navigator.serviceWorker.controller;let reloaded=false;
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadCtl&&!reloaded){reloaded=true;location.reload()}});
@@ -2982,11 +2982,11 @@ function renderFrais(){const box=$('#frais');if(!box||!db)return;const L=[];
   if(brief)chk('Brief du matin',brief.date,jourOuvre(9.5));
   if(brief&&brief.date===TODAY)((brief.semaine)||[]).forEach(e=>{if(!evIsToday(e)||(e.importance||1)<2)return;const w=evManque(e);if(w)L.push('<b>Agenda</b> : '+esc(e.nom)+(e.heure?' ('+esc(e.heure)+')':'')+'. '+esc(w))});
   if(macro)chk('Macro en un coup d\'oeil',macro.asOf,jourOuvre(9.5));
-  if(cIdx&&Object.keys(cIdx).length){const att=seanceUS(40),ts=allItems().filter(i=>(i.k==='stock'||i.k==='etf')&&!i.eu).map(i=>i.t);
+  if(cIdx&&Object.keys(cIdx).length){const att=seanceUS(90),ts=allItems().filter(i=>(i.k==='stock'||i.k==='etf')&&!i.eu).map(i=>i.t);
     const vieux=ts.filter(t=>!cIdx[t]||String(cIdx[t].d||'')<att);
     if(vieux.length){const ds=vieux.map(t=>cIdx[t]&&cIdx[t].d).filter(Boolean).sort();L.push('<b>Graphiques et indicateurs</b> : '+vieux.length+' titre'+(vieux.length>1?'s':'')+' de la watchlist sur '+ts.length+' sans la séance du '+esc(shortD(att))+(ds.length?' (le plus ancien au '+esc(shortD(ds[0]))+')':'')+' : '+esc(vieux.slice(0,8).join(', '))+(vieux.length>8?'…':''))}}
-  if(veilleDoc&&veilleDoc.etat)chk('Veille événements',veilleDoc.etat.etape==='fini'?veilleDoc.etat.jour:jPrec(veilleDoc.etat.jour||'2000-01-02'),seanceUS(60),'dernière séance relevée');
-  if(soir)chk('Bilan du soir',soir.date,seanceUS(90),'dernier bilan');
+  if(veilleDoc&&veilleDoc.etat)chk('Veille événements',veilleDoc.etat.etape==='fini'?veilleDoc.etat.jour:jPrec(veilleDoc.etat.jour||'2000-01-02'),seanceUS(120),'dernière séance relevée');
+  if(soir)chk('Bilan du soir',soir.date,seanceUS(150),'dernier bilan');
   if(scanDoc)chk('Scanner',scanDoc.date,jourOuvre(9.5),'dernier calcul');
   if(initDoc&&initDoc.maj)chk('Initiés groupés',ymd(new Date(initDoc.maj)),jourOuvre(15),'dernier relevé SEC');
   if(santeDoc&&santeDoc.maj){const age=Math.round((Date.now()-Date.parse(santeDoc.maj))/60000);if(age>45)L.push('<b>Serveur</b> : dernier contrôle de santé il y a '+(age>=120?Math.round(age/60)+' h':age+' min')+' (attendu toutes les 15 min) : le serveur Cloudflare ne tourne peut-être plus');
