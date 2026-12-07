@@ -2566,9 +2566,59 @@ function fillNews(root){const els=[...(root||document).querySelectorAll('[data-n
   els.forEach(el=>{const t=el.dataset.news;if(NEWS[t]&&Date.now()-NEWS[t].at<18e5){draw(el);return}newsOf(t).then(()=>document.querySelectorAll('[data-news]').forEach(draw))});
   if(!GEN.v||Date.now()-GEN.at>=18e5)genNews().then(()=>document.querySelectorAll('[data-news]').forEach(draw))}
 let whyFor='';
-function ficheWhy(t,q){const box=$('#why-box');if(!box||!q||!q.pc)return;const ch=(q.p/q.pc-1)*100;if(Math.abs(ch)<3){box.innerHTML='';whyFor='';return}if(whyFor===t+Math.round(ch))return;whyFor=t+Math.round(ch);
-  box.innerHTML='<div class="card" style="margin:10px 0">'+whyHtml(t,ch,true)+'<div class="row" style="margin-top:8px"><button class="ghost" data-idea="'+esc(t)+'">Noter une idée sur '+esc(t)+'</button></div></div>';fillNews(box)}
+let whyT='';
+function ficheWhy(t,q){const box=$('#why-box');if(!box||!q||!q.pc)return;const ch=(q.p/q.pc-1)*100;const mv=mvtOf(t);if(!MVJ.at)mvLoad();
+  if(Math.abs(ch)<3&&!(mv&&mv.donnees.verdict==='propre')){box.innerHTML='';whyFor='';return}const k=t+Math.round(ch)+(mv?mv.donnees.a:'');if(whyFor===k)return;whyFor=k;whyT=t;
+  box.innerHTML='<div class="card" style="margin:10px 0">'+bougeHtml(t,ch,true)+'<div class="row" style="margin-top:8px"><button class="ghost" data-idea="'+esc(t)+'">Noter une idée sur '+esc(t)+'</button></div></div>';fillNews(box);trFill(box)}
 
+/* ---------- « Ça bouge » sur le journal (refonte, étape 4, 7 déc. 2026) ----------
+   Le veilleur (scripts/mouvements.py) écrit toutes les 5 min un événement « mouvement » par titre qui bouge :
+   rendement face au Nasdaq 100 (QQQ) et à son groupe, heure du décrochage, cause datée prise dans le journal
+   (dépôt SEC, communiqué, résultats, dépêche qui cite la société), sinon « cause non trouvée ». L'appli ne fait que lire. */
+const MVJ={docs:{},at:0,busy:null};
+async function mvLoad(force){if(!db)return;if(MVJ.busy)return MVJ.busy;if(!force&&Date.now()-MVJ.at<120000)return;
+  MVJ.busy=(async()=>{const L=[0,-1,-2,-3].map(isoAdd);await Promise.all(L.map(async d=>{if(d!==TODAY&&d in MVJ.docs&&Date.now()-MVJ.at<9e5)return;try{const s=await db.doc('journal/'+d).get();MVJ.docs[d]=s.exists?s.data():null}catch(e){}}));
+    MVJ.at=Date.now();MVJ.busy=null;feedSoon();const w=$('#why-box');if(w&&whyT&&whyFor){const t=whyT;whyFor='';const q=FQ[t]&&FQ[t].q;if(q)ficheWhy(t,q)}})();return MVJ.busy}
+/* dernier mouvement d'un titre (moins de 20 h) ; tous : ceux de la dernière séance */
+function mvtOf(t){let best=null;for(const J of Object.values(MVJ.docs))for(const e of(J&&J.evenements)||[]){if(e.type!=='mouvement'||!(e.tickers||[]).includes(t))continue;const d=e.donnees||{};if(!best||(d.a||'')>(best.donnees.a||''))best=e}
+  return best&&Date.now()-Date.parse(best.donnees.a)<20*36e5?best:null}
+function mvtAll(){const m={};for(const J of Object.values(MVJ.docs))for(const e of(J&&J.evenements)||[]){if(e.type!=='mouvement')continue;const t=(e.tickers||[])[0];const d=e.donnees||{};if(t&&(!m[t]||(d.a||'')>(m[t].donnees.a||'')))m[t]=e}
+  return Object.values(m).filter(e=>Date.now()-Date.parse(e.donnees.a)<20*36e5)}
+const mvH=x=>new Date(x).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit',timeZone:'Europe/Paris'}).replace(':','h');
+const mvJ=x=>{const d=new Date(x).toLocaleDateString('fr-CA',{timeZone:'Europe/Paris'});return d===TODAY?'':d===isoAdd(-1)?'hier ':new Date(x).toLocaleDateString('fr-FR',{weekday:'long',timeZone:'Europe/Paris'})+' '};
+const mvDur=m=>{m=Math.abs(m);return m<60?m+' min':Math.floor(m/60)+' h'+(m%60?' '+String(m%60).padStart(2,'0'):'')};
+const MV_RANG={1:'document officiel ou communiqué de la société',2:'agence de presse',3:'presse'};
+const MV_TYPE={resultats:'résultats',depot_reglementaire:'dépôt réglementaire',evenement_societe:'événement de la société',conference:'intervention',communique:'communiqué',depeche:'dépêche',initie:'initié',chiffre_macro:'chiffre macro',banque_centrale:'banque centrale'};
+function mvCause(c,lead){const brut=String(c.titre||'').replace(/^[A-Z0-9._-]+ : /,'');const en=/[a-z]/.test(brut)&&!/[éèàùçê]/.test(brut)&&/\b(the|and|of|to|as|after|on|in|for|its|is)\b/i.test(brut);
+  const quand=c.ecartMin<0?'publié '+mvDur(c.ecartMin)+' avant le décrochage':c.ecartMin>0?(c.apresCoup?'paru '+mvDur(c.ecartMin)+' après : la presse explique le mouvement après coup':'publié '+mvDur(c.ecartMin)+' après le début du décrochage'):'publié pendant le décrochage';
+  return'<div class="rc-i'+(lead?'':' rc-s')+'"><p class="rc-h"'+(en?' data-tr="'+esc(brut)+'"':'')+'>'+esc(brut)+'</p>'+(c.titreOriginal?'<p class="rc-r">'+esc(c.titreOriginal)+'</p>':'')
+    +'<p class="small muted" style="margin:3px 0 0">'+(safeUrl(c.lien)?'<a href="'+esc(c.lien)+'" target="_blank" rel="noopener">'+esc(c.source||'source')+'</a>':esc(c.source||''))+', '+esc(mvJ(c.quand)+mvH(c.quand))+' · '+esc(MV_TYPE[c.type]||c.type||'')+' · '+esc(MV_RANG[c.rang]||'')+' · '+esc(quand)+'</p></div>'}
+function mvtHtml(e,ch){const d=e.donnees||{},t=(e.tickers||[])[0]||'',M=d.marche||{},G=d.groupe,D=d.decrochage,X=d.contexte,f=(v,n)=>fmt(Math.abs(v),n==null?1:n);
+  const sg=v=>(v>0?'+':v<0?'−':'')+f(v);let h='<div class="why mvt">';
+  /* 1. ce que le marché explique, ce qui reste */
+  const lM=M.nom+' ('+pct(M.var,1)+(Math.abs(M.beta-1)>=.15?' ; '+t+' bouge d\'habitude '+fmt(M.beta,1)+' fois '+(M.beta>1?'plus':'moins')+' que lui':'')+')';
+  if(d.verdict==='marche')h+='<p><b>Le marché explique l\'essentiel.</b> Le '+esc(lM)+' : une fois cet effet retiré, il reste '+esc(sg(d.anormal))+' point'+(Math.abs(d.anormal)>=2?'s':'')+(d.habituel?', moins qu\'un jour ordinaire (± '+esc(f(d.habituel))+' %)':'')+'.</p>';
+  else h+='<p><b>Écart propre : '+esc(sg(d.anormal))+' points</b> une fois retiré l\'effet du '+esc(lM)+'.'+(d.multiple?' Un jour ordinaire, cet écart tient dans ± '+esc(f(d.habituel))+' % : '+(d.multiple>=2.5?'celui-ci en fait '+esc(fmt(d.multiple,1))+' fois, c\'est rare.':d.multiple>=1?'celui-ci en fait '+esc(fmt(d.multiple,1))+' fois, notable sans être rare.':'celui-ci reste dans la marge habituelle.'):'')+'</p>';
+  if(G)h+='<p class="small">Son groupe ('+esc(G.nom)+', fonds '+esc(G.sym)+', qui évolue comme '+esc(t)+' à '+esc(fmt((G.corr||0)*100,0))+' % sur 6 mois) : '+esc(pct(G.var,1))+'. '+(d.verdict==='groupe'?(d.cause?'Tout le groupe bouge ; la nouvelle datée plus bas a pu l\'entraîner.':'Tout le groupe bouge : la cause est sans doute commune.'):Math.abs(G.anormal)>=2?'Le titre s\'en écarte de '+esc(sg(G.anormal))+' points : le mouvement lui est propre.':'')+'</p>';
+  /* 2. heure du décrochage */
+  if(d.verdict==='marche'&&!d.cause);else if(d.net&&D)h+='<p class="small"><b>Décrochage</b> '+(D.ferme?'Bourse fermée, entre '+esc(mvJ(D.debut)+mvH(D.debut))+' et '+esc(mvJ(D.fin)+mvH(D.fin))+' : l\'information est tombée hors séance':'entre '+esc(mvJ(D.debut)+mvH(D.debut))+' et '+esc(mvH(D.fin)))+(D.part>=.95?', l\'essentiel du mouvement.':', '+esc(fmt(D.part*100,0))+' % du mouvement.')+'</p>';
+  else h+='<p class="small"><b>Pas de décrochage net</b> : le mouvement s\'est fait progressivement depuis '+esc(mvJ(d.depuis)+mvH(d.depuis))+'.</p>';
+  /* 3. cause datée */
+  if(d.cause){h+='<div class="recap"><p class="rc-k">'+(d.cause.apresCoup?'Cause rapportée par la presse':'Cause datée')+(d.verdict==='marche'?' (le marché a aussi bougé, mais une nouvelle propre est datée)':'')+'</p>'+mvCause(d.cause,true)
+      +((d.autres||[]).length?'<p class="rc-k" style="margin-top:10px">Autour de la même heure</p>'+d.autres.map(c=>mvCause(c,false)).join(''):'')
+      +'<p class="small muted" style="margin:6px 0 0">Retenu parce que publié autour de l\'heure du décrochage et qu\'il concerne '+esc(t)+' directement.<span class="tr-m" hidden> Traduction automatique.</span></p></div>'}
+  else if(d.verdict==='marche'){h+='<p class="small" style="margin:6px 0"><b>Pas de nouvelle propre à '+esc(t)+'.</b>'+(X&&X.decrochage?' Le '+esc(X.nom)+' a décroché entre '+esc(mvH(X.decrochage.debut))+' et '+esc(mvH(X.decrochage.fin))+(X.macro&&X.macro.length?' ; publié autour : '+X.macro.map(m=>esc(m.titre)).join(', ')+'.':', sans chiffre macro publié autour dans le journal.'):'')+'</p>'}
+  else{const F=d.fenetre;h+='<p class="small" style="margin:6px 0"><b>Cause non trouvée.</b> <span class="muted">Aucun événement du journal sur '+esc(t)+(F?' entre '+esc(mvJ(F[0])+mvH(F[0]))+' et '+esc(mvJ(F[1])+mvH(F[1])):'')+' (dépôts SEC, communiqués, dépêches qui le citent). Mieux vaut ne rien conclure.</span></p>';
+    if(d.verdict==='groupe'&&X&&X.decrochage)h+='<p class="small muted">Le groupe des '+esc(X.nom)+' a décroché entre '+esc(mvH(X.decrochage.debut))+' et '+esc(mvH(X.decrochage.fin))+(X.macro&&X.macro.length?' ; publié autour : '+X.macro.map(m=>esc(m.titre)).join(', '):'')+'.</p>'}
+  h+='<p class="small muted" style="margin:6px 0 0">Calcul du '+esc(mvJ(d.a)+mvH(d.a))+' sur les cours Yahoo'+(ch!=null&&Math.abs(ch-d.var)>=1?' ('+esc(pct(d.var,1))+' à ce moment)':'')+'. Ce que dit la recherche : '+(d.cause?'un mouvement fort justifié par une vraie information a tendance à se prolonger.':d.verdict==='marche'||d.verdict==='groupe'?'un mouvement porté par le marché ou le groupe, sans nouvelle propre, a plus de chances de s\'effacer en partie.':'sans nouvelle identifiable, un mouvement fort a tendance à se corriger en partie dans le mois (Chan, 2003).')+'</p>';
+  return h+'</div>'}
+/* bloc complet : le journal s'il a parlé, sinon l'ancienne recherche (dépêches Finnhub) en attendant */
+function bougeHtml(t,ch,head){const e=mvtOf(t);if(!MVJ.at)mvLoad();
+  const old='<details class="fc-more" data-mvold="'+esc(t)+'" data-ch="'+(+ch||0)+'"><summary class="small">Ancienne recherche (dépêches Finnhub)</summary><div class="mvold"></div></details>';
+  if(!e)return(head?'':'')+'<p class="small muted" style="margin:6px 0">'+(MVJ.at?'Le veilleur n\'a pas encore analysé ce mouvement (passage toutes les 5 min, de 8h à 22h30 en semaine). Ancienne recherche en attendant :':'Lecture du journal…')+'</p>'+whyHtml(t,ch,head);
+  return(head?'<b>Pourquoi ça bouge : '+esc(t)+' <span class="'+cls(ch)+'">'+pct(ch,1)+'</span></b>':'')+mvtHtml(e,ch)+old}
+document.addEventListener('toggle',ev=>{const x=ev.target;if(!x.matches||!x.matches('details[data-mvold]')||!x.open)return;const b=x.querySelector('.mvold');if(b&&!b.dataset.f){b.dataset.f=1;b.innerHTML=whyHtml(x.dataset.mvold,+x.dataset.ch||0,false);fillNews(b)}},true);
+setInterval(()=>{if(document.visibilityState==='visible')mvLoad()},180000);
 /* ---------- suivi des idées du journal : mesure à J+1, J+5, J+10 contre QQQ ---------- */
 const HZ_IDEE=[1,5,10];
 function nyParts(iso){const d=new Date(iso);const f=new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York'}).format(d);const h=+new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',hour:'numeric',hour12:false}).format(d)%24;return{d:f,late:h>=16}}
@@ -2775,8 +2825,10 @@ function renderFeed(){const box=$('#feed');if(!box||!feedPret)return;
   else C.push(fc('ag','Agenda','<h3>Pas d\'annonce importante aujourd\'hui</h3>'+(next?'<p class="small">Prochaine : <b>'+esc(next.nom)+'</b>, '+esc(next.jour||'')+' '+esc(next.heure||'')+'.</p>':'')+'<p class="small" style="margin:6px 0 0"><a href="#agenda">Voir l\'agenda de la semaine</a></p>'));
   /* 2. titres de la watchlist qui bougent de plus de 3 % */
   const mv=allItems().filter(i=>i.k!=='fx'&&i.k!=='index').map(i=>({i,c:chgOf(i.t)})).filter(x=>x.c!=null&&isFinite(x.c));
-  const big=mv.filter(x=>Math.abs(x.c)>=3).sort((a,b)=>Math.abs(b.c)-Math.abs(a.c)).slice(0,4);
-  big.forEach(x=>C.push(fc('mv'+x.i.t,'Ça bouge · ta watchlist','<div class="row sp" style="gap:8px"><h3 style="margin:0"><button class="chip" data-t="'+esc(x.i.t)+'">'+esc(x.i.t)+'</button> <span class="small muted">'+esc(fullName(x.i)||'')+'</span></h3><span class="fc-big '+cls(x.c)+'">'+pct(x.c,1)+'</span></div>'+whyHtml(x.i.t,x.c,false)+'<div class="row" style="margin-top:6px"><button class="ghost" data-idea="'+esc(x.i.t)+'">Noter une idée</button></div>')));
+  /* journal : un titre dont l'écart propre est rare entre aussi, même sous 3 % ; tri par écart propre, puis variation */
+  mvLoad();const MV=mvtAll(),mvT=new Set(MV.filter(e=>e.donnees.verdict==='propre').map(e=>e.tickers[0]));const sc=x=>{const e=mvtOf(x.i.t);return e?Math.max(Math.abs(e.donnees.anormal)*1.5,Math.abs(x.c)):Math.abs(x.c)};
+  const big=mv.filter(x=>Math.abs(x.c)>=3||mvT.has(x.i.t)).sort((a,b)=>sc(b)-sc(a)).slice(0,5);
+  big.forEach(x=>C.push(fc('mv'+x.i.t,'Ça bouge · ta watchlist','<div class="row sp" style="gap:8px"><h3 style="margin:0"><button class="chip" data-t="'+esc(x.i.t)+'">'+esc(x.i.t)+'</button> <span class="small muted">'+esc(fullName(x.i)||'')+'</span></h3><span class="fc-big '+cls(x.c)+'">'+pct(x.c,1)+'</span></div>'+bougeHtml(x.i.t,x.c,false)+'<div class="row" style="margin-top:6px"><button class="ghost" data-idea="'+esc(x.i.t)+'">Noter une idée</button></div>')));
   if(!big.length&&mv.length){const top=[...mv].sort((a,b)=>Math.abs(b.c)-Math.abs(a.c))[0];C.push(fc('mv0','Ça bouge · ta watchlist','<h3>Rien ne bouge de plus de 3 %</h3><p class="small">Plus forte variation : <button class="chip" data-t="'+esc(top.i.t)+'">'+esc(top.i.t)+'</button> <b class="'+cls(top.c)+'">'+pct(top.c,1)+'</b>. Un marché calme, c\'est le moment d\'étudier une fiche plutôt que d\'agir.</p>'))}
   /* 3. résultats de la watchlist aujourd'hui ou demain */
   const wlT=new Set(allItems().map(i=>i.t));const rs=((cal&&cal.rows)||[]).filter(r=>wlT.has(r.s)&&r.d&&days(r.d)>=0&&days(r.d)<=1);
@@ -2794,7 +2846,7 @@ function renderFeed(){const box=$('#feed');if(!box||!feedPret)return;
   C.push(fcPile('notion','<article class="fc sc-carte" data-fc="notion" id="fc-notion"></article>'));
   /* 7. à retenir de la dernière séance */
   if(soir&&soir.retenir&&days(soir.date)>=-3)C.push(fc('ret','À retenir · séance du '+esc(shortD(soir.date)),'<p>'+esc(soir.retenir)+'</p>'));
-  const nj=feedJet.length,vide=!C.join('');box.hidden=vide;const fh=$('#feed-h');if(fh)fh.hidden=vide;if(vide){box.innerHTML='';return}box.innerHTML=C.join('')+(nj?'<p class="fc-jet">'+nj+' carte'+(nj>1?'s':'')+' jetée'+(nj>1?'s':'')+' aujourd\'hui · <button data-unjet>Les remettre</button></p>':'')||'<div class="empty">Tout est lu pour aujourd\'hui.</div>';renderNotions();fillNews(box);feedWatch();feedSwipe()}
+  const nj=feedJet.length,vide=!C.join('');box.hidden=vide;const fh=$('#feed-h');if(fh)fh.hidden=vide;if(vide){box.innerHTML='';return}box.innerHTML=C.join('')+(nj?'<p class="fc-jet">'+nj+' carte'+(nj>1?'s':'')+' jetée'+(nj>1?'s':'')+' aujourd\'hui · <button data-unjet>Les remettre</button></p>':'')||'<div class="empty">Tout est lu pour aujourd\'hui.</div>';renderNotions();fillNews(box);trFill(box);feedWatch();feedSwipe()}
 function feedSwipe(){if(!window.SwipeCarte)return;document.querySelectorAll('#feed .fc-pile').forEach(p=>SwipeCarte.brancher(p,{sens:1,tampon:null,onPartir:p=>{const id=p.dataset.p;if(!feedJet.includes(id)){feedJet.push(id);lsSet('desk-feedjet-'+TODAY,feedJet)}if(!feedSeen.includes(id)){feedSeen.push(id);lsSet('desk-feed-'+TODAY,feedSeen);rtMark('cartes',Math.min(feedSeen.length,3))}
   p.style.height=p.offsetHeight+'px';p.offsetHeight;p.style.height='0';p.style.opacity='0';p.style.marginBottom='-10px';setTimeout(()=>{p.remove();const b=$('#feed');if(b&&!b.querySelector('.fc-pile'))renderFeed();else{const j=b&&b.querySelector('.fc-jet');const n=feedJet.length;const t=n+' carte'+(n>1?'s':'')+' jetée'+(n>1?'s':'')+' aujourd\'hui · <button data-unjet>Les remettre</button>';if(j)j.innerHTML=t;else if(b)b.insertAdjacentHTML('beforeend','<p class="fc-jet">'+t+'</p>')}},260)}}))}
 document.addEventListener('click',e=>{if(e.target.closest('[data-unjet]')){feedJet=[];lsSet('desk-feedjet-'+TODAY,feedJet);if(document.activeElement)document.activeElement.blur();clearTimeout(feedT);renderFeed()}});
