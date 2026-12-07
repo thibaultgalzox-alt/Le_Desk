@@ -137,8 +137,6 @@ def main():
     cal = {r["s"]: r for r in (lire(os.path.join(data, "cache/cal2.json"), {}) or {}).get("rows", []) if r.get("s")}
     wl = lire(os.path.join(data, "watchlist/main.json"), {}) or {}
     V = lire(os.path.join(data, "meta/veille.json"), {}) or {}
-    M = lire(os.path.join(data, "meta/meteo.json"), {}) or {}
-    temps = M.get("temps") if M.get("date") and M["date"] >= (datetime.date.fromisoformat(auj) - datetime.timedelta(days=6)).isoformat() else None
     noms = {i["t"]: i.get("n") for s in wl.get("sections", []) for i in s.get("items", [])}
     titres = sorted(set(idx) | {os.path.basename(p)[:-5] for p in glob.glob(os.path.join(data, "charts/*.json"))}
                     | set(V.get("ins") or {}) | {t for t, r in (V.get("res") or {}).items() if (r.get("px") or {}).get("sig")})
@@ -172,29 +170,17 @@ def main():
             raisons.append(", ".join(x[1] for x in vs[:2]))
         if len(fam) < 2:
             continue
-        # 5. météo du marché : par temps orageux, les signaux de tendance (cassures, moyennes) perdent des points
-        #    et les rebonds après fortes baisses en gagnent un ; par beau temps, l'inverse, plus léger
-        ids = {x[0] for x in tech}
-        note_meteo = None
-        if temps == "orage" and ids & MOMENTUM:
-            pts -= 2 * len(ids & MOMENTUM); note_meteo = "temps orageux : les cassures et les tendances déçoivent plus souvent"
-        elif temps == "orage" and "rsi_bas" in ids:
-            pts += 1; note_meteo = "temps orageux : les rebonds après fortes baisses sont plus marqués"
-        elif temps == "beau" and ids & MOMENTUM:
-            pts += 1; note_meteo = "beau temps : les tendances tiennent mieux"
-        if note_meteo:
-            raisons.append(note_meteo)
         if fiche.get("alertes"):
             raisons.append("attention : " + fiche["alertes"][0]["titre"][0].lower() + fiche["alertes"][0]["titre"][1:])
         res.append({"t": t, "nom": fiche.get("nom") or noms.get(t) or ch.get("nom") or (V.get("noms") or {}).get(t) or t, "familles": fam, "points": pts + len(fam) * 3,
                     "raison": (lambda r: r[:1].upper() + r[1:])(" · ".join(raisons)),
                     "signaux": [{"id": x[0], "texte": x[1]} for x in tech + vs] + [{"id": s["id"], "texte": s["titre"], "detail": s.get("texte")} for s in sig],
                     "resultats": nd if nd and auj <= nd <= lim else None, "cours": info.get("c"), "rsi": info.get("rsi"),
-                    "e50": info.get("e50"), "e200": info.get("e200"), "coursAu": info.get("d"), "verif": (fiche.get("verif") or {}).get("statut"), "meteo": temps})
+                    "e50": info.get("e50"), "e200": info.get("e200"), "coursAu": info.get("d"), "verif": (fiche.get("verif") or {}).get("statut")})
     res.sort(key=lambda x: (-len(x["familles"]), -x["points"], x["t"]))
     out = {"date": auj, "genereA": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"),
-           "meteo": ({"temps": temps, "libelle": M.get("libelle"), "score": M.get("score"), "date": M.get("date")} if temps else None), "titresScannes": len(titres), "avecCours": vus, "retenus": res[:5], "autres": [{"t": x["t"], "raison": x["raison"]} for x in res[5:15]],
-           "methode": "Au moins deux familles parmi : radar fondamental de la fiche, signal technique (RSI, moyennes 50 jours et 40 semaines, plus haut 3 mois, volume), résultats dans les 14 jours, veille événements (réaction aux résultats confirmée, achats d'initiés groupés, dépêches inhabituelles). Classement par nombre de familles puis par force des signaux, ajusté par la météo du marché (temps orageux : moins de poids aux cassures et tendances, un peu plus aux rebonds après fortes baisses ; beau temps : un peu plus aux tendances). Ce n'est pas un conseil : une liste de titres à regarder de plus près."}
+           "titresScannes": len(titres), "avecCours": vus, "retenus": res[:5], "autres": [{"t": x["t"], "raison": x["raison"]} for x in res[5:15]],
+           "methode": "Au moins deux familles parmi : radar fondamental de la fiche, signal technique (RSI, moyennes 50 jours et 40 semaines, plus haut 3 mois, volume), résultats dans les 14 jours, veille événements (réaction aux résultats confirmée, achats d'initiés groupés, dépêches inhabituelles). Classement par nombre de familles puis par force des signaux. Ce n'est pas un conseil : une liste de titres à regarder de plus près."}
     p = os.path.join(data, "meta/scanner.json")
     anc = lire(p, {}) or {}
     hist = [h for h in (anc.get("hist") or []) if h.get("date") != auj][-19:]
@@ -284,7 +270,6 @@ def archive_agenda(data, auj):
 # Lecture du signal : +1 haussière, -1 baissière, 0 neutre ; « juste » = écart dans le sens de la lecture.
 HAUSSE = {"pead_up": 1, "pead_down": -1, "inities": 1, "news_pos": 1, "news_neg": -1, "rsi_bas": 1, "mm50_up": 1, "mm200_up": 1, "haut3m": 1, "rsi_haut": -1, "mm50_down": -1, "mm200_down": -1}
 HORIZONS = (1, 5, 10)
-MOMENTUM = {"mm50_up", "mm200_up", "haut3m"}  # signaux de tendance, sensibles à la météo du marché
 BENCH = "QQQ"
 
 
@@ -313,7 +298,7 @@ def suivi(data, auj, res):
             continue
         vus.add(k)
         sig.append({"id": k, "t": x["t"], "date": auj, "au": x["coursAu"], "dir": lecture(x), "fam": x["familles"],
-                    "ids": [g["id"] for g in x.get("signaux", [])], "rang": "retenu" if rang < 5 else "autre", "meteo": x.get("meteo")})
+                    "ids": [g["id"] for g in x.get("signaux", [])], "rang": "retenu" if rang < 5 else "autre"})
     bench = {r[0]: r for r in seances(data, BENCH)}
     cache = {}
     for x in sig:
@@ -344,9 +329,7 @@ def suivi(data, auj, res):
                             ("hausse", lambda x: x["dir"] == 1), ("baisse", lambda x: x["dir"] == -1),
                             ("fond", lambda x: "fond" in x["fam"]), ("tech", lambda x: "tech" in x["fam"]), ("even", lambda x: "even" in x["fam"]),
                             ("veille", lambda x: "veille" in x["fam"]), ("pead", lambda x: any(i.startswith("pead") for i in x.get("ids", []))),
-                            ("inities", lambda x: "inities" in x.get("ids", [])),
-                            ("beau", lambda x: x.get("meteo") == "beau"), ("variable", lambda x: x.get("meteo") == "variable"),
-                            ("orage", lambda x: x.get("meteo") == "orage")):
+                            ("inities", lambda x: "inities" in x.get("ids", []))):
             L = [x for x in sig if filtre(x) and str(h) in (x.get("m") or {})]
             if not L:
                 continue
