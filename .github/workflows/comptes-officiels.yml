@@ -33,7 +33,7 @@ jobs:
           mkdir -p /tmp/out && cp sortie_*.json /tmp/out/ 2>/dev/null || true
           git config user.name "le-desk-bot"; git config user.email "le-desk-bot@users.noreply.github.com"
           git fetch origin donnees-comptes && git checkout -B donnees-comptes origin/donnees-comptes || git checkout --orphan donnees-comptes
-          git rm -rfq --cached . >/dev/null 2>&1 || true
-          find . -maxdepth 1 ! -name .git ! -name . -exec rm -rf {} +
+          git ls-files | grep -v '^sortie_' | xargs -r git rm -q --cached
+          find . -maxdepth 1 ! -name .git ! -name . ! -name 'sortie_*' -exec rm -rf {} +
           cp /tmp/out/*.json . 2>/dev/null || true
           git add -A && git commit -qm "Comptes officiels : extrait du $(date -u +%F' '%H:%M)" && git push -fq origin donnees-comptes || echo "rien à écrire"
