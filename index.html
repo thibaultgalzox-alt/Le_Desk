@@ -170,7 +170,7 @@ label.f{display:flex;flex-direction:column;gap:4px;font-size:12.5px;color:var(--
 .jev.imp3::before{content:'';position:absolute;top:-7px;left:-7px;width:22px;height:22px;border-radius:50%;background:#f7931e url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M13 2 4 14h7l-1 8 9-12h-7z' fill='%23fff'/%3E%3C/svg%3E") center/14px no-repeat;box-shadow:0 1px 3px rgba(0,0,0,.25)}
 .jev .t{font:700 24px/1 var(--f-d);white-space:nowrap}.jev .t.tx{font:700 12px/1.25 var(--f-d);white-space:normal}.jev .d{margin-top:6px}
 .jev h3{margin:4px 0 6px;font-size:17px;line-height:1.25;text-wrap:wrap}
-.jev>.evx{grid-column:1/-1;margin-top:-4px}.jev>.jsrc{grid-column:2/-1;margin:-6px 0 0}
+.jev>.evx{grid-column:1/-1;margin-top:-4px}.jplus{margin:8px 0 0;color:var(--mute)}.jplus>summary{list-style:none;cursor:pointer;font-size:12.5px;text-decoration:underline;display:inline}.jplus>summary::-webkit-details-marker{display:none}.jplus[open]>summary{display:block;margin-bottom:2px}
 .jtl{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .jty{display:inline-block;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:700;color:#fff;background:var(--c)}
 .jst{display:inline-block;padding:1px 8px;border-radius:999px;font-size:11.5px;border:1px solid var(--line);color:var(--mute)}
@@ -862,6 +862,11 @@ function evManque(e){const r=R(e);if(r&&r.vide)return'Aucune dépêche trouvée 
   const t=evT(e);if(!t)return'';const m=(Date.now()-t)/6e4;if(m<(evSC(e)?30:20)||m>3*1440)return'';
   return'Aucune info reçue '+(m<60?'depuis '+Math.round(m)+' min':'depuis '+hhmm(t).slice(0,5))+(m<(evSC(e)?360:180)?' : le serveur continue de chercher.':' : le serveur a arrêté de chercher, signale-le dans le projet.')}
 const hUtc=h=>{const m=String(h||'').match(/^(\d{2}):(\d{2}) UTC$/);if(!m)return h||'';const d=new Date();d.setUTCHours(+m[1],+m[2],0,0);return d.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit',timeZone:'Europe/Paris'})};
+function jRes(e){const r=R(e);if(!r)return['',''];
+  const dp=r.depeches&&r.depeches.length?'<p class="small" style="margin:6px 0 2px"><b>Dépêches</b></p><ul class="small" style="margin:0 0 0 16px;padding:0">'+r.depeches.map(x=>'<li>'+(x.ev?'<b>':'')+esc(x.titre)+(x.ev?'</b>':'')+' <span style="opacity:.7">('+esc(x.source||'')+', '+esc(hUtc(x.heure))+')</span></li>').join('')+'</ul>':'';
+  const tete=r.suivi?'<b>'+(r.provisoire?'En cours':'Bilan')+'</b>':'<b>Analyse</b>'+(r.sens?'<span class="small"> · '+esc(SENS[r.sens]||r.sens)+'</span>':'');
+  return['<div class="res">'+tete+'<p style="margin:6px 0 0">'+esc(r.lecture||'')+'</p>'+(r.reaction?'<p class="small" style="margin:4px 0 0">Réaction du marché : '+esc(r.reaction)+'</p>':'')+'</div>',
+    dp+'<p class="small" style="margin:6px 0 0">'+resPied(r)+'</p>']}
 function resBox(e){const r=R(e);if(!r)return'';const dp=r.depeches&&r.depeches.length?'<ul class="small" style="margin:6px 0 0 16px;padding:0">'+r.depeches.map(x=>'<li>'+(x.ev?'<b>':'')+esc(x.titre)+(x.ev?'</b>':'')+' <span style="opacity:.7">('+esc(x.source||'')+', '+esc(hUtc(x.heure))+')</span></li>').join('')+'</ul>':'';
   if(r.suivi)return`<div class="res"><b>${r.provisoire?'En cours':'Bilan'} : ${esc(r.valeur)}</b><p style="margin:6px 0 0">${esc(r.lecture||'')}</p>${dp}<p class="small muted" style="margin:6px 0 0">${resPied(r)}</p></div>`;
   return`<div class="res"><b>Résultat : ${esc(r.valeur)}</b>${r.sens?'<span class="small"> · '+esc(SENS[r.sens]||r.sens)+'</span>':''}<p style="margin:6px 0 0">${esc(r.lecture||'')}</p>${r.reaction?'<p class="small" style="margin:4px 0 0">Réaction du marché : '+esc(r.reaction)+'</p>':''}<p class="small muted" style="margin:6px 0 0">${resPied(r)}</p></div>`}
@@ -1060,15 +1065,16 @@ function jT(E){const d=E.donnees||{};if(d.sansHeure)return'<div class="t tx">Jou
 function jCarte(E,b,sec,ctx){const ty=JTY[E.type]||['Non classé (brief)','#8a8f93'],imp=jImp(E,b),passe=Date.parse(E.quand)<Date.now();
   const sorti=jSorti(E,b,sec),manque=b?evManque(b):'',lien=safeUrl(E.lien),secl=sec&&safeUrl(sec.lien);
   const st=sorti?'':manque?'':passe&&!(E.donnees&&E.donnees.sansHeure)?'<span class="jst">passé</span>':'<span class="jst">à venir</span>';
-  const ex=b?`<p style="margin:6px 0 0">${esc(b.pourquoi||'')}</p>${b.siPlusHaut||b.siPlusBas?`<div class="ifs"><div class="${R(b)&&R(b).sens==='haut'?'hit':''}">${E.type==='evenement_societe'||E.type==='conference'?'<b class="up">Si la réponse rassure</b>':'<b class="down">Si plus haut que prévu</b>'}${esc(b.siPlusHaut||'')}</div><div class="${R(b)&&R(b).sens==='bas'?'hit':''}">${E.type==='evenement_societe'||E.type==='conference'?'<b class="down">Si elle déçoit</b>':'<b class="up">Si plus bas que prévu</b>'}${esc(b.siPlusBas||'')}</div>${resBox(b)}</div>`:(R(b)?`<div class="ifs">${resBox(b)}</div>`:'')}`:'';
+  const ex=b?`<p style="margin:6px 0 0">${esc(b.pourquoi||'')}</p>${b.siPlusHaut||b.siPlusBas?`<div class="ifs"><div class="${R(b)&&R(b).sens==='haut'?'hit':''}">${E.type==='evenement_societe'||E.type==='conference'?'<b class="up">Si la réponse rassure</b>':'<b class="down">Si plus haut que prévu</b>'}${esc(b.siPlusHaut||'')}</div><div class="${R(b)&&R(b).sens==='bas'?'hit':''}">${E.type==='evenement_societe'||E.type==='conference'?'<b class="down">Si elle déçoit</b>':'<b class="up">Si plus bas que prévu</b>'}${esc(b.siPlusBas||'')}</div>${jRes(b)[0]}</div>`:(R(b)?`<div class="ifs">${jRes(b)[0]}</div>`:'')}`:'';
+  const srcL=`<p class="small" style="margin:6px 0 0">Source de l'événement : ${lien?'<a href="'+esc(lien)+'" target="_blank" rel="noopener">'+esc(E.source)+'</a>':esc(E.source)}${secl?' · <a href="'+esc(secl)+'" target="_blank" rel="noopener">dépôt SEC</a>':''}</p>`;
+  const plus='<details class="jplus"><summary>plus</summary>'+(b?jRes(b)[1]:'')+srcL+'</details>';
   const scen=b&&(b.siPlusHaut||b.siPlusBas),att=jAttendu(E,b);  /* une case sans contenu réel est masquée, jamais remplie d'un texte d'attente */
   const noScen=scen?'':'<p class="small muted" style="margin:6px 0 0">Scénarios pas encore écrits : le brief du matin les rédige pour chaque événement important des 7 jours à venir.</p>';
   return`<div class="jev${ctx.td?' td':''}${imp>=3?' imp3':''}" ${ex||JTY_AIDE[E.type]?'role="button" tabindex="0" aria-expanded="false" data-ev':''}><div title="${esc(jQuand(E))}">${jT(E)}<div class="d">${[1,2,3].map(i=>'<span class="imp'+(i<=imp?' on':'')+'"></span>').join('')}</div></div><div style="min-width:0">`
    +`<div class="jtl"><span class="jty" style="--c:${ty[1]}">${esc(ty[0])}</span>${st}${jWl(jTk(E))?'<span class="jst">watchlist</span>':''}</div><h3>${esc(E.titre)}</h3>`
    +(manque?'<div class="small warn" style="margin:2px 0 4px">⚠ '+esc(manque)+'</div>':'')
    +(att||sorti?`<dl class="j3">${att?`<div><dt>${E.type==='evenement_societe'||E.type==='conference'||E.type==='depot_reglementaire'||(E.type==='?'&&!(b&&b.consensus))?'Sujet':'Attendu'}${jFlAtt(E)}</dt><dd>${att}</dd></div>`:''}${sorti?'<div class="jso"><dt>'+(E.type==='depot_reglementaire'||sec?'Déposé':J_AG.slice(0,3).includes(E.type)?'Publié':'Ce qui en sort')+jFlPub(E,b)+'</dt><dd>'+sorti+'</dd></div>':''}</dl>`:'')
-   +`</div><div class="evx" hidden>${JTY_AIDE[E.type]?'<p class="small" style="margin:6px 0 0"><b>'+esc(ty[0])+'.</b> '+esc(JTY_AIDE[E.type])+'</p>':''}${ex}${passe?'':noScen}</div>`
-   +`<p class="small muted jsrc">Source : ${lien?'<a href="'+esc(lien)+'" target="_blank" rel="noopener">'+esc(E.source)+'</a>':esc(E.source)}${secl?' · <a href="'+esc(secl)+'" target="_blank" rel="noopener">dépôt SEC</a>':''}</p></div>`}
+   +`</div><div class="evx" hidden>${JTY_AIDE[E.type]?'<p class="small" style="margin:6px 0 0"><b>'+esc(ty[0])+'.</b> '+esc(JTY_AIDE[E.type])+'</p>':''}${ex}${passe?'':noScen}${plus}</div></div>`}
 function jJour(d){const J=jDocs[d],ev=jGrouper(((J&&J.evenements)||[]).filter(e=>J_AG.includes(e.type))),M=jApparie(d,ev),used=new Set(M.values()),main=[],autres=[];
   const secRes={};ev.forEach(e=>{if(e.type==='resultats'&&String(e.id).startsWith('sec:'))secRes[jTk(e)]=e});
   const calTk=new Set(ev.filter(e=>String(e.id).startsWith('cal:res:')).map(jTk));
@@ -2175,7 +2181,7 @@ $('#cfg-test').onclick=async e=>{
 };
 $('#cfg-show')&&($('#cfg-show').onclick=e=>{const f=[...document.querySelectorAll('#cfg-form input[id^="cfg-"]')].filter(i=>i.id!=='cfg-ghRepo');const vis=f.some(i=>i.type==='text');f.forEach(i=>i.type=vis?'password':'text');e.target.textContent=vis?'Afficher les clés':'Masquer les clés'});
 /* ---------- Version de l'appli et mise à jour (même site pour le web, l'iPhone et l'APK Android) ---------- */
-const DESK_VER='2026-12-07 r';
+const DESK_VER='2026-12-07 s';
 if('serviceWorker' in navigator&&location.protocol==='https:'){
   const hadCtl=!!navigator.serviceWorker.controller;let reloaded=false;
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadCtl&&!reloaded){reloaded=true;location.reload()}});
