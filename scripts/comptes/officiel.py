@@ -1,0 +1,431 @@
+#!/usr/bin/env python3
+"""Comptes officiels de la Bibliothèque (refonte du Desk, étape 5, 7 déc. 2026).
+
+Lit les comptes déposés à la SEC (fichier groupé companyfacts.zip d'EDGAR, une seule requête) pour toutes les
+fiches de la Bibliothèque qui ont un numéro SEC, garde une seule ligne du compte par chiffre, refait les
+trimestres (le 4e = exercice moins les 9 premiers mois), et passe des contrôles à l'entrée :
+  periode   4 trimestres qui se suivent et couvrent 12 mois
+  ligne     une seule ligne du compte pour les 4 trimestres (pas de mélange de lignes)
+  bpa       BPA 12 mois cohérent avec résultat net / nombre moyen d'actions diluées
+  marge     marge brute entre -50 % et 100 %
+  devise    comptes en dollars (sinon : conversion côté application, ou rien)
+  fraicheur dernier trimestre clos il y a moins de 200 jours
+Aucun jugement sur la fiche ici : l'application (scripts/officiel.py du dépôt de données) compare et corrige.
+
+Écrit data/meta/officiel.json du dépôt privé de données par le relais du serveur Cloudflare (jeton OIDC de ce
+workflow), ou data/meta/officiel_essai.json en mode essai. Le journal de ce workflow est public : il n'affiche
+que des nombres.
+
+Usage : python3 scripts/comptes/officiel.py [normal|essai]
+"""
+import base64, collections, datetime, io, json, os, re, sys, time, urllib.error, urllib.parse, urllib.request, zipfile
+
+SERVEUR = os.environ.get("DESK_SERVEUR", "https://desk-agenda.thibault-galzox-f8f.workers.dev").rstrip("/")
+CONTACT = os.environ.get("SEC_CONTACT", "").strip()
+MODE = (sys.argv[1] if len(sys.argv) > 1 else os.environ.get("MODE", "")) or "normal"
+ESSAI = MODE == "essai"
+UA_SEC = {"User-Agent": ("LeDesk personal research " + CONTACT).strip()}
+AUJ = datetime.date.today()
+D = datetime.date.fromisoformat
+OIDC = {"jeton": None, "exp": 0}
+
+# lignes par ordre de priorité (la première qui couvre les 4 trimestres est retenue)
+REV = ["Revenues", "RevenuesNetOfInterestExpense", "RevenueFromContractWithCustomerExcludingAssessedTax",
+       "RevenueFromContractWithCustomerIncludingAssessedTax", "SalesRevenueNet", "RegulatedAndUnregulatedOperatingRevenue", "ElectricUtilityRevenue",
+       "Revenue", "RevenueFromContractsWithCustomers"]
+NI = ["NetIncomeLoss", "ProfitLossAttributableToOwnersOfParent", "NetIncomeLossAvailableToCommonStockholdersBasic", "ProfitLoss"]
+EPS = ["EarningsPerShareDiluted", "DilutedEarningsLossPerShare", "EarningsPerShareBasicAndDiluted", "EarningsPerShareBasic",
+       "BasicEarningsLossPerShare"]
+GP = ["GrossProfit"]
+COUT = ["CostOfRevenue", "CostOfGoodsAndServicesSold", "CostOfGoodsSold", "CostOfGoodsAndServiceExcludingDepreciationDepletionAndAmortization"]
+RO = ["OperatingIncomeLoss", "ProfitLossFromOperatingActivities"]
+SH_BASE = ["WeightedAverageNumberOfSharesOutstandingBasic"]
+SH = ["WeightedAverageNumberOfDilutedSharesOutstanding", "WeightedAverageNumberOfShareOutstandingBasicAndDiluted",
+      "AdjustedWeightedAverageShares"]
+BANQUE = ["InterestIncomeExpenseNet", "InterestAndDividendIncomeOperating", "NoninterestIncome"]
+EQ = ["StockholdersEquity", "EquityAttributableToOwnersOfParent", "StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest", "Equity"]
+NI_ORD = ["NetIncomeLossAvailableToCommonStockholdersDiluted", "NetIncomeLossAvailableToCommonStockholdersBasic"]
+UTILES = set(REV + NI + EPS + GP + COUT + RO + SH + EQ + BANQUE + NI_ORD)
+
+
+# ---------------------------------------------------------------- relais (dépôt privé de données)
+def jeton():
+    if OIDC["jeton"] and time.time() < OIDC["exp"] - 60:
+        return OIDC["jeton"]
+    u, t = os.environ.get("ACTIONS_ID_TOKEN_REQUEST_URL"), os.environ.get("ACTIONS_ID_TOKEN_REQUEST_TOKEN")
+    if not u or not t:
+        raise SystemExit("pas de jeton OIDC : le workflow doit avoir la permission id-token: write")
+    with urllib.request.urlopen(urllib.request.Request(u + "&audience=le-desk-veilleur", headers={"Authorization": "Bearer " + t}), timeout=30) as r:
+        OIDC["jeton"] = json.loads(r.read())["value"]
+    p = OIDC["jeton"].split(".")[1]
+    OIDC["exp"] = json.loads(base64.urlsafe_b64decode(p + "=" * (-len(p) % 4))).get("exp", time.time() + 300)
+    return OIDC["jeton"]
+
+
+def relais(path, method="GET", body=None, brut=False):
+    req = urllib.request.Request(SERVEUR + "/relais-gh?p=" + urllib.parse.quote(path, safe="/"), method=method,
+                                 data=json.dumps(body).encode() if body else None,
+                                 headers={"Authorization": "Bearer " + jeton(), "Content-Type": "application/json", "User-Agent": "le-desk-officiel",
+                                          "Accept": "application/vnd.github.raw+json" if brut else "application/vnd.github+json"})
+    try:
+        with urllib.request.urlopen(req, timeout=120) as r:
+            b = r.read()
+            return json.loads(b) if b else None
+    except urllib.error.HTTPError as e:
+        if e.code == 404 and method == "GET":
+            return None
+        raise SystemExit("relais refusé (%d) sur %s" % (e.code, path))
+
+
+def ecrire(path, contenu, message):
+    for k in range(5):
+        j = relais(path)
+        sha = (j or {}).get("sha")
+        try:
+            relais(path, "PUT", {"message": message, "content": base64.b64encode(contenu.encode()).decode(), **({"sha": sha} if sha else {})})
+            return
+        except SystemExit:
+            if k == 4:
+                raise
+            time.sleep(2 + 2 * k)
+
+
+# ---------------------------------------------------------------- SEC
+def sec(url, flux=False):
+    for k in range(4):
+        try:
+            r = urllib.request.urlopen(urllib.request.Request(url, headers=UA_SEC), timeout=600)
+            return r if flux else r.read()
+        except Exception as e:
+            if k == 3:
+                raise SystemExit("SEC injoignable (%s)" % type(e).__name__)
+            time.sleep(5 * (k + 1))
+
+
+def duree(st, en):
+    return (D(en) - D(st)).days
+
+
+def faits(f, noms, ok_unit):
+    """{concept: {"unit", "rows": [(start, end, valeur, forme, déposé, accès, valeur_actuelle)]}}
+    valeur = chiffre tel que publié la première fois (dépôt de la période elle-même) ; valeur_actuelle = dernière version
+    déposée (comparatifs retraités, divisions d'actions). Le Desk retient la première : 4 trimestres d'un même millésime."""
+    out = {}
+    for tax in ("us-gaap", "ifrs-full"):
+        for nom, c in ((f.get("facts") or {}).get(tax) or {}).items():
+            if nom not in noms:
+                continue
+            for unit, rows in (c.get("units") or {}).items():
+                if not ok_unit(unit):
+                    continue
+                prem, dern = {}, {}
+                for r in rows:
+                    if r.get("end", "") < "2022-01-01" or not str(r.get("form") or "").startswith(("10-", "20-F", "40-F", "6-K", "8-K")):
+                        continue
+                    k = (r.get("start"), r["end"])
+                    fi = r.get("filed") or ""
+                    if k not in prem or fi < (prem[k].get("filed") or ""):
+                        prem[k] = r
+                    if k not in dern or fi > (dern[k].get("filed") or ""):
+                        dern[k] = r
+                if prem and nom not in out:
+                    out[nom] = {"unit": unit, "rows": [(r.get("start"), r["end"], r["val"], r.get("form"), r.get("filed"), r.get("accn"), dern[k]["val"])
+                                                       for k, r in prem.items()]}
+    return out
+
+
+def trimestres(rows, additif=True, version=6):
+    """{fin: (valeur, dérivé?)} trimestriels. Trimestre publié seul : dernière version déposée (version=6) ou première
+    (version=2). T4 = exercice - 9 mois, tous deux dans leur première version (même millésime), ou - 3 trimestres.
+    Nombre moyen d'actions (non additif) : le T4 prend la moyenne de l'exercice."""
+    q, ann, ytd9 = {}, {}, {}
+    for r in rows:
+        st, en = r[0], r[1]
+        if not st:
+            continue
+        d = duree(st, en)
+        if 80 <= d <= 100:
+            q[en] = (r[version], False)
+        elif 350 <= d <= 380:
+            ann[en] = (st, r[2])
+        elif 260 <= d <= 285:
+            ytd9[en] = (st, r[2])
+    for en, (st, v) in ann.items():
+        if en in q:
+            continue
+        if not additif:
+            q[en] = (v, True)
+            continue
+        neuf = [x for e, x in ytd9.items() if x[0] == st and 0 < (D(en) - D(e)).days < 110]
+        if neuf:
+            q[en] = (v - neuf[0][1], True)
+            continue
+        prev = sorted(e for e in q if not q[e][1] and 0 < (D(en) - D(e)).days < 300)
+        if len(prev) == 3:
+            q[en] = (v - sum(q[e][0] for e in prev), True)
+    return q
+
+
+def annuels(rows):
+    return {en: v for st, en, v, *_ in rows if st and 350 <= duree(st, en) <= 380}
+
+
+def suivis(fins):
+    """4 fins de trimestre qui se suivent (environ 91 jours d'écart) et couvrent 12 mois"""
+    if len(fins) != 4:
+        return False
+    ec = [(D(b) - D(a)).days for a, b in zip(fins, fins[1:])]
+    return all(75 <= e <= 105 for e in ec) and 260 <= (D(fins[-1]) - D(fins[0])).days <= 290
+
+
+def choisir(F, lignes, n=4, additif=True):
+    """première ligne (par priorité) dont les n derniers trimestres se suivent ; sinon la plus récente"""
+    cands = []
+    for i, c in enumerate(lignes):
+        if c not in F:
+            continue
+        q = trimestres(F[c]["rows"], additif)
+        fins = sorted(q)[-n:]
+        cands.append((suivis(fins), fins[-1] if fins else "", -i, c, q))
+    if not cands:
+        return None, {}
+    # la ligne qui va le plus loin dans le temps, puis la plus prioritaire ; une suite complète passe avant
+    fin_max = max(x[1] for x in cands)
+    bons = [x for x in cands if x[1] == fin_max]
+    bons.sort(key=lambda x: (x[0], x[2]), reverse=True)
+    return bons[0][3], bons[0][4]
+
+
+def instant(F, lignes):
+    """dernière valeur à date (bilan) : (date, valeur, ligne)"""
+    best = None
+    for c in lignes:
+        for st, en, v, *_ in (F.get(c) or {}).get("rows", []):
+            if st:
+                continue
+            if best is None or en > best[0]:
+                best = (en, v, c)
+        if best:
+            return best
+    return best
+
+
+def depot(F, c, fin):
+    """forme, date de dépôt et numéro d'accès du dépôt qui porte ce trimestre"""
+    for st, en, v, form, filed, accn, _ in (F.get(c) or {}).get("rows", []):
+        if en == fin and st:
+            return form, filed, accn
+    return None, None, None
+
+
+JOLIS = [2, 3, 4, 5, 6, 8, 10, 15, 20, 25, 30, 40, 50, 1.5, 2.5, 1 / 2, 1 / 3, 1 / 4, 1 / 5, 1 / 8, 1 / 10, 1 / 15, 1 / 20, 1 / 25, 1 / 50, 2 / 3]
+
+
+def preuves_division(rows):
+    """rapports de division confirmés par la société elle-même : un nombre d'actions d'une période déjà publiée,
+    republié plus tard (comparatif) multiplié par un rapport de division courant"""
+    out = set()
+    for r in rows:
+        if r[2] and r[6] and not (0.75 < r[6] / r[2] < 1.33):
+            x = r[6] / r[2]
+            n = min(JOLIS, key=lambda j: abs(x / j - 1))
+            if abs(x / n - 1) <= 0.05:
+                out.add(n)
+    return out
+
+
+def divisions(qsh, fins, preuves=None):
+    """division ou regroupement d'actions entre un trimestre et le dernier : {fin: facteur} (nombre d'actions du dernier
+    trimestre / celui du trimestre, arrondi à un rapport de division courant à 5 % près, sinon 1)"""
+    if not fins or fins[-1] not in qsh or not qsh[fins[-1]][0]:
+        return {}
+    der = qsh[fins[-1]][0]
+    out = {}
+    for e in fins:
+        if e not in qsh or not qsh[e][0]:
+            continue
+        r = der / qsh[e][0]
+        if 0.7 < r < 1.35:
+            continue
+        n = min(JOLIS, key=lambda x: abs(r / x - 1))
+        if abs(r / n - 1) <= 0.05 and (preuves is None or any(abs(n / p - 1) < 0.01 for p in preuves)):
+            out[e] = n
+    return out
+
+
+def retraites(F, l, fins):
+    """trimestres retraités depuis leur première publication (écart de plus de 1 %)"""
+    out = []
+    for st, en, v, fo, fi, ac, vd in (F.get(l) or {}).get("rows", []):
+        if st and en in fins and 80 <= duree(st, en) <= 100 and v and abs(vd / v - 1) > 0.01:
+            out.append(en)
+    return sorted(out)
+
+
+def une_societe(f):
+    usd = lambda u: u == "USD" or re.fullmatch(r"[A-Z]{3}", u or "")
+    F = faits(f, UTILES - set(SH) - set(EPS), usd)
+    F.update(faits(f, set(EPS), lambda u: bool(re.fullmatch(r"[A-Z]{3}/shares", u or ""))))
+    F.update(faits(f, set(SH + SH_BASE), lambda u: u == "shares"))
+    dei = ((f.get("facts") or {}).get("dei") or {})
+    so = []
+    for u, rows in ((dei.get("EntityCommonStockSharesOutstanding") or {}).get("units") or {}).items():
+        so += [(r["end"], r["val"], r.get("filed")) for r in rows]
+    R = {"nom": f.get("entityName"), "ctl": {}}
+    # lignes bancaires reconstituées : produit net bancaire (marge d'intérêts + autres revenus) et revenu brut
+    for nom, a, b in (("NET_BANQUE", "InterestIncomeExpenseNet", "NoninterestIncome"), ("BRUT_BANQUE", "InterestAndDividendIncomeOperating", "NoninterestIncome")):
+        if a in F and b in F and F[a]["unit"] == F[b]["unit"]:
+            ia = {(r[0], r[1]): r for r in F[a]["rows"]}
+            F[nom] = {"unit": F[a]["unit"], "rows": [(r[0], r[1], r[2] + ia[(r[0], r[1])][2], r[3], max(r[4] or "", ia[(r[0], r[1])][4] or ""), r[5], r[6] + ia[(r[0], r[1])][6])
+                                                    for r in F[b]["rows"] if (r[0], r[1]) in ia]}
+    lca, qca = choisir(F, REV)
+    lrn, qrn = choisir(F, NI)
+    lbpa, qbpa = choisir(F, EPS)
+    lsh, qsh = choisir(F, SH, additif=False)
+    lgp, qgp = choisir(F, GP)
+    lro, qro = choisir(F, RO)
+    if not lgp:
+        lco, qco = choisir(F, COUT)
+        if lco and lca:
+            qgp = {e: (qca[e][0] - qco[e][0], qca[e][1] or qco[e][1]) for e in set(qca) & set(qco)}
+            lgp = "CA-" + lco
+    if not lca and not lrn:
+        return None
+    # divisions d'actions : BPA et nombre d'actions ramenés à la base du dernier trimestre
+    fsh = sorted(qsh)[-8:]
+    preuves = preuves_division(F[lsh]["rows"]) if lsh else set()
+    div = divisions(qsh, fsh, preuves)
+    if div:
+        qbpa = {e: ((v / div[e]) if e in div else v, d) for e, (v, d) in qbpa.items()}
+        qsh = {e: ((v * div[e]) if e in div else v, d) for e, (v, d) in qsh.items()}
+    fins = sorted(set(qca) | set(qrn))[-8:]
+    R["lignes"] = {"ca": lca, "rn": lrn, "bpa": lbpa, "actions": lsh, "mb": lgp, "ro": lro}
+    if div:
+        R["divisions"] = div
+    # toutes les lignes du compte candidates, pour que l'application retrouve celle de la fiche ou des autres sources
+    cand = {}
+    l_sh = R["lignes"]["actions"]
+    q_sh0 = trimestres(F[l_sh]["rows"], additif=False, version=2) if l_sh else {}
+    div0 = divisions(q_sh0, sorted(q_sh0)[-8:], preuves)
+    for k, fam in (("ca", REV + ["NET_BANQUE", "BRUT_BANQUE"]), ("rn", NI), ("bpa", EPS)):
+        for l in fam:
+            if l not in F:
+                continue
+            a_, b_ = trimestres(F[l]["rows"], version=6), trimestres(F[l]["rows"], version=2)
+            ff = sorted(a_)[-6:]
+            if not ff or ff[-1] < (fins[-1] if fins else ""):
+                continue
+            ad = lambda v, e, dv: (v / dv[e]) if (k == "bpa" and e in dv) else v
+            cand.setdefault(k, {})[l] = [[e, ad(a_[e][0], e, div), ad(b_[e][0], e, div0) if e in b_ else None] for e in ff]
+    R["cand"] = cand
+    R["devise"] = (F.get(lca) or F.get(lrn) or {}).get("unit")
+    g = lambda q, e: None if e not in q else q[e][0]
+    R["q"] = [[e, g(qca, e), g(qrn, e), g(qbpa, e), g(qgp, e), g(qro, e), g(qsh, e), int(any(e in q and q[e][1] for q in (qca, qrn, qbpa)))] for e in fins]
+    A = {k: annuels(F[l]["rows"]) for k, l in (("ca", lca), ("rn", lrn), ("bpa", lbpa)) if l}
+    fa = sorted(set().union(*[set(v) for v in A.values()]) if A else set())[-3:]
+    R["a"] = [[e] + [A.get(k, {}).get(e) for k in ("ca", "rn", "bpa")] for e in fa]
+    eq = instant(F, EQ)
+    if eq:
+        R["capitaux"] = [eq[0], eq[1]]
+    if so:
+        dmax = max(x[0] for x in so)
+        R["actions"] = [dmax, sum(v for e, v, _ in so if e == dmax)]   # plusieurs catégories d'actions : somme
+    last = fins[-1] if fins else None
+    if last:
+        fo, fi, ac = depot(F, lca or lrn, last)
+        R["depot"] = {"forme": fo, "le": fi, "accn": ac, "fin": last}
+    # ---------------- contrôles à l'entrée
+    C = R["ctl"]
+    for k, l, q in (("ca", lca, qca), ("rn", lrn, qrn), ("bpa", lbpa, qbpa)):
+        if not l:
+            C["periode_" + k] = [False, "ligne absente du compte"]
+            continue
+        f4 = sorted(q)[-4:]
+        C["periode_" + k] = [suivis(f4), "4 trimestres " + (f4[0] + " à " + f4[-1] if f4 else "absents")]
+        # une seule ligne : les autres lignes de la même famille ne doivent pas avoir de trimestres plus récents
+        autres = [c for c in (REV if k == "ca" else NI if k == "rn" else EPS) if c != l and c in F]
+        plus_recent = [c for c in autres if sorted(trimestres(F[c]["rows"]))[-1:] > f4[-1:]]
+        C["ligne_" + k] = [not plus_recent, l + (" ; ligne plus récente ailleurs : " + plus_recent[0] if plus_recent else "")]
+    rt = sorted(set(retraites(F, lca, sorted(qca)[-4:])) | set(retraites(F, lrn, sorted(qrn)[-4:])))
+    C["retraite"] = [not rt, ("trimestres retraités depuis par la société : " + ", ".join(rt) + " (dernière version retenue)") if rt else "aucun trimestre retraité"]
+    f4 = [e for e in sorted(qbpa)[-4:]]
+    # résultat revenant aux actionnaires ordinaires (après dividendes des actions de préférence) s'il est publié
+    lord, qord = choisir(F, NI_ORD)
+    if not (lord and all(e in qord for e in f4)):
+        lord, qord = lrn, qrn
+    if lbpa and lord and lsh and len(f4) == 4 and all(e in qord and e in qsh and qsh[e][0] for e in f4):
+        lb, qb = choisir(F, SH_BASE, additif=False)
+        if lb and div:
+            qb = {e: ((v * div[e]) if e in div else v, d) for e, (v, d) in qb.items()}
+        # trimestre en perte : le BPA dilué se calcule sur le nombre d'actions de base (pas de dilution d'une perte)
+        calc = sum(qord[e][0] / (qb[e][0] if qord[e][0] < 0 and e in qb and qb[e][0] else qsh[e][0]) for e in f4)
+        pub = sum(qbpa[e][0] for e in f4)
+        ok = abs(calc - pub) <= max(0.03 * abs(pub), 0.04)
+        C["bpa"] = [ok, "BPA publié %.2f, résultat / actions %.2f" % (pub, calc)]
+    else:
+        C["bpa"] = [None, "pas assez de données pour recouper"]
+    if lgp and lca:
+        mbs = [qgp[e][0] / qca[e][0] for e in sorted(qgp)[-4:] if e in qca and qca[e][0]]
+        C["marge"] = [all(-0.5 <= m <= 1 for m in mbs) if mbs else None, "marges brutes " + ", ".join("%.0f %%" % (m * 100) for m in mbs)]
+    C["devise"] = [R["devise"] == "USD", R["devise"] or "?"]
+    C["fraicheur"] = [bool(last) and (AUJ - D(last)).days <= 200, "dernier trimestre clos le " + (last or "?")]
+    return R
+
+
+def main():
+    lib = relais("data/meta/libIndex.json", brut=True) or {}
+    tickers = sorted((lib.get("items") or lib).keys())
+    print("fiches de la Bibliothèque :", len(tickers), flush=True)
+    tick = json.loads(sec("https://www.sec.gov/files/company_tickers.json"))
+    CIK = {v["ticker"].upper(): int(v["cik_str"]) for v in tick.values()}
+    voulus = {}
+    for t in tickers:
+        c = CIK.get(t.replace(".", "-")) or CIK.get(t)
+        if c and not re.search(r"\.[A-Z]{1,3}$", t):
+            voulus.setdefault(c, []).append(t)
+    print("avec numéro SEC :", sum(len(v) for v in voulus.values()), flush=True)
+    t0 = time.time()
+    tmp = "/tmp/companyfacts.zip"
+    with sec("https://www.sec.gov/Archives/edgar/daily-index/xbrl/companyfacts.zip", flux=True) as r, open(tmp, "wb") as o:
+        while True:
+            b = r.read(1 << 22)
+            if not b:
+                break
+            o.write(b)
+    print("fichier groupé SEC : %.0f Mo en %.0f s" % (os.path.getsize(tmp) / 1e6, time.time() - t0), flush=True)
+    out, stats = {}, collections.Counter()
+    with zipfile.ZipFile(tmp) as z:
+        noms = set(z.namelist())
+        for cik, ts in voulus.items():
+            n = "CIK%010d.json" % cik
+            if n not in noms:
+                stats["absent"] += len(ts)
+                continue
+            try:
+                R = une_societe(json.loads(z.read(n)))
+            except Exception as e:
+                stats["erreur"] += len(ts)
+                print("  erreur de lecture", type(e).__name__, flush=True)
+                continue
+            if not R:
+                stats["sans_compte"] += len(ts)
+                continue
+            R["cik"] = cik
+            for t in ts:
+                out[t] = R
+                stats["lu"] += 1
+                for k, v in R["ctl"].items():
+                    stats[k + ("_ok" if v[0] else "_non" if v[0] is False else "_nd")] += 1
+    os.remove(tmp)
+    for k in sorted(stats):
+        print(" ", k, stats[k])
+    doc = {"maj": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "source": "SEC EDGAR companyfacts",
+           "n": len(out), "fiches": out}
+    s = json.dumps(doc, ensure_ascii=False, separators=(",", ":"))
+    print("taille : %.0f ko" % (len(s) / 1e3))
+    ecrire("data/meta/officiel_essai.json" if ESSAI else "data/meta/officiel.json", s, "Comptes officiels : %d fiches lues à la SEC" % len(out))
+    print("écrit")
+
+
+if __name__ == "__main__":
+    main()

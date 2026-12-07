@@ -1,0 +1,32 @@
+name: Comptes officiels
+# Bibliothèque fondée sur les comptes officiels (refonte, étape 5) : lit les comptes déposés à la SEC (companyfacts.zip
+# d'EDGAR) pour les fiches de la Bibliothèque, passe les contrôles à l'entrée et écrit data/meta/officiel.json du dépôt
+# privé de données par le relais du serveur Cloudflare. Le dépôt de données applique ensuite ces comptes aux fiches.
+# Lancé par l'horloge du serveur Cloudflare à 6h40 (Paris), du mardi au samedi. Un envoi sur une branche claude/
+# qui touche ce script le lance en essai (écrit data/meta/officiel_essai.json, ne touche à rien d'autre).
+on:
+  workflow_dispatch:
+    inputs:
+      mode: { description: 'normal ou essai', default: 'normal' }
+  push:
+    branches: ['claude/**']
+    paths: ['scripts/comptes/officiel.py', '.github/workflows/officiel.yml']
+permissions:
+  contents: read
+  id-token: write     # jeton OIDC : le serveur Cloudflare vérifie qu'il vient bien de ce workflow avant de relayer
+concurrency:
+  group: officiel
+  cancel-in-progress: false
+jobs:
+  officiel:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: scripts
+      - name: Comptes SEC vers le dépôt de données
+        env:
+          SEC_CONTACT: ${{ secrets.SEC_CONTACT || vars.SEC_CONTACT }}
+          MODE: ${{ github.event.inputs.mode || 'essai' }}
+        run: python3 scripts/comptes/officiel.py "$MODE"
