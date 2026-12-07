@@ -25,6 +25,10 @@
 .tact{display:flex;gap:8px;margin:12px 0 14px}.tact #dec-go{flex:1;min-height:48px;font-size:16px}.tact .btn,.tact button.ghost{flex:none;min-height:48px;display:inline-flex;align-items:center;justify-content:center;white-space:nowrap}.tact .tvb{width:52px;padding:0;font-weight:800}
 .sugg-t{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 12px;width:100%;text-align:left;background:transparent;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:12px 6px;font-size:16px;color:var(--ink);min-height:0}.sugg-t:last-child{border-bottom:0}.sugg-t b{grid-row:1/3;align-self:center;min-width:64px}.sugg-t span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.sugg-t em{font-size:12.5px;color:var(--mute);font-style:normal}
 .fia-k{display:grid;grid-template-columns:repeat(auto-fit,minmax(88px,1fr));gap:8px;margin:12px 0 10px}.fia-t{border:1px solid var(--line);border-radius:12px;padding:10px;text-align:center;background:var(--card);color:var(--ink);cursor:pointer;font:inherit;display:flex;flex-direction:column;align-items:center;gap:2px}.fia-t.on{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}.fia-t b{font-size:28px;line-height:1.1}.fia-t b.up{color:var(--up)}.fia-t b.warn{color:#f0a020}.fia-t b.down{color:var(--down)}.fia-t span{font-size:13px;font-weight:600}.fia-t small{font-size:12px;color:var(--mute)}
+.oc-dims{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 8px}.oc-dims button{min-height:34px;padding:4px 12px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:600 13px var(--f-b)}.oc-dims button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.oc-r{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;width:100%;text-align:left;padding:8px 6px;border:0;border-bottom:1px solid var(--line);background:transparent;color:var(--ink);font:inherit;cursor:pointer;min-height:44px}.oc-r.on{background:var(--line);border-radius:8px}.oc-r .l{font-weight:600;font-size:14px;overflow:hidden;text-overflow:ellipsis}.oc-r .n{font-weight:800;font-size:14px;text-align:right;white-space:nowrap}.oc-r .s{grid-column:1/3;font-size:12px;color:var(--mute)}
+.oc-b{grid-column:1/3;display:flex;height:8px;border-radius:99px;overflow:hidden;background:var(--line)}.oc-b i{display:block;height:100%}.oc-b i.down{background:var(--down)}.oc-b i.warn{background:#f0a020}.oc-b i.mu{background:var(--mute)}
+.oc-pat{margin:0 0 4px;padding-left:18px}.oc-pat li{margin:4px 0;font-size:14px}.oc-sub{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-top:10px}.oc-sub h4{margin:0 0 4px;font-size:14px}.oc-mini{display:grid;grid-template-columns:minmax(0,1fr) 34px;gap:2px 8px;font-size:13px;align-items:center}.oc-mini .oc-b{height:6px;grid-column:1/3;margin-bottom:4px}
 .fia-bar{display:flex;height:10px;border-radius:99px;overflow:hidden;background:var(--line);margin-bottom:8px}.fia-bar i{display:block;height:100%}.fia-bar i.up{background:var(--up)}.fia-bar i.warn{background:#f0a020}.fia-bar i.down{background:var(--down)}.fia-bar i:not([class~=up]):not([class~=warn]):not([class~=down]){background:var(--mute)}
 .sv-k{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}.sv-k div{border:1px solid var(--line);border-radius:12px;padding:10px;text-align:center}.sv-k b{display:block;font-size:26px}.sv-k span{font-size:12.5px;color:var(--mute)}
 .sv-l{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:2px 12px;align-items:center;padding:9px 2px;border-bottom:1px solid var(--line);cursor:pointer}.sv-l:last-child{border-bottom:0}.sv-l b{font-size:15.5px}.sv-l .r{grid-column:2/4;font-size:12.5px;color:var(--mute)}.sv-l .nm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -45,6 +49,10 @@
 <meta name="theme-color" content="#06222e">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Le Desk">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <script src="desk-shim.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;600&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
@@ -206,6 +214,7 @@ details.lesson dl{display:grid;grid-template-columns:110px minmax(0,1fr);gap:6px
 details.lesson dt{font-weight:600;color:var(--mute);font-size:13.5px}details.lesson dd{margin:0}
 @media(max-width:600px){details.lesson dl{grid-template-columns:1fr}}
 .lg h3{margin-top:18px}
+details.bx{background:var(--card);border:1px solid var(--line);border-radius:12px;margin-bottom:8px;padding:0 14px}details.bx>summary{cursor:pointer;padding:13px 0;display:flex;align-items:center;gap:10px;list-style:none}details.bx>summary::-webkit-details-marker{display:none}details.bx>summary::before{content:"▸";color:var(--mute);transition:transform .15s}details.bx[open]>summary::before{transform:rotate(90deg)}details.bx>summary b{font:700 16.5px var(--f-d)}details.bx>summary .small{margin-left:auto}.bx-l{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;align-items:center;padding:9px 2px;border-top:1px solid var(--line);cursor:pointer}.bx-l:hover{background:var(--soft)}.bx-l .nm{max-width:none}.bx-l .r{text-align:right;white-space:nowrap}
 .chip{display:inline-flex;align-items:center;padding:4px 10px;margin:2px;border-radius:999px;border:1px solid var(--line);background:var(--card);font:600 13px var(--f-b);cursor:pointer;color:var(--ink);min-height:32px}
 .chip:hover{border-color:var(--hot)}
 .prog{height:8px;background:var(--line);border-radius:4px;overflow:hidden;margin:8px 0 12px}.prog span{display:block;height:100%;background:var(--hot);width:0}
@@ -258,10 +267,11 @@ main{overflow-x:clip}.sc-pile a,.sc-pile button,.sc-pile img{-webkit-user-drag:n
 <!-- ============ TABLEAU DE BORD ============ -->
 <section class="view band" id="v-jour">
   <div id="al-dash"></div>
+  <div id="frais"></div>
   <div class="rt-card" id="routine"></div>
   <div class="row sp" id="feed-h" style="max-width:720px"><h2 style="margin:0 0 8px">Aujourd'hui</h2><span class="small muted">20 secondes par carte</span></div>
   <div class="feed" id="feed"><div class="empty">Le fil se remplit avec l'agenda, ta watchlist, le scanner et ta notion du jour.</div></div>
-  <div class="row" style="flex-wrap:nowrap;gap:8px;align-items:baseline;margin:0 0 8px"><h2 style="margin:0;white-space:nowrap">Macro en un coup d'oeil</h2><span class="small muted" id="m-meta" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Chargement…</span></div>
+  <div class="row" style="flex-wrap:nowrap;gap:8px;align-items:baseline;margin:0 0 8px"><h2 style="margin:0;white-space:nowrap;flex-shrink:0">Macro en un coup d'oeil</h2><span class="small muted" id="m-meta" style="min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Chargement…</span></div>
   <div id="m-regime"></div>
   <div class="mgroups" id="m-tiles"><div class="empty">Le tableau macro se remplit chaque matin à 7h45 (taux, courbe, dollar, VIX, pétrole, or, banques centrales).</div></div>
   <div class="grid" style="margin-top:18px">
@@ -275,6 +285,7 @@ main{overflow-x:clip}.sc-pile a,.sc-pile button,.sc-pile img{-webkit-user-drag:n
     <aside>
       <div class="card" hidden><h3>Ta watchlist publie bientôt</h3><div id="b-earn"><p class="muted">Calendrier en cours de chargement…</p></div></div>
       <div class="card" id="scan-card"><h3>Scanner du soir</h3><div id="b-scan"><p class="muted">Le scanner passe chaque soir après la clôture.</p></div></div>
+      <div class="card" id="init-card"><h3>Initiés groupés</h3><div id="b-init"><p class="muted">Relevé chaque matin de semaine dans les dépôts de la SEC, avant l'ouverture de New York.</p></div></div>
       <div class="card" id="veille-card"><h3>Veille événements</h3><div id="b-veille"><p class="muted">Relevé chaque soir après la clôture de New York.</p></div></div>
       <div class="card" hidden><h3>Mouvements notables</h3><div id="b-movers"><p class="muted">Calculés à partir des graphiques stockés.</p></div></div>
       <div class="card"><h3>Le concept du jour</h3><div id="b-lesson"></div></div>
@@ -322,7 +333,7 @@ main{overflow-x:clip}.sc-pile a,.sc-pile button,.sc-pile img{-webkit-user-drag:n
 <section class="view band" id="v-titre">
   <div class="seg big seg3" role="tablist" style="margin-bottom:14px"><a role="tab" class="segb on" href="#titre">Un titre</a><a role="tab" class="segb" href="#biblio">Bibliothèque</a><a role="tab" class="segb" href="#testeur">Testeur</a></div>
   <form id="t-form" autocomplete="off" style="position:relative"><input id="t-in" type="search" enterkeyhint="search" placeholder="Recherche un ticker" aria-label="Recherche un ticker" autocapitalize="characters" spellcheck="false" style="width:100%;font-size:17px;min-height:50px;padding:10px 14px;border-radius:12px"><div id="t-sugg" class="card" hidden style="position:absolute;left:0;right:0;top:56px;z-index:20;padding:0 8px;max-height:60vh;overflow:auto;box-shadow:0 10px 30px rgba(0,0,0,.18)"></div></form>
-  <div id="t-body"><p class="muted" style="margin-top:16px">Choisis un titre dans ta watchlist ou tape un ticker.</p></div>
+  <div id="t-body"><p class="muted" style="margin-top:16px">Choisis un titre dans ta watchlist ou tape un ticker.</p><div id="t-home"></div></div>
 </section>
 
 <!-- ============ BIBLIOTHEQUE ============ -->
@@ -332,7 +343,13 @@ main{overflow-x:clip}.sc-pile a,.sc-pile button,.sc-pile img{-webkit-user-drag:n
   <div class="prog" aria-hidden="true"><span id="lb-bar"></span></div>
   <div class="card" id="fia-card" style="margin-top:12px"><div class="row sp"><h3 style="margin:0">Fiabilité des données</h3><span class="small">Touche une case pour filtrer la liste</span></div>
     <div class="fia-k" id="fia-k"></div><div class="fia-bar" id="fia-bar" aria-hidden="true"></div>
-    <p class="small">Chaque fiche est contrôlée chiffre par chiffre entre sources indépendantes (SEC, Yahoo, StockAnalysis…). <b>Sûr</b> : tout concorde à 1 % près. <b>À éclaircir</b> : 1 ou 2 chiffres en désaccord. <b>À refaire</b> : plus de 2 chiffres en désaccord. Un point rouge signale qu'un chiffre clé (cours, chiffre d'affaires, bénéfice) est hors tolérance.</p></div>
+    <p class="small">Chaque fiche est contrôlée chiffre par chiffre entre sources indépendantes (SEC, Yahoo, StockAnalysis…). <b>Sûr</b> : tout concorde à 1 % près. <b>À éclaircir</b> : 1 ou 2 chiffres en désaccord. <b>À refaire</b> : plus de 2 chiffres en désaccord. Un chiffre marqué « Compte officiel » est celui déposé par la société (SEC ou rapport annuel européen) : la fiche le reprend tel quel, d'autres sites le calculent autrement (autre ligne du compte, autre période) ; il compte comme concordant. Un point rouge signale qu'un chiffre clé (cours, chiffre d'affaires, bénéfice) est hors tolérance.</p></div>
+  <div class="card" id="oc-card" style="margin-top:12px"><div class="row sp"><h3 style="margin:0">Où ça coince</h3><span class="small" id="oc-meta"></span></div>
+    <p class="small" style="margin:6px 0 8px">Les fiches qui ne sont pas vertes, réparties par chiffre en cause, place de cotation, secteur, zone et sources face à face, pour repérer les schémas qui se répètent et cibler les corrections. Les règles du vert ne changent pas.</p>
+    <div id="oc-pat"></div>
+    <div class="oc-dims" id="oc-dims" role="tablist"></div>
+    <div id="oc-list"></div>
+    <div id="oc-det"></div></div>
   <details class="card" id="suivi" style="margin-top:12px"><summary style="cursor:pointer"><b style="font-size:18px">Suivi de la collecte</b> <span class="small" id="sv-sum"></span></summary><div id="sv-body" style="margin-top:10px"></div></details>
   <p class="muted">Une fiche par société : cours mensuels depuis le début des données, bénéfices par action trimestriels depuis les années 1990 pour les plus anciennes, comptes annuels récents, profil et chronologie. Le radar repère les sociétés qui méritent d'être étudiées selon des critères fixes et expliqués.</p>
   <div class="grid">
@@ -451,6 +468,7 @@ main{overflow-x:clip}.sc-pile a,.sc-pile button,.sc-pile img{-webkit-user-drag:n
 <!-- ============ REGLAGES ============ -->
 <section class="view band" id="v-reglages">
   <h2>Réglages</h2>
+  <div class="card" id="maj-card" style="margin-bottom:12px"><div class="row sp" style="gap:8px;flex-wrap:wrap"><p class="small" style="margin:0" id="maj-ver"></p><button class="ghost small" id="maj-force" type="button">Forcer la mise à jour</button></div></div>
   <p class="small" id="t-quota"></p>
   <p class="muted">Le Desk tourne dans ton navigateur avec tes propres clés. Elles restent sur cet appareil et ne partent que vers le service concerné (GitHub, Twelve Data, Alpha Vantage, Finnhub, Anthropic). Sur un nouvel appareil, il faut les ressaisir.</p>
   <div class="grid">
@@ -770,13 +788,20 @@ async function getFond(t){if(t in fonds)return fonds[t];fonds[t]=null;if(!db)ret
 function renderMacro(){
   const box=$('#m-tiles');
   if(!macro||!macro.items||!macro.items.length){$('#m-meta').textContent='Pas encore de données macro';return}
-  {const d=new Date(macro.generatedAt||macro.asOf),z=x=>String(x).padStart(2,'0');$('#m-meta').textContent='⟳ '+z(d.getDate())+'/'+z(d.getMonth()+1)+' '+d.getHours()+':'+z(d.getMinutes())}
+  {const d=new Date(macro.generatedAt||macro.asOf),z=x=>String(x).padStart(2,'0');const M=$('#m-meta');M.textContent='⟳ '+z(d.getDate())+'/'+z(d.getMonth()+1)+' '+d.getHours()+':'+z(d.getMinutes());
+   /* Macro périmée : dernier jour de semaine attendu (avant 9h, celui d'avant), comparé à asOf */
+   const e=new Date();if(e.getHours()<9)e.setDate(e.getDate()-1);while(e.getDay()===0||e.getDay()===6)e.setDate(e.getDate()-1);
+   const old=String(macro.asOf||'')<ymd(e);M.style.color=old?'#c77700':'';M.title='';macro._old=old?z(d.getDate())+'/'+z(d.getMonth()+1):''}
   const R=macro.regime;
-  $('#m-regime').innerHTML=R&&R.titre?`<div class="regime"><b>${esc(R.titre)}</b><p>${esc(R.texte||'')}</p></div>`:'';
+  $('#m-regime').innerHTML=(macro._old?`<div class="note" style="color:#c77700;margin:0 0 8px">Brief du matin pas mis à jour depuis le ${macro._old} : les chiffres et l'analyse ci-dessous peuvent être dépassés.</div>`:'')+(R&&R.titre?`<div class="regime"><b>${esc(R.titre)}</b><p>${esc(R.texte||'')}</p></div>`:'');
   const groups=[];for(const it of macro.items){let g=groups.find(x=>x.n===it.groupe);if(!g){g={n:it.groupe||'Autres',a:[]};groups.push(g)}g.a.push(it)}
   box.innerHTML=groups.map(g=>`<div class="mg"><h4>${esc(g.n)}</h4>${g.a.map((it,i)=>{
     const u=it.unite||'';const isRate=u==='%';
-    const f=x=>x==null?'n.d.':(x>0?'+':'')+fmt(x,isRate?2:Math.abs(x)<10?2:1)+(isRate?' pt':u==='$'?' $':'');
+    /* cours en direct (Yahoo, même relevé que la watchlist) s'il est plus récent que le brief : valeur et variation cohérentes (en % ; en points pour un taux) */
+    const Y=YQ&&YQ.q&&YQ.q[it.id];let live=null;
+    if(Y&&Y.p!=null&&Y.pc&&Y.t&&ymd(new Date(Y.t))>=String(it.date||'')){const d=new Date(Y.t),z=x=>String(x).padStart(2,'0');live={v:Y.p,ch:isRate?Y.p-Y.pc:(Y.p/Y.pc-1)*100,h:shortD(ymd(d))+' '+z(d.getHours())+':'+z(d.getMinutes())}}
+    if(live)it=Object.assign({},it,{valeur:live.v,var1j:live.ch,var1m:null,source:'Yahoo Finance en direct ('+live.h+')',date:null});
+    const f=x=>x==null?'n.d.':(x>0?'+':'')+fmt(x,isRate?2:Math.abs(x)<10?2:1)+(isRate?' pt':live?' %':u==='$'?' $':'');
     const c=it.sens==='inverse'?cls(-(it.var1j||0)):cls(it.var1j);
     return`<button class="tile" type="button" aria-expanded="false" data-mt><span class="n">${esc(it.nom)}</span><span class="v">${typeof it.valeur==='number'?fmt(it.valeur,it.dec??2)+(u&&u!=='$'?' '+esc(u):u==='$'?' $':''):esc(it.valeur??'n.d.')}</span><span class="c"><span class="${cls(it.var1j)}">${f(it.var1j)}</span>${it.var1m!=null?' · <span class="'+cls(it.var1m)+'">1 m '+f(it.var1m)+'</span>':''}</span><span class="lec" hidden>${esc(it.lecture||'')}<br><span class="small">${esc(it.source||'')}${it.date?' · '+esc(shortD(it.date)):''}</span></span></button>`}).join('')}</div>`).join('')+
    (macro.banques&&macro.banques.length?`<div class="mg"><h4>Banques centrales</h4>${macro.banques.map(b=>`<div class="tile" style="cursor:default;grid-column:1/-1"><span class="n">${esc(b.nom)} · prochaine réunion ${esc(b.prochaine||'n.d.')}</span><span class="v">${esc(b.taux||'')}</span><span class="small">${esc(b.attendu||'')}</span>${b.source?'<span class="small">'+esc(b.source)+'</span>':''}</div>`).join('')}</div>`:'');
@@ -803,10 +828,21 @@ let evLast=0,evOkAt=0;function evWatch(){setInterval(()=>{if(document.visibility
   const ra=window.DESK_READAT&&window.DESK_READAT['briefs/latest'];if(ra){evOkAt=ra;document.querySelectorAll('.ev-at').forEach(x=>x.textContent=new Date(ra).toLocaleTimeString('fr-FR'))}},1000)}
 const SENS={haut:'Plus haut que prévu',bas:'Plus bas que prévu',conforme:'Conforme aux attentes'};
 const hhmm=t=>{const d=new Date(t);return isNaN(d)?'':d.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit',second:'2-digit',timeZone:'Europe/Paris'})};
-function resPied(r){const a=[];const ch=r.chiffreA||(r.par!=='ia'?r.majA:null);if(ch)a.push('Chiffre reçu à '+hhmm(ch));
+function resPied(r){const a=[];
+  if(r.suivi){if(r.chiffreA)a.push('Première info à '+hhmm(r.chiffreA));if(r.majA)a.push((r.provisoire?'mis à jour à ':'bilan écrit à ')+hhmm(r.majA));if(r.provisoire)a.push('suivi en cours : relu toutes les 5 à 10 min jusqu\'à 6 h après le début'+(r.par==='ia'?'':', analyse dès que l\'événement est couvert'));if(r.source)a.push('Source : '+esc(r.source));return a.join(' · ')}
+  const ch=r.chiffreA||(r.par!=='ia'?r.majA:null);if(ch)a.push('Chiffre reçu à '+hhmm(ch));
   if(r.par==='ia'&&r.majA)a.push('analyse écrite à '+hhmm(r.majA));else if(r.par==='serveur')a.push('lecture provisoire du matin, l\'analyse suit en général dans la minute (sinon vers 22h40)');
   if(r.source)a.push('Source : '+esc(r.source));return a.join(' · ')}
-function resBox(e){const r=R(e);if(!r)return'';return`<div class="res"><b>Résultat : ${esc(r.valeur)}</b>${r.sens?'<span class="small"> · '+esc(SENS[r.sens]||r.sens)+'</span>':''}<p style="margin:6px 0 0">${esc(r.lecture||'')}</p>${r.reaction?'<p class="small" style="margin:4px 0 0">Réaction du marché : '+esc(r.reaction)+'</p>':''}<p class="small muted" style="margin:6px 0 0">${resPied(r)}</p></div>`}
+/* Événement passé sans info : alerte orange sur la carte (le serveur suit les événements sans chiffre de la watchlist 6 h, les chiffres 3 h) */
+const evSC=e=>/watchlist/i.test(e.zone||'')&&!/r[ée]sultat/i.test(e.nom||'')&&!/\b(10-Q|10-K|20-F|40-F)\b/i.test(e.nom||'');
+function evT(e){return evAt(e)||(evSC(e)?evAt(Object.assign({},e,{heure:'15:30'})):null)}
+function evManque(e){const r=R(e);if(r&&r.vide)return'Aucune dépêche trouvée sur cet événement (Finnhub, Yahoo, Nasdaq, Google et Bing Actualités).';if(r)return'';
+  const t=evT(e);if(!t)return'';const m=(Date.now()-t)/6e4;if(m<(evSC(e)?30:20)||m>3*1440)return'';
+  return'Aucune info reçue '+(m<60?'depuis '+Math.round(m)+' min':'depuis '+hhmm(t).slice(0,5))+(m<(evSC(e)?360:180)?' : le serveur continue de chercher.':' : le serveur a arrêté de chercher, signale-le dans le projet.')}
+const hUtc=h=>{const m=String(h||'').match(/^(\d{2}):(\d{2}) UTC$/);if(!m)return h||'';const d=new Date();d.setUTCHours(+m[1],+m[2],0,0);return d.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit',timeZone:'Europe/Paris'})};
+function resBox(e){const r=R(e);if(!r)return'';const dp=r.depeches&&r.depeches.length?'<ul class="small" style="margin:6px 0 0 16px;padding:0">'+r.depeches.map(x=>'<li>'+(x.ev?'<b>':'')+esc(x.titre)+(x.ev?'</b>':'')+' <span style="opacity:.7">('+esc(x.source||'')+', '+esc(hUtc(x.heure))+')</span></li>').join('')+'</ul>':'';
+  if(r.suivi)return`<div class="res"><b>${r.provisoire?'En cours':'Bilan'} : ${esc(r.valeur)}</b><p style="margin:6px 0 0">${esc(r.lecture||'')}</p>${dp}<p class="small muted" style="margin:6px 0 0">${resPied(r)}</p></div>`;
+  return`<div class="res"><b>Résultat : ${esc(r.valeur)}</b>${r.sens?'<span class="small"> · '+esc(SENS[r.sens]||r.sens)+'</span>':''}<p style="margin:6px 0 0">${esc(r.lecture||'')}</p>${r.reaction?'<p class="small" style="margin:4px 0 0">Réaction du marché : '+esc(r.reaction)+'</p>':''}<p class="small muted" style="margin:6px 0 0">${resPied(r)}</p></div>`}
 // Jours passés de l'Agenda : masqués par défaut, « Voir les 30 derniers jours » les déplie (archive data/agenda/archive.json écrite par scripts/scanner.py, plus le brief et le calendrier en mémoire)
 let agArc=null,agArcLd=false;const agPast={macro:false,res:false};
 const isoAdd=n=>{const d=new Date(TODAY+'T12:00:00');d.setDate(d.getDate()+n);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
@@ -824,7 +860,7 @@ function renderAgMacro(){const box=$('#a-macro');if(!box)return;const ev=(brief&
   box.innerHTML='<div class="row sp" style="margin:0 0 6px;gap:8px;align-items:baseline"><p class="small muted" style="margin:0">Agenda relu à <span class="ev-at">'+(evOkAt?new Date(evOkAt).toLocaleTimeString('fr-FR'):'…')+'</span></p>'+agLink('macro')+'</div>'+past+(evDays(fut)||'<p class="muted">Aucun événement à venir.</p>')}
 function evDays(ev){let h='',last=null;for(const e of ev){if(e.jour!==last){last=e.jour;h+='<div class="ern-day"><span>'+esc(e.jour||'')+'</span><span>'+(evIsToday(e)?'Aujourd\'hui':'')+'</span></div>'}h+=evHtml([e])}return h}
 function evIsToday(e){const m=String(e.jour||'').toLowerCase().match(/(\d{1,2})\s+([a-zéû]+)/);if(!m)return false;const k=Object.keys(MOIS_FR).find(x=>m[2].startsWith(x));const n=new Date();return k!=null&&+m[1]===n.getDate()&&MOIS_FR[k]===n.getMonth()}
-function evHtml(ev){return ev.map(e=>`<div class="ev${evIsToday(e)?' td':''}${(e.importance||0)>=3?' imp3':''}" role="button" tabindex="0" aria-expanded="false" data-ev><div>${/^\s*\d{1,2}[:h]\d{2}\s*$/.test(e.heure||'')||!e.heure?'<div class="t">'+esc(e.heure||'')+'</div>':'<div class="t tx">'+esc(/apr[eè]s/i.test(e.heure)?'After-market':/avant/i.test(e.heure)?'Pre-market':e.heure)+'</div>'}<div class="d">${esc(e.jour||'')}<br>${esc(e.zone||'')}</div></div><div><h3>${esc(e.nom)}</h3><div class="small">${[1,2,3].map(i=>'<span class="imp'+(i<=(e.importance||1)?' on':'')+'"></span>').join('')} ${e.consensus?'Attendu : <b>'+esc(e.consensus)+'</b>':''}${e.precedent?' · Précédent : '+esc(e.precedent):''}</div><div class="evx" hidden><p style="margin:6px 0 0">${esc(e.pourquoi||'')}</p>${e.siPlusHaut||e.siPlusBas?`<div class="ifs"><div class="${R(e)&&R(e).sens==='haut'?'hit':''}"><b class="down">Si plus haut que prévu</b>${esc(e.siPlusHaut||'')}</div><div class="${R(e)&&R(e).sens==='bas'?'hit':''}"><b class="up">Si plus bas que prévu</b>${esc(e.siPlusBas||'')}</div>${resBox(e)}</div>`:(R(e)?`<div class="ifs">${resBox(e)}</div>`:'')}</div></div></div>`).join('')}
+function evHtml(ev){return ev.map(e=>`<div class="ev${evIsToday(e)?' td':''}${(e.importance||0)>=3?' imp3':''}" role="button" tabindex="0" aria-expanded="false" data-ev><div>${/^\s*\d{1,2}[:h]\d{2}\s*$/.test(e.heure||'')||!e.heure?'<div class="t">'+esc(e.heure||'')+'</div>':'<div class="t tx">'+esc(/apr[eè]s/i.test(e.heure)?'After-market':/avant/i.test(e.heure)?'Pre-market':e.heure)+'</div>'}<div class="d">${esc(e.jour||'')}<br>${esc(e.zone||'')}</div></div><div><h3>${esc(e.nom)}</h3>${evManque(e)?'<div class="small warn" style="margin:2px 0 4px">⚠ '+esc(evManque(e))+'</div>':R(e)&&R(e).provisoire?'<div class="small" style="margin:2px 0 4px;color:var(--up)">● En cours : '+esc(R(e).valeur)+'</div>':''}<div class="small">${[1,2,3].map(i=>'<span class="imp'+(i<=(e.importance||1)?' on':'')+'"></span>').join('')} ${e.consensus?'Attendu : <b>'+esc(e.consensus)+'</b>':''}${e.precedent?' · Précédent : '+esc(e.precedent):''}</div><div class="evx" hidden><p style="margin:6px 0 0">${esc(e.pourquoi||'')}</p>${e.siPlusHaut||e.siPlusBas?`<div class="ifs"><div class="${R(e)&&R(e).sens==='haut'?'hit':''}"><b class="down">Si plus haut que prévu</b>${esc(e.siPlusHaut||'')}</div><div class="${R(e)&&R(e).sens==='bas'?'hit':''}"><b class="up">Si plus bas que prévu</b>${esc(e.siPlusBas||'')}</div>${resBox(e)}</div>`:(R(e)?`<div class="ifs">${resBox(e)}</div>`:'')}</div></div></div>`).join('')}
 function renderBrief(){
   if(briefMode==null){const h=new Date().getHours();briefMode=soir&&soir.date===TODAY&&h>=22?'soir':'matin'}
   $('#bm-matin').setAttribute('aria-pressed',briefMode==='matin');$('#bm-soir').setAttribute('aria-pressed',briefMode==='soir');
@@ -865,7 +901,7 @@ function renderScan(d0){
   box.innerHTML='<p class="small muted" style="margin-top:0">'+esc(shortD(d.date))+' · '+d.titresScannes+' titres passés au crible</p>'
     +(n?d.retenus.map(it).join(''):'<p>Aucun titre ne croise deux familles de signaux ce soir. C\'est une information aussi : rien ne presse.</p>')
     +((d.autres||[]).length?'<details'+(scanPlus?' open':'')+' id="scan-plus"><summary class="small">'+d.autres.length+' autres titres à deux familles</summary>'+d.autres.map(x=>'<p class="small" style="margin:6px 0"><button class="chip" data-t="'+esc(x.t)+'">'+esc(x.t)+'</button> '+esc(x.raison)+'</p>').join('')+'</details>':'')
-    +suiviScanHtml()+retroHtml()+'<p class="small muted">Retenus : les titres où se croisent au moins deux familles (fondamental, technique, résultats proches, veille événements). Une piste à creuser, pas un conseil : ouvre la fiche, puis fais ta fiche de décision.</p>';
+    +suiviScanHtml()+mesureHtml()+retroHtml()+'<p class="small muted">Retenus : les titres où se croisent au moins deux familles (fondamental, technique, résultats proches, veille événements). Une piste à creuser, pas un conseil : ouvre la fiche, puis fais ta fiche de décision.</p>';
   const pl=$('#scan-plus');if(pl)pl.ontoggle=()=>{scanPlus=pl.open};
   retroBind(box);
 }
@@ -1049,6 +1085,33 @@ function renderWL(){
 function macroRow(t){const it=macro&&(macro.items||[]).find(m=>m.id===t);if(!it||typeof it.valeur!=='number')return null;const rate=it.unite==='%';const prev=it.var1j!=null?it.valeur-it.var1j:null;return{c:it.valeur,ch:!rate&&prev?it.var1j/prev*100:null,p1m:null,d:it.date,tr:null}}
 async function saveWL(){if(!db||wlErr||!wl)return;try{await db.doc('watchlist/main').set(wl)}catch(e){}}
 
+/* ---------- ANALYSE : affichage par défaut, titres par place de cotation ---------- */
+let bourses=null;
+const BXG={NMS:'nasdaq',NGM:'nasdaq',NCM:'nasdaq',NYQ:'nyse',TEX:'nyse',BTS:'cboe',PAR:'par',LSE:'lse',GER:'ger',AMS:'ams',BRU:'bru',EBS:'six',STO:'sto',CPH:'cph',HEL:'hel',OSL:'osl',MIL:'mil',MCE:'mce'};
+const BXL={nasdaq:['🇺🇸','Nasdaq','New York, surtout tech et santé'],nyse:['🇺🇸','NYSE','Bourse historique de New York'],cboe:['🇺🇸','Cboe','Bourse américaine de Chicago'],us:['🇺🇸','États-Unis, place non précisée',''],par:['🇫🇷','Euronext Paris','CAC 40 et SBF 120'],lse:['🇬🇧','Londres','London Stock Exchange, cours en pence'],ger:['🇩🇪','Francfort (Xetra)','DAX'],ams:['🇳🇱','Euronext Amsterdam','AEX'],bru:['🇧🇪','Euronext Bruxelles','BEL 20'],six:['🇨🇭','Zurich (SIX)','SMI'],sto:['🇸🇪','Stockholm','Nasdaq Stockholm, OMX 30'],cph:['🇩🇰','Copenhague','Nasdaq Copenhague'],hel:['🇫🇮','Helsinki','Nasdaq Helsinki'],osl:['🇳🇴','Oslo','Euronext Oslo'],mil:['🇮🇹','Milan','Borsa Italiana, FTSE MIB'],mce:['🇪🇸','Madrid','IBEX 35'],autre:['🌐','Autres places','']};
+const BXSEG={NMS:'Global Select',NGM:'Global Market',NCM:'Capital Market',TEX:'NYSE Texas'};
+const BXSUF={PA:'par',L:'lse',DE:'ger',AS:'ams',BR:'bru',SW:'six',ST:'sto',CO:'cph',HE:'hel',OL:'osl',MI:'mil',MC:'mce'};
+function bxOf(t){const c=bourses&&bourses.items&&bourses.items[t];if(c&&BXG[c])return BXG[c];const m=/\.([A-Z]{1,2})$/.exec(t);if(m)return BXSUF[m[1]]||'autre';return'us'}
+let bxOpen=new Set();
+function bxGroups(){const L=(libIdx&&libIdx.items)||{};const G={};for(const t in L){const g=bxOf(t);(G[g]=G[g]||[]).push(t)}
+  for(const g in G)G[g].sort((a,b)=>(hmCap(b)||0)-(hmCap(a)||0));return Object.keys(G).sort((a,b)=>G[b].length-G[a].length).map(g=>[g,G[g]])}
+function bxRows(ts){const L=libIdx.items;return ts.map(t=>{const r=L[t],c=bourses&&bourses.items&&bourses.items[t];const sec=r.secteur?(SECFR[r.secteur]||r.secteur):'';
+  return'<div class="bx-l" role="button" tabindex="0" data-t="'+esc(t)+'"><div style="min-width:0"><span class="tk">'+esc(t)+'</span>'+(BXSEG[c]?' <span class="small muted">'+esc(BXSEG[c])+'</span>':'')+'<span class="nm">'+esc(r.nom||'')+(sec?' · '+esc(sec):'')+'</span></div><div class="r"><span class="small">'+(hmCap(t)?'capi. '+big(hmCap(t))+' $':'')+'</span><br><span class="small mono '+cls(r.p12)+'">'+(r.p12!=null?pct(r.p12,0)+' sur 1 an':'')+'</span></div></div>'}).join('')}
+function renderTitreHome(){const box=$('#t-home');if(!box||current)return;
+  if(!libIdx||!libIdx.items){box.innerHTML='<p class="small muted">Chargement des fiches…</p>';return}
+  const G=bxGroups();
+  box.innerHTML='<div class="row sp" style="margin:18px 0 8px"><h3 style="margin:0">Parcourir par place de cotation</h3><span class="small">'+Object.keys(libIdx.items).length.toLocaleString('fr-FR')+' sociétés</span></div><p class="small" style="margin-top:0">La place de cotation est la Bourse où l\'action s\'échange. Déroule une place pour voir ses sociétés, des plus grosses aux plus petites (capitalisation, convertie en dollars). Touche une ligne pour ouvrir sa fiche.</p>'+
+    G.map(([g,ts])=>{const l=BXL[g]||BXL.autre;return'<details class="bx" data-bx="'+g+'"'+(bxOpen.has(g)?' open':'')+'><summary><span aria-hidden="true">'+l[0]+'</span><span><b>'+esc(l[1])+'</b>'+(l[2]?'<span class="nm">'+esc(l[2])+'</span>':'')+'</span><span class="small">'+ts.length+'</span></summary><div class="bx-b">'+(bxOpen.has(g)?bxRows(ts):'')+'</div></details>'}).join('');
+  box.querySelectorAll('details.bx').forEach(d=>d.addEventListener('toggle',()=>{const g=d.dataset.bx;if(d.open){bxOpen.add(g);const b=d.querySelector('.bx-b');if(!b.innerHTML){const x=bxGroups().find(z=>z[0]===g);b.innerHTML=x?bxRows(x[1]):''}}else bxOpen.delete(g)}))}
+/* toucher « Analyse » (ou l'onglet « Un titre ») quand on y est déjà : quitter la fiche et revenir à l'affichage par défaut */
+function resetTitre(){current=null;whyFor='';
+  if(chartObj){try{chartObj.remove()}catch(e){}chartObj=null}if(rsiObj){try{rsiObj.remove()}catch(e){}rsiObj=null}
+  const i=$('#t-in');if(i)i.value='';const sg=$('#t-sugg');if(sg)sg.hidden=true;
+  $('#t-body').innerHTML='<p class="muted" style="margin-top:16px">Choisis un titre dans ta watchlist ou tape un ticker.</p><div id="t-home"></div>';
+  renderTitreHome();try{window.scrollTo({top:0,behavior:'smooth'})}catch(e){}}
+document.addEventListener('click',e=>{const a=e.target.closest('a[href="#titre"]');if(a&&location.hash==='#titre'&&current){e.preventDefault();resetTitre()}},true);
+document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches('.bx-l[data-t]')){e.preventDefault();openTicker(e.target.dataset.t)}});
+
 /* ---------- ANALYSE TITRE ---------- */
 let chartObj=null,rsiObj=null,tf='d',sub='graph';
 function tvUrl(t){return'https://www.tradingview.com/symbols/'+encodeURIComponent(tvSym(t.replace(/_B$/,'')).replace(':','-'))+'/'}
@@ -1090,7 +1153,7 @@ function renderGraph(t,C,A,isMkt){
   if(!C){box.innerHTML='<div class="card" style="padding:0;overflow:hidden"><div id="tvg" style="height:min(60vh,520px)"></div></div><p class="small">Graphique TradingView en direct (aucun historique stocké dans le Desk pour ce titre, donc pas de signaux techniques calculés).</p>';tvWidget($('#tvg'),'advanced-chart',{autosize:true,symbol:tvSym(t),interval:'D',timezone:'Europe/Paris',theme:tvTheme(),style:'1',locale:'fr',allow_symbol_change:true,withdateranges:true,studies:['STD;RSI'],support_host:'https://www.tradingview.com'});return;
     box.innerHTML=`<div class="empty">Pas encore de graphique stocké pour ${esc(t)}. Les graphiques sont mis à jour chaque soir par rotation (titres qui publient bientôt et titres les plus anciens d'abord).${!isMkt?` <div class="row" style="margin-top:8px"><button id="ld-chart">Charger maintenant (2 requêtes Alpha Vantage)</button></div>`:''}</div>`;const b=$('#ld-chart');if(b)b.onclick=()=>loadChartNow(t,b);return}
   const S=signals(A,t);
-  box.innerHTML=`<div class="grid"><div><div class="card"><div class="row sp"><div class="seg" role="group" aria-label="Période"><button data-tf="d" aria-pressed="${tf==='d'}">Journalier (${C.d.length} séances)</button><button data-tf="w" aria-pressed="${tf==='w'}" ${!(C.w&&C.w.length)?'disabled':''}>Hebdo (3 ans)</button></div><span class="small">Alpha Vantage · ${esc(shortD(C.asOf||A.date))}</span></div>
+  box.innerHTML=`<div class="grid"><div><div class="card"><div class="row sp"><div class="seg" role="group" aria-label="Période"><button data-tf="d" aria-pressed="${tf==='d'}">Journalier (${C.d.length} séances)</button><button data-tf="w" aria-pressed="${tf==='w'}" ${!(C.w&&C.w.length)?'disabled':''}>Hebdo (3 ans)</button></div><span class="small">${esc((C.src||'Source inconnue').replace(/ \(.*\)$/,''))} · ${esc(shortD(C.asOf||A.date))}${String(C.asOf||A.date||'')<seanceUS(40)?' · <b style="color:#d99a1e">pas à jour</b>':''}</span></div>
   <div class="legend" id="lg"></div><div id="chart"></div><div class="small">RSI 14 (lignes à 30 et 70)</div><div id="rsi"></div></div>
   ${C.lecture?`<div class="card"><h3>Lecture du soir</h3>${['tendance','momentum','niveaux'].filter(k=>C.lecture[k]).map(k=>'<p><b>'+({tendance:'Tendance',momentum:'Momentum',niveaux:'Niveaux'}[k])+'.</b> '+esc(C.lecture[k])+'</p>').join('')}<p class="small">Rédigée le ${esc(shortD(C.asOf))}</p></div>`:''}</div>
   <aside><div class="card"><h3>Ce que dit le graphique</h3>${S.map(s=>`<div class="sig"><span class="k">${esc(s.k)}</span><span class="v ${s.c}">${esc(s.v)}</span><span></span><span style="font-size:14px">${esc(s.txt)}</span><span></span><details><summary>Ce que ça ne dit pas</summary><p class="small">${esc(s.no)}</p></details></div>`).join('')}</div>
@@ -1229,10 +1292,14 @@ const VLAB={vert:['up','Concordant'],orange:['warn','À surveiller'],rouge:['dow
 function vBadge(v){if(!v||!v.statut)return'<span class="small">non vérifié</span>';const L=VLAB[v.statut]||['',v.statut];return`<span class="pill ${L[0]}" title="${esc((v.ok??'?')+' contrôles concordants sur '+(v.total??'?'))}"><span class="dot"></span>${esc(L[1])}</span>`}
 let audit=null;
 function fmtV(v,u){if(v==null)return'n.d.';if(Math.abs(v)>=1e6)return big(v)+(u==='$'?' $':'');return fmt(v,Math.abs(v)<10?2:1)+(u==='$'?' $':'')}
+/* Transparence (demande de tHIBS, 5 déc. 2026) : toutes les sources du vote et leur chiffre, valeur d'avant correction comprise */
+function voteRow(c){const S=c.vote&&c.vote.sources;if(!S||S.length<2)return'';
+  const it=S.map((x,i)=>'<span style="white-space:nowrap">'+esc(i===0&&c.v1avant!=null?(x.s||'Fiche')+' (avant correction)':(x.s||'?'))+' : <b>'+fmtV(x.v,c.unite)+'</b>'+(i>0&&x.ecart!=null?' ('+pct(x.ecart,1)+')':'')+'</span>').join(' · ');
+  return`<tr><td colspan="5" class="small" style="border-top:0;padding-top:0">Toutes les sources : ${it}</td></tr>`}
 function verifCard(L){
   const V=L.verif;const A=audit&&audit.tickers&&audit.tickers[L.t];
   if(!V&&!A)return'';
-  const rows=(V&&V.checks||[]).map(c=>`<tr><td>${esc(c.nom)}${c.critique?' <span class="small">(clé)</span>':''}</td><td class="small">${esc(c.s1||'')}${c.v1!=null?'<br><b>'+fmtV(c.v1,c.unite)+'</b>':''}</td><td class="small">${esc(c.s2||'')}${c.v2!=null?'<br><b>'+fmtV(c.v2,c.unite)+'</b>':''}</td><td class="num">${c.ecart!=null?pct(c.ecart,1):''}</td><td>${c.ok===true&&c.niveau==='ecart'?'<span class="pill warn">Écart &gt; 1 %</span>':c.ok===true?'<span class="pill up">OK</span>':c.cause==='corrige'?'<span class="pill warn">Corrigé</span>':c.cause==='decalage'?'<span class="pill warn">Décalage</span>':c.ok===false?'<span class="pill down">Écart</span>':'<span class="pill">n.d.</span>'}</td></tr>${c.note?`<tr><td colspan="5" class="small" style="border-top:0;padding-top:0">${esc(c.note)}</td></tr>`:''}`).join('');
+  const rows=(V&&V.checks||[]).map(c=>`<tr><td>${esc(c.nom)}${c.critique?' <span class="small">(clé)</span>':''}</td><td class="small">${esc(c.s1||'')}${c.v1!=null?'<br><b>'+fmtV(c.v1,c.unite)+'</b>':''}</td><td class="small">${esc(c.s2||'')}${c.v2!=null?'<br><b>'+fmtV(c.v2,c.unite)+'</b>':''}</td><td class="num">${c.ecart!=null?pct(c.ecart,1):''}</td><td>${c.niveau==='definition'?'<span class="pill up" title="Le chiffre de la fiche est celui du compte officiel déposé par la société ; d\'autres sources le définissent autrement">Compte officiel</span>':c.officiel&&c.officiel.verdict==='corrige'?'<span class="pill '+(c.niveau==='ok'?'up':'warn')+'" title="Série refaite avec une seule ligne du compte officiel">Corrigé (compte officiel)</span>':c.cause==='corrige'?'<span class="pill warn" title="Valeur de la fiche remplacée par celle des sources qui concordent">Corrigé</span>':c.ok===true&&c.niveau==='ecart'?'<span class="pill warn">Écart &gt; 1 %</span>':c.ok===true?'<span class="pill up">OK</span>':c.cause==='corrige'?'<span class="pill warn">Corrigé</span>':c.cause==='decalage'?'<span class="pill warn">Décalage</span>':c.ok===false?'<span class="pill down">Écart</span>':'<span class="pill">n.d.</span>'}</td></tr>${voteRow(c)}${c.note?`<tr><td colspan="5" class="small" style="border-top:0;padding-top:0">${esc(c.note)}</td></tr>`:''}`).join('');
   return`<div class="card"><div class="row sp"><h3 style="margin:0">Vérification des sources</h3>${vBadge(V)}</div>${V&&V.note?'<p class="note">'+esc(V.note)+'</p>':''}<p class="small">Chaque chiffre clé est comparé entre deux sources indépendantes. Vert : écart de 1 % au plus. Orange : écart de plus de 1 %, encore dans la tolérance (1 % sur le cours, 2 à 6 % sur les comptes). Rouge : un chiffre clé hors tolérance.</p>${rows?`<div class="scroll"><table class="tbl"><thead><tr><th>Contrôle</th><th>Source 1</th><th>Source 2</th><th class="num">Écart</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`:''}${A?`<p class="note">3e source : ${esc(A.source)} le ${esc(shortD(A.date))}, ${A.ok} chiffres sur ${A.total} identiques (chiffre d'affaires et résultat net des 4 derniers trimestres).</p>`:''}<p class="small">Vérifié le ${esc(shortD((V&&V.date)||(A&&A.date)))}.</p></div>`;
 }
 /* Fiabilité : 0 sûr (tout concorde), 1 à éclaircir (1 ou 2 désaccords), 2 à refaire (plus de 2), 3 non vérifié */
@@ -1266,6 +1333,49 @@ function renderLib(){try{renderSuivi()}catch(e){}
   const wait=(libMeta&&libMeta.ordre||[]).filter(t=>!items[t]);
   $('#lb-wait').innerHTML=wait.length?wait.map(t=>'<span class="chip" style="cursor:default;opacity:.7">'+esc(t)+'</span>').join(''):'<p class="muted">Toutes les fiches sont remplies.</p>';
 }
+/* Où ça coince : lit meta/coince (recalculé dans le_desk_data à chaque envoi de fiches, scripts/coince.py) */
+let ocDoc=null,ocDim='fam',ocSel=null;
+const OC_FAM={cours:'Cours de clôture',sauts:'Sauts de cours > 60 % en un mois',caT:"CA d'un trimestre",ca12:"Chiffre d'affaires 12 mois",caAct:'CA par action (cours / ventes)',bpa:'Bénéfice par action (BPA) 12 mois',per:'PER',rn:'Résultat net 12 mois',marge:'Marge nette',vcAct:'Valeur comptable par action',societe:'Même société',mb:'Marges brutes plausibles',autre:'Autre contrôle'};
+const OC_SRC={sec:'SEC',yahoo:'Yahoo',stockanalysis:'StockAnalysis',tradingview:'TradingView',finnhub:'Finnhub',nasdaq:'Nasdaq',yahooBce:'Yahoo recalculé (BCE)',desk:'Calcul du Desk',corrigee:'Fiche corrigée',officiel:'Compte officiel',aucune:'pas de 2e source',autre:'autre source'};
+const OC_VER={seule:"Une source s'écarte, aucune autre plus proche",discord:"Les sources ne s'accordent pas entre elles",contredite:"Deux autres sources s'accordent contre la fiche",confirmee:'Fiche confirmée par une source, écart avec une autre',corrige:'Fiche corrigée, petit écart restant',sans:'Pas passé au départage',autre:'Autre verdict'};
+const OC_BRS={NYQ:'NYSE',NMS:'Nasdaq',NGM:'Nasdaq Global Market',NCM:'Nasdaq Capital Market',BTS:'Cboe BZX',TEX:'NYSE Texas',PAR:'Paris',LSE:'Londres',GER:'Allemagne (Xetra)',EBS:'Suisse',AMS:'Amsterdam',STO:'Stockholm',CPH:'Copenhague',BRU:'Bruxelles',MIL:'Milan',MCE:'Madrid',OSL:'Oslo',HEL:'Helsinki','?':'Inconnue'};
+const OC_SEC={Industrials:'Industrie','Financial Services':'Finance',Technology:'Technologie','Consumer Cyclical':'Consommation cyclique',Healthcare:'Santé','Basic Materials':'Matériaux de base','Consumer Defensive':'Consommation de base','Real Estate':'Immobilier',Energy:'Énergie','Communication Services':'Communication',Utilities:'Services aux collectivités','?':'Inconnu'};
+const OC_ZON={us:'Actions américaines',adr:'ADR (société étrangère cotée aux États-Unis)',eu:'Europe'};
+const OC_DIMS=[['fam','Chiffre'],['b','Place'],['s','Secteur'],['z','Zone'],['duel','Sources']];
+function ocLab(d,k){return d==='fam'?OC_FAM[k]||k:d==='b'?OC_BRS[k]||k:d==='s'?OC_SEC[k]||k:d==='z'?OC_ZON[k]||k:d==='ver'?OC_VER[k]||k:d==='duel'?k.split('|').map(x=>OC_SRC[x]||x).join(' contre '):k}
+/* clés d'une fiche pour une dimension (une fiche peut avoir plusieurs chiffres ou duels en cause) */
+function ocKeys(f,d,fam){if(d==='b'||d==='s'||d==='z')return[f[d]];const c=fam?f.c.filter(x=>x[0]===fam):f.c;
+  if(d==='fam')return[...new Set(c.map(x=>x[0]))];if(d==='duel')return[...new Set(c.map(x=>x[2]+'|'+x[3]))];if(d==='ver')return[...new Set(c.map(x=>x[4]))];return[]}
+function ocRouge(f,d,k){/* la fiche est-elle rouge à cause de ce groupe ? */if(f.st!=='rouge')return false;if(d==='b'||d==='s'||d==='z')return true;return f.c.some(x=>x[1]==='ko'&&x[5]&&(d==='fam'?x[0]===k:d==='duel'?x[2]+'|'+x[3]===k:true))}
+function ocGroup(F,d,fam){const g={};F.forEach(([t,f])=>ocKeys(f,d,fam).forEach(k=>{const e=g[k]=g[k]||{k,n:0,r:0,o:0,t:[]};e.n++;if(ocRouge(f,d,k))e.r++;else e.o++;e.t.push(t)}));return Object.values(g).sort((a,b)=>b.n-a.n)}
+function ocTop(F,d,fam){const g=ocGroup(F,d,fam);return g[0]?g[0]:null}
+function renderOC(){const box=$('#oc-list');if(!box)return;
+  if(!ocDoc||!ocDoc.fiches){$('#oc-meta').textContent='';box.innerHTML='<div class="empty">Le résumé n\'est pas encore calculé.</div>';$('#oc-pat').innerHTML='';$('#oc-dims').innerHTML='';$('#oc-det').innerHTML='';return}
+  const F=Object.entries(ocDoc.fiches),N=F.length,tot=ocDoc.tot||{},nAll=Object.values(tot.st||{}).reduce((a,b)=>a+b,0)||1;
+  const nR=F.filter(x=>x[1].st==='rouge').length;
+  $('#oc-meta').textContent=N.toLocaleString('fr-FR')+' fiches non vertes sur '+nAll.toLocaleString('fr-FR')+(ocDoc.maj?' · calculé le '+shortD(ocDoc.maj.slice(0,10)):'');
+  /* schémas qui se répètent : les 3 chiffres les plus en cause, puis les places et secteurs les plus touchés */
+  const fams=ocGroup(F,'fam').slice(0,3);const moy=N/nAll;
+  const hot=d=>Object.entries(tot[d]||{}).filter(([k,n])=>n>=20).map(([k,n])=>({k,n,x:F.filter(f=>f[1][d]===k).length})).map(o=>({...o,r:o.x/o.n})).sort((a,b)=>b.r-a.r)[0];
+  const pats=fams.map(g=>{const sub=F.filter(f=>g.t.includes(f[0]));const du=ocTop(sub,'duel',g.k),ve=ocTop(sub,'ver',g.k);
+    return'<li><b>'+esc(ocLab('fam',g.k))+'</b> en cause dans <b>'+g.n+'</b> fiches ('+Math.round(g.n/N*100)+' % des non vertes'+(g.r?', dont '+g.r+' rouges':'')+')'+(du?', surtout '+esc(ocLab('duel',du.k))+' ('+du.n+')':'')+(ve&&ve.k!=='sans'?'. Verdict le plus courant : '+esc((v=>v[0].toLowerCase()+v.slice(1))(OC_VER[ve.k]||ve.k))+' ('+ve.n+').':'.')+'</li>'});
+  [['b','Place la plus touchée'],['s','Secteur le plus touché']].forEach(([d,l])=>{const h=hot(d);if(h&&h.r>moy+0.08)pats.push('<li>'+l+' : <b>'+esc(ocLab(d,h.k))+'</b>, '+Math.round(h.r*100)+' % de fiches non vertes ('+h.x+' sur '+h.n+'), contre '+Math.round(moy*100)+' % en moyenne.</li>')});
+  $('#oc-pat').innerHTML='<h4 style="margin:4px 0">Schémas qui se répètent</h4><ul class="oc-pat">'+pats.join('')+'</ul>';
+  $('#oc-dims').innerHTML=OC_DIMS.map(([d,l])=>'<button data-ocd="'+d+'" class="'+(d===ocDim?'on':'')+'" aria-pressed="'+(d===ocDim)+'">'+l+'</button>').join('');
+  const G=ocGroup(F,ocDim),rate=ocDim==='b'||ocDim==='s'||ocDim==='z';
+  const mx=rate?1:Math.max(1,...G.map(g=>g.n));
+  box.innerHTML=G.map(g=>{const T=rate?(tot[ocDim]||{})[g.k]||g.n:mx;const w=x=>(x/T*100).toFixed(1)+'%';
+    return'<button class="oc-r'+(ocSel===g.k?' on':'')+'" data-ocv="'+esc(g.k)+'"><span class="l">'+esc(ocLab(ocDim,g.k))+'</span><span class="n">'+(rate?g.n+' sur '+T+' · '+Math.round(g.n/T*100)+' %':g.n+' fiche'+(g.n>1?'s':''))+'</span><span class="oc-b"><i class="down" style="width:'+w(g.r)+'"></i><i class="warn" style="width:'+w(g.n-g.r)+'"></i></span></button>'}).join('')+'<p class="small" style="margin-top:8px">'+(rate?'Barre : part des fiches de ce groupe qui ne sont pas vertes. ':'Une fiche peut compter dans plusieurs lignes. ')+'Rouge : un chiffre clé hors tolérance. Orange : écart de plus de 1 % ou chiffre secondaire en désaccord. Touche une ligne pour le détail. '+nR+' rouges et '+(N-nR)+' orange ou incomplètes.</p>';
+  renderOCDet(F,N)}
+function renderOCDet(F,N){const det=$('#oc-det');if(!ocSel){det.innerHTML='';return}
+  const fam=ocDim==='fam'?ocSel:null;
+  const sub=F.filter(([t,f])=>ocKeys(f,ocDim).includes(ocSel));if(!sub.length){ocSel=null;det.innerHTML='';return}
+  const mini=(d,titre)=>{const g=ocGroup(sub,d,fam).slice(0,6);if(!g.length)return'';const m=g[0].n;
+    return'<div><h4>'+titre+'</h4><div class="oc-mini">'+g.map(x=>'<span>'+esc(ocLab(d,x.k))+'</span><b style="text-align:right">'+x.n+'</b><span class="oc-b"><i class="down" style="width:'+(x.r/m*100).toFixed(1)+'%"></i><i class="warn" style="width:'+((x.n-x.r)/m*100).toFixed(1)+'%"></i></span>').join('')+'</div></div>'};
+  const parts=[];if(ocDim!=='fam')parts.push(mini('fam','Chiffres en cause'));if(ocDim!=='duel')parts.push(mini('duel','Sources face à face'));parts.push(mini('ver','Verdict du départage'));
+  if(ocDim!=='b')parts.push(mini('b','Places'));if(ocDim!=='s')parts.push(mini('s','Secteurs'));if(ocDim!=='z')parts.push(mini('z','Zones'));
+  const ord={rouge:0,orange:1,incomplet:2};const tk=sub.slice().sort((a,b)=>(ord[a[1].st]??3)-(ord[b[1].st]??3)||a[0].localeCompare(b[0]));
+  det.innerHTML='<div class="note" style="margin-top:10px"><div class="row sp"><b>'+esc(ocLab(ocDim,ocSel))+' · '+sub.length+' fiche'+(sub.length>1?'s':'')+'</b><button class="ghost" data-ocv="'+esc(ocSel)+'" style="min-height:30px;padding:2px 10px">Fermer</button></div><div class="oc-sub">'+parts.join('')+'</div><h4 style="margin:12px 0 4px">Fiches concernées</h4><div>'+tk.map(([t,f])=>'<button class="chip" data-t="'+esc(t)+'" data-hist="1" title="'+esc(f.st)+'"><span class="dot" style="color:'+(f.st==='rouge'?'var(--down)':f.st==='orange'?'#f0a020':'var(--mute)')+'"></span>&nbsp;'+esc(t)+'</button>').join('')+'</div></div>'}
 let histL=null;
 function renderHist(t){
   const box=$('#sub-hist');const L=libs[t];histL=L;
@@ -1328,7 +1438,7 @@ async function renderPF(){
 }
 async function savePF(){pf.majA=new Date().toISOString();if(db)try{await db.doc('portfolio/main').set(pf)}catch(e){}renderPF()}
 function jHtml(e){return`<div class="note"><b>${esc(e.date)} · ${esc(e.action)}${e.t?' · '+esc(e.t):''}${e.prix?' à '+esc(e.prix):''}</b><br>${esc(e.raison||'')}${e.invalidation?'<br><span class="small">Invalidation : '+esc(e.invalidation)+'</span>':''}${ideeHtml(e)}${e.relire?'<br><span class="small'+(e.relire<=TODAY?' warn':'')+'">À relire le '+esc(e.relire)+(e.relire<=TODAY?' : c\'est le moment':'')+'</span>':''}</div>`}
-function renderJournal(){try{const js=$('#j-stats');if(js)js.innerHTML=jStatsHtml()}catch(x){}const E=(journal&&journal.entries)||[];$('#j-list').innerHTML=E.length?E.slice().reverse().map(jHtml).join(''):'<div class="empty">Ton journal est vide. Première entrée conseillée : une observation sur un titre de ta watchlist, avec ce qui te ferait changer d\'avis.</div>'}
+function renderJournal(){try{const js=$('#j-stats');if(js)js.innerHTML=jStatsHtml()+mesureHtml(['idees'])}catch(x){}const E=(journal&&journal.entries)||[];$('#j-list').innerHTML=E.length?E.slice().reverse().map(jHtml).join(''):'<div class="empty">Ton journal est vide. Première entrée conseillée : une observation sur un titre de ta watchlist, avec ce qui te ferait changer d\'avis.</div>'}
 
 /* ---------- PLAN DE TRADE, BILAN, FICHE DE DÉCISION ---------- */
 let plans=null;
@@ -1532,7 +1642,7 @@ async function ficheLive(t){
   clearTimeout(fqTimer);const q=await ficheQuote(t);
   if(current!==t||location.hash!=='#titre')return;
   try{ficheWhy(t,q)}catch(x){}
-  try{ficheVeille(t)}catch(x){}
+  try{ficheVeille(t);ficheInit(t)}catch(x){}
   const el=$('#t-body .tprice');
   if(q&&el){const dg=q.p<10?3:2,cur=CURS[q.cur]||q.cur||'',ab=q.pc?q.p-q.pc:null,ch=q.pc?(q.p/q.pc-1)*100:null,cl=ch>0?'up':ch<0?'down':'';
     const ext=q.ex&&q.ex.p?'<span class="small" style="color:#f0a020;font-weight:700">'+'☾ Hors séance '+fmt(q.ex.p,dg)+' '+pct((q.ex.p/q.p-1)*100,2)+'</span>':'';
@@ -1652,7 +1762,7 @@ async function yqLive(force){
     await Promise.all(parts.map(async P=>{const r=await fetch(base+'/yq?s='+encodeURIComponent(P.join(',')),{cache:'no-store'});if(!r.ok)return;const a=await r.json();yqOkAt=Date.now();
       for(const x of a){const q=x.d?yParse(x.d):null;const ts=by[x.s]||[];
         for(const t of ts){if(q){const old=YQ.q[t];if(old&&old.pts&&q.pts.length<2)q.pts=old.pts;q.y=x.s;YQ.q[t]=q;delete yqMiss[t]}else yqMiss[t]=(yqMiss[t]||0)+1}}}));
-    renderNative();
+    renderNative();try{if(macro&&location.hash!=='#watchlist'&&!document.querySelector('#m-tiles [aria-expanded="true"]'))renderMacro()}catch(x){}
     /* titre introuvable chez Yahoo : on cherche le bon symbole une fois, puis on le retient */
     for(const t of Object.keys(yqMiss)){if(yqMiss[t]!==2)continue;const i=findItem(t);if(!i)continue;
       try{const j=await (await fetch(base+'/ys?q='+encodeURIComponent(i.n||fullName(i)||t))).json();const c=(j.q||[]).find(x=>x.s&&x.s!==ySym(i));if(c){YFIX[t]=c.s;try{localStorage.setItem('desk-ysym',JSON.stringify(YFIX))}catch(e){}}}catch(e){}}
@@ -1916,7 +2026,26 @@ $('#cfg-test').onclick=async e=>{
   b.disabled=false;
 };
 $('#cfg-show')&&($('#cfg-show').onclick=e=>{const f=[...document.querySelectorAll('#cfg-form input[id^="cfg-"]')].filter(i=>i.id!=='cfg-ghRepo');const vis=f.some(i=>i.type==='text');f.forEach(i=>i.type=vis?'password':'text');e.target.textContent=vis?'Afficher les clés':'Masquer les clés'});
-if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+/* ---------- Version de l'appli et mise à jour (même site pour le web, l'iPhone et l'APK Android) ---------- */
+const DESK_VER='2026-12-07 j';
+if('serviceWorker' in navigator&&location.protocol==='https:'){
+  const hadCtl=!!navigator.serviceWorker.controller;let reloaded=false;
+  navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadCtl&&!reloaded){reloaded=true;location.reload()}});
+  navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>{
+    const chk=()=>r.update().catch(()=>{});chk();
+    document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')chk()});
+    setInterval(chk,30*60*1000);
+  }).catch(()=>{});
+}
+async function majInfo(){const el=$('#maj-ver');if(!el)return;el.textContent='Version de l\'appli : '+DESK_VER+' · recherche de la dernière en ligne…';
+  try{const r=await fetch('version.txt?'+Date.now(),{cache:'no-store'});const v=r.ok?(await r.text()).trim():'';
+    el.innerHTML='Version de l\'appli : <b>'+esc(DESK_VER)+'</b>'+(v?(v===DESK_VER?' · à jour':' · <span class="warn">dernière en ligne : '+esc(v)+', touche « Forcer la mise à jour »</span>'):'')}
+  catch(e){el.textContent='Version de l\'appli : '+DESK_VER+' (hors ligne)'}}
+$('#maj-force')&&($('#maj-force').onclick=async e=>{e.target.disabled=true;e.target.textContent='Mise à jour…';
+  try{if('serviceWorker' in navigator){const rs=await navigator.serviceWorker.getRegistrations();await Promise.all(rs.map(r=>r.unregister()))}
+    if(window.caches){const ks=await caches.keys();await Promise.all(ks.map(k=>caches.delete(k)))}}catch(x){}
+  location.replace(location.pathname+'?maj='+Date.now()+location.hash)});
+window.addEventListener('hashchange',()=>{if(location.hash==='#reglages')majInfo()});if(location.hash==='#reglages')setTimeout(majInfo,0);
 
 /* ---------- Notifications de l'Agenda (Web Push envoyé par le serveur Cloudflare) ---------- */
 const pushId=()=>{let i=null;try{i=localStorage.getItem('desk-push-id');if(!i){i=Array.from(crypto.getRandomValues(new Uint8Array(12)),b=>b.toString(16).padStart(2,'0')).join('');localStorage.setItem('desk-push-id',i)}}catch(e){i=i||'appareil'}return i};
@@ -2074,6 +2203,7 @@ function titreHead(t,it,nm,A){
   return'<div class="thead"><div class="tlogo">'+logo+'</div><div style="min-width:0"><h2>'+esc(name)+'</h2><div class="tsub"><b>'+esc(t)+'</b>'+(L&&L.secteur?'<span>'+esc(L.secteur)+'</span>':'')+(it?'<span>dans ta watchlist</span>':'')+'</div></div></div>'+px}
 $('#cal-refresh').onclick=()=>loadCal(true);
 $('#lb-q').oninput=()=>{lbMax=100;renderLib()};$('#lb-zone').onchange=$('#lb-fia').onchange=()=>{lbMax=100;renderLib()};$('#lb-sort').onchange=e=>{const [k,d]=e.target.value.split(':');lbSort={k,d:+d};lbMax=100;renderLib()};
+document.addEventListener('click',e=>{const od=e.target.closest('[data-ocd]');if(od){ocDim=od.dataset.ocd;ocSel=null;renderOC();return}const ov=e.target.closest('[data-ocv]');if(ov){ocSel=ocSel===ov.dataset.ocv?null:ov.dataset.ocv;renderOC();if(ocSel){const d=$('#oc-det');if(d)d.scrollIntoView({behavior:'smooth',block:'nearest'})}return}});
 document.addEventListener('click',e=>{const b=e.target.closest('[data-fia]');if(b){const s=$('#lb-fia');s.value=s.value===b.dataset.fia?'':b.dataset.fia;lbMax=100;renderLib();$('#lb-tbl').scrollIntoView({behavior:'smooth',block:'start'});return}
   if(e.target.closest('#lb-more')){lbMax+=100;renderLib()}});
 try{$('#td-speed').value=tdSpeed()}catch(e){}
@@ -2365,6 +2495,34 @@ function suiviScanHtml(){const S=suiviDoc&&suiviDoc.stats||{};const hs=HZ_IDEE.f
     +hs.map(h=>'<tr><td colspan="4"><b>J+'+h+'</b></td></tr>'+row('Tous',S[h].tous)+row('Les 5 retenus',S[h].retenus)+row('Lecture haussière',S[h].hausse)+row('Lecture baissière',S[h].baisse)+row('Avec fondamental',S[h].fond)+row('Avec technique',S[h].tech)+row('Avec résultats proches',S[h].even)+row('Avec veille événements',S[h].veille)+row('Dérive après résultats',S[h].pead)+row('Achats d\'initiés',S[h].inities)).join('')
     +'</tbody></table></div><p class="small muted">'+esc(suiviDoc.methode||'')+' Il faut des dizaines de mesures avant de conclure : un écart sur 10 signaux peut être du hasard.</p></details>'}
 
+/* ---------- mesure honnête (data/meta/mesure.json, calculée chaque matin par scripts/mesure.py dans GitHub Actions) ----------
+   Portefeuilles fictifs du scanner, des idées et des initiés : rapport QuantStats contre QQQ et décomposition par facteurs Ken French. */
+let mesureDoc=null;let santeDoc=null;
+function mesCourbe(c){if(!c||c.length<2)return'';const W=300,H=90,v=c.flatMap(x=>[x[1],x[2]]),lo=Math.min(0,...v),hi=Math.max(0,...v),sp=hi-lo||1;
+  const X=i=>(i/(c.length-1)*W).toFixed(1),Y=y=>(H-4-(y-lo)/sp*(H-8)).toFixed(1),ln=k=>c.map((x,i)=>(i?'L':'M')+X(i)+' '+Y(x[k])).join('');
+  return'<svg viewBox="0 0 '+W+' '+H+'" style="width:100%;max-width:420px;height:auto;display:block;margin:4px 0" role="img" aria-label="Courbe cumulée du portefeuille et de QQQ"><line x1="0" x2="'+W+'" y1="'+Y(0)+'" y2="'+Y(0)+'" stroke="currentColor" stroke-opacity=".25" stroke-dasharray="3 3"/><path d="'+ln(2)+'" fill="none" stroke="currentColor" stroke-opacity=".45" stroke-width="1.5"/><path d="'+ln(1)+'" fill="none" stroke="var(--acc,#3b82f6)" stroke-width="2"/></svg>'
+    +'<p class="small muted" style="margin:0 0 6px"><b style="color:var(--acc,#3b82f6)">━</b> portefeuille '+pct(c[c.length-1][1],1)+' · <span style="opacity:.6">━</span> QQQ '+pct(c[c.length-1][2],1)+', du '+esc(shortD(c[0][0]))+' au '+esc(shortD(c[c.length-1][0]))+'</p>'}
+function mesPf(k,P){if(!P||!P.positions)return'<p class="small"><b>'+esc(P&&P.nom||k)+'</b> : '+esc(P&&P.verdict||'rien à mesurer pour l\'instant.')+'</p>';
+  const S=P.stats||{},Q=P.qqq||{},an=P.jours>=60,p100=v=>v==null?'n.d.':pct(v*100,1),n2=v=>v==null?'n.d.':fmt(v,2),gr=x=>an?x:'<span class="muted">'+x+'</span>';
+  const L=[['Rendement total',p100(S.total),p100(Q.total),'Gain ou perte cumulé, frais compris.'],['Rendement annuel',gr(p100(S.cagr)),gr(p100(Q.cagr)),'Rythme ramené à un an : trompeur sur peu de séances.'],
+    ['Pire baisse',p100(S.pireBaisse),p100(Q.pireBaisse),'La plus forte chute depuis un sommet : ce qu\'il aurait fallu encaisser.'],['Volatilité',gr(p100(S.vol)),gr(p100(Q.vol)),'Ampleur des secousses quotidiennes, sur un an.'],
+    ['Ratio de Sharpe',gr(n2(S.sharpe)),gr(n2(Q.sharpe)),'Rendement par unité de risque. Au-dessus de 1 : bon ; QQQ tourne souvent autour de 0,5 à 1 sur longue période.'],['Ratio de Sortino',gr(n2(S.sortino)),gr(n2(Q.sortino)),'Comme le Sharpe, mais ne compte que les secousses à la baisse.'],
+    ['Séances gagnantes',p100(S.joursPositifs),p100(Q.joursPositifs),'Part des séances en hausse (régularité).']];
+  const F=P.facteurs||{};
+  return'<div style="margin:10px 0 14px"><p style="margin:0 0 2px"><b>'+esc(P.nom)+'</b> <span class="small muted">'+P.positions+' positions'+(P.garde?', gardées '+P.garde+' séances':'')+', '+P.jours+' séances, '+fmt(P.moyOuvertes,1)+' ouvertes en moyenne</span></p>'
+    +'<p class="small" style="margin:2px 0 4px">'+esc(P.verdict)+'</p>'+mesCourbe(P.courbe)
+    +'<div class="scroll"><table class="tbl"><thead><tr><th>QuantStats</th><th class="num">Portefeuille</th><th class="num">QQQ</th></tr></thead><tbody>'
+    +L.map(r=>'<tr title="'+esc(r[3])+'"><td>'+r[0]+'</td><td class="num">'+r[1]+'</td><td class="num">'+r[2]+'</td></tr>').join('')
+    +(S.beta!=null?'<tr title="Bêta : sensibilité aux mouvements de QQQ (1 = suit QQQ). Alpha : ce qui reste une fois cette sensibilité retirée, par an."><td>Bêta, alpha contre QQQ</td><td class="num">'+n2(S.beta)+' · '+gr(p100(S.alpha))+'</td><td class="num">1 · 0 %</td></tr>':'')
+    +'</tbody></table></div>'
+    +'<p class="small" style="margin:6px 0 2px"><b>Décomposition par facteurs</b>'+(F.source?' <span class="muted">('+esc(F.source)+', '+F.jours+' séances, du '+esc(shortD(F.debut))+' au '+esc(shortD(F.fin))+')</span>':'')+'</p><p class="small" style="margin:0">'+esc(F.lecture||'')+'</p>'
+    +(F.betas?'<div class="scroll"><table class="tbl"><thead><tr><th>Facteur</th><th class="num">Exposition</th><th class="num">t</th></tr></thead><tbody>'+Object.values(F.betas).map(b=>'<tr><td>'+esc(b.nom)+'</td><td class="num">'+fmt(b.b,2)+'</td><td class="num'+(Math.abs(b.t)>=2?'':' muted')+'">'+fmt(b.t,1)+'</td></tr>').join('')+'</tbody></table></div>':'')
+    +'</div>'}
+function mesureHtml(cles){const M=mesureDoc;if(!M||!M.pf)return'';cles=cles||['scanner','retenus','inities'];const ks=cles.filter(k=>M.pf[k]);if(!ks.length)return'';
+  return'<details class="fc-more"><summary class="small">Mesure honnête face à QQQ : '+ks.map(k=>{const P=M.pf[k];return({scanner:'scanner',retenus:'5 retenus',idees:'tes idées',inities:'initiés'}[k]||k)+(P.stats&&P.stats.total!=null?' <b class="'+cls(P.stats.total-(P.qqq&&P.qqq.total||0))+'">'+pct((P.stats.total-(P.qqq&&P.qqq.total||0))*100,1)+'</b>':'')}).join(' · ')+'</summary>'
+    +ks.map(k=>mesPf(k,M.pf[k])).join('')
+    +'<p class="small muted">'+esc(M.methode||'')+' Facteurs : t mesure la solidité (au moins 2 en valeur absolue, sinon ce peut être du hasard). Ken French publié jusqu\'au '+esc(shortD(M.kenFrenchJusqua||''))+'. Calcul du '+esc(shortD(String(M.maj||'').slice(0,10)))+'.</p></details>'}
+
 /* ================= VEILLE ÉVÉNEMENTS (chantier 6) =================
    Écrite chaque soir après la clôture de New York par le serveur Cloudflare dans data/meta/veille.json :
    réaction des cours après résultats (dérive post-résultats), achats d'initiés (formulaire 4 de la SEC, via Finnhub),
@@ -2427,6 +2585,40 @@ function ficheVeille(t){const box=$('#veille-box');if(!box)return;const V=veille
   if(n&&n.maj===(V.etat||{}).jour&&n.n)parts.push(veNewsLigne({t,n,att:n.moy?n.n/n.moy:0},4));
   box.innerHTML=parts.length?'<div class="card" style="margin:10px 0"><b>Veille événements</b>'+parts.join('')+'<p class="small muted" style="margin:6px 0 0">Relevé du soir, séance du '+esc(shortD((V.etat||{}).jour))+' · une piste à creuser, pas un conseil.</p></div>':''}
 
+
+/* ================= INITIÉS GROUPÉS =================
+   Seul signal du bilan rétrospectif qui bat le hasard. Détecté chaque matin de semaine par GitHub Actions (scripts/inities.py)
+   dans les formulaires 4 de la SEC, mêmes critères que le bilan, puis suivi en direct contre QQQ (data/meta/inities.json). */
+let initDoc=null;
+const inPts=v=>v==null?'n.d.':(v>0?'+':'')+fmt(v,2)+' pt';
+function initLigne(s,detail){const u=s.suivi||{};
+  const mes=u.k?(u.k>=10?'10 séances mesurées depuis l\'ouverture du '+esc(shortD(u.entree))+' : <b class="'+cls(u['10'])+'">'+inPts(u['10'])+'</b> contre QQQ'+(u['1']!=null?' (J+1 '+inPts(u['1'])+')':''):'J+'+u.k+' sur 10 depuis l\'ouverture du '+esc(shortD(u.entree))+' : <b class="'+cls(u.now)+'">'+inPts(u.now)+'</b> contre QQQ')
+    :'Mesure à partir de l\'ouverture de la séance qui suit le dépôt';
+  return'<div style="margin:8px 0"><button class="chip" data-t="'+esc(s.t)+'">'+esc(s.t)+'</button> '+(s.nouveau?'<span class="tag up">Nouveau</span> ':'')+'<span class="small">'+esc(s.nom||nameOf(s.t)||'')+'</span>'
+    +'<p class="small" style="margin:3px 0">'+s.personnes+' initié'+(s.personnes>1?'s':'')+' ont acquis pour <b>'+veMoney(s.montant||0)+'</b> d\'actions sur le marché en 30 jours, grappe formée par le dépôt du '+esc(shortD(s.d))+'<br>'+mes+'</p>'
+    +(detail?'<ul class="small" style="margin:2px 0 6px">'+(s.achats||[]).map(a=>'<li>'+esc(a.nom||'n.d.')+(a.q?' ('+esc(a.q)+')':'')+' : '+veMoney(a.v||0)+(a.dT?', opération du '+esc(shortD(a.dT)):'')+', déposé le '+esc(shortD(a.dep))+'</li>').join('')+'</ul>':'')+'</div>'}
+function initCourbe(pf){const S=(pf&&pf.serie)||[];if(S.length<3)return'';const W=320,H=90;const v=S.flatMap(x=>[x[1],x[2]]);const lo=Math.min(0,...v),hi=Math.max(0,...v),sp=hi-lo||1;
+  const pts=k=>S.map((x,i)=>(i/(S.length-1)*W).toFixed(1)+','+(H-(x[k]-lo)/sp*H).toFixed(1)).join(' ');const z=(H-(0-lo)/sp*H).toFixed(1);
+  return'<svg viewBox="0 0 '+W+' '+H+'" style="width:100%;max-width:420px;height:auto;display:block;margin:6px 0" role="img" aria-label="Grappes gardées 10 séances contre QQQ"><line x1="0" x2="'+W+'" y1="'+z+'" y2="'+z+'" style="stroke:var(--line)"/><polyline fill="none" style="stroke:var(--mute)" stroke-width="1.5" points="'+pts(2)+'"/><polyline fill="none" style="stroke:var(--up)" stroke-width="2" points="'+pts(1)+'"/></svg>'
+    +'<p class="small muted" style="margin:0">Trait vert : grappes gardées 10 séances, frais déduits, le reste dans QQQ. Trait gris : QQQ seul.</p>'}
+function initStats(){const D=initDoc,S=D.stats||{},R=D.rappel||{},pf=D.pf;const hs=['1','5','10'].filter(h=>S[h]);
+  const tab=hs.length?'<div class="scroll"><table class="tbl"><thead><tr><th>Horizon</th><th class="num">Grappes</th><th class="num">Écart vs QQQ</th><th class="num">Gagnantes</th><th class="num">Bilan 8 ans</th></tr></thead><tbody>'
+    +hs.map(h=>'<tr><td>J+'+h+'</td><td class="num">'+S[h].n+'</td><td class="num '+cls(S[h].ecart)+'">'+inPts(S[h].ecart)+'</td><td class="num">'+S[h].justes+' %</td><td class="num">'+(h==='1'?inPts(R.j1):'')+'</td></tr>').join('')+'</tbody></table></div>':'<p class="small">Pas encore de grappe mesurée.</p>';
+  return'<p class="small" style="margin:6px 0 4px"><b>Hors échantillon, depuis le '+esc(shortD(D.horsEchantillon))+'</b> (des données que le bilan n\'a jamais vues)</p>'+tab
+    +(pf?'<p class="small" style="margin:6px 0">Gardées 10 séances depuis le '+esc(shortD(pf.debut))+' : <b class="'+cls(pf.total-pf.qqqTotal)+'">'+pct(pf.total,1)+'</b> contre '+pct(pf.qqqTotal,1)+' pour QQQ, baisse maximale '+pct(pf.baisseMax,1)+', investi en moyenne à '+pf.investi+' % (le reste dans QQQ).</p>'+initCourbe(pf):'')}
+function renderInit(){const box=$('#b-init');if(!box)return;const D=initDoc;
+  if(!D||!D.signaux){box.innerHTML='<p class="muted">Premier relevé en cours : la lecture des dépôts de la SEC depuis mars 2026 prend une à deux heures.</p>';return}
+  const R=D.rappel||{},L=D.signaux.filter(s=>days(s.d)>=-21);
+  box.innerHTML='<p class="small muted" style="margin-top:0">Dépôts lus jusqu\'au '+esc(shortD(D.lusJusqua))+' · '+D.signaux.length+' grappes depuis le '+esc(shortD(D.horsEchantillon))+'</p>'
+    +(L.length?L.slice(0,6).map(s=>initLigne(s,false)).join(''):'<p>Aucune grappe dans les trois dernières semaines. C\'est un signal rare : quelques-uns par semaine sur un millier de titres.</p>')
+    +(L.length>6?'<details><summary class="small">'+(L.length-6)+' autres grappes récentes</summary>'+L.slice(6).map(s=>initLigne(s,false)).join('')+'</details>':'')
+    +'<details class="fc-more"><summary class="small">Le signal tient-il hors échantillon ? '+(D.stats&&D.stats['1']?'J+1 <b class="'+cls(D.stats['1'].ecart)+'">'+inPts(D.stats['1'].ecart)+'</b> sur '+D.stats['1'].n+' grappes':'')+'</summary>'+initStats()+'</details>'
+    +'<p class="small" style="margin:8px 0 4px"><b>Ce que dit le bilan.</b> '+esc(R.texte||'')+'</p>'
+    +'<p class="small muted">'+esc(D.methode||'')+' Les dirigeants qui engagent leur propre argent, à plusieurs en peu de temps, ont historiquement précédé de meilleurs rendements (Lakonishok et Lee, 2001 ; Cohen, Malloy et Pomorski, 2012). Une piste mesurée, jamais un conseil.</p>'}
+function initFeed(C){const D=initDoc;if(!D||!D.signaux)return;const L=D.signaux.filter(s=>s.nouveau||days(s.d)>=-3).slice(0,3);if(!L.length)return;
+  C.push(fc('in'+L.map(s=>s.id).join(),'Initiés groupés · dépôts SEC',L.map(s=>initLigne(s,true)).join('')+'<p class="small muted" style="margin:4px 0 0">Bilan 2019 à 2026 T1 : '+inPts((D.rappel||{}).j1)+' contre QQQ le lendemain en moyenne. '+(D.stats&&D.stats['1']?'Hors échantillon : '+inPts(D.stats['1'].ecart)+' sur '+D.stats['1'].n+' grappes. ':'')+'Une piste mesurée, pas un conseil.</p>'))}
+function ficheInit(t){const box=$('#veille-box');if(!box||!initDoc||!initDoc.signaux)return;const L=initDoc.signaux.filter(s=>s.t===t).slice(0,2);if(!L.length||box.querySelector('[data-init]'))return;
+  box.insertAdjacentHTML('beforeend','<div class="card" data-init style="margin:10px 0"><b>Initiés groupés</b>'+L.map(s=>initLigne(s,true)).join('')+'<p class="small muted" style="margin:6px 0 0">'+esc((initDoc.rappel||{}).texte||'')+'</p></div>')}
 /* ---------- fil « Aujourd'hui » ---------- */
 let feedT=null,feedSeen=lsGet('desk-feed-'+TODAY,[]),feedObs=null;
 let feedPret=false;setTimeout(()=>{if(!feedPret){feedPret=true;feedSoon()}},5000);
@@ -2458,6 +2650,7 @@ function renderFeed(){const box=$('#feed');if(!box||!feedPret)return;
   /* 4. scanner */
   if(scanDoc&&scanDoc.retenus&&scanDoc.retenus.length){const x=scanDoc.retenus[0];C.push(fc('sc'+x.t,'Scanner · '+esc(shortD(scanDoc.date)),'<h3><button class="chip" data-t="'+esc(x.t)+'">'+esc(x.t)+'</button> <span class="small muted">'+esc(x.nom||'')+'</span></h3><p>'+esc(x.raison)+'</p>'+(scanDoc.retenus.length>1?'<p class="small">Aussi : '+scanDoc.retenus.slice(1).map(y=>'<button class="chip" data-t="'+esc(y.t)+'">'+esc(y.t)+'</button>').join(' ')+'</p>':'')+suiviScanHtml()+'<div class="row" style="margin-top:6px"><button class="ghost" data-idea="'+esc(x.t)+'">Noter une idée</button></div>'))}
   /* 4 bis. veille événements : réaction aux résultats, initiés, dépêches */
+  try{initFeed(C)}catch(e){}
   try{veFeed(C)}catch(e){}
   /* 5. tes idées en cours */
   const ID=((journal&&journal.entries)||[]).filter(e=>e.dir&&e.e&&e.e.p);const enCours=ID.filter(e=>!HZ_IDEE.filter(h=>h<=(e.h||5)).every(h=>e.m&&e.m[h]));
@@ -2486,6 +2679,35 @@ document.addEventListener('toggle',e=>{if(e.target.matches&&e.target.matches('[d
 addEventListener('hashchange',()=>{if(location.hash==='#agenda')rtMark('agenda');if(location.hash==='#watchlist')setTimeout(rtWl,600);if(location.hash==='#apprendre')renderNotions();if(location.hash===''||location.hash==='#jour')renderFeed()});
 renderRoutine();
 
+
+/* ---------- Fraîcheur des données : chaque source comparée à son rythme attendu (alerte en tête de l'Accueil) ---------- */
+const US_FERIES=['2026-12-25','2027-01-01','2027-01-18','2027-02-15','2027-03-26','2027-05-31','2027-06-18','2027-07-05','2027-09-06','2027-11-25','2027-12-24'];
+function nyParts(){const p=new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false}).formatToParts(new Date()),g=k=>(p.find(x=>x.type===k)||{}).value;return{d:g('year')+'-'+g('month')+'-'+g('day'),m:(+g('hour')%24)*60+ +g('minute')}}
+const jPrec=s=>{const d=new Date(s+'T12:00:00Z');d.setUTCDate(d.getUTCDate()-1);return d.toISOString().slice(0,10)};
+const jOuvreUS=s=>{const wd=new Date(s+'T12:00:00Z').getUTCDay();return wd>0&&wd<6&&!US_FERIES.includes(s)};
+/* dernière séance de New York close depuis au moins `grace` minutes (16h + grace) */
+function seanceUS(grace){const n=nyParts();let d=n.d;if(n.m<16*60+grace)d=jPrec(d);while(!jOuvreUS(d))d=jPrec(d);return d}
+/* dernier jour de semaine (heure de l'appareil) passé l'heure h */
+function jourOuvre(h){const e=new Date();if(e.getHours()+e.getMinutes()/60<h)e.setDate(e.getDate()-1);while(e.getDay()===0||e.getDay()===6)e.setDate(e.getDate()-1);return ymd(e)}
+function renderFrais(){const box=$('#frais');if(!box||!db)return;const L=[];
+  const chk=(nom,d,attendu,quoi)=>{if(d==null)return;d=String(d).slice(0,10);if(d<attendu)L.push('<b>'+nom+'</b> : '+(quoi||'dernière mise à jour')+' le '+esc(shortD(d))+', attendue le '+esc(shortD(attendu)))};
+  if(brief)chk('Brief du matin',brief.date,jourOuvre(9.5));
+  if(brief&&brief.date===TODAY)((brief.semaine)||[]).forEach(e=>{if(!evIsToday(e)||(e.importance||1)<2)return;const w=evManque(e);if(w)L.push('<b>Agenda</b> : '+esc(e.nom)+(e.heure?' ('+esc(e.heure)+')':'')+'. '+esc(w))});
+  if(macro)chk('Macro en un coup d\'oeil',macro.asOf,jourOuvre(9.5));
+  if(cIdx&&Object.keys(cIdx).length){const att=seanceUS(40),ts=allItems().filter(i=>(i.k==='stock'||i.k==='etf')&&!i.eu).map(i=>i.t);
+    const vieux=ts.filter(t=>!cIdx[t]||String(cIdx[t].d||'')<att);
+    if(vieux.length){const ds=vieux.map(t=>cIdx[t]&&cIdx[t].d).filter(Boolean).sort();L.push('<b>Graphiques et indicateurs</b> : '+vieux.length+' titre'+(vieux.length>1?'s':'')+' de la watchlist sur '+ts.length+' sans la séance du '+esc(shortD(att))+(ds.length?' (le plus ancien au '+esc(shortD(ds[0]))+')':'')+' : '+esc(vieux.slice(0,8).join(', '))+(vieux.length>8?'…':''))}}
+  if(veilleDoc&&veilleDoc.etat)chk('Veille événements',veilleDoc.etat.etape==='fini'?veilleDoc.etat.jour:jPrec(veilleDoc.etat.jour||'2000-01-02'),seanceUS(60),'dernière séance relevée');
+  if(soir)chk('Bilan du soir',soir.date,seanceUS(90),'dernier bilan');
+  if(scanDoc)chk('Scanner',scanDoc.date,jourOuvre(9.5),'dernier calcul');
+  if(initDoc&&initDoc.maj)chk('Initiés groupés',ymd(new Date(initDoc.maj)),jourOuvre(15),'dernier relevé SEC');
+  if(santeDoc&&santeDoc.maj){const age=Math.round((Date.now()-Date.parse(santeDoc.maj))/60000);if(age>45)L.push('<b>Serveur</b> : dernier contrôle de santé il y a '+(age>=120?Math.round(age/60)+' h':age+' min')+' (attendu toutes les 15 min) : le serveur Cloudflare ne tourne peut-être plus');
+    (santeDoc.horloge||[]).filter(h=>h.ok===false).forEach(h=>L.push('<b>Horloge</b> : lancement de '+esc(h.nom)+' prévu à '+esc(String(new Date(h.prevu).toTimeString()).slice(0,5))+' : '+esc(h.etat)))}
+  if(mesureDoc&&mesureDoc.maj){const a=new Date();a.setDate(a.getDate()-3);chk('Mesure honnête',ymd(new Date(mesureDoc.maj)),ymd(a),'dernier calcul')}
+  const z=x=>String(x).padStart(2,'0'),h=new Date();
+  box.innerHTML=L.length?'<div class="att" style="max-width:720px"><b>⚠ Données en retard</b><ul style="margin:6px 0 4px 18px;padding:0">'+L.map(x=>'<li class="small" style="margin:3px 0">'+x+'</li>').join('')+'</ul><p class="small muted" style="margin:4px 0 0">Les cartes concernées peuvent afficher des chiffres dépassés : ne t\'appuie pas dessus pour anticiper. La plupart se rattrapent seules au passage suivant ; si un retard dure plus d\'une journée, signale-le dans le projet.</p></div>'
+    :'<p class="small muted" style="margin:0 0 8px">✓ Tout tourne (contrôle de '+z(h.getHours())+':'+z(h.getMinutes())+(santeDoc&&santeDoc.maj?', serveur '+String(new Date(santeDoc.maj).toTimeString()).slice(0,5):'')+')</p>'}
+setInterval(()=>{try{renderFrais()}catch(e){}},30000);
 /* ---------- démarrage ---------- */
 (async()=>{
   const [D,M,S]=await Promise.all([claude.use('db').catch(()=>null),claude.use('mcp').catch(()=>null),claude.use('sample').catch(()=>null)]);
@@ -2499,13 +2721,19 @@ renderRoutine();
   db.doc('briefs/soir').onSnapshot(s=>{soir=s.exists?s.data():null;renderBrief()},()=>{});
   db.doc('macro/latest').onSnapshot(s=>{macro=s.exists?s.data():null;renderMacro();renderAttention();renderWL()},()=>{$('#m-meta').textContent='Macro illisible pour le moment'});
   db.doc('meta/audit').get().then(s=>{audit=s.exists?s.data():null}).catch(()=>{});
-  db.doc('meta/libIndex').onSnapshot(s=>{libIdx=s.exists?s.data():null;renderLib()},()=>{});
+  db.doc('meta/libIndex').onSnapshot(s=>{libIdx=s.exists?s.data():null;renderLib();renderTitreHome()},()=>{});
+  db.doc('meta/bourses').get().then(s=>{bourses=s.exists?s.data():null;renderTitreHome()}).catch(()=>{});
   db.doc('meta/library').get().then(s=>{libMeta=s.exists?s.data():null;renderLib()}).catch(()=>{});
+  db.doc('meta/coince').onSnapshot(s=>{ocDoc=s.exists?s.data():null;renderOC()},()=>{});
   db.doc('meta/scanner').onSnapshot(s=>{scanDoc=s.exists?s.data():null;renderScan();feedSoon()},()=>{});
-  db.doc('meta/veille').onSnapshot(s=>{veilleDoc=s.exists?s.data():null;renderVeille();feedSoon();if(current&&location.hash==='#titre')try{ficheVeille(current)}catch(x){}},()=>{});
+  db.doc('meta/veille').onSnapshot(s=>{veilleDoc=s.exists?s.data():null;renderVeille();feedSoon();if(current&&location.hash==='#titre')try{ficheVeille(current);ficheInit(current)}catch(x){}},()=>{});
+  db.doc('meta/inities').onSnapshot(s=>{initDoc=s.exists?s.data():null;renderInit();feedSoon();if(current&&location.hash==='#titre')try{ficheInit(current)}catch(x){}},()=>{});
   db.doc('meta/retro').get().then(s=>{retroDoc=s.exists?JSON.parse(JSON.stringify(s.data())):null;renderScan()}).catch(()=>{});
   db.doc('meta/suivi').onSnapshot(s=>{suiviDoc=s.exists?s.data():null;renderScan();renderJournal();feedSoon()},()=>{});
+  db.doc('meta/sante').onSnapshot(s=>{santeDoc=s.exists?s.data():null;try{renderFrais()}catch(x){}},()=>{});
+  db.doc('meta/mesure').onSnapshot(s=>{mesureDoc=s.exists?s.data():null;renderScan();renderJournal()},()=>{});
   routineLoad();learnLoad();
+  setTimeout(()=>{try{renderFrais()}catch(e){}},5000);
   db.doc('meta/chartsIndex').onSnapshot(s=>{cIdx=s.exists?JSON.parse(JSON.stringify(s.data().items||{})):{};renderWL();renderMovers()},()=>{});
   const loadWL=async()=>{try{const w=await db.doc('watchlist/main').get();wl=w.exists?JSON.parse(JSON.stringify(w.data())):{sections:[{name:'Ma liste',items:[]}]};wlErr=null}catch(e){wlErr=(window.DESK_LASTERR||e.message||String(e));if(!wl)wl=null;setTimeout(()=>loadWL().then(()=>{renderWL()}),30000)}};
   await loadWL();

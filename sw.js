@@ -1,7 +1,7 @@
 /* Le Desk : met en cache l'appli pour l'ouvrir hors ligne. Les données passent par le stockage du navigateur (desk-shim.js). */
-const V='desk-v9';
+const V='desk-v10';
 const SHELL=['./','index.html','desk-shim.js','apprendre/lib-1.js','apprendre/lib-2.js','apprendre/lib-3.js','apprendre/lib-4.js','apprendre/app.js','testeur/app.js','manifest.webmanifest','icons/icon-192.png','icons/icon-512.png','https://cdn.jsdelivr.net/npm/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js'];
-self.addEventListener('install',e=>{e.waitUntil(caches.open(V).then(c=>Promise.allSettled(SHELL.map(u=>c.add(u)))).then(()=>self.skipWaiting()))});
+self.addEventListener('install',e=>{e.waitUntil(caches.open(V).then(c=>Promise.allSettled(SHELL.map(u=>c.add(new Request(u,{cache:'reload'}))))).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==V).map(x=>caches.delete(x)))).then(()=>self.clients.claim()))});
 self.addEventListener('fetch',e=>{
   const u=new URL(e.request.url);if(e.request.method!=='GET')return;

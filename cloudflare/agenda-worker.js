@@ -59,8 +59,14 @@ export default {
       }
       // Alertes personnalisées : chaque minute (cours relu toutes les 3 à 8 s), seulement quand l'agenda n'occupe pas la minute
       // Veille événements : le soir après la clôture de New York, une vingtaine de requêtes par minute jusqu'à la fin du relevé
-      if (st.k <= 1 && NREQ < 12 && V_FINI !== seanceUS(Date.now())) { try { const v = await veille(env, Date.now()); if (v.etape === "fini" || /déjà fait/.test(v.saute || "")) V_FINI = seanceUS(Date.now()); } catch (x) {} }
+      // Graphiques du soir d'abord (dès 16h08 à New York, une dizaine de minutes), puis la veille (au plus tard dès 16h45)
+      const sea = seanceUS(Date.now()), nmn = nyMinutes(Date.now()), gCle = sea + (nmn >= 20 * 60 || nmn < 9 * 60 ? ":nuit" : ":soir");
+      const gOk = String(G_FINI).startsWith(sea + ":") || nmn >= 16 * 60 + 45;
+      if (st.k <= 1 && NREQ < 12 && gOk && V_FINI !== sea) { try { const v = await veille(env, Date.now()); if (v.etape === "fini" || /déjà fait/.test(v.saute || "")) V_FINI = seanceUS(Date.now()); } catch (x) {} }
       if (st.k <= 1 && NREQ < 12) { try { await alertes(env, Date.now()); } catch (x) {} }
+      if (st.k <= 1 && NREQ < 22 && sea && G_FINI !== gCle) { try { const g = await graphiquesSoir(env, Date.now()); if (g.etape === "fini") G_FINI = gCle; } catch (x) {} }
+      // Fondations : horloge des tâches GitHub Actions (même pendant une annonce), puis journal et santé quand la minute est calme
+      try { await fondations(env, Date.now(), st.k > 1); } catch (x) {}
     })());
   },
   // Diagnostic : https://<worker>.workers.dev/?test=1 (aucune écriture)
@@ -68,10 +74,26 @@ export default {
     const url = new URL(req.url);
     if (url.pathname === "/ia") return assistantIA(req, env, ctx);
     if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
+    if (url.pathname === "/fh") return chiffresFinnhub(url, env);
     if (url.pathname === "/yq") return coursYahoo(url);
     if (url.pathname === "/ys") return rechercheYahoo(url);
     if (url.pathname === "/yh") return historiqueYahoo(url);
+    if (url.pathname === "/fred") return serieFred(url);
     if (url.pathname === "/vapid") { try { const c = await clesVapid(env); return Response.json({ cle: c.pub }, { headers: CORS }); } catch (e) { return Response.json({ erreur: String(e) }, { status: 500, headers: CORS }); } }
+    if (url.pathname === "/graphiques-test" || url.pathname === "/graphiques-go") {
+      try { NREQ = 0; return Response.json(await graphiquesSoir(env, Date.now(), { force: true, ecrire: url.pathname === "/graphiques-go", lot: url.pathname === "/graphiques-go" ? G_LOT : 1 }), { headers: CORS }); }
+      catch (e) { return Response.json({ erreur: String(e) }, { status: 500, headers: CORS }); }
+    }
+    // Événements sans chiffre de la watchlist : /evenement-test montre ce que lit le serveur (sources, dépêches, cours), sans écrire ni appeler Claude
+    //   ?q=LLY pour un événement précis (même passé), sinon ceux du jour
+    if (url.pathname === "/evenement-test") {
+      try {
+        NREQ = 0; const now = Date.now(), { doc } = await lire(env), q = (url.searchParams.get("q") || "").toLowerCase();
+        const L = ((doc && doc.semaine) || []).filter(e => estSansChiffre(e) && (q ? (e.nom || "").toLowerCase().includes(q) : evAtSC(e, now) && Math.abs(now - evAtSC(e, now)) < 864e5));
+        const out = []; for (const e of L.slice(0, 3)) out.push(Object.assign(await evenement(env, e, doc, now, false), { resultatActuel: e.resultat || null }));
+        return Response.json({ maintenant: new Date(now).toISOString(), evenements: out }, { headers: CORS });
+      } catch (e) { return Response.json({ erreur: String(e) }, { status: 500, headers: CORS }); }
+    }
     if (url.pathname === "/alertes-test") { try { return Response.json(await alertes(env, Date.now(), true), { headers: CORS }); } catch (e) { return Response.json({ erreur: String(e) }, { status: 500, headers: CORS }); } }
     // Veille : /veille-test montre ce que ferait le prochain passage (sans écrire) ; /veille-go fait un passage tout de suite
     if (url.pathname === "/veille-test" || url.pathname === "/veille-go") {
@@ -81,10 +103,31 @@ export default {
         return Response.json(r, { headers: CORS }); }
       catch (e) { return Response.json({ erreur: String(e) }, { status: 500, headers: CORS }); }
     }
+    // Initiés groupés : appelé par GitHub Actions (scripts/inities.py) après l'écriture de data/meta/inities.json ;
+    // notifie une seule fois chaque nouvelle grappe (liste des envois dans data/meta/inities_notif.json)
+    // Mesure honnête (scripts/mesure.py, GitHub Actions) : lecture des signaux et des idées, puis recopie du résultat
+    if (url.pathname === "/mesure-donnees") { try { return Response.json(await donneesMesure(env), { headers: CORS }); } catch (e) { return Response.json({ erreur: String(e) }, { status: 500, headers: CORS }); } }
+    if (url.pathname === "/mesure-copier") { try { return Response.json(await copierMesure(env), { headers: CORS }); } catch (e) { return Response.json({ erreur: String(e) }, { status: 500, headers: CORS }); } }
+    if (url.pathname === "/inities-notifier") { try { return Response.json(await notifierInities(env), { headers: CORS }); } catch (e) { return Response.json({ erreur: String(e) }, { status: 500, headers: CORS }); } }
     if (url.pathname === "/push-test") {
       // n'envoie qu'à l'appareil qui le demande (identifiant connu), avec un texte fixe
       try { const err = []; const n = await pousser(env, { title: "Le Desk", body: "Notifications activées : tu seras prévenu à chaque chiffre de l'Agenda, puis à chaque analyse.", tag: "desk-test" }, url.searchParams.get("id") || "-", err);
         return Response.json({ envoyes: n, fcmConfigure: !!env.FCM_SA, erreurs: err }, { headers: CORS }); }
+      catch (e) { return Response.json({ erreur: String(e) }, { status: 500, headers: CORS }); }
+    }
+    // Horloge : /horloge-go lance tout de suite la mesure honnête (sans effet de bord), pour vérifier le droit Actions du jeton
+    if (url.pathname === "/horloge-go") {
+      try { const d = await fGhApi(env, "/actions/workflows/mesure.yml/dispatches", { method: "POST", body: JSON.stringify({ ref: "main" }) });
+        const lu = await fGhApi(env, "/actions/workflows?per_page=1");
+        return Response.json({ jeton: env.GH_ACTIONS_TOKEN ? "GH_ACTIONS_TOKEN" : "GH_TOKEN", lectureActions: lu.status, permissionsAccordees: d.headers.get("x-accepted-github-permissions"), statut: d.status, ok: d.status === 204, detail: d.status === 204 ? "lancé : le jeton a bien le droit Actions sur Le_Desk" : (await d.text()).slice(0, 300) }, { headers: CORS }); }
+      catch (e) { return Response.json({ erreur: String(e) }, { status: 500, headers: CORS }); }
+    }
+    // Veilleur du journal (scripts/journal.py, GitHub Actions) : lecture et écriture du journal dans le dépôt de données,
+    // seulement pour un jeton OIDC signé par GitHub pour le workflow journal.yml de Le_Desk
+    if (url.pathname === "/relais-gh") { try { return await relaisGh(req, env, url); } catch (e) { return Response.json({ erreur: String(e).slice(0, 200) }, { status: 500 }); } }
+    // Tableau de santé : /sante montre le contrôle sans écrire ; /sante-go l'écrit (et notifie les retards)
+    if (url.pathname === "/sante" || url.pathname === "/sante-go") {
+      try { NREQ = 0; const now = Date.now(); return Response.json(await sante(env, now, { ecrire: url.pathname === "/sante-go" }), { headers: CORS }); }
       catch (e) { return Response.json({ erreur: String(e) }, { status: 500, headers: CORS }); }
     }
     if (!["1", "2"].includes(url.searchParams.get("test"))) return new Response("Le Desk : serveur de l'agenda et des cours. Ajoute ?test=1 pour un diagnostic.");
@@ -144,6 +187,17 @@ async function historiqueYahoo(url) {
     return new Response(t, { headers: Object.assign({ "Content-Type": "application/json", "Cache-Control": "public, max-age=21600" }, CORS) });
   } catch (e) { return Response.json({ s, err: String(e) }, { headers: CORS }); }
 }
+// Séries FRED (Fed de Saint-Louis, gratuites, sans clé) relayées à la demande (servaient à l'ancienne météo du marché, retirée le 7 déc. 2026) : GitHub Actions n'y accède pas.
+async function serieFred(url) {
+  const id = url.searchParams.get("id") || "", cosd = url.searchParams.get("cosd") || "2020-01-01";
+  if (!/^[A-Z0-9]{2,24}$/.test(id) || !/^\d{4}-\d{2}-\d{2}$/.test(cosd)) return new Response("paramètres invalides", { status: 400, headers: CORS });
+  try {
+    const r = await fetch("https://fred.stlouisfed.org/graph/fredgraph.csv?id=" + id + "&cosd=" + cosd,
+      { headers: { "User-Agent": UA, Accept: "text/csv,*/*" }, cf: { cacheTtl: 10800, cacheEverything: true } });
+    const t = await r.text();
+    return new Response(t, { status: r.ok ? 200 : r.status, headers: Object.assign({ "Content-Type": "text/csv; charset=utf-8", "Cache-Control": "public, max-age=10800" }, CORS) });
+  } catch (e) { return new Response("erreur " + e, { status: 502, headers: CORS }); }
+}
 async function testYahoo() {
   const t = JSON.parse("[" + (await Promise.all(["AAPL", "^OMXC25", "SI=F"].map(graphique))).join(",") + "]");
   return t.map(x => { const m = x.d && x.d.chart && x.d.chart.result && x.d.chart.result[0] && x.d.chart.result[0].meta; return { s: x.s, ok: !!m, cours: m ? m.regularMarketPrice : null, erreur: x.err || null }; });
@@ -166,9 +220,11 @@ async function tour(env, now, ecrire, essaiClaude = false, st = { k: 0 }) {
   const ev = (doc && doc.semaine) || [];
   const dus = ev.filter(e => aTraiter(e, now));
   const diag = { ok: true, maintenant: new Date(now).toISOString(), jeton: !!env.GH_TOKEN, finnhub: !!env.FINNHUB_KEY, claude: !!env.ANTHROPIC_KEY, fcm: !!env.FCM_SA, bls: env.BLS_KEY ? "clé" : "sans clé",
-    evenements: ev.map(e => ({ nom: e.nom, jour: e.jour, heure: e.heure, a: evAt(e, now) && new Date(evAt(e, now)).toISOString(), importance: e.importance, resultat: !!(e.resultat && e.resultat.valeur) })), essais: [] };
+    evenements: ev.map(e => ({ nom: e.nom, jour: e.jour, heure: e.heure, a: evAtSC(e, now) && new Date(evAtSC(e, now)).toISOString(), importance: e.importance, resultat: !!(e.resultat && e.resultat.valeur) })), essais: [] };
   // En diagnostic, on essaie aussi la dernière annonce passée, pour vérifier la correspondance avec le calendrier
-  const essai = ecrire ? dus : ev.filter(e => evAt(e, now) && evAt(e, now) < now && (e.importance || 1) >= IMPORTANCE_MIN).slice(-3);
+  const essai = ecrire ? dus : ev.filter(e => evAt(e, now) && evAt(e, now) < now && (e.importance || 1) >= IMPORTANCE_MIN).slice(-3)
+    .concat(ev.filter(e => { const h = estDepot(e) && depotEcheance(e, now); return h && now > h - 11 * 36e5 && now < h + 3 * 36e5; }))
+    .concat(ev.filter(e => { if (!estSansChiffre(e) || evAt(e, now)) return false; const t = evAtSC(e, now); return t && now > t && now < t + SC_FIN(e) * 60000; }));
   // Une seule source relue par tour (en diagnostic : toutes)
   const macros = essai.filter(e => !/watchlist/i.test(e.zone || ""));
   const offs = macros.map(e => specOfficielle(e)).filter(Boolean);
@@ -198,7 +254,10 @@ async function tour(env, now, ecrire, essaiClaude = false, st = { k: 0 }) {
     try {
       const watch = /watchlist/i.test(e.zone || "");
       // Événement sans chiffre (audition, conférence, discours d'un dirigeant) : dépêches et mouvement du cours, puis analyse Claude
-      if (watch && !/r[ée]sultat/i.test(e.nom || "")) { diag.essais.push(await evenement(env, e, doc, now, ecrire)); continue; }
+      // Dépôt réglementaire attendu (10-Q, 10-K, 20-F) : vérifié sur EDGAR, pas de chiffre ni d'heure précise
+      // (une seule fois par minute : les tours rapprochés de 3 s ne servent qu'aux chiffres macro)
+      if (estDepot(e)) { if (ecrire && st.k > 0) continue; diag.essais.push(await depot(env, e, doc, now, ecrire)); continue; }
+      if (watch && !/r[ée]sultat/i.test(e.nom || "")) { if (ecrire && st.k > 0) continue; diag.essais.push(await evenement(env, e, doc, now, ecrire)); continue; }
       let r;
       if (watch) { NREQ += 2; r = await resultatsEntreprise(env, e, doc, now); }
       else {
@@ -245,8 +304,21 @@ let V_FINI = null;   // séance dont la veille est terminée (évite de relire l
 
 // Chaque minute pendant 30 min après l'heure, puis toutes les 5 min jusqu'à 3 h après.
 function aTraiter(e, now) {
-  if (e.resultat && e.resultat.valeur) return false;
+  if (e.resultat && e.resultat.valeur && !e.resultat.provisoire) return false;
   if ((e.importance || 1) < IMPORTANCE_MIN) return false;
+  if (estDepot(e)) {
+    // Dépôt SEC : pas d'heure. Relu toutes les 10 min de 11 h avant la date limite (17h30 à New York) à 3 h après ;
+    // conclusion écrite dès que le rapport (ou l'avis de retard NT) apparaît, sinon 10 min après la limite.
+    const h = depotEcheance(e, now); if (!h) return false;
+    const m = Math.floor((now - h) / 60000);
+    return m >= -660 && m <= 180 && (m % 10 === 0 || (m >= 10 && m <= 14));
+  }
+  if (estSansChiffre(e)) {
+    // Événement sans chiffre : suivi dès le début, toutes les 5 min pendant 1 h 30, puis toutes les 10 min jusqu'à la fin du suivi
+    const t = evAtSC(e, now); if (!t) return false;
+    const m = Math.floor((now - t) / 60000), fin = SC_FIN(e);
+    return m >= 0 && m <= fin + 10 && (m <= 90 ? m % 5 === 0 : m % 10 === 0);
+  }
   const t = evAt(e, now); if (!t) return false;
   const min = Math.floor((now - t) / 60000);
   return (min >= 0 && min <= 30) || (min > 30 && min <= 180 && min % 5 === 0);
@@ -269,6 +341,13 @@ function evAt(e, now) {
   const diff = (oh % 24) * 60 + om - (+h[1] * 60 + +h[2]);
   return guess - ((((diff + 720) % 1440) + 1440) % 1440 - 720) * 60000;
 }
+
+// Événement sans chiffre de la watchlist (audition, conférence, journée investisseurs, discours, salon)
+const estSansChiffre = e => /watchlist/i.test(e.zone || "") && !/r[ée]sultat/i.test(e.nom || "") && !estDepot(e);
+// Sans heure précise : traité comme un événement de la journée, à partir de l'ouverture de Wall Street (15h30 à Paris)
+function evAtSC(e, now) { return evAt(e, now) || (estSansChiffre(e) ? evAt(Object.assign({}, e, { heure: "15:30" }), now) : null); }
+// Durée du suivi en minutes : 6 h après le début (7 h pour un événement sans heure, jusqu'à la clôture de New York et un peu après)
+const SC_FIN = e => /\d{1,2}[:h]\d{2}/.test(e.heure || "") ? 360 : 420;
 
 // ---------- Macro : calendrier économique public de TradingView ----------
 async function calendrier(now, minutes = 240) {
@@ -678,24 +757,112 @@ async function resultatsEntreprise(env, e, doc, now) {
   return { valeur, sens, lecture: divergence ? "Les deux sources ne donnent pas le même chiffre : prudence, l'analyse attend une vérification." : lecture(e, sens), source, divergence };
 }
 
-// ---------- Événements sans chiffre de la watchlist (audition, conférence, salon, discours) ----------
-// Lus de 75 min à 3 h après le début, toutes les 5 min, jusqu'à trouver des dépêches parues depuis le début.
-// Dépêches : Finnhub (clé gratuite) et Yahoo Finance ; cours : Yahoo (variation depuis l'heure de l'événement).
-async function depeches(env, tick, t) {
-  const out = [], vu = new Set();
-  const ajoute = (titre, resume, quand, src) => { const k = String(titre || "").toLowerCase().slice(0, 60); if (!titre || vu.has(k) || quand < t - 30 * 60000) return; vu.add(k); out.push({ titre: String(titre).slice(0, 200), resume: String(resume || "").slice(0, 240), heure: new Date(quand).toISOString().slice(11, 16) + " UTC", source: src }); };
-  if (env.FINNHUB_KEY) {
-    try {
-      const j0 = new Date(t - 864e5).toISOString().slice(0, 10), j1 = new Date(Date.now() + 864e5).toISOString().slice(0, 10);
-      NREQ++; const r = await fetch(`https://finnhub.io/api/v1/company-news?symbol=${encodeURIComponent(tick)}&from=${j0}&to=${j1}&token=${env.FINNHUB_KEY}`);
-      if (r.ok) for (const x of (await r.json()) || []) ajoute(x.headline, x.summary, x.datetime * 1000, x.source || "Finnhub");
-    } catch (x) {}
+// ---------- Événements sans chiffre de la watchlist (audition, conférence, journée investisseurs, salon, discours) ----------
+// 7 déc. 2026 : la journée investisseurs de LLY (15h) n'a rien affiché avant 16h15, puis une seule lecture, figée, qui ne parlait
+// pas de l'événement (les dépêches le couvrant sont arrivées plus tard). Désormais :
+//  - suivi dès le début, toutes les 5 min pendant 1 h 30 puis toutes les 10 min, jusqu'à 6 h après (7 h pour un événement sans heure) ;
+//  - un résultat « en cours » (provisoire) s'affiche dès la 1re dépêche et se met à jour quand de nouvelles arrivent ;
+//  - 7 sources de dépêches : Finnhub, recherche Yahoo, flux RSS Yahoo Finance, Nasdaq.com (articles et communiqués), Google Actualités puis Bing Actualités (nom de la société, sans clé),
+//    chaque dépêche marquée « sur l'événement » si elle cite les mots de l'événement (Innovation Day, investor day, hearing...),
+//    et celles-là sont gardées même parues jusqu'à 12 h avant le début (le communiqué de LLY était sorti 40 min avant) ;
+//  - analyse Claude dès que l'événement est couvert (2 dépêches qui en parlent dès 20 min, ou 1 dépêche dès 1 h), puis une
+//    mise à jour seulement si au moins 2 nouvelles dépêches sur l'événement arrivent (après 2 h 30) : 2 appels au plus (environ 1 centime chacun) ;
+//  - à la fin du suivi, le résultat devient définitif ; sans aucune dépêche, il le dit (champ vide) et l'appli l'affiche en orange.
+const entites = s => String(s || "").replace(/<!\[CDATA\[|\]\]>/g, "").replace(/<[^>]+>/g, " ").replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#0?39;|&apos;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&#(\d+);/g, (m, n) => String.fromCharCode(+n)).replace(/\s+/g, " ").trim();
+function lireRss(xml) {
+  const out = [];
+  for (const m of String(xml).matchAll(/<item\b[\s\S]*?<\/item>/g)) {
+    const it = m[0], g = re => { const x = it.match(re); return x ? entites(x[1]) : ""; };
+    out.push({ titre: g(/<title[^>]*>([\s\S]*?)<\/title>/), resume: g(/<description[^>]*>([\s\S]*?)<\/description>/), quand: Date.parse(g(/<pubDate[^>]*>([\s\S]*?)<\/pubDate>/)), source: g(/<source[^>]*>([\s\S]*?)<\/source>/) });
   }
-  try {
-    NREQ++; const r = await fetch("https://query1.finance.yahoo.com/v1/finance/search?q=" + encodeURIComponent(tick) + "&quotesCount=0&newsCount=15", { headers: { "User-Agent": UA, Accept: "application/json" } });
-    if (r.ok) for (const x of ((await r.json()).news || [])) ajoute(x.title, "", x.providerPublishTime * 1000, x.publisher || "Yahoo");
-  } catch (x) {}
-  return out.sort((a, b) => a.heure < b.heure ? 1 : -1).slice(0, 12);
+  return out;
+}
+const nomCourt = n => { let s = String(n || "").trim(), k = 0; while (k++ < 4) { const t = s.replace(/[,.]?\s+(and Company|& Co\.?|Incorporated|Inc\.?|Corporation|Corp\.?|Company|Co\.?|Ltd\.?|Limited|plc|PLC|N\.V\.|S\.A\.|SE|AG|Holdings?|Group)\s*$/i, "").trim(); if (t === s) break; s = t; } return s; };
+// Mots qui disent qu'une dépêche parle bien de l'événement (titres en anglais)
+function motsCles(e) {
+  const n = String(e.nom || "").replace(/^\s*[A-Z][A-Z0-9.\-]*\s*:\s*/, ""), m = [];
+  for (const x of n.match(/\(([^)]{3,40})\)/g) || []) m.push(x.slice(1, -1).replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+  const T = [[/investisseur|investor|innovation|capital markets|analyst/i, "investor day|investor event|investor meeting|innovation day|capital markets day|analyst day|long-term (?:outlook|target|guidance)|20[3-4]\\d (?:target|outlook|goal)|financial targets|new targets"],
+    [/audition|commission|s[ée]nat|chambre|congr[èe]s|parlement/i, "hearing|testif|testimony|congress|senate|house|committee|lawmakers|senators|capitol"],
+    [/conf[ée]rence|keynote|salon|pr[ée]sentation|discours|intervention|sommet/i, "conference|keynote|presentation|presents|unveil|remarks|speech|fireside|summit|says"],
+    [/assembl[ée]e|actionnaires|vote/i, "shareholder|annual meeting|vote|proxy"],
+    [/rachat|dividende/i, "buyback|repurchase|dividend"],
+    [/essai|fda|autorisation|approbation|clinique|m[ée]dicament/i, "fda|approval|approves|trial|data|phase"],
+    [/lancement|produit|sortie/i, "launch|unveil|release|debut"]];
+  for (const [re, x] of T) if (re.test(n)) m.push(x);
+  return m.length ? new RegExp("\\b(?:" + m.join("|") + ")", "i") : null;
+}
+async function depeches(env, tick, t, o = {}) {
+  const out = [], vu = new Set(), src = {};
+  o.sources = src;
+  const ajoute = (titre, resume, quand, source, via) => {
+    titre = entites(titre); resume = entites(resume);
+    if (via === "Google") titre = titre.replace(/\s+-\s+[^-]{2,60}$/, "");   // Google ajoute « - Éditeur » au titre
+    const k = titre.toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 50), pertinent = !!(o.mots && o.mots.test(titre + " " + resume));
+    // une dépêche qui cite l'événement compte même parue jusqu'à 12 h avant (communiqué publié avant l'ouverture : LLY le 7 déc.)
+    const nomOk = () => new RegExp("\\b(?:" + tick.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + (o.nom ? o.nom.split(/\s+/).filter(w => w.length >= 4).map(w => "|" + w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("") : "") + ")\\b", "i").test(titre + " " + resume);
+    if (!titre || !isFinite(quand) || quand < t - (pertinent && nomOk() ? 12 * 36e5 : 30 * 60000) || vu.has(k)) return; vu.add(k);
+    src[via] = (src[via] || 0) + 1;
+    out.push({ titre: titre.slice(0, 200), resume: resume.slice(0, 240), heure: new Date(quand).toISOString().slice(11, 16) + " UTC", quand, source: source || via, pertinent });
+  };
+  const essai = async (via, f) => { try { NREQ++; await f(); } catch (x) { src[via + "Erreur"] = String(x).slice(0, 80); } };
+  if (env.FINNHUB_KEY) await essai("Finnhub", async () => {
+    const j0 = new Date(t - 864e5).toISOString().slice(0, 10), j1 = new Date(Date.now() + 864e5).toISOString().slice(0, 10);
+    const r = await fetch(`https://finnhub.io/api/v1/company-news?symbol=${encodeURIComponent(tick)}&from=${j0}&to=${j1}&token=${env.FINNHUB_KEY}`);
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    for (const x of (await r.json()) || []) ajoute(x.headline, x.summary, x.datetime * 1000, x.source, "Finnhub");
+  });
+  await essai("Yahoo", async () => {
+    const r = await fetch("https://query1.finance.yahoo.com/v1/finance/search?q=" + encodeURIComponent(tick) + "&quotesCount=1&newsCount=20", { headers: { "User-Agent": UA, Accept: "application/json" } });
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    const j = await r.json(), q = (j.quotes || []).find(x => String(x.symbol).toUpperCase() === tick.toUpperCase());
+    if (q && !o.nom) o.nom = nomCourt(q.longname || q.shortname);
+    for (const x of j.news || []) ajoute(x.title, "", x.providerPublishTime * 1000, x.publisher, "Yahoo");
+  });
+  if (!o.rapide) {
+    await essai("YahooRSS", async () => {
+      const r = await fetch("https://feeds.finance.yahoo.com/rss/2.0/headline?s=" + encodeURIComponent(tick) + "&region=US&lang=en-US", { headers: { "User-Agent": UA, Accept: "application/rss+xml, text/xml" } });
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      for (const x of lireRss(await r.text())) ajoute(x.titre, x.resume, x.quand, x.source || "Yahoo Finance", "YahooRSS");
+    });
+    // Nasdaq.com (fil d'actualité par titre : RTTNews, Zacks, Barchart, Motley Fool...) ; heure donnée en relatif (« 2 hours ago »)
+    await essai("Nasdaq", async () => {
+      const r = await fetch("https://api.nasdaq.com/api/news/topic/articlebysymbol?q=" + encodeURIComponent(tick.toLowerCase() + "|stocks") + "&offset=0&limit=20",
+        { headers: { "User-Agent": UA, Accept: "application/json, text/plain, */*", Origin: "https://www.nasdaq.com", Referer: "https://www.nasdaq.com/" } });
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      const U = { minute: 6e4, hour: 36e5, day: 864e5 };
+      for (const x of (((await r.json()).data || {}).rows || [])) {
+        const m = String(x.ago || "").match(/(\d+)\s+(minute|hour|day)s?\s+ago/i);
+        const quand = m ? Date.now() - +m[1] * U[m[2].toLowerCase()] : Date.parse(x.created);
+        ajoute(x.title, x.description, quand, x.publisher, "Nasdaq");
+      }
+    });
+    // Communiqués de la société repris par Nasdaq.com (PR Newswire, Business Wire, GlobeNewswire)
+    await essai("Communiqués", async () => {
+      const r = await fetch("https://api.nasdaq.com/api/news/topic/press_release?q=" + encodeURIComponent("symbol:" + tick.toLowerCase() + "|assetclass:stocks") + "&limit=15&offset=0",
+        { headers: { "User-Agent": UA, Accept: "application/json, text/plain, */*", Origin: "https://www.nasdaq.com", Referer: "https://www.nasdaq.com/" } });
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      const U = { minute: 6e4, hour: 36e5, day: 864e5 };
+      for (const x of (((await r.json()).data || {}).rows || [])) {
+        if (!(x.related_symbols || []).some(z => String(z).split("|")[0] === tick.toLowerCase())) continue;
+        const m = String(x.ago || "").match(/(\d+)\s+(minute|hour|day)s?\s+ago/i);
+        ajoute(x.title, x.description, m ? Date.now() - +m[1] * U[m[2].toLowerCase()] : Date.parse(x.created), "Communiqué de la société", "Communiqués");
+      }
+    });
+    // Recherche par le nom de la société : Google Actualités, sinon Bing Actualités (les deux sans clé)
+    const q = o.nom ? '"' + o.nom + '"' : tick + " stock";
+    await essai("Google", async () => {
+      const r = await fetch("https://news.google.com/rss/search?q=" + encodeURIComponent(q + " when:1d") + "&hl=en-US&gl=US&ceid=US:en", { headers: { "User-Agent": UA, Accept: "application/rss+xml, text/xml" } });
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      for (const x of lireRss(await r.text()).slice(0, 40)) ajoute(x.titre, "", x.quand, x.source, "Google");
+    });
+    if (!src.Google) await essai("Bing", async () => {
+      const r = await fetch("https://www.bing.com/news/search?q=" + encodeURIComponent(q) + "&qft=sortbydate%3d%221%22&format=rss&setlang=en-US", { headers: { "User-Agent": UA, Accept: "application/rss+xml, text/xml" } });
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      for (const x of lireRss(await r.text()).slice(0, 40)) ajoute(x.titre, x.resume, x.quand, x.source || "Bing", "Bing");
+    });
+  }
+  return out.sort((a, b) => (b.pertinent - a.pertinent) || (b.quand - a.quand)).slice(0, 15);
 }
 async function mouvement(tick, t) {
   try {
@@ -709,22 +876,149 @@ async function mouvement(tick, t) {
   } catch (x) { return null; }
 }
 async function evenement(env, e, doc, now, ecrire) {
-  const t = evAt(e, now), min = Math.floor((now - t) / 60000);
+  const t = evAtSC(e, now), min = Math.floor((now - t) / 60000), fin = SC_FIN(e);
   const tick = ((e.nom || "").match(/^\s*([A-Z][A-Z0-9]{0,5}(?:[.-][A-Z]{1,2})?)\b/) || (e.nom || "").match(/\b([A-Z]{2,5})\b/) || [])[1];
-  const d = { nom: e.nom, genre: "événement sans chiffre", ticker: tick || null };
+  const d = { nom: e.nom, genre: "événement sans chiffre", ticker: tick || null, minutes: min, finDuSuivi: fin };
   if (!tick) return Object.assign(d, { rien: "pas de titre reconnu dans le nom" });
-  if (ecrire && min < 75) return Object.assign(d, { attente: "dépêches lues à partir de 75 min après le début" });
-  const news = await depeches(env, tick, t), px = await mouvement(tick, t);
-  Object.assign(d, { depeches: news.length, cours: px });
-  if (!ecrire || (!news.length && min < 175)) return d;
-  const hh = (e.heure || "").replace(":", "h");
-  const valeur = tick + (px ? " : " + sg(px.var) + " % depuis " + hh + " (" + String(px.avant).replace(".", ",") + " puis " + String(px.dernier).replace(".", ",") + " " + px.devise + ")" : "") + " ; " + news.length + " dépêche" + (news.length > 1 ? "s" : "") + " depuis le début";
-  const r = { valeur, sens: null, source: "Dépêches " + [...new Set(news.map(x => x.source))].slice(0, 4).join(", ") + (px ? " ; cours Yahoo" : ""),
-    lecture: news.length ? "Dernières dépêches : " + news.slice(0, 3).map(x => x.titre).join(" ; ") : "Aucune dépêche trouvée sur l'événement dans les 3 heures qui ont suivi." };
-  let par = "serveur";
-  if (news.length && env.ANTHROPIC_KEY && NREQ < 40) {
+  const o = { mots: motsCles(e) };
+  const news = await depeches(env, tick, t, o), px = await mouvement(tick, t);
+  const pert = news.filter(x => x.pertinent);
+  Object.assign(d, { societe: o.nom || null, mots: o.mots ? String(o.mots).slice(0, 120) : null, sources: o.sources, depeches: news.length, surLEvenement: pert.length, cours: px,
+    titres: news.slice(0, 6).map(x => (x.pertinent ? "★ " : "") + x.heure + " " + x.titre) });
+  if (!ecrire) return d;
+  const prec = e.resultat && e.resultat.valeur ? e.resultat : null;   // résultat provisoire déjà écrit (le définitif n'est plus relu)
+  const s = Object.assign({ analyses: 0, nPert: 0, nDep: 0 }, (prec && prec.suivi) || {});
+  const final = min >= fin;
+  if (!news.length && !final) return Object.assign(d, { attente: "aucune dépêche depuis le début : relu toutes les 5 à 10 min jusqu'à " + fin + " min" });
+  const hh = /\d/.test(e.heure || "") ? e.heure.replace(":", "h") : "l'ouverture";
+  const valeur = tick + (px ? " : " + sg(px.var) + " % depuis " + hh + " (" + String(px.avant).replace(".", ",") + " puis " + String(px.dernier).replace(".", ",") + " " + px.devise + ")" : "")
+    + " ; " + news.length + " dépêche" + (news.length > 1 ? "s" : "") + " depuis le début" + (pert.length ? " dont " + pert.length + " sur l'événement" : "");
+  const srcTxt = (news.length ? "Dépêches " + [...new Set(news.map(x => x.source))].slice(0, 4).join(", ") : "Finnhub, Yahoo, Nasdaq, Google et Bing Actualités : aucune dépêche") + (px ? " ; cours Yahoo" : "");
+  // Analyse Claude : 1re quand l'événement est couvert, 2de (mise à jour) si l'actualité de l'événement s'est vraiment étoffée
+  let suite = false, veut = false;
+  if (s.analyses === 0 && ((pert.length >= 2 && min >= 20) || (news.length && min >= 60) || (final && news.length))) veut = true;
+  else if (s.analyses === 1 && min >= 150 && pert.length >= s.nPert + 2) { veut = true; suite = true; }
+  let lecture = prec && prec.par === "ia" ? prec.lecture : news.length
+    ? (pert.length ? "En cours. Dépêches sur l'événement : " + pert.slice(0, 3).map(x => x.titre).join(" ; ") : "En cours. Aucune dépêche ne cite encore l'événement lui-même ; dernières sur le titre : " + news.slice(0, 3).map(x => x.titre).join(" ; "))
+    : "Aucune dépêche trouvée (Finnhub, Yahoo, Nasdaq, Google et Bing Actualités) dans les " + Math.round(fin / 60) + " heures qui ont suivi le début.";
+  let par = prec && prec.par === "ia" ? "ia" : "serveur", nouvelle = false;
+  if (veut && env.ANTHROPIC_KEY && NREQ < 36) {
     NREQ += 6;
-    const a = await analyseSure(env, e, Object.assign({}, r, { depeches: news, cours: px }), doc, "annonce");
+    const eA = suite ? Object.assign({}, e, { nom: e.nom + " (mise à jour)" }) : e;
+    const a = await analyseSure(env, eA, { valeur, sens: null, source: srcTxt, enCours: !final, depeches: (pert.length ? pert.concat(news.filter(x => !x.pertinent).slice(0, 3)) : news).slice(0, 10).map(x => ({ titre: x.titre, resume: x.resume, heure: x.heure, source: x.source, surLEvenement: x.pertinent })), cours: px }, doc, "annonce");
+    d.claude = a;
+    s.analyses = suite ? 2 : 1;   // réussie ou non : jamais de nouvel essai pour la même étape
+    if (a.texte) { lecture = a.texte; par = "ia"; nouvelle = true; s.nPert = pert.length; }
+  }
+  if (!(nouvelle || final || !prec || news.length !== s.nDep || (veut && !nouvelle))) return Object.assign(d, { rien: "pas de nouvelle dépêche" });
+  s.nDep = news.length;
+  const r = { valeur, sens: null, lecture, source: srcTxt + (par === "ia" ? " ; analyse Claude" : ""), provisoire: !final, suivi: s, vide: !news.length,
+    depeches: news.slice(0, 6).map(x => ({ titre: x.titre, source: x.source, heure: x.heure, ev: x.pertinent || undefined })) };
+  NREQ += 2;
+  if (await ecrireRes(env, e, r, now, par)) {
+    e.resultat = Object.assign({}, r, { par }); d.trouve = r;
+    if (nouvelle) await notifier(env, e, r, "analyse");
+    else if (!prec) await notifier(env, e, Object.assign({}, r, { valeur: "En cours : " + valeur }), "chiffre");
+  }
+  return d;
+}
+// ---------- Dépôts réglementaires attendus de la watchlist (10-Q, 10-K, 20-F) ----------
+// Ajouté le 4 déc. 2026 : l'événement « NVDA : date limite de dépôt du 10-Q » n'avait pas d'heure, donc il n'était jamais traité.
+// On vérifie sur EDGAR (registre officiel de la SEC, gratuit, sans clé) si le rapport ou l'avis de retard (NT 10-Q, formulaire 12b-25)
+// a été déposé. Date limite : 17h30 à New York le jour indiqué. Si le rapport est là, on en lit la partie II (procédures judiciaires,
+// facteurs de risque) pour l'analyse Claude, avec les dépêches du jour et le cours.
+const FORMES = /\b(10-Q|10-K|20-F|40-F)\b/i;
+const estDepot = e => /watchlist/i.test(e.zone || "") && FORMES.test(e.nom || "") && /d[ée]p[ôo]t|dépos|filing|rapport/i.test(e.nom || "");
+function depotEcheance(e, now) {
+  const midi = evAt(Object.assign({}, e, { heure: "12:00" }), now); if (!midi) return null;
+  return nyVersUtc(new Date(midi).toLocaleDateString("en-CA", { timeZone: "Europe/Paris" }), "17:30");
+}
+// La SEC refuse (403) les robots sans adresse de contact dans le User-Agent : adresse « noreply » publique du compte GitHub par défaut,
+// remplaçable par la variable SEC_CONTACT dans Cloudflare. Si la SEC refuse quand même, on lit la liste des dépôts chez Finnhub.
+const SEC_H = env => ({ "User-Agent": "LeDesk agenda " + (env.SEC_CONTACT || "270027704+thibaultgalzox-alt@users.noreply.github.com"), Accept: "application/json, text/html, */*" });
+const CIKS = {};
+async function cikDe(env, tick) {
+  if (CIKS[tick]) return CIKS[tick];
+  // 1) fiche de la bibliothèque (lien EDGAR avec le CIK) ; 2) recherche EDGAR par symbole
+  try { const r = await gh(env, "data/lib/" + tick + ".json"); NREQ++;
+    if (r.ok) { const m = b64d((await r.json()).content).match(/CIK=0*(\d{3,10})/); if (m) return (CIKS[tick] = m[1]); } } catch (x) {}
+  try { NREQ++; const r = await fetch("https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=" + encodeURIComponent(tick) + "&type=10-Q&count=1&output=atom", { headers: SEC_H(env) });
+    if (r.ok) { const m = (await r.text()).match(/<cik>0*(\d+)<\/cik>/i); if (m) return (CIKS[tick] = m[1]); } } catch (x) {}
+  return null;
+}
+async function depotsFinnhub(env, tick) {
+  if (!env.FINNHUB_KEY) throw new Error("pas de clé Finnhub");
+  const f = new Date(Date.now() - 40 * 864e5).toISOString().slice(0, 10), t = new Date(Date.now() + 864e5).toISOString().slice(0, 10);
+  NREQ++; const r = await fetch(`https://finnhub.io/api/v1/stock/filings?symbol=${encodeURIComponent(tick)}&from=${f}&to=${t}&token=${env.FINNHUB_KEY}`);
+  if (!r.ok) throw new Error("Finnhub dépôts " + r.status);
+  return ((await r.json()) || []).slice(0, 60).map(x => { const [j, h] = String(x.acceptedDate || x.filedDate || "").split(" ");
+    return { forme: x.form, accepte: j ? new Date(nyVersUtc(j, (h || "00:00").slice(0, 5))).toISOString() : null, date: j, num: x.accessNumber || "", doc: null, url: x.reportUrl || x.filingUrl || null, via: "Finnhub" }; });
+}
+async function depotsEdgar(env, cik, tick) {
+  try { return await depotsSec(env, cik); }
+  catch (x) { const l = await depotsFinnhub(env, tick); l.secErreur = String(x); return l; }
+}
+async function depotsSec(env, cik) {
+  NREQ++;
+  const r = await fetch("https://data.sec.gov/submissions/CIK" + String(cik).padStart(10, "0") + ".json", { headers: SEC_H(env) });
+  if (!r.ok) throw new Error("EDGAR " + r.status);
+  const f = ((await r.json()).filings || {}).recent || {}, out = [];
+  for (let i = 0; i < Math.min(60, (f.form || []).length); i++) out.push({ forme: f.form[i], accepte: f.acceptanceDateTime[i], date: f.filingDate[i], num: f.accessionNumber[i], doc: f.primaryDocument[i] });
+  return out;
+}
+// Partie II du rapport (procédures judiciaires, facteurs de risque) : on lit la fin du document seulement
+async function extraitRapport(env, cik, x) {
+  try {
+    NREQ++;
+    const r = await fetch("https://www.sec.gov/Archives/edgar/data/" + cik + "/" + x.num.replace(/-/g, "") + "/" + x.doc, { headers: Object.assign(SEC_H(env), { Range: "bytes=-700000" }) });
+    if (!r.ok) return null;
+    const t = (await r.text()).replace(/<[^>]+>/g, " ").replace(/&#160;|&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&#8217;/g, "'").replace(/&#\d+;/g, " ").replace(/\s+/g, " ");
+    const re = /PART II\W{0,10}OTHER INFORMATION/gi; let k = -1, m;
+    while ((m = re.exec(t))) k = m.index;
+    if (k < 0) { k = t.search(/Item 1A\W{0,5}Risk Factors/i); if (k < 0) return null; }
+    return t.slice(k, k + 5000);
+  } catch (x) { return null; }
+}
+async function coursJour(tick) {
+  try {
+    NREQ++; const r = await fetch("https://query1.finance.yahoo.com/v8/finance/chart/" + encodeURIComponent(tick) + "?range=1d&interval=5m", { headers: { "User-Agent": UA, Accept: "application/json" } });
+    if (!r.ok) return null;
+    const m = (await r.json()).chart.result[0].meta, a = m.chartPreviousClose || m.previousClose, b = m.regularMarketPrice;
+    if (!a || !b) return null;
+    return { avant: Math.round(a * 100) / 100, dernier: Math.round(b * 100) / 100, var: Math.round((b / a - 1) * 1000) / 10, devise: m.currency || "" };
+  } catch (x) { return null; }
+}
+const hParis = t => new Date(t).toLocaleString("fr-FR", { timeZone: "Europe/Paris", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).replace(":", "h").replace(", ", " à ") + " (Paris)";
+async function depot(env, e, doc, now, ecrire) {
+  const tick = ((e.nom || "").match(/^\s*([A-Z][A-Z0-9]{0,5}(?:[.-][A-Z]{1,2})?)\b/) || [])[1];
+  const forme = (e.nom.match(FORMES) || [])[1].toUpperCase(), ech = depotEcheance(e, now);
+  const d = { nom: e.nom, genre: "dépôt SEC", ticker: tick || null, forme, echeance: new Date(ech).toISOString() };
+  if (!tick) return Object.assign(d, { rien: "pas de titre reconnu dans le nom" });
+  const cik = await cikDe(env, tick);
+  if (!cik) return Object.assign(d, { rien: "CIK introuvable (société non américaine ?)" });
+  let liste;
+  try { liste = await depotsEdgar(env, cik, tick); } catch (x) { return Object.assign(d, { erreur: String(x) }); }
+  if (liste.secErreur) d.source = "Finnhub (SEC refusée : " + liste.secErreur + ")";
+  const recent = x => Date.parse(x.accepte) > ech - 12 * 864e5;
+  const rap = liste.find(x => x.forme === forme && recent(x)), nt = liste.find(x => x.forme === "NT " + forme && recent(x));
+  Object.assign(d, { cik, rapport: rap ? rap.accepte : null, avisRetard: nt ? nt.accepte : null });
+  const fini = rap || nt || now >= ech + 10 * 60000;
+  if (!ecrire || !fini) return d;
+  const statut = rap ? forme + " déposé sur EDGAR le " + hParis(Date.parse(rap.accepte)) + (Date.parse(rap.accepte) > ech ? " (après la date limite)" : "")
+    : nt ? forme + " non déposé ; avis de retard (NT " + forme + ") déposé le " + hParis(Date.parse(nt.accepte)) + " : délai supplémentaire de " + (forme === "10-Q" ? "5" : "15") + " jours"
+    : forme + " non déposé à la date limite (17h30 à New York, " + hParis(ech).replace(/^.* à /, "").replace(" (Paris)", "") + " à Paris) ; aucun avis de retard (NT " + forme + ") sur EDGAR à cette heure";
+  const px = await coursJour(tick);
+  const news = await depeches(env, tick, ech - 15 * 36e5);
+  const extrait = rap && rap.doc ? await extraitRapport(env, cik, rap) : null;
+  const valeur = statut + (px ? " ; " + tick + " " + sg(px.var) + " % sur la séance (" + String(px.avant).replace(".", ",") + " puis " + String(px.dernier).replace(".", ",") + " " + px.devise + ")" : "");
+  const r = { valeur, sens: null, source: (liste.secErreur ? "Dépôts SEC lus chez Finnhub" : "SEC EDGAR") + (news.length ? " ; dépêches " + [...new Set(news.map(x => x.source))].slice(0, 3).join(", ") : "") + (px ? " ; cours Yahoo" : ""),
+    lecture: rap ? "Le rapport est déposé : " + (e.siPlusBas && !extrait ? e.siPlusBas : "voir les procédures judiciaires et les facteurs de risque dans le document.")
+      : "Le rapport n'est pas déposé à temps. " + (news.length ? "Dernières dépêches : " + news.slice(0, 3).map(x => x.titre).join(" ; ") : "") };
+  Object.assign(d, { depeches: news.length, cours: px, extrait: extrait ? extrait.length : 0 });
+  let par = "serveur";
+  if (env.ANTHROPIC_KEY && NREQ < 42) {
+    NREQ += 6;
+    const a = await analyseSure(env, e, Object.assign({}, r, { depot: { statut, extraitDuRapport: extrait, lien: rap ? (rap.doc ? "https://www.sec.gov/Archives/edgar/data/" + cik + "/" + rap.num.replace(/-/g, "") + "/" + rap.doc : rap.url) : null }, depeches: news, cours: px }), doc, "annonce");
     d.claude = a;
     if (a.texte) { r.lecture = a.texte; r.source += " ; analyse Claude"; par = "ia"; }
   }
@@ -752,9 +1046,15 @@ async function ecrireRes(env, e, r, now, par = "serveur") {
     const c = (doc.semaine || []).find(x => x.nom === e.nom && x.jour === e.jour && x.heure === e.heure);
     if (!c) return false;
     // le chiffre s'écrit une seule fois ; l'analyse Claude remplace seulement la lecture provisoire du serveur
-    if (c.resultat && c.resultat.valeur && !(par === "ia" && c.resultat.par === "serveur")) return false;
-    const chiffreA = (c.resultat && (c.resultat.chiffreA || c.resultat.majA)) || new Date(now).toISOString();
-    c.resultat = { valeur: r.valeur, sens: r.sens, lecture: r.lecture, source: r.source, majA: new Date(now).toISOString(), chiffreA, par };
+    if (c.resultat && c.resultat.valeur && !c.resultat.provisoire && !(par === "ia" && c.resultat.par === "serveur")) return false;
+    // un suivi d'événement en cours garde l'heure de sa 1re info ; une analyse Claude déjà écrite n'est jamais remplacée par une lecture du serveur
+    if (r.suivi && c.resultat && c.resultat.par === "ia" && par !== "ia") r = Object.assign({}, r, { lecture: c.resultat.lecture });
+    const chiffreA = (c.resultat && (!c.resultat.provisoire || r.suivi) && (c.resultat.chiffreA || c.resultat.majA)) || new Date(now).toISOString();
+    c.resultat = { valeur: r.valeur, sens: r.sens, lecture: r.lecture, source: r.source, majA: new Date(now).toISOString(), chiffreA, par: r.suivi && c.resultat && c.resultat.par === "ia" ? "ia" : par };
+    if (r.provisoire) c.resultat.provisoire = true;
+    if (r.vide) c.resultat.vide = true;
+    if (r.suivi) c.resultat.suivi = r.suivi;
+    if (r.depeches && r.suivi) c.resultat.depeches = r.depeches;
     const w = await gh(env, PATH, { method: "PUT", body: JSON.stringify({ message: "Agenda : résultat " + e.nom, content: b64e(JSON.stringify(doc, null, 2) + "\n"), sha }) });
     if (w.ok) return true;
     if (w.status !== 409 && w.status !== 422) throw new Error("GitHub écriture " + w.status);
@@ -848,12 +1148,20 @@ async function appelClaude(env, e, r, doc) {
     publie: r.valeur, sens: r.sens, pourquoiCestSuivi: e.pourquoi || null, scenarioSiPlusHaut: e.siPlusHaut || null, scenarioSiPlusBas: e.siPlusBas || null,
     contexteDuMatin: ctx, watchlist: tickers.join(" ") };
   let sys = consigne;
-  if (r.depeches) {
+  if (r.depeches && !r.depot) {
     // événement sans chiffre : on résume ce que disent les dépêches parues depuis le début, sans rien inventer
-    sys = consigne.replace(/Une annonce économique[^.]*\./, "Un événement sans chiffre (audition, conférence, discours) vient d'avoir lieu.")
+    sys = consigne.replace(/Une annonce économique[^.]*\./, "Un événement sans chiffre (audition, conférence, journée investisseurs, discours) a commencé" + (r.enCours ? " et peut être encore en cours : dis-le si les dépêches ne couvrent qu'une partie." : "."))
       .replace(/dans cet ordre : 1\)[^;]*;/, "dans cet ordre : 1) ce qui ressort de l'événement selon les dépêches fournies (seulement celles qui en parlent), comparé aux deux scénarios préparés le matin ;")
       .replace("ne décris pas la réaction du marché (tu ne la connais pas)", "pour la réaction du marché, cite seulement la variation du cours fournie, sans en déduire de cause certaine ; si aucune dépêche ne parle vraiment de l'événement, dis-le simplement");
-    donnees = Object.assign(donnees, { publie: null, depeches: r.depeches, coursDepuisLeDebut: r.cours ? { variationPct: r.cours.var, avant: r.cours.avant, dernier: r.cours.dernier, devise: r.cours.devise } : null });
+    donnees = Object.assign(donnees, { publie: null, depeches: r.depeches, consigneDepeches: "surLEvenement vrai : la dépêche cite l'événement ; faux : actualité du titre le même jour, à ne pas présenter comme le contenu de l'événement", coursDepuisLeDebut: r.cours ? { variationPct: r.cours.var, avant: r.cours.avant, dernier: r.cours.dernier, devise: r.cours.devise } : null });
+  }
+  if (r.depot) {
+    // dépôt réglementaire (10-Q, 10-K) : statut vérifié sur EDGAR, extrait de la partie II du rapport s'il est déposé, dépêches du jour
+    sys = consigne.replace(/Une annonce économique[^.]*\./, "Un dépôt réglementaire attendu (rapport trimestriel ou annuel auprès de la SEC, le gendarme de la Bourse américaine) vient d'être vérifié sur EDGAR, le registre officiel de la SEC.")
+      .replace(/dans cet ordre : 1\)[^;]*;/, "dans cet ordre : 1) le statut du dépôt (déposé ou non à la date limite, avis de retard) et, si un extrait du rapport est fourni, ce qu'il dit des procédures judiciaires et des risques nouveaux ; sinon ce qu'en disent les dépêches fournies (seulement celles qui en parlent), comparé aux deux scénarios préparés le matin ;")
+      .replace("ne décris pas la réaction du marché (tu ne la connais pas)", "pour la réaction du marché, cite seulement la variation du cours fournie, sans en déduire de cause certaine ; distingue ce qui est officiel (EDGAR, extrait du rapport) de ce que rapportent les dépêches");
+    donnees = Object.assign(donnees, { publie: r.depot.statut, extraitDuRapport: r.depot.extraitDuRapport, depeches: r.depeches,
+      coursDeLaSeance: r.cours ? { variationPct: r.cours.var, veille: r.cours.avant, dernier: r.cours.dernier, devise: r.cours.devise } : null });
   }
   let res, j;
   try {
@@ -969,6 +1277,70 @@ async function notifier(env, e, r, quoi) {
       : { title: fleche + e.nom, body: court(r.valeur) + (r.divergence ? " (sources en désaccord, à vérifier)" : ""), tag: "desk-" + (e.jour + e.nom).replace(/\W+/g, "").slice(0, 40), url: "./#agenda" };
     await pousser(env, msg);
   } catch (x) {}
+}
+
+// ---------- Alerte « initiés groupés » (signal du bilan rétrospectif) ----------
+async function notifierInities(env) {
+  if (!env.GH_TOKEN) return { envoyes: 0, raison: "pas de jeton GitHub" };
+  // 1. l'état écrit par GitHub Actions dans la branche donnees-inities du dépôt de l'appli (public), recopié dans le dépôt de données
+  const src = "https://api.github.com/repos/thibaultgalzox-alt/Le_Desk/contents/data/meta/inities.json?ref=donnees-inities";
+  const h = { Accept: "application/vnd.github.raw+json", "User-Agent": "le-desk-agenda" };
+  let r = await fetch(src, { headers: Object.assign({ Authorization: "Bearer " + env.GH_TOKEN }, h) });
+  if (!r.ok) r = await fetch(src, { headers: h });
+  if (!r.ok) return { envoyes: 0, raison: "branche donnees-inities " + r.status };
+  const texte = await r.text();
+  const I = JSON.parse(texte);
+  if (!Array.isArray(I.signaux)) return { envoyes: 0, raison: "inities.json sans signaux" };
+  const dst = await gh(env, "data/meta/inities.json");
+  const ancien = dst.ok ? await dst.json() : null;
+  let copie = "inchangé";
+  if (!ancien || ancien.content == null || b64d(ancien.content || "") !== texte) {
+    const w = await gh(env, "data/meta/inities.json", { method: "PUT", body: JSON.stringify({ message: "Initiés : " + (I.lusJusqua || "") + ", " + (I.nouveaux || []).length + " nouvelle(s) grappe(s)", content: b64e(texte), ...(ancien ? { sha: ancien.sha } : {}) }) });
+    copie = w.ok ? "recopié" : "écriture " + w.status;
+  }
+  const { v, sha } = await lireJson(env, "data/meta/inities_notif.json");
+  const deja = new Set((v && v.envoyes) || []);
+  const nv = (I.signaux || []).filter(s => (I.nouveaux || []).includes(s.id) && !deja.has(s.id));
+  if (!nv.length) return { envoyes: 0, copie, raison: "rien de nouveau" };
+  const m = x => x >= 1e6 ? (Math.round(x / 1e5) / 10).toString().replace(".", ",") + " M$" : Math.round(x / 1e3) + " k$";
+  const lig = s => s.t + " : " + s.personnes + " initié" + (s.personnes > 1 ? "s" : "") + ", " + m(s.montant) + " en 30 jours";
+  const R = I.rappel || {};
+  const msg = { title: nv.length === 1 ? "Initiés groupés : " + nv[0].t + (nv[0].nom ? " (" + nv[0].nom + ")" : "") : "Initiés groupés : " + nv.map(s => s.t).join(", "),
+    body: nv.slice(0, 4).map(lig).join(" ; ") + ". Bilan sur 8 ans : +" + String(R.j1 || 0.25).replace(".", ",") + " pt contre QQQ le lendemain en moyenne. Une piste mesurée, pas un conseil.",
+    tag: "desk-inities-" + nv.map(s => s.id).join("").replace(/\W+/g, "").slice(0, 40), url: "./#jour" };
+  const err = [];
+  const n = await pousser(env, msg, null, err);
+  if (!n && err.length) return { envoyes: 0, copie, erreurs: err };   // réessayé au passage suivant
+  const liste = [...deja, ...nv.map(s => s.id)].slice(-300);
+  await gh(env, "data/meta/inities_notif.json", { method: "PUT", body: JSON.stringify({ message: "Initiés : notification " + nv.map(s => s.id).join(", "), content: b64e(JSON.stringify({ envoyes: liste, maj: new Date().toISOString() }) + "\n"), sha }) });
+  return { envoyes: n, copie, grappes: nv.map(s => s.id), erreurs: err };
+}
+
+// ---------- Mesure honnête des signaux (scripts/mesure.py) ----------
+// Ne renvoie que le strict nécessaire au calcul : titre, date, sens, durée ; jamais les notes du journal.
+async function donneesMesure(env) {
+  if (!env.GH_TOKEN) return { erreur: "pas de jeton GitHub" };
+  const lit = async p => { const r = await gh(env, p); if (!r.ok) return null; const j = await r.json(); try { return JSON.parse(b64d(j.content || "")); } catch (e) { return null; } };
+  const [S, J] = await Promise.all([lit("data/meta/suivi.json"), lit("data/journal/main.json")]);
+  const scanner = ((S && S.signaux) || []).map(x => ({ t: x.t, au: x.au, dir: x.dir, rang: x.rang }));
+  const idees = ((J && J.entries) || []).filter(e => e && e.t && e.dir && e.e && e.e.at).map(e => ({ t: e.t, at: e.e.at, dir: e.dir, h: e.h || 5, p: e.e.p || null }));
+  return { scanner, idees };
+}
+async function copierMesure(env) {
+  if (!env.GH_TOKEN) return { copie: "pas de jeton GitHub" };
+  const src = "https://api.github.com/repos/thibaultgalzox-alt/Le_Desk/contents/data/meta/mesure.json?ref=donnees-mesure";
+  const h = { Accept: "application/vnd.github.raw+json", "User-Agent": "le-desk-agenda" };
+  let r = await fetch(src, { headers: Object.assign({ Authorization: "Bearer " + env.GH_TOKEN }, h) });
+  if (!r.ok) r = await fetch(src, { headers: h });
+  if (!r.ok) return { copie: "branche donnees-mesure " + r.status };
+  const texte = await r.text();
+  const M = JSON.parse(texte);
+  if (!M.pf) return { copie: "mesure.json sans portefeuilles" };
+  const dst = await gh(env, "data/meta/mesure.json");
+  const ancien = dst.ok ? await dst.json() : null;
+  if (ancien && b64d(ancien.content || "") === texte) return { copie: "inchangé" };
+  const w = await gh(env, "data/meta/mesure.json", { method: "PUT", body: JSON.stringify({ message: "Mesure honnête : " + String(M.maj || "").slice(0, 10), content: b64e(texte), ...(ancien ? { sha: ancien.sha } : {}) }) });
+  return { copie: w.ok ? "recopié" : "écriture " + w.status };
 }
 
 // ---------- Notifications de l'appli Android (Firebase Cloud Messaging, API v1, gratuite) ----------
@@ -1528,4 +1900,369 @@ function pead(R, s, qm) {
   o.sig = R.sp != null && Math.abs(R.sp) >= 2 && Math.abs(o.reaX) >= 3 && Math.sign(o.reaX) === sg ? sg : 0;
   o.brouille = R.sp != null && Math.abs(R.sp) >= 2 && Math.abs(o.reaX) >= 3 && Math.sign(o.reaX) !== sg;
   return o;
+}
+
+// Chiffres clés Finnhub (gratuit, fournisseur indépendant de Yahoo) pour le départage du script du PC :
+// /fh?s=BMW.DE renvoie {metric:{epsTTM, bookValuePerShareQuarterly, revenuePerShareTTM, netProfitMarginTTM, peTTM...}}.
+// Lecture seule, la clé reste dans le Worker.
+async function chiffresFinnhub(url, env) {
+  const s = (url.searchParams.get("s") || "").toUpperCase();
+  if (!/^[A-Z0-9][A-Z0-9.\-]{0,14}$/.test(s)) return Response.json({ erreur: "symbole invalide" }, { status: 400, headers: CORS });
+  if (!env.FINNHUB_KEY) return Response.json({ erreur: "pas de clé Finnhub" }, { status: 500, headers: CORS });
+  const r = await fetch(`https://finnhub.io/api/v1/stock/metric?symbol=${encodeURIComponent(s)}&metric=all&token=${env.FINNHUB_KEY}`);
+  let j = null; try { j = await r.json(); } catch (e) {}
+  if (!r.ok) return Response.json({ erreur: "Finnhub " + r.status, detail: j && j.error }, { status: r.status === 429 ? 429 : 502, headers: CORS });
+  const m = (j && j.metric) || {};
+  const garder = ["epsTTM", "epsBasicExclExtraItemsTTM", "epsInclExtraItemsTTM", "epsExclExtraItemsTTM", "epsAnnual", "bookValuePerShareQuarterly", "bookValuePerShareAnnual",
+    "revenuePerShareTTM", "revenueTTM", "netProfitMarginTTM", "netProfitMarginAnnual", "peTTM", "peBasicExclExtraTTM", "peExclExtraTTM", "psTTM", "pbQuarterly", "pb", "marketCapitalization"];
+  const out = {}; for (const k of garder) if (m[k] != null) out[k] = m[k];
+  const ser = (j && j.series && j.series.quarterly) || {};
+  const der = k => { const a = ser[k]; return Array.isArray(a) && a.length ? a[0] : null; };
+  return Response.json({ symbole: j && j.symbol, metric: out, trimestre: { eps: der("eps"), bookValue: der("bookValue"), salesPerShare: der("salesPerShare"), netMargin: der("netMargin") } }, { headers: CORS });
+}
+
+// ---------- Graphiques du soir (Yahoo Finance, gratuit, sans Claude) ----------
+// Chaque soir de Bourse dès 16h08 à New York (22h08 à Paris), le serveur relit l'historique de chaque titre qui a un graphique
+// stocké (data/charts) et de chaque action ou ETF américain de la watchlist, puis réécrit charts/T.json (100 séances, 160 semaines,
+// lecture chiffrée), meta/chartsIndex.json et meta/rotation.json, par lots de G_LOT titres par minute, en un seul commit par lot.
+// État du soir dans data/meta/graphiques.json (titres faits, échecs). Après 20h à New York, second passage pour les titres calculés
+// avant la fin de la séance (volume du jour encore incomplet dans la source). Diagnostic : /graphiques-test ; passage forcé : /graphiques-go.
+const G_ETAT = "data/meta/graphiques.json";
+const G_LOT = 5;
+let G_FINI = null;
+function nyMinutes(now) {
+  const [h, m] = new Date(now).toLocaleTimeString("en-GB", { timeZone: "America/New_York", hour12: false }).split(":").map(Number);
+  return h * 60 + m;
+}
+// formatage à la main : toLocaleString et les fuseaux horaires d'Intl coûtent trop de calcul au serveur gratuit (environ 1 ms par appel)
+const gNb = (x, n = 2) => { if (x == null || !isFinite(x)) return "?"; const neg = x < 0, [e, f] = Math.abs(x).toFixed(n).split("."); return (neg ? "-" : "") + e.replace(/\B(?=(\d{3})+(?!\d))/g, " ") + (f ? "," + f : ""); };
+const gJour = (ts, off) => new Date((ts + off) * 1000).toISOString().slice(0, 10);
+const gMois = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."];
+const gDate = s => { const [y, m, d] = s.split("-").map(Number); return d + " " + gMois[m - 1] + " " + y; };
+const gDev = { USD: "$", EUR: "€", GBP: "£", GBp: "p", CHF: "CHF", DKK: "DKK", SEK: "SEK", JPY: "¥" };
+function gLundi(s) { const t = Date.parse(s + "T12:00:00Z"), wd = new Date(t).getUTCDay(); return new Date(t - ((wd + 6) % 7) * 864e5).toISOString().slice(0, 10); }
+async function gHistorique(t) {
+  // deux petites lectures (1 an en journalier, 3 ans en hebdomadaire) : beaucoup moins de calcul qu'un historique journalier de 3 ans
+  const lire = async (q) => {
+    NREQ++;
+    const r = await fetch("https://query1.finance.yahoo.com/v8/finance/chart/" + encodeURIComponent(t.replace(/_/g, "-")) + "?" + q, { headers: { "User-Agent": UA, Accept: "application/json" } });
+    if (!r.ok) throw new Error("Yahoo " + r.status);
+    const j = await r.json(), x = j && j.chart && j.chart.result && j.chart.result[0];
+    if (!x || !x.timestamp) throw new Error("Yahoo : pas de données");
+    return x;
+  };
+  const [x, y] = await Promise.all([lire("range=1y&interval=1d"), lire("range=3y&interval=1wk").catch(() => null)]);
+  const q = ((x.indicators || {}).quote || [{}])[0], D = [], off = (x.meta || {}).gmtoffset || 0;
+  const k = v => v == null ? null : Math.round(v * 10000) / 10000;
+  for (let i = 0; i < x.timestamp.length; i++) if (q.close[i] != null) {
+    const l = [gJour(x.timestamp[i], off), k(q.open[i]), k(q.high[i]), k(q.low[i]), k(q.close[i]), q.volume[i] || 0];
+    if (D.length && D[D.length - 1][0] === l[0]) D[D.length - 1] = l; else D.push(l);   // ligne de la cotation en cours parfois doublée
+  }
+  const W = [];
+  if (y && y.timestamp) { const c = (((y.indicators || {}).quote || [{}])[0].close) || []; for (let i = 0; i < y.timestamp.length; i++) if (c[i] != null) { const w = gLundi(gJour(y.timestamp[i], (y.meta || {}).gmtoffset || 0)); if (W.length && W[W.length - 1][0] === w) W[W.length - 1][1] = k(c[i]); else W.push([w, k(c[i])]); } }
+  return { D, W, dev: (x.meta || {}).currency || "USD" };
+}
+function gCalcul(t, D, W0, dev, provisoire) {
+  const c = D.map(l => l[4]), n = c.length, last = c[n - 1], dl = D[n - 1][0];
+  const moy = (a) => a.length ? a.reduce((s, v) => s + v, 0) / a.length : null;
+  const mm20 = n >= 20 ? moy(c.slice(-20)) : null, mm50 = n >= 50 ? moy(c.slice(-50)) : null;
+  // semaines : l'hebdomadaire de 3 ans, dont la dernière semaine est recalée sur la dernière clôture journalière
+  const W = (W0 || []).filter(w => w[0] <= gLundi(dl));
+  { const lw = gLundi(dl); if (W.length && W[W.length - 1][0] === lw) W[W.length - 1] = [lw, last]; else W.push([lw, last]); }
+  const mm40w = W.length >= 40 ? moy(W.slice(-40).map(w => w[1])) : null;
+  const ch = n >= 2 ? (last / c[n - 2] - 1) * 100 : null, p1m = n >= 22 ? (last / c[n - 22] - 1) * 100 : null;
+  const rsi = rsi14(c.slice(-120));
+  const v = D.map(l => l[5]), vRel = n >= 21 && moy(v.slice(-21, -1)) ? v[n - 1] / moy(v.slice(-21, -1)) : null;
+  const an = D.slice(-252); let hi = an[0], lo = an[0]; for (const l of an) { if (l[2] > hi[2]) hi = l; if (l[3] < lo[3]) lo = l; }
+  const s20 = D.slice(-20), h20 = Math.max(...s20.map(l => l[2])), b20 = Math.min(...s20.map(l => l[3]));
+  const s100 = D.slice(-100), h100 = Math.max(...s100.map(l => l[2])), b100 = Math.min(...s100.map(l => l[3]));
+  let tr, trc;
+  if (mm50 != null && mm40w != null) { const a = last > mm50, b = last > mm40w; tr = a && b ? "Haussière" : !a && !b ? "Baissière" : b ? "Correction" : "Rebond"; trc = a && b ? "up" : !a && !b ? "down" : "warn"; }
+  else if (mm50 != null) { tr = last > mm50 ? "Haussière (50 j)" : "Baissière (50 j)"; trc = last > mm50 ? "up" : "down"; }
+  else { tr = "Historique trop court"; trc = "warn"; }
+  let depuis = 0; if (mm50 != null) { const cote = last > mm50; let sm = c.slice(-50).reduce((a, v) => a + v, 0); for (let i = n - 1; i >= 49; i--) { if ((c[i] > sm / 50) !== cote) break; depuis++; if (i >= 50) sm += c[i - 50] - c[i]; } }
+  const u = gDev[dev] || dev, P = x => gNb(x) + " " + u, pc = x => (x >= 0 ? "+" : "") + gNb(x, 1) + " %";
+  const pos = (m, nom) => m == null ? "" : (last > m ? "au-dessus" : "en dessous") + " de la moyenne " + nom + " (" + P(m) + ", écart " + pc((last / m - 1) * 100) + ")";
+  const tendance = "Clôture à " + P(last) + (ch != null ? " (" + pc(ch) + " sur la séance)" : "") + ", " + [pos(mm50, "50 jours"), pos(mm40w, "40 semaines")].filter(Boolean).join(" et ") + "." +
+    (mm50 != null ? " Le cours est " + (last > mm50 ? "au-dessus" : "en dessous") + " de sa moyenne 50 jours depuis " + depuis + " séance" + (depuis > 1 ? "s" : "") + "." : "");
+  const momentum = (rsi != null ? "RSI 14 à " + Math.round(rsi) + ", " + (rsi >= 70 ? "zone de surachat (au-dessus de 70 : la hausse a été rapide, sans dire qu'elle s'arrête)" : rsi <= 30 ? "zone de survente (sous 30 : la baisse a été rapide, sans dire qu'elle s'arrête)" : "élan neutre (entre 30 et 70)") + ". " : "") +
+    (p1m != null ? "Sur un mois (21 séances), le titre fait " + pc(p1m) + ". " : "") +
+    (provisoire ? "Volume du jour encore incomplet dans la source au moment du calcul : volume relatif à confirmer dans la nuit." : vRel != null ? "Volume de la séance égal à " + gNb(vRel, 1) + " fois la moyenne des 20 précédentes" + (vRel >= 1.5 ? " : mouvement suivi par beaucoup d'échanges." : vRel <= 0.6 ? " : séance calme." : ".") : "");
+  const niveaux = "Sur 20 séances, le cours évolue entre " + P(b20) + " (plus bas, premier support) et " + P(h20) + " (plus haut, première résistance) ; sur 100 séances, entre " + P(b100) + " et " + P(h100) + ". " +
+    "Le cours est " + gNb(Math.abs(last / hi[2] - 1) * 100, 1) + " % sous son plus haut 52 semaines (" + P(hi[2]) + ", " + gDate(hi[0]) + ") et " + gNb((last / lo[3] - 1) * 100, 1) + " % au-dessus de son plus bas 52 semaines (" + P(lo[3]) + ", " + gDate(lo[0]) + ").";
+  const r2 = x => x == null ? null : Math.round(x * 100) / 100;
+  const doc = { t, asOf: dl, d: D.slice(-100), w: W.slice(-160), wAsOf: W[W.length - 1][0], src: "Yahoo Finance (serveur, chaque soir)", dev, majA: new Date().toISOString(),
+    lecture: { tendance, momentum: momentum.trim(), niveaux } };
+  if (provisoire) doc.volProvisoire = true;
+  const idx = { c: r2(last), ch: r2(ch), p1m: r2(p1m), rsi: rsi == null ? null : Math.round(rsi * 10) / 10, tr, trc, d: dl };
+  if (provisoire) idx.vp = 1;
+  return { doc, idx };
+}
+async function gCommit(env, fichiers, message) {
+  const repo = env.GH_REPO || "thibaultgalzox-alt/le_desk_data", H = { Authorization: "Bearer " + env.GH_TOKEN, Accept: "application/vnd.github+json", "User-Agent": "le-desk-agenda", "Content-Type": "application/json" };
+  const api = (p, init) => { NREQ++; return fetch("https://api.github.com/repos/" + repo + "/git/" + p, Object.assign({ headers: H }, init || {})); };
+  const ref = await api("ref/heads/main"); if (!ref.ok) throw new Error("GitHub ref " + ref.status);
+  const parent = (await ref.json()).object.sha;
+  const com = await api("commits/" + parent); if (!com.ok) throw new Error("GitHub commit " + com.status);
+  const base = (await com.json()).tree.sha;
+  const tree = await api("trees", { method: "POST", body: JSON.stringify({ base_tree: base, tree: Object.entries(fichiers).map(([path, v]) => ({ path, mode: "100644", type: "blob", content: (/\/charts\//.test(path) ? JSON.stringify(v) : JSON.stringify(v, null, 1)) + "\n" })) }) });
+  if (!tree.ok) throw new Error("GitHub arbre " + tree.status);
+  const c2 = await api("commits", { method: "POST", body: JSON.stringify({ message, tree: (await tree.json()).sha, parents: [parent] }) });
+  if (!c2.ok) throw new Error("GitHub nouveau commit " + c2.status);
+  const up = await api("refs/heads/main", { method: "PATCH", body: JSON.stringify({ sha: (await c2.json()).sha }) });
+  if (!up.ok) throw new Error("GitHub mise à jour de main " + up.status + " (réessai à la minute suivante)");
+}
+async function graphiquesSoir(env, now, opts = {}) {
+  let jour = opts.jour || seanceUS(now);
+  for (let k = 1; !jour && opts.force && k < 4; k++) jour = seanceUS(now - k * 864e5);
+  const mn = nyMinutes(now), apres = mn >= 16 * 60 + 8 || mn < 9 * 60;
+  if (!opts.force && (!jour || !apres)) return { saute: "heures de Bourse ou week-end" };
+  if (!env.GH_TOKEN) return { saute: "pas de jeton GitHub" };
+  const nuit = mn >= 20 * 60 || mn < 9 * 60;   // second passage : volumes définitifs
+  NREQ += 4;
+  const [E0, I0, R0, W, Ls] = await Promise.all([ghBrut(env, G_ETAT), ghBrut(env, "data/meta/chartsIndex.json"), ghBrut(env, "data/meta/rotation.json"), ghBrut(env, "data/watchlist/main.json"), gh(env, "data/charts")]);
+  const E = E0.ok ? await E0.json() : {}, I = I0.ok ? await I0.json() : { items: {} }, R = R0.ok ? await R0.json() : {};
+  I.items = I.items || {}; R.charts = R.charts || {};
+  if (E.jour !== jour) Object.assign(E, { jour, faits: [], echecs: {}, debut: new Date(now).toISOString(), fin: null, passe2: [] });
+  E.faits = E.faits || []; E.echecs = E.echecs || {}; E.passe2 = E.passe2 || [];
+  const cibles = new Set();
+  if (Ls.ok) for (const f of await Ls.json()) if (/\.json$/.test(f.name)) cibles.add(f.name.slice(0, -5));
+  if (W.ok) for (const s of (await W.json()).sections || []) for (const i of s.items || []) if ((i.k === "stock" || i.k === "etf") && !i.eu && /^[A-Z][A-Z0-9.\-]{0,9}$/.test(i.t)) cibles.add(i.t);
+  const tous = [...cibles].sort();
+  let aFaire = tous.filter(t => !E.faits.includes(t) && (E.echecs[t] || 0) < 3);
+  if (!aFaire.length && nuit) aFaire = tous.filter(t => I.items[t] && I.items[t].vp && I.items[t].d === jour && !E.passe2.includes(t));
+  if (!aFaire.length) { if (!E.fin) { E.fin = new Date(now).toISOString(); if (opts.ecrire !== false) await gCommit(env, { [G_ETAT]: E }, "Graphiques : séance du " + jour + " terminée"); } return { etape: "fini", jour, faits: E.faits.length, sur: tous.length, echecs: E.echecs }; }
+  const lot = aFaire.slice(0, opts.lot || G_LOT), fichiers = {}, log = [];
+  const res = await Promise.all(lot.map(t => gHistorique(t).then(h => ({ t, h }), e => ({ t, e: String(e.message || e) }))));
+  for (const { t, h, e } of res) {
+    if (e) { E.echecs[t] = (E.echecs[t] || 0) + 1; log.push(t + " : " + e); continue; }
+    while (h.D.length && h.D[h.D.length - 1][0] > jour) h.D.pop();   // séance suivante déjà ouverte : on s'arrête à la séance visée
+    if (h.D.length < 30) { E.echecs[t] = 9; log.push(t + " : historique trop court"); continue; }
+    const fin = h.D[h.D.length - 1][0], prov = !nuit && fin === jour && !/\./.test(t);
+    const { doc, idx } = gCalcul(t, h.D, h.W, h.dev, prov);
+    fichiers["data/charts/" + t + ".json"] = doc; I.items[t] = idx; R.charts[t] = nyJour(now);
+    if (E.faits.includes(t)) E.passe2.push(t); else E.faits.push(t);
+    if (fin < jour) log.push(t + " : dernière séance chez Yahoo " + fin);
+  }
+  E.maj = new Date(now).toISOString(); E.sur = tous.length;
+  fichiers["data/meta/chartsIndex.json"] = I; fichiers["data/meta/rotation.json"] = R; fichiers[G_ETAT] = E;
+  if (opts.ecrire === false) return { etape: "apercu", jour, lot, log, exemple: Object.values(fichiers)[0] };
+  await gCommit(env, fichiers, "Graphiques : " + jour + ", " + (lot.length - log.filter(l => !/dernière séance/.test(l)).length) + " titres (" + E.faits.length + " sur " + tous.length + ")");
+  return { etape: "lot", jour, lot, log, faits: E.faits.length, sur: tous.length };
+}
+
+// ---------- Fondations (refonte du 7 déc. 2026, étape 1) : horloge unique, tableau de santé, journal d'événements ----------
+// Horloge : le réveil minute de ce serveur lance lui-même les tâches GitHub Actions de Le_Desk (les programmations
+// « schedule » de GitHub n'y ont jamais démarré). Pour chaque créneau, il regarde d'abord si un lancement existe déjà
+// depuis l'heure prévue (plusieurs copies du serveur peuvent tourner), sinon il le lance ; il réessaie pendant 15 min.
+// Jeton : GH_ACTIONS_TOKEN s'il existe, sinon GH_TOKEN ; il doit avoir le droit « Actions : lecture et écriture » sur Le_Desk.
+// Santé : toutes les 15 min, chaque étape de la boucle est comparée à l'heure où elle aurait dû passer ; le résultat va dans
+// data/meta/sante.json (lu par l'Accueil) ; une étape en retard depuis plus d'une heure envoie une notification, une fois par jour.
+// Journal : data/journal/AAAA-MM-JJ.json, une ligne par événement de marché (format dans data/journal/LISEZ-MOI.md).
+const F_REPO_APPLI = "thibaultgalzox-alt/Le_Desk";
+const F_CRENEAUX = [   // heure de Paris ; jours : 1 = lundi … 6 = samedi
+  { id: "mesure", wf: "mesure.yml", nom: "Mesure honnête", hm: "07:30", jours: [2, 3, 4, 5, 6] },
+  { id: "inities-1", wf: "inities.yml", nom: "Initiés groupés (1er passage)", hm: "11:20", jours: [1, 2, 3, 4, 5] },
+  { id: "inities-2", wf: "inities.yml", nom: "Initiés groupés (2e passage)", hm: "13:50", jours: [1, 2, 3, 4, 5] },
+  // étape 2 : le veilleur du journal (calendriers le matin, puis dépôts SEC, communiqués et dépêches toutes les 5 min)
+  { id: "veilleur-matin", wf: "journal.yml", nom: "Veilleur (calendriers du matin)", hm: "07:00", jours: [1, 2, 3, 4, 5], inputs: { mode: "matin" } },
+  { id: "veilleur", wf: "journal.yml", nom: "Veilleur du journal", hm: "08:00", fin: "22:30", tous: 5, jours: [1, 2, 3, 4, 5], inputs: { mode: "veille" } },
+];
+const F_FERIES_US = ["2026-12-25", "2027-01-01", "2027-01-18", "2027-02-15", "2027-03-26", "2027-05-31", "2027-06-18", "2027-07-05", "2027-09-06", "2027-11-25", "2027-12-24"];
+const F_SANTE = "data/meta/sante.json";
+const F_TYPES = ["chiffre_macro", "banque_centrale", "resultats", "depot_reglementaire", "evenement_societe", "conference", "initie", "communique", "depeche", "mouvement"];
+const F_H = {};          // créneaux déjà vérifiés : id + date -> état
+let F_SANTE_A = 0;       // dernier contrôle de santé (cette copie du serveur)
+let F_JOURNAL = [];      // événements en attente d'écriture
+let F_VC = null;         // compteurs du jour du veilleur (pour le tableau de santé)
+// Décalage d'un fuseau en ms (un seul appel Intl, cher pour le serveur gratuit)
+function fDecal(now, tz) { const s = new Date(now).toLocaleString("sv-SE", { timeZone: tz }); return Date.parse(s.replace(" ", "T") + "Z") - Math.floor(now / 1000) * 1000; }
+const fYmd = t => new Date(t).toISOString().slice(0, 10);
+const fJourPrec = s => fYmd(Date.parse(s + "T12:00:00Z") - 864e5);
+const fWd = s => new Date(s + "T12:00:00Z").getUTCDay();
+// Dernier jour de semaine (Paris) passé l'heure h ; renvoie le jour et l'heure d'échéance (ms)
+function fJourOuvre(now, offP, h) {
+  const loc = new Date(now + offP); let d = fYmd(loc);
+  if (loc.getUTCHours() + loc.getUTCMinutes() / 60 < h) d = fJourPrec(d);
+  while (fWd(d) === 0 || fWd(d) === 6) d = fJourPrec(d);
+  return { jour: d, due: Date.parse(d + "T00:00:00Z") + h * 3600e3 - offP };
+}
+// Dernière séance de New York close depuis au moins `grace` minutes
+function fSeance(now, offNY, grace) {
+  const loc = new Date(now + offNY); let d = fYmd(loc);
+  if (loc.getUTCHours() * 60 + loc.getUTCMinutes() < 16 * 60 + grace) d = fJourPrec(d);
+  while (fWd(d) === 0 || fWd(d) === 6 || F_FERIES_US.includes(d)) d = fJourPrec(d);
+  return { jour: d, due: Date.parse(d + "T00:00:00Z") + (16 * 60 + grace) * 60e3 - offNY };
+}
+function fGhApi(env, chemin, init = {}) {
+  return fetch("https://api.github.com/repos/" + F_REPO_APPLI + chemin, Object.assign({}, init, {
+    headers: { Authorization: "Bearer " + (env.GH_ACTIONS_TOKEN || env.GH_TOKEN), Accept: "application/vnd.github+json", "User-Agent": "le-desk-horloge", "Content-Type": "application/json" } }));
+}
+async function horloge(env, now, offP) {
+  const loc = new Date(now + offP), jour = fYmd(loc), wd = loc.getUTCDay() || 7, mn = loc.getUTCHours() * 60 + loc.getUTCMinutes();
+  for (const c of F_CRENEAUX) {
+    let [h, m] = c.hm.split(":").map(Number), cle = c.id + ":" + jour;
+    if (!c.jours.includes(wd)) continue;
+    if (c.tous) {   // créneau qui revient (toutes les c.tous minutes de hm à fin) : une seule entrée, la dernière
+      const [fh, fm] = c.fin.split(":").map(Number), d0 = h * 60 + m;
+      if (mn < d0 || mn > fh * 60 + fm) continue;
+      const pas = d0 + Math.floor((mn - d0) / c.tous) * c.tous; h = Math.floor(pas / 60); m = pas % 60; cle = c.id;
+      if (F_H[cle] && F_H[cle].ok && F_H[cle].slot === jour + " " + pas) continue;
+    } else {
+      if (mn < h * 60 + m || mn >= h * 60 + m + 15) continue;
+      if (F_H[cle] && F_H[cle].ok) continue;
+    }
+    const depuis = new Date(Date.parse(jour + "T00:00:00Z") + (h * 60 + m) * 60e3 - offP).toISOString().slice(0, 19) + "Z";
+    const e = { creneau: c.id, wf: c.wf, nom: c.nom, prevu: depuis, essai: new Date(now).toISOString() };
+    if (c.tous) e.slot = jour + " " + (h * 60 + m);
+    try {
+      NREQ++;
+      const r = await fGhApi(env, "/actions/workflows/" + c.wf + "/runs?per_page=1&created=" + encodeURIComponent(">=" + depuis));
+      if (r.ok && (await r.json()).total_count > 0) { e.ok = true; e.etat = "déjà lancé"; }
+      else {
+        NREQ++;
+        const d = await fGhApi(env, "/actions/workflows/" + c.wf + "/dispatches", { method: "POST", body: JSON.stringify(c.inputs ? { ref: "main", inputs: c.inputs } : { ref: "main" }) });
+        e.ok = d.status === 204;
+        e.etat = e.ok ? "lancé" : "refusé par GitHub (" + d.status + ")" + (d.status === 403 || d.status === 404 ? " : le jeton du serveur n'a pas le droit Actions sur Le_Desk" : "");
+      }
+    } catch (x) { e.ok = false; e.etat = "erreur : " + String(x).slice(0, 120); }
+    F_H[cle] = e;
+  }
+}
+// Étapes de la boucle : où lire leur dernier passage, et quand elles auraient dû passer
+async function fEtapes(env, now, offP, offNY) {
+  const lit = async P => { NREQ++; const r = await ghBrut(env, P); if (r.status === 404) return null; if (!r.ok) throw new Error(P + " " + r.status); return r.json(); };
+  const E = [];
+  const ajoute = async (id, nom, P, lireDate, att) => {
+    const e = { id, nom, attendu: att.jour };
+    try { const v = await lit(P); e.derniere = v ? lireDate(v) : null; } catch (x) { e.erreur = String(x.message || x).slice(0, 120); }
+    e.statut = e.erreur ? "inconnu" : e.derniere && String(e.derniere).slice(0, 10) >= att.jour ? "ok" : "retard";
+    if (e.statut === "retard") e.depuisMin = Math.max(0, Math.round((now - att.due) / 60e3));
+    E.push(e);
+  };
+  const tsJour = s => s ? fYmd(Date.parse(s) + offP) : null;
+  await ajoute("brief", "Brief du matin", "data/briefs/latest.json", v => v.date, fJourOuvre(now, offP, 9.5));
+  await ajoute("macro", "Macro en un coup d'œil", "data/macro/latest.json", v => v.asOf, fJourOuvre(now, offP, 9.5));
+  await ajoute("graphiques", "Graphiques du soir", "data/meta/graphiques.json", v => v.fin ? v.jour : fJourPrec(v.jour || "2000-01-02"), fSeance(now, offNY, 40));
+  await ajoute("veille", "Veille événements", VEILLE, v => v.etat && (v.etat.etape === "fini" ? v.etat.jour : fJourPrec(v.etat.jour || "2000-01-02")), fSeance(now, offNY, 60));
+  await ajoute("bilan", "Bilan du soir", "data/briefs/soir.json", v => v.date, fSeance(now, offNY, 90));
+  await ajoute("scanner", "Scanner", "data/meta/scanner.json", v => v.date, fJourOuvre(now, offP, 9.5));
+  await ajoute("inities", "Initiés groupés", "data/meta/inities.json", v => tsJour(v.maj), fJourOuvre(now, offP, 15));
+  const m3 = fJourOuvre(now - 2 * 864e5, offP, 9.5);
+  await ajoute("mesure", "Mesure honnête", "data/meta/mesure.json", v => tsJour(v.maj), m3);
+  // Veilleur du journal : un passage attendu toutes les 5 min de 8h00 à 22h30 (Paris) en semaine, en retard au-delà de 20 min ;
+  // calendriers attendus chaque jour de semaine à 7h00
+  let V = null, err = null;
+  try { V = await lit("data/meta/veilleur.json"); } catch (x) { err = String(x.message || x).slice(0, 120); }
+  const loc = new Date(now + offP), mn = loc.getUTCHours() * 60 + loc.getUTCMinutes(), ouvre = loc.getUTCDay() % 6 !== 0;
+  const ev = { id: "veilleur", nom: "Veilleur du journal (SEC, communiqués, dépêches)", derniere: V && V.maj || null };
+  if (err) { ev.statut = "inconnu"; ev.erreur = err; }
+  else if (ouvre && mn >= 8 * 60 + 20 && mn <= 22 * 60 + 50) {
+    const age = ev.derniere ? (now - Date.parse(ev.derniere)) / 60e3 : 1e9;
+    ev.attendu = "toutes les 5 min"; ev.statut = age <= 20 ? "ok" : "retard"; if (age > 20) ev.depuisMin = Math.round(Math.min(age, (mn - 8 * 60)) - 5);
+  } else {
+    const att = fJourOuvre(now, offP, 8.4); ev.attendu = att.jour;
+    ev.statut = ev.derniere && tsJour(ev.derniere) >= att.jour ? "ok" : "retard"; if (ev.statut === "retard") ev.depuisMin = Math.max(0, Math.round((now - att.due) / 60e3));
+  }
+  if (V && V.erreurs && V.erreurs.length) ev.alerte = V.erreurs.slice(0, 2).join(" ; ");
+  E.push(ev);
+  const ac = fJourOuvre(now, offP, 7.25), cm = V && V.calendrier && V.calendrier.maj;
+  const ec = { id: "calendrier", nom: "Calendriers du matin (résultats, macro)", attendu: ac.jour, derniere: cm || null, statut: err ? "inconnu" : cm && tsJour(cm) >= ac.jour ? "ok" : "retard" };
+  if (ec.statut === "retard") ec.depuisMin = Math.max(0, Math.round((now - ac.due) / 60e3));
+  E.push(ec);
+  F_VC = V && V.compte && V.compte.jour === fYmd(now + offP) ? V.compte : null;
+  return E;
+}
+async function sante(env, now, opts = {}) {
+  const offP = fDecal(now, "Europe/Paris"), offNY = fDecal(now, "America/New_York");
+  const { v: S0, sha } = await lireJson(env, F_SANTE);
+  const S = { maj: new Date(now).toISOString(), version: "1", etapes: await fEtapes(env, now, offP, offNY),
+    horloge: Object.values(F_H).sort((a, b) => a.prevu < b.prevu ? 1 : -1).slice(0, 6),
+    notifies: (S0 && S0.notifies) || {}, journal: { jour: fYmd(now + offP), enAttente: F_JOURNAL.length } };
+  if (F_VC) Object.assign(S.journal, { depotsSec: F_VC.sec, depeches: F_VC.depeches, passages: F_VC.passages });
+  // garder les derniers états d'horloge connus si cette copie du serveur n'a rien vu
+  if (!S.horloge.length && S0 && S0.horloge) S.horloge = S0.horloge;
+  const jour = fYmd(now + offP), tard = S.etapes.filter(e => e.statut === "retard" && e.depuisMin >= 60 && S.notifies[e.id] !== jour);
+  S.horloge.filter(h => h.ok === false && S.notifies["h:" + h.creneau] !== jour).forEach(h => tard.push({ id: "h:" + h.creneau, nom: "Lancement de " + h.nom, horloge: h }));
+  if (opts.ecrire === false) return S;
+  if (tard.length) {
+    try {
+      await pousser(env, { title: "Le Desk : " + (tard.length > 1 ? tard.length + " étapes en retard" : "étape en retard"),
+        body: tard.map(e => e.nom + (e.horloge ? " : " + e.horloge.etat : " : attendu " + e.attendu)).join(" ; ").slice(0, 300), tag: "desk-sante" });
+      tard.forEach(e => S.notifies[e.id] = jour);
+    } catch (x) {}
+  }
+  Object.keys(S.notifies).forEach(k => { if (S.notifies[k] < fJourPrec(fJourPrec(jour))) delete S.notifies[k]; });
+  NREQ++;
+  await gh(env, F_SANTE, { method: "PUT", body: JSON.stringify({ message: "Santé : " + S.etapes.filter(e => e.statut === "ok").length + " étapes sur " + S.etapes.length + " à l'heure", content: b64e(JSON.stringify(S, null, 1) + "\n"), sha }) });
+  return S;
+}
+// Journal d'événements : les autres parties du serveur appellent journaliser() ; l'écriture se fait par paquets
+function journaliser(ev) {
+  if (!ev || !F_TYPES.includes(ev.type) || !ev.quand || !ev.titre || !ev.source) return false;   // contrôle d'entrée minimal
+  ev.id = ev.id || (ev.type + ":" + (ev.tickers || []).join(",") + ":" + ev.quand + ":" + ev.titre).slice(0, 200);
+  F_JOURNAL.push(ev);
+  return true;
+}
+async function ecrireJournal(env, now) {
+  if (!F_JOURNAL.length) return 0;
+  const offP = fDecal(now, "Europe/Paris"), par = {};
+  for (const e of F_JOURNAL.splice(0)) (par[fYmd(Date.parse(e.quand) + offP)] = par[fYmd(Date.parse(e.quand) + offP)] || []).push(e);
+  let n = 0;
+  for (const [jour, evs] of Object.entries(par)) {
+    const P = "data/journal/" + jour + ".json", { v, sha } = await lireJson(env, P), J = v || { jour, evenements: [] }, vus = new Set(J.evenements.map(e => e.id));
+    for (const e of evs) if (!vus.has(e.id)) { e.vu = new Date(now).toISOString(); J.evenements.push(e); vus.add(e.id); n++; }
+    J.evenements.sort((a, b) => a.quand < b.quand ? -1 : 1); J.maj = new Date(now).toISOString();
+    NREQ += 2;
+    await gh(env, P, { method: "PUT", body: JSON.stringify({ message: "Journal : " + jour + ", " + evs.length + " événement(s)", content: b64e(JSON.stringify(J, null, 1) + "\n"), sha }) });
+  }
+  return n;
+}
+async function fondations(env, now, chaud) {
+  const offP = fDecal(now, "Europe/Paris");
+  try { await horloge(env, now, offP); } catch (x) {}
+  if (chaud || NREQ > 25) return;
+  if (F_JOURNAL.length >= 20 || (F_JOURNAL.length && now - F_SANTE_A > 5 * 60e3)) { try { await ecrireJournal(env, now); } catch (x) {} }
+  if (now - F_SANTE_A >= 15 * 60e3) { F_SANTE_A = now; try { await sante(env, now); } catch (x) {} }
+}
+
+// ---------- Relais du veilleur (refonte, étape 2) ----------
+// Le veilleur tourne dans GitHub Actions (dépôt public, aucun secret) ; il demande à GitHub un jeton OIDC (audience
+// le-desk-veilleur) que ce serveur vérifie (signature de GitHub, dépôt Le_Desk, workflow journal.yml, branche main ou claude/…)
+// avant de relayer la lecture ou l'écriture d'une courte liste de fichiers du dépôt de données. Le contenu passe tel quel.
+const R_JWKS = { cles: null, a: 0 };
+const R_LIRE = /^data\/(meta\/(libIndex|veilleur|veilleur_essai)\.json|watchlist\/main\.json|journal\/\d{4}-\d{2}-\d{2}\.json)$/;
+const R_ECRIRE = /^data\/(meta\/(veilleur|veilleur_essai)\.json|journal\/\d{4}-\d{2}-\d{2}\.json)$/;
+const rB64 = s => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((s.length + 3) % 4)), c => c.charCodeAt(0));
+async function oidcOk(req) {
+  const m = /^Bearer ([\w-]+)\.([\w-]+)\.([\w-]+)$/.exec(req.headers.get("Authorization") || "");
+  if (!m) return "jeton absent ou illisible";
+  const td = new TextDecoder(), H = JSON.parse(td.decode(rB64(m[1]))), P = JSON.parse(td.decode(rB64(m[2]))), t = Date.now() / 1000;
+  if (P.iss !== "https://token.actions.githubusercontent.com" || P.aud !== "le-desk-veilleur") return "émetteur ou audience refusés";
+  if (String(P.repository || "").toLowerCase() !== F_REPO_APPLI.toLowerCase()) return "dépôt refusé";
+  if (!/\/\.github\/workflows\/journal\.yml@refs\/heads\/(main|claude\/[\w.\-]+)$/.test(P.workflow_ref || "")) return "workflow refusé";
+  if (!(P.exp > t && (P.nbf || 0) <= t + 60)) return "jeton expiré";
+  if (!R_JWKS.cles || Date.now() - R_JWKS.a > 6 * 3600e3 || !R_JWKS.cles.some(k => k.kid === H.kid)) {
+    const r = await fetch("https://token.actions.githubusercontent.com/.well-known/jwks");
+    if (!r.ok) return "clés de GitHub illisibles (" + r.status + ")";
+    R_JWKS.cles = (await r.json()).keys || []; R_JWKS.a = Date.now();
+  }
+  const jwk = R_JWKS.cles.find(k => k.kid === H.kid);
+  if (!jwk || H.alg !== "RS256") return "clé de signature inconnue";
+  const cle = await crypto.subtle.importKey("jwk", { kty: jwk.kty, n: jwk.n, e: jwk.e, alg: "RS256", ext: true }, { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["verify"]);
+  const ok = await crypto.subtle.verify("RSASSA-PKCS1-v1_5", cle, rB64(m[3]), new TextEncoder().encode(m[1] + "." + m[2]));
+  return ok ? true : "signature invalide";
+}
+async function relaisGh(req, env, url) {
+  if (!env.GH_TOKEN) return Response.json({ erreur: "pas de jeton GitHub sur le serveur" }, { status: 503 });
+  const pourquoi = await oidcOk(req);
+  if (pourquoi !== true) return Response.json({ erreur: pourquoi }, { status: 401 });
+  const P = url.searchParams.get("p") || "";
+  const permis = req.method === "GET" ? R_LIRE.test(P) : req.method === "PUT" ? R_ECRIRE.test(P) : false;
+  if (!permis) return Response.json({ erreur: "fichier ou méthode refusés" }, { status: 403 });
+  const brut = req.headers.get("Accept") === "application/vnd.github.raw+json";
+  const r = await fetch(`https://api.github.com/repos/${env.GH_REPO || "thibaultgalzox-alt/le_desk_data"}/contents/${P}`, {
+    method: req.method, body: req.method === "PUT" ? await req.text() : undefined,
+    headers: { Authorization: "Bearer " + env.GH_TOKEN, Accept: brut ? "application/vnd.github.raw+json" : "application/vnd.github+json", "User-Agent": "le-desk-relais", "Content-Type": "application/json" } });
+  return new Response(r.body, { status: r.status, headers: { "Content-Type": r.headers.get("Content-Type") || "application/json", "Cache-Control": "no-store" } });
 }

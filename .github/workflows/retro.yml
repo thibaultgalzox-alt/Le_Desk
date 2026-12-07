@@ -2,9 +2,6 @@ name: Bilan rétrospectif des signaux
 # Reconstruit les signaux du scanner et de la veille sur l'historique et les mesure contre QQQ (scripts/retro.py).
 on:
   workflow_dispatch:
-  push:
-    branches: ['claude/**']
-    paths: ['scripts/retro.py', 'scripts/retro_univers.txt', '.github/workflows/retro.yml']
 concurrency:
   group: retro
   cancel-in-progress: true

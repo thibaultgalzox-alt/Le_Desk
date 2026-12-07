@@ -1,0 +1,32 @@
+name: Mesure honnête des signaux
+# Chaque matin du mardi au samedi, après le scanner du soir : reconstruit les portefeuilles fictifs du scanner, des idées du journal
+# et des grappes d'initiés, calcule le rapport QuantStats contre QQQ et la décomposition par facteurs Ken French,
+# écrit data/meta/mesure.json dans la branche donnees-mesure ; le serveur Cloudflare le recopie dans le dépôt de données
+# (route /mesure-copier). Quelques minutes, gratuit.
+on:
+  schedule:
+    - cron: '30 6 * * 2-6'    # 7h30 à Paris l'hiver, 8h30 l'été
+  workflow_dispatch:
+  push:
+    branches: ['claude/**']
+    paths: ['scripts/mesure.py', '.github/workflows/mesure.yml']
+permissions:
+  contents: write      # résultat gardé dans la branche donnees-mesure de ce dépôt
+concurrency:
+  group: mesure
+  cancel-in-progress: false
+jobs:
+  mesure:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: QuantStats, pandas, numpy
+        run: pip install --quiet quantstats pandas numpy
+      - name: Portefeuilles, QuantStats et facteurs Ken French
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python3 scripts/mesure.py
