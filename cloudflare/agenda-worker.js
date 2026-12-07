@@ -880,7 +880,7 @@ async function evenement(env, e, doc, now, ecrire) {
   // Analyse Claude : 1re quand l'événement est couvert, 2de (mise à jour) si l'actualité de l'événement s'est vraiment étoffée
   let suite = false, veut = false;
   if (s.analyses === 0 && ((pert.length >= 2 && min >= 20) || (news.length && min >= 60) || (final && news.length))) veut = true;
-  else if (s.analyses === 1 && min >= 150 && pert.length >= s.nPert + 3) { veut = true; suite = true; }
+  else if (s.analyses === 1 && min >= 150 && pert.length >= s.nPert + 2) { veut = true; suite = true; }
   let lecture = prec && prec.par === "ia" ? prec.lecture : news.length
     ? (pert.length ? "En cours. Dépêches sur l'événement : " + pert.slice(0, 3).map(x => x.titre).join(" ; ") : "En cours. Aucune dépêche ne cite encore l'événement lui-même ; dernières sur le titre : " + news.slice(0, 3).map(x => x.titre).join(" ; "))
     : "Aucune dépêche trouvée (Finnhub, Yahoo, Nasdaq, Google et Bing Actualités) dans les " + Math.round(fin / 60) + " heures qui ont suivi le début.";
