@@ -18,7 +18,7 @@
 .tvl .row{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;touch-action:pan-y}.tvl .row.pick{background:var(--soft);box-shadow:0 6px 20px rgba(0,0,0,.18);position:relative;z-index:3}.tvl .row.drag{transition:none;opacity:.95}.tvl .row.dropb{box-shadow:inset 0 3px 0 var(--hot)}.tvl .row.dropa{box-shadow:inset 0 -3px 0 var(--hot)}
 .tvl .pickbar{grid-column:1/5;display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:4px}.tvl .pickbar .danger{background:var(--down);color:#fff;border:0;border-radius:10px;padding:10px 16px;font-weight:700;font-size:15px}
 .sugg{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 10px;width:100%;text-align:left;background:var(--card);border:0;border-bottom:1px solid var(--line);border-radius:0;padding:12px 6px;font-size:16px;color:var(--ink)}.sugg b{grid-row:1/3}.sugg span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.sugg em{font-size:12.5px;color:var(--mute);font-style:normal}.sugg:disabled{opacity:.5}
-#t-in::placeholder{font-style:italic}
+#t-in::placeholder{font-style:italic;font-size:15px}
 .thead{display:grid;grid-template-columns:64px minmax(0,1fr);gap:14px;align-items:center;margin-top:18px}.thead .tlogo{width:64px;height:64px;border-radius:50%;overflow:hidden;display:grid;place-items:center;background:var(--card);border:1px solid var(--line);font-weight:800;font-size:20px}.thead .tlogo img{width:100%;height:100%;object-fit:cover;background:#fff}
 .thead h2{margin:0;font-size:clamp(26px,7vw,38px);line-height:1.08;font-weight:800;letter-spacing:-.01em}.thead .tsub{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline;margin-top:4px;color:var(--mute);font-size:15px}.thead .tsub b{color:var(--ink);font-size:16px}
 .tprice{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;margin:12px 0 4px}.tprice .p{font-size:clamp(30px,8vw,40px);font-weight:800;font-variant-numeric:tabular-nums}.tprice .c{font-size:17px;font-weight:700;font-variant-numeric:tabular-nums}
@@ -233,7 +233,7 @@ details.lesson dl{display:grid;grid-template-columns:110px minmax(0,1fr);gap:6px
 details.lesson dt{font-weight:600;color:var(--mute);font-size:13.5px}details.lesson dd{margin:0}
 @media(max-width:600px){details.lesson dl{grid-template-columns:1fr}}
 .lg h3{margin-top:18px}
-details.bx{background:var(--card);border:1px solid var(--line);border-radius:12px;margin-bottom:8px;padding:0 14px}details.bx>summary{cursor:pointer;padding:13px 0;display:flex;align-items:center;gap:10px;list-style:none}details.bx>summary::-webkit-details-marker{display:none}details.bx>summary::before{content:"▸";color:var(--mute);transition:transform .15s}details.bx[open]>summary::before{transform:rotate(90deg)}details.bx>summary b{font:700 16.5px var(--f-d)}details.bx>summary .small{margin-left:auto}.bx-l{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;align-items:center;padding:9px 2px;border-top:1px solid var(--line);cursor:pointer}.bx-l:hover{background:var(--soft)}.bx-l .nm{max-width:none}.bx-l .r{text-align:right;white-space:nowrap}
+details.bx{background:var(--card);border:1px solid var(--line);border-radius:12px;margin-bottom:8px;padding:0 14px}details.bx>summary{cursor:pointer;padding:13px 0;display:flex;align-items:center;gap:10px;list-style:none}details.bx>summary::-webkit-details-marker{display:none}details.bx>summary::before{content:"▸";color:var(--mute);transition:transform .15s}details.bx[open]>summary::before{transform:rotate(90deg)}details.bx>summary b{font:700 16.5px var(--f-d)}details.bx>summary .small{margin-left:auto}.bx-fl{width:34px;height:34px;flex:none;border-radius:50%;display:block}.bx-l{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;align-items:center;padding:9px 2px;border-top:1px solid var(--line);cursor:pointer}.bx-l:hover{background:var(--soft)}.bx-l .nm{max-width:none}.bx-l .r{text-align:right;white-space:nowrap}
 .chip{display:inline-flex;align-items:center;padding:4px 10px;margin:2px;border-radius:999px;border:1px solid var(--line);background:var(--card);font:600 13px var(--f-b);cursor:pointer;color:var(--ink);min-height:32px}
 .chip:hover{border-color:var(--hot)}
 .prog{height:8px;background:var(--line);border-radius:4px;overflow:hidden;margin:8px 0 12px}.prog span{display:block;height:100%;background:var(--hot);width:0}
@@ -355,7 +355,7 @@ main{overflow-x:clip}.sc-pile a,.sc-pile button,.sc-pile img{-webkit-user-drag:n
 <section class="view band" id="v-titre">
   <div class="seg big seg3" role="tablist" style="margin-bottom:14px"><a role="tab" class="segb on" href="#titre">Un titre</a><a role="tab" class="segb" href="#biblio">Bibliothèque</a><a role="tab" class="segb" href="#testeur">Testeur</a></div>
   <form id="t-form" autocomplete="off" style="position:relative"><input id="t-in" type="search" enterkeyhint="search" placeholder="Recherche un ticker" aria-label="Recherche un ticker" autocapitalize="characters" spellcheck="false" style="width:100%;font-size:17px;min-height:50px;padding:10px 14px;border-radius:12px"><div id="t-sugg" class="card" hidden style="position:absolute;left:0;right:0;top:56px;z-index:20;padding:0 8px;max-height:60vh;overflow:auto;box-shadow:0 10px 30px rgba(0,0,0,.18)"></div></form>
-  <div id="t-body"><p class="muted" style="margin-top:16px">Choisis un titre dans ta watchlist ou tape un ticker.</p><div id="t-home"></div></div>
+  <div id="t-body"><div id="t-home"></div></div>
 </section>
 
 <!-- ============ BIBLIOTHEQUE ============ -->
@@ -1242,7 +1242,7 @@ async function saveWL(){if(!db||wlErr||!wl)return;try{await db.doc('watchlist/ma
 /* ---------- ANALYSE : affichage par défaut, titres par place de cotation ---------- */
 let bourses=null;
 const BXG={NMS:'nasdaq',NGM:'nasdaq',NCM:'nasdaq',NYQ:'nyse',TEX:'nyse',BTS:'cboe',PAR:'par',LSE:'lse',GER:'ger',AMS:'ams',BRU:'bru',EBS:'six',STO:'sto',CPH:'cph',HEL:'hel',OSL:'osl',MIL:'mil',MCE:'mce'};
-const BXL={nasdaq:['🇺🇸','Nasdaq','New York, surtout tech et santé'],nyse:['🇺🇸','NYSE','Bourse historique de New York'],cboe:['🇺🇸','Cboe','Bourse américaine de Chicago'],us:['🇺🇸','États-Unis, place non précisée',''],par:['🇫🇷','Euronext Paris','CAC 40 et SBF 120'],lse:['🇬🇧','Londres','London Stock Exchange, cours en pence'],ger:['🇩🇪','Francfort (Xetra)','DAX'],ams:['🇳🇱','Euronext Amsterdam','AEX'],bru:['🇧🇪','Euronext Bruxelles','BEL 20'],six:['🇨🇭','Zurich (SIX)','SMI'],sto:['🇸🇪','Stockholm','Nasdaq Stockholm, OMX 30'],cph:['🇩🇰','Copenhague','Nasdaq Copenhague'],hel:['🇫🇮','Helsinki','Nasdaq Helsinki'],osl:['🇳🇴','Oslo','Euronext Oslo'],mil:['🇮🇹','Milan','Borsa Italiana, FTSE MIB'],mce:['🇪🇸','Madrid','IBEX 35'],autre:['🌐','Autres places','']};
+const BXL={nasdaq:['🇺🇸','Nasdaq','New York, surtout tech et santé'],nyse:['🇺🇸','NYSE','Bourse historique de New York'],cboe:['🇺🇸','Cboe','Bourse américaine de Chicago'],us:['🇺🇸','États-Unis, place non précisée',''],par:['🇫🇷','Euronext Paris','CAC 40 et SBF 120'],lse:['🇬🇧','Londres','London Stock Exchange'],ger:['🇩🇪','Francfort (Xetra)','DAX'],ams:['🇳🇱','Euronext Amsterdam','AEX'],bru:['🇧🇪','Euronext Bruxelles','BEL 20'],six:['🇨🇭','Zurich (SIX)','SMI'],sto:['🇸🇪','Stockholm','Nasdaq Stockholm, OMX 30'],cph:['🇩🇰','Copenhague','Nasdaq Copenhague'],hel:['🇫🇮','Helsinki','Nasdaq Helsinki'],osl:['🇳🇴','Oslo','Euronext Oslo'],mil:['🇮🇹','Milan','Borsa Italiana, FTSE MIB'],mce:['🇪🇸','Madrid','IBEX 35'],autre:['🌐','Autres places','']};
 const BXSEG={NMS:'Global Select',NGM:'Global Market',NCM:'Capital Market',TEX:'NYSE Texas'};
 const BXSUF={PA:'par',L:'lse',DE:'ger',AS:'ams',BR:'bru',SW:'six',ST:'sto',CO:'cph',HE:'hel',OL:'osl',MI:'mil',MC:'mce'};
 function bxOf(t){const c=bourses&&bourses.items&&bourses.items[t];if(c&&BXG[c])return BXG[c];const m=/\.([A-Z]{1,2})$/.exec(t);if(m)return BXSUF[m[1]]||'autre';return'us'}
@@ -1254,14 +1254,28 @@ function bxRows(ts){const L=libIdx.items;return ts.map(t=>{const r=L[t],c=bourse
 function renderTitreHome(){const box=$('#t-home');if(!box||current)return;
   if(!libIdx||!libIdx.items){box.innerHTML='<p class="small muted">Chargement des fiches…</p>';return}
   const G=bxGroups();
-  box.innerHTML='<div class="row sp" style="margin:18px 0 8px"><h3 style="margin:0">Parcourir par place de cotation</h3><span class="small">'+Object.keys(libIdx.items).length.toLocaleString('fr-FR')+' sociétés</span></div><p class="small" style="margin-top:0">La place de cotation est la Bourse où l\'action s\'échange. Déroule une place pour voir ses sociétés, des plus grosses aux plus petites (capitalisation, convertie en dollars). Touche une ligne pour ouvrir sa fiche.</p>'+
-    G.map(([g,ts])=>{const l=BXL[g]||BXL.autre;return'<details class="bx" data-bx="'+g+'"'+(bxOpen.has(g)?' open':'')+'><summary><span aria-hidden="true">'+l[0]+'</span><span><b>'+esc(l[1])+'</b>'+(l[2]?'<span class="nm">'+esc(l[2])+'</span>':'')+'</span><span class="small">'+ts.length+'</span></summary><div class="bx-b">'+(bxOpen.has(g)?bxRows(ts):'')+'</div></details>'}).join('');
+  const nS=Object.keys(libIdx.items).length;const ti=$('#t-in');if(ti)ti.placeholder='Rechercher un ticker parmi '+nS.toLocaleString('fr-FR')+' sociétés';
+  box.innerHTML='<div style="height:14px"></div>'+
+    G.map(([g,ts])=>{const l=BXL[g]||BXL.autre;return'<details class="bx" data-bx="'+g+'"'+(bxOpen.has(g)?' open':'')+'><summary>'+bxFlag(g)+'<span><b>'+esc(l[1])+'</b>'+(l[2]?'<span class="nm">'+esc(l[2])+'</span>':'')+'</span><span class="small">'+ts.length+'</span></summary><div class="bx-b">'+(bxOpen.has(g)?bxRows(ts):'')+'</div></details>'}).join('');
   box.querySelectorAll('details.bx').forEach(d=>d.addEventListener('toggle',()=>{const g=d.dataset.bx;if(d.open){bxOpen.add(g);const b=d.querySelector('.bx-b');if(!b.innerHTML){const x=bxGroups().find(z=>z[0]===g);b.innerHTML=x?bxRows(x[1]):''}}else bxOpen.delete(g)}))}
+/* drapeaux ronds (avatar) dessinés en SVG : rendu identique partout, sans dépendre des emojis du téléphone */
+function bxFlag(g){const cc={nasdaq:'us',nyse:'us',cboe:'us',us:'us',par:'fr',lse:'gb',ger:'de',ams:'nl',bru:'be',six:'ch',sto:'se',cph:'dk',hel:'fi',osl:'no',mil:'it',mce:'es'}[g];
+  const v=(a,b,c)=>'<rect width="8" height="24" fill="'+a+'"/><rect x="8" width="8" height="24" fill="'+b+'"/><rect x="16" width="8" height="24" fill="'+c+'"/>';
+  const h=(a,b,c)=>'<rect width="24" height="8" fill="'+a+'"/><rect y="8" width="24" height="8" fill="'+b+'"/><rect y="16" width="24" height="8" fill="'+c+'"/>';
+  const x=(bg,c,c2)=>'<rect width="24" height="24" fill="'+bg+'"/>'+(c2?'<rect x="6" width="6" height="24" fill="'+c+'"/><rect y="9" width="24" height="6" fill="'+c+'"/><rect x="7.5" width="3" height="24" fill="'+c2+'"/><rect y="10.5" width="24" height="3" fill="'+c2+'"/>':'<rect x="7" width="4" height="24" fill="'+c+'"/><rect y="10" width="24" height="4" fill="'+c+'"/>');
+  const F={fr:v('#0055a4','#fff','#ef4135'),it:v('#009246','#fff','#ce2b37'),be:v('#000','#fdda24','#ef3340'),de:h('#000','#dd0000','#ffce00'),nl:h('#ae1c28','#fff','#21468b'),
+    es:'<rect width="24" height="24" fill="#c60b1e"/><rect y="6" width="24" height="12" fill="#ffc400"/>',
+    se:x('#006aa7','#fecc00'),dk:x('#c8102e','#fff'),fi:x('#fff','#002f6c'),no:x('#ba0c2f','#fff','#00205b'),
+    ch:'<rect width="24" height="24" fill="#d52b1e"/><rect x="10" y="5" width="4" height="14" fill="#fff"/><rect x="5" y="10" width="14" height="4" fill="#fff"/>',
+    us:'<rect width="24" height="24" fill="#fff"/>'+[0,4,8,12,16,20].map(y=>'<rect y="'+y+'" width="24" height="2" fill="#b22234"/>').join('')+'<rect width="12" height="12" fill="#3c3b6e"/>'+[[3,3],[7,3],[5,6],[3,9],[7,9]].map(([a,b])=>'<circle cx="'+(a+.5)+'" cy="'+b+'" r=".8" fill="#fff"/>').join(''),
+    gb:'<rect width="24" height="24" fill="#012169"/><path d="M0 0L24 24M24 0L0 24" stroke="#fff" stroke-width="5"/><path d="M0 0L24 24M24 0L0 24" stroke="#c8102e" stroke-width="1.6"/><rect x="9" width="6" height="24" fill="#fff"/><rect y="9" width="24" height="6" fill="#fff"/><rect x="10.5" width="3" height="24" fill="#c8102e"/><rect y="10.5" width="24" height="3" fill="#c8102e"/>'};
+  const inner=F[cc]||'<rect width="24" height="24" fill="var(--soft)"/><text x="12" y="16.5" text-anchor="middle" font-size="13">🌐</text>';
+  return'<svg class="bx-fl" viewBox="0 0 24 24" aria-hidden="true"><clipPath id="bxc-'+g+'"><circle cx="12" cy="12" r="12"/></clipPath><g clip-path="url(#bxc-'+g+')">'+inner+'</g><circle cx="12" cy="12" r="11.6" fill="none" stroke="rgba(0,0,0,.15)" stroke-width=".8"/></svg>'}
 /* toucher « Analyse » (ou l'onglet « Un titre ») quand on y est déjà : quitter la fiche et revenir à l'affichage par défaut */
 function resetTitre(){current=null;whyFor='';
   if(chartObj){try{chartObj.remove()}catch(e){}chartObj=null}if(rsiObj){try{rsiObj.remove()}catch(e){}rsiObj=null}
   const i=$('#t-in');if(i)i.value='';const sg=$('#t-sugg');if(sg)sg.hidden=true;
-  $('#t-body').innerHTML='<p class="muted" style="margin-top:16px">Choisis un titre dans ta watchlist ou tape un ticker.</p><div id="t-home"></div>';
+  $('#t-body').innerHTML='<div id="t-home"></div>';
   renderTitreHome();try{window.scrollTo({top:0,behavior:'smooth'})}catch(e){}}
 document.addEventListener('click',e=>{const a=e.target.closest('a[href="#titre"]');if(a&&location.hash==='#titre'&&current){e.preventDefault();resetTitre()}},true);
 document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches('.bx-l[data-t]')){e.preventDefault();openTicker(e.target.dataset.t)}});
@@ -2181,7 +2195,7 @@ $('#cfg-test').onclick=async e=>{
 };
 $('#cfg-show')&&($('#cfg-show').onclick=e=>{const f=[...document.querySelectorAll('#cfg-form input[id^="cfg-"]')].filter(i=>i.id!=='cfg-ghRepo');const vis=f.some(i=>i.type==='text');f.forEach(i=>i.type=vis?'password':'text');e.target.textContent=vis?'Afficher les clés':'Masquer les clés'});
 /* ---------- Version de l'appli et mise à jour (même site pour le web, l'iPhone et l'APK Android) ---------- */
-const DESK_VER='2026-12-07 t';
+const DESK_VER='2026-12-07 u';
 if('serviceWorker' in navigator&&location.protocol==='https:'){
   const hadCtl=!!navigator.serviceWorker.controller;let reloaded=false;
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadCtl&&!reloaded){reloaded=true;location.reload()}});
