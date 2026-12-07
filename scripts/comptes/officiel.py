@@ -372,9 +372,137 @@ def une_societe(f):
     return R
 
 
+# ---------------------------------------------------------------- Europe : rapports annuels ESEF (filings.xbrl.org)
+# Choix de tHIBS (7 déc. 2026) : en Europe, la Bibliothèque affiche le dernier exercice officiel déposé (daté).
+FX = "https://filings.xbrl.org"
+UA_WEB = {"User-Agent": "Mozilla/5.0 (X11; Linux x86_64) LeDesk-research"}
+SOC = re.compile(r"\b(s\.?a\.?|se|plc|n\.?v\.?|ag|asa|ab|a/s|s\.?p\.?a\.?|oyj|ltd|limited|group|holding|holdings|kgaa|co|the|company|sa/nv|nv/sa|publ)\b", re.I)
+
+
+def web(url, essais=3):
+    for k in range(essais):
+        try:
+            with urllib.request.urlopen(urllib.request.Request(url, headers=UA_WEB), timeout=90) as r:
+                return json.loads(r.read())
+        except urllib.error.HTTPError as e:
+            if e.code in (400, 403, 404):
+                return None
+            time.sleep(3 * (k + 1))
+        except Exception:
+            time.sleep(3 * (k + 1))
+    return None
+
+
+def norm(s):
+    s = re.sub(r"[^a-z0-9 ]", " ", (s or "").lower().replace("&", " "))
+    return " ".join(w for w in s.split() if not SOC.fullmatch(w))
+
+
+RX_EU = re.compile(r"Revenue|Sales|Turnover|ProfitLoss|EarningsLossPerShare|Equity|NumberOfShares|WeightedAverage|Income$")
+REVS = ["ifrs-full:Revenue", "ifrs-full:RevenueFromContractsWithCustomers", "ifrs-full:RevenueFromSaleOfGoods"]
+
+def eu_compte(faits):
+    """dernier exercice annuel d'un rapport ESEF : chiffres consolidés (sans ventilation)"""
+    dur, inst, unit = {}, {}, {}
+    for c, u, p, v, dec in faits or []:
+        try:
+            v = float(v)
+        except Exception:
+            continue
+        if "/" in p:
+            a, b = p.split("/")
+            n = (D(b[:10]) - D(a[:10])).days
+            if 350 <= n <= 380:
+                fin = (D(b[:10]) - datetime.timedelta(days=1)).isoformat() if b[10:11] == "T" and b[11:13] == "00" else b[:10]
+                dur.setdefault(fin, {}).setdefault(c, v); unit[c] = u
+        else:
+            d = p[:10]
+            if p[10:11] == "T" and p[11:13] == "00":
+                d = (D(d) - datetime.timedelta(days=1)).isoformat()
+            inst.setdefault(d, {}).setdefault(c, v); unit[c] = u
+    if not dur:
+        return None
+    fin = max(dur)
+    S, I = dur[fin], inst.get(fin, {})
+    g = lambda ks, X=S: next((X[k] for k in ks if k in X), None)
+    ca, lca = None, None
+    for k in REVS:
+        if k in S:
+            ca, lca = S[k], k; break
+    if ca is None:   # banques, assurances : revenus propres au secteur (ligne de l'émetteur)
+        rv = [(k, v) for k, v in S.items() if re.search(r"(Revenue|Revenues|Sales|Turnover|TotalIncome|NetBankingIncome|OperatingIncome)$", k.split(":")[-1]) and "Cost" not in k and "Other" not in k]
+        if rv:
+            lca, ca = max(rv, key=lambda kv: abs(kv[1]))
+    rn = g(["ifrs-full:ProfitLossAttributableToOwnersOfParent"])
+    bpa = g(["ifrs-full:BasicEarningsLossPerShare"])
+    bpad = g(["ifrs-full:DilutedEarningsLossPerShare"])
+    cap = g(["ifrs-full:EquityAttributableToOwnersOfParent"], I)
+    nsh = g(["ifrs-full:NumberOfSharesOutstanding"], I)
+    wsh = g(["ifrs-full:WeightedAverageShares"])
+    dev = None
+    for k in ("ifrs-full:ProfitLossAttributableToOwnersOfParent", lca):
+        u = unit.get(k) or ""
+        m = re.search(r"([A-Z]{3})$", u)
+        if m:
+            dev = m.group(1); break
+    return {"fin": fin, "devise": dev, "ca": ca, "ligneCa": lca, "rn": rn, "bpa": bpa, "bpad": bpad, "capitaux": cap, "actions": nsh, "actionsMoy": wsh}
+
+
+def lire_europe(lib):
+    """{ticker: compte annuel} pour les fiches européennes : identifiant LEI (scripts/comptes/lei.json, sinon nom exact
+    dans la liste des sociétés de filings.xbrl.org), dernier rapport annuel déposé, chiffres consolidés"""
+    lei = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "lei.json")))
+    eu = {t: v for t, v in lib.items() if re.search(r"\.[A-Z]{1,3}$", t)}
+    ent, n = {}, 1
+    while n < 40:
+        r = web(f"{FX}/api/entities?page[size]=500&page[number]={n}") or {}
+        d = r.get("data", [])
+        for x in d:
+            ent.setdefault(norm(x["attributes"].get("name")), x["attributes"].get("identifier"))
+        if not d or not (r.get("links") or {}).get("next"):
+            break
+        n += 1
+    out, st = {}, collections.Counter()
+    for t, it in sorted(eu.items()):
+        l = lei.get(t) or ent.get(norm(it.get("nom")))
+        if not l:
+            st["sans_lei"] += 1; continue
+        ds = (web(f"{FX}/api/filings?filter[entity.identifier]={l}&page[size]=50") or {}).get("data", [])
+        ds = sorted([d["attributes"] for d in ds if d["attributes"].get("json_url")], key=lambda a: (a.get("period_end") or "", a.get("date_added") or ""), reverse=True)
+        R = None
+        for a in ds[:3]:
+            j = web(FX + a["json_url"])
+            if not j:
+                continue
+            faits = []
+            for f in (j.get("facts") or {}).values():
+                d = f.get("dimensions", {})
+                if set(d) - {"concept", "entity", "period", "unit", "language"} or not RX_EU.search(d.get("concept", "").split(":")[-1]):
+                    continue
+                faits.append([d.get("concept"), d.get("unit"), d.get("period", ""), f.get("value"), f.get("decimals")])
+            R = eu_compte(faits)
+            if R:
+                R.update({"lei": l, "rapport": (FX + a["report_url"]) if a.get("report_url") else None, "depose": (a.get("date_added") or "")[:10], "pays": a.get("country")})
+                break
+        if R:
+            out[t] = R; st["lu"] += 1
+        else:
+            st["sans_rapport"] += 1
+    print("Europe :", dict(st), flush=True)
+    return out
+
+
+def change():
+    """taux BCE du jour (base euro), par frankfurter.app"""
+    r = web("https://api.frankfurter.app/latest?from=EUR") or {}
+    t = dict(r.get("rates") or {}); t["EUR"] = 1.0
+    return {"date": r.get("date"), "taux": t}
+
+
 def main():
     lib = relais("data/meta/libIndex.json", brut=True) or {}
-    tickers = sorted((lib.get("items") or lib).keys())
+    items = lib.get("items") or lib
+    tickers = sorted(items.keys())
     print("fiches de la Bibliothèque :", len(tickers), flush=True)
     tick = json.loads(sec("https://www.sec.gov/files/company_tickers.json"))
     CIK = {v["ticker"].upper(): int(v["cik_str"]) for v in tick.values()}
@@ -419,7 +547,8 @@ def main():
     os.remove(tmp)
     for k in sorted(stats):
         print(" ", k, stats[k])
-    doc = {"maj": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "source": "SEC EDGAR companyfacts",
+    europe = lire_europe(items)
+    doc = {"europe": europe, "change": change(), "maj": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "source": "SEC EDGAR companyfacts",
            "n": len(out), "fiches": out}
     s = json.dumps(doc, ensure_ascii=False, separators=(",", ":"))
     print("taille : %.0f ko" % (len(s) / 1e3))
