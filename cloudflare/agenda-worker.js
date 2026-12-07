@@ -1775,7 +1775,9 @@ function nyMinutes(now) {
   const [h, m] = new Date(now).toLocaleTimeString("en-GB", { timeZone: "America/New_York", hour12: false }).split(":").map(Number);
   return h * 60 + m;
 }
-const gNb = (x, n = 2) => x == null || !isFinite(x) ? "?" : x.toLocaleString("fr-FR", { minimumFractionDigits: n, maximumFractionDigits: n }).replace(/ | /g, " ");
+// formatage à la main : toLocaleString et les fuseaux horaires d'Intl coûtent trop de calcul au serveur gratuit (environ 1 ms par appel)
+const gNb = (x, n = 2) => { if (x == null || !isFinite(x)) return "?"; const neg = x < 0, [e, f] = Math.abs(x).toFixed(n).split("."); return (neg ? "-" : "") + e.replace(/\B(?=(\d{3})+(?!\d))/g, " ") + (f ? "," + f : ""); };
+const gJour = (ts, off) => new Date((ts + off) * 1000).toISOString().slice(0, 10);
 const gMois = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."];
 const gDate = s => { const [y, m, d] = s.split("-").map(Number); return d + " " + gMois[m - 1] + " " + y; };
 const gDev = { USD: "$", EUR: "€", GBP: "£", GBp: "p", CHF: "CHF", DKK: "DKK", SEK: "SEK", JPY: "¥" };
@@ -1791,14 +1793,14 @@ async function gHistorique(t) {
     return x;
   };
   const [x, y] = await Promise.all([lire("range=1y&interval=1d"), lire("range=3y&interval=1wk").catch(() => null)]);
-  const q = ((x.indicators || {}).quote || [{}])[0], D = [];
+  const q = ((x.indicators || {}).quote || [{}])[0], D = [], off = (x.meta || {}).gmtoffset || 0;
   const k = v => v == null ? null : Math.round(v * 10000) / 10000;
   for (let i = 0; i < x.timestamp.length; i++) if (q.close[i] != null) {
-    const l = [nyJour(x.timestamp[i] * 1000), k(q.open[i]), k(q.high[i]), k(q.low[i]), k(q.close[i]), q.volume[i] || 0];
+    const l = [gJour(x.timestamp[i], off), k(q.open[i]), k(q.high[i]), k(q.low[i]), k(q.close[i]), q.volume[i] || 0];
     if (D.length && D[D.length - 1][0] === l[0]) D[D.length - 1] = l; else D.push(l);   // ligne de la cotation en cours parfois doublée
   }
   const W = [];
-  if (y && y.timestamp) { const c = (((y.indicators || {}).quote || [{}])[0].close) || []; for (let i = 0; i < y.timestamp.length; i++) if (c[i] != null) { const w = gLundi(nyJour(y.timestamp[i] * 1000)); if (W.length && W[W.length - 1][0] === w) W[W.length - 1][1] = k(c[i]); else W.push([w, k(c[i])]); } }
+  if (y && y.timestamp) { const c = (((y.indicators || {}).quote || [{}])[0].close) || []; for (let i = 0; i < y.timestamp.length; i++) if (c[i] != null) { const w = gLundi(gJour(y.timestamp[i], (y.meta || {}).gmtoffset || 0)); if (W.length && W[W.length - 1][0] === w) W[W.length - 1][1] = k(c[i]); else W.push([w, k(c[i])]); } }
   return { D, W, dev: (x.meta || {}).currency || "USD" };
 }
 function gCalcul(t, D, W0, dev, provisoire) {
