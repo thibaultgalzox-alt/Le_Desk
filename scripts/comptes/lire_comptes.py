@@ -57,7 +57,7 @@ def lire_us(liste=None, debut="2024-06-01", sortie="sortie_us.json"):
         out[t] = {"cik": cik, "nomSec": f.get("entityName"), "faits": faits}
         if n % 20 == 0:
             print(f"SEC {n}/{len(liste)} {t} {len(faits)} faits", flush=True)
-    json.dump(out, open(sortie, "w"), separators=(",", ":"))
+    with gzip.open(sortie + ".gz", "wt") as f: json.dump(out, f, separators=(",", ":"))
     print("SEC :", sum(1 for v in out.values() if "faits" in v), "sur", len(out))
 
 # ---------------- ESEF (filings.xbrl.org) ----------------
@@ -104,33 +104,31 @@ def faits_xbrl_json(url):
         out.append([c, d.get("unit"), p, f.get("value"), f.get("decimals")])
     return out
 
-def lire_eu():
-    out = {}
-    for n, (t, info) in enumerate(E["eu"].items()):
-        if "lei" in info:
-            cand = [(info["lei"], info["nom"])] if info["lei"] else []
-        else:
-            cand = leis(info["nom"])
-        res = {"nom": info["nom"], "candidats": cand}
-        for lei, nm in cand:
-            ds = (get(f"{FX}/api/filings?filter[entity.identifier]={lei}&page[size]=50") or {}).get("data", [])
-            if not ds:
+def un_eu(t, info):
+    cand = [(info["lei"], info["nom"])] if info.get("lei") else []
+    res = {"nom": info["nom"], "candidats": cand}
+    for lei, nm in cand:
+        ds = (get(f"{FX}/api/filings?filter[entity.identifier]={lei}&page[size]=50") or {}).get("data", [])
+        if not ds:
+            continue
+        ds = sorted(ds, key=lambda d: d["attributes"].get("period_end") or "", reverse=True)
+        res.update({"lei": lei, "nomLei": nm, "depots": []})
+        vus = set()
+        for d in ds[:8]:
+            a = d["attributes"]
+            if (a.get("period_end") or "") < "2024-06-01" or not a.get("json_url") or a.get("period_end") in vus:
                 continue
-            ds = sorted(ds, key=lambda d: d["attributes"].get("period_end") or "", reverse=True)
-            res.update({"lei": lei, "nomLei": nm, "depots": []})
-            for d in ds[:8]:
-                a = d["attributes"]
-                if (a.get("period_end") or "") < "2024-06-01" or not a.get("json_url"):
-                    continue
-                url = a.get("json_url")
-                fa = faits_xbrl_json(FX + url) if url else None
-                res["depots"].append({"fin": a.get("period_end"), "ajout": a.get("date_added"), "pays": a.get("country"), "rapport": a.get("report_url"), "json": url, "faits": fa})
-                time.sleep(0.5)
-            break
-        out[t] = res
-        print(f"ESEF {n+1}/{len(E['eu'])} {t} lei={res.get('lei')} depots={[(x['fin'], len(x['faits'] or [])) for x in res.get('depots', [])]}", flush=True)
-        time.sleep(0.5)
-    json.dump(out, open("sortie_eu.json", "w"), separators=(",", ":"), ensure_ascii=False)
+            vus.add(a.get("period_end"))   # une seule version par clôture (la plus récente)
+            fa = faits_xbrl_json(FX + a["json_url"])
+            res["depots"].append({"fin": a.get("period_end"), "ajout": a.get("date_added"), "pays": a.get("country"), "rapport": a.get("report_url"), "json": a["json_url"], "faits": fa})
+    print(f"ESEF {t} depots={[(x['fin'], len(x['faits'] or [])) for x in res.get('depots', [])]}", flush=True)
+    return t, res
+
+def lire_eu():
+    from concurrent.futures import ThreadPoolExecutor
+    with ThreadPoolExecutor(6) as ex:
+        out = dict(ex.map(lambda kv: un_eu(*kv), E["eu"].items()))
+    with gzip.open("sortie_eu.json.gz", "wt", encoding="utf-8") as f: json.dump(out, f, separators=(",", ":"), ensure_ascii=False)
 
 def explore():
     for u in [f"{FX}/api/filings?page[size]=2", f"{FX}/api/entities?page[size]=2",
