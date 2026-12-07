@@ -382,7 +382,7 @@ SOC = re.compile(r"\b(s\.?a\.?|se|plc|n\.?v\.?|ag|asa|ab|a/s|s\.?p\.?a\.?|oyj|lt
 def web(url, essais=3):
     for k in range(essais):
         try:
-            with urllib.request.urlopen(urllib.request.Request(url, headers=UA_WEB), timeout=90) as r:
+            with urllib.request.urlopen(urllib.request.Request(url, headers=UA_WEB), timeout=45) as r:
                 return json.loads(r.read())
         except urllib.error.HTTPError as e:
             if e.code in (400, 403, 404):
@@ -463,15 +463,16 @@ def lire_europe(lib):
             break
         n += 1
     out, st = {}, collections.Counter()
-    for t, it in sorted(eu.items()):
+
+    def un(t_it):
+        t, it = t_it
         l = lei.get(t) or ent.get(norm(it.get("nom")))
         if not l:
-            st["sans_lei"] += 1; continue
-        ds = (web(f"{FX}/api/filings?filter[entity.identifier]={l}&page[size]=50") or {}).get("data", [])
+            return t, None, "sans_lei"
+        ds = (web(f"{FX}/api/filings?filter[entity.identifier]={l}&page[size]=50", 2) or {}).get("data", [])
         ds = sorted([d["attributes"] for d in ds if d["attributes"].get("json_url")], key=lambda a: (a.get("period_end") or "", a.get("date_added") or ""), reverse=True)
-        R = None
-        for a in ds[:3]:
-            j = web(FX + a["json_url"])
+        for a in ds[:2]:
+            j = web(FX + a["json_url"], 2)
             if not j:
                 continue
             faits = []
@@ -483,11 +484,15 @@ def lire_europe(lib):
             R = eu_compte(faits)
             if R:
                 R.update({"lei": l, "rapport": (FX + a["report_url"]) if a.get("report_url") else None, "depose": (a.get("date_added") or "")[:10], "pays": a.get("country")})
-                break
-        if R:
-            out[t] = R; st["lu"] += 1
-        else:
-            st["sans_rapport"] += 1
+                return t, R, "lu"
+        return t, None, "sans_rapport"
+
+    from concurrent.futures import ThreadPoolExecutor
+    with ThreadPoolExecutor(8) as ex:
+        for t, R, etat in ex.map(un, sorted(eu.items())):
+            st[etat] += 1
+            if R:
+                out[t] = R
     print("Europe :", dict(st), flush=True)
     return out
 
