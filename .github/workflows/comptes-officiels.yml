@@ -1,0 +1,39 @@
+name: Comptes officiels
+# Lit les comptes officiels (SEC pour les titres américains, rapports ESEF de filings.xbrl.org pour l'Europe)
+# des fiches en désaccord, et écrit un extrait brut dans la branche donnees-comptes de ce dépôt.
+# Le tri (définition différente, chiffre confirmé) se fait ensuite côté Claude avec scripts/comptes/classer.py.
+on:
+  workflow_dispatch:
+    inputs:
+      mode: { description: 'us, eu, explore ou tout', default: 'tout' }
+  push:
+    branches: ['claude/**']
+    paths: ['scripts/comptes/**', '.github/workflows/comptes-officiels.yml']
+permissions:
+  contents: write
+concurrency:
+  group: comptes-officiels
+  cancel-in-progress: true
+jobs:
+  comptes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Lecture des comptes officiels
+        env:
+          SEC_CONTACT: ${{ secrets.SEC_CONTACT || vars.SEC_CONTACT }}
+          MODE: ${{ github.event.inputs.mode || '' }}
+        run: python3 scripts/comptes/lire_comptes.py "${MODE:-$(cat scripts/comptes/mode.txt)}"
+      - name: Écriture dans la branche donnees-comptes
+        run: |
+          mkdir -p /tmp/out && cp sortie_*.json /tmp/out/ 2>/dev/null || true
+          git config user.name "le-desk-bot"; git config user.email "le-desk-bot@users.noreply.github.com"
+          git fetch origin donnees-comptes && git checkout -B donnees-comptes origin/donnees-comptes || git checkout --orphan donnees-comptes
+          git rm -rfq --cached . >/dev/null 2>&1 || true
+          find . -maxdepth 1 ! -name .git ! -name . -exec rm -rf {} +
+          cp /tmp/out/*.json . 2>/dev/null || true
+          git add -A && git commit -qm "Comptes officiels : extrait du $(date -u +%F' '%H:%M)" && git push -fq origin donnees-comptes || echo "rien à écrire"

@@ -1,0 +1,894 @@
+{
+"us": [
+"ACIW",
+"ADMA",
+"AEE",
+"AEP",
+"AIT",
+"ALC",
+"ALGM",
+"ALK",
+"ALKS",
+"ALLY",
+"AMH",
+"APO",
+"APTV",
+"AR",
+"ARES",
+"AXP",
+"BAC",
+"BAM",
+"BBAI",
+"BEAM",
+"BHF",
+"BILL",
+"BKR",
+"BMO",
+"BMRN",
+"BNS",
+"BOX",
+"BPOP",
+"BRO",
+"BX",
+"BYD",
+"C",
+"CAH",
+"CAVA",
+"CBSH",
+"CF",
+"CFG",
+"CFR",
+"CG",
+"CHDN",
+"CHTR",
+"CLF",
+"CLSK",
+"CLX",
+"CMI",
+"CNC",
+"CNH",
+"CNX",
+"COF",
+"COKE",
+"CORZ",
+"CP",
+"CPNG",
+"CPT",
+"CRL",
+"CROX",
+"CRSP",
+"CRWD",
+"CSGP",
+"CTVA",
+"CVNA",
+"CVX",
+"D",
+"DD",
+"DKS",
+"DLR",
+"DOCS",
+"DOW",
+"DUK",
+"DUOL",
+"ED",
+"EIX",
+"ELS",
+"ENB",
+"ENS",
+"EQT",
+"ESS",
+"ETR",
+"ETSY",
+"FANG",
+"FCX",
+"FDX",
+"FE",
+"FERG",
+"FHN",
+"FITB",
+"FLO",
+"FLR",
+"FLS",
+"FOUR",
+"FOX",
+"FOXA",
+"FRT",
+"GBCI",
+"GD",
+"GLW",
+"GM",
+"GXO",
+"HAL",
+"HAS",
+"HBAN",
+"HIG",
+"HOG",
+"HON",
+"HPE",
+"HRL",
+"HSY",
+"HUT",
+"HXL",
+"IBKR",
+"ICE",
+"IDA",
+"IFF",
+"IOT",
+"IRM",
+"IVZ",
+"JEF",
+"KEY",
+"KIM",
+"KKR",
+"KMX",
+"KR",
+"LHX",
+"LITE",
+"LKQ",
+"LMND",
+"LPLA",
+"LSCC",
+"LYV",
+"MAA",
+"MDB",
+"MHK",
+"MIDD",
+"MNST",
+"MOD",
+"MOH",
+"MTB",
+"MTDR",
+"NCLH",
+"NDAQ",
+"NEE",
+"NI",
+"NIO",
+"NJR",
+"NNN",
+"NOV",
+"NSIT",
+"NTAP",
+"NTRS",
+"NVS",
+"O",
+"OC",
+"OHI",
+"OKE",
+"OMC",
+"ON",
+"OSK",
+"OWL",
+"PANW",
+"PCG",
+"PEGA",
+"PIPR",
+"PLD",
+"PLXS",
+"PNC",
+"PNW",
+"PR",
+"PRGO",
+"PVH",
+"RJF",
+"RKLB",
+"RNR",
+"RRC",
+"RSG",
+"RXRX",
+"RY",
+"RYAN",
+"SF",
+"SHEL",
+"SLG",
+"SMR",
+"SOFI",
+"SPG",
+"SPGI",
+"SRE",
+"SRPT",
+"STAG",
+"STE",
+"STWD",
+"SUI",
+"TAP",
+"TD",
+"THC",
+"TKR",
+"TPG",
+"TSCO",
+"TXRH",
+"UL",
+"UMBF",
+"UNM",
+"URI",
+"USB",
+"VAC",
+"VC",
+"VFC",
+"VIRT",
+"VNO",
+"VRRM",
+"VRSN",
+"VTR",
+"VTRS",
+"WAL",
+"WEC",
+"WELL",
+"WFRD",
+"WHD",
+"WHR",
+"WLK",
+"WSO",
+"WTFC",
+"XOM",
+"XRAY",
+"ZION"
+],
+"eu": {
+"AAL.L": {
+"nom": "Anglo American plc",
+"pays": "United Kingdom",
+"devise": "USD"
+},
+"ABBN.SW": {
+"nom": "ABB Ltd",
+"pays": "Switzerland",
+"devise": "USD"
+},
+"ABI.BR": {
+"nom": "Anheuser-Busch InBev SA/NV",
+"pays": "Belgium",
+"devise": "USD"
+},
+"AC.PA": {
+"nom": "Accor SA",
+"pays": "France",
+"devise": "EUR"
+},
+"ADM.L": {
+"nom": "Admiral Group plc",
+"pays": "United Kingdom",
+"devise": "GBP"
+},
+"ADYEN.AS": {
+"nom": "Adyen N.V.",
+"pays": "Netherlands",
+"devise": "EUR"
+},
+"AKE.PA": {
+"nom": "Arkema S.A.",
+"pays": "France",
+"devise": "EUR"
+},
+"ALO.PA": {
+"nom": "Alstom SA",
+"pays": "France",
+"devise": "EUR"
+},
+"ALTA.PA": {
+"nom": "Altarea SCA",
+"pays": "France",
+"devise": "EUR"
+},
+"ARGX.BR": {
+"nom": "argenx SE",
+"pays": "Netherlands",
+"devise": "USD"
+},
+"ASRNL.AS": {
+"nom": "ASR Nederland N.V.",
+"pays": "Netherlands",
+"devise": "EUR"
+},
+"AV.L": {
+"nom": "Aviva plc",
+"pays": "United Kingdom",
+"devise": "GBP"
+},
+"AYV.PA": {
+"nom": "Ayvens",
+"pays": "France",
+"devise": "EUR"
+},
+"BA.L": {
+"nom": "BAE Systems plc",
+"pays": "United Kingdom",
+"devise": "GBP"
+},
+"BARC.L": {
+"nom": "Barclays PLC",
+"pays": "United Kingdom",
+"devise": "GBP"
+},
+"BEN.PA": {
+"nom": "Bénéteau S.A.",
+"pays": "France",
+"devise": "EUR"
+},
+"BESI.AS": {
+"nom": "BE Semiconductor Industries N.V.",
+"pays": "Netherlands",
+"devise": "EUR"
+},
+"BIM.PA": {
+"nom": "bioMérieux S.A.",
+"pays": "France",
+"devise": "EUR"
+},
+"BNP.PA": {
+"nom": "BNP Paribas SA",
+"pays": "France",
+"devise": "EUR"
+},
+"BNZL.L": {
+"nom": "Bunzl plc",
+"pays": "United Kingdom",
+"devise": "GBP"
+},
+"BOL.PA": {
+"nom": "Bolloré SE",
+"pays": "France",
+"devise": "EUR"
+},
+"BP.L": {
+"nom": "BP p.l.c.",
+"pays": "United Kingdom",
+"devise": "USD"
+},
+"BVI.PA": {
+"nom": "Bureau Veritas SA",
+"pays": "France",
+"devise": "EUR"
+},
+"CA.PA": {
+"nom": "Carrefour SA",
+"pays": "France",
+"devise": "EUR"
+},
+"CAP.PA": {
+"nom": "Capgemini SE",
+"pays": "France",
+"devise": "EUR"
+},
+"CBK.DE": {
+"nom": "Commerzbank AG",
+"pays": "Germany",
+"devise": "EUR"
+},
+"CCH.L": {
+"nom": "Coca-Cola HBC AG",
+"pays": "Switzerland",
+"devise": "EUR"
+},
+"CNA.L": {
+"nom": "Centrica plc",
+"pays": "United Kingdom",
+"devise": "GBP"
+},
+"CON.DE": {
+"nom": "Continental Aktiengesellschaft",
+"pays": "Germany",
+"devise": "EUR"
+},
+"CPG.L": {
+"nom": "Compass Group PLC",
+"pays": "United Kingdom",
+"devise": "USD"
+},
+"DB1.DE": {
+"nom": "Deutsche Börse AG",
+"pays": "Germany",
+"devise": "EUR"
+},
+"DBG.PA": {
+"nom": "Derichebourg SA",
+"pays": "France",
+"devise": "EUR"
+},
+"DNB.OL": {
+"nom": "DNB Bank ASA",
+"pays": "Norway",
+"devise": "NOK"
+},
+"DSY.PA": {
+"nom": "Dassault Systèmes SE",
+"pays": "France",
+"devise": "EUR"
+},
+"EDEN.PA": {
+"nom": "Edenred SE",
+"pays": "France",
+"devise": "EUR"
+},
+"ELIS.PA": {
+"nom": "Elis SA",
+"pays": "France",
+"devise": "EUR"
+},
+"EN.PA": {
+"nom": "Bouygues SA",
+"pays": "France",
+"devise": "EUR"
+},
+"ENEL.MI": {
+"nom": "Enel SpA",
+"pays": "Italy",
+"devise": "EUR"
+},
+"ENGI.PA": {
+"nom": "Engie SA",
+"pays": "France",
+"devise": "EUR"
+},
+"ENI.MI": {
+"nom": "Eni S.p.A.",
+"pays": "Italy",
+"devise": "EUR"
+},
+"EQNR.OL": {
+"nom": "Equinor ASA",
+"pays": "Norway",
+"devise": "USD"
+},
+"ERA.PA": {
+"nom": "ERAMET S.A.",
+"pays": "France",
+"devise": "EUR"
+},
+"ERF.PA": {
+"nom": "Eurofins Scientific SE",
+"pays": "Luxembourg",
+"devise": "EUR"
+},
+"EVO.ST": {
+"nom": "Evolution AB (publ)",
+"pays": "Sweden",
+"devise": "EUR"
+},
+"EXO.AS": {
+"nom": "Exor N.V.",
+"pays": "Netherlands",
+"devise": "EUR"
+},
+"FME.DE": {
+"nom": "Fresenius Medical Care AG",
+"pays": "Germany",
+"devise": "EUR"
+},
+"FNAC.PA": {
+"nom": "Fnac Darty SA",
+"pays": "France",
+"devise": "EUR"
+},
+"FRVIA.PA": {
+"nom": "Forvia SE",
+"pays": "France",
+"devise": "EUR"
+},
+"GLE.PA": {
+"nom": "Société Générale Société anonyme",
+"pays": "France",
+"devise": "EUR"
+},
+"GLEN.L": {
+"nom": "Glencore plc",
+"pays": "Switzerland",
+"devise": "USD"
+},
+"GSK.L": {
+"nom": "GSK plc",
+"pays": "United Kingdom",
+"devise": "GBP"
+},
+"HEN3.DE": {
+"nom": "Henkel AG & Co. KGaA",
+"pays": "Germany",
+"devise": "EUR"
+},
+"IAG.L": {
+"nom": "International Consolidated Airlines Group S.A.",
+"pays": "United Kingdom",
+"devise": "EUR"
+},
+"IBE.MC": {
+"nom": "Iberdrola, S.A.",
+"pays": "Spain",
+"devise": "EUR"
+},
+"ICAD.PA": {
+"nom": "Icade",
+"pays": "France",
+"devise": "EUR"
+},
+"IDL.PA": {
+"nom": "ID Logistics Group SA",
+"pays": "France",
+"devise": "EUR"
+},
+"IFX.DE": {
+"nom": "Infineon Technologies AG",
+"pays": "Germany",
+"devise": "EUR"
+},
+"IHG.L": {
+"nom": "InterContinental Hotels Group PLC",
+"pays": "United Kingdom",
+"devise": "USD"
+},
+"IMB.L": {
+"nom": "Imperial Brands PLC",
+"pays": "United Kingdom",
+"devise": "GBP"
+},
+"IPS.PA": {
+"nom": "Ipsos SA",
+"pays": "France",
+"devise": "EUR"
+},
+"ISP.MI": {
+"nom": "Intesa Sanpaolo S.p.A.",
+"pays": "Italy",
+"devise": "EUR"
+},
+"ITX.MC": {
+"nom": "Industria de Diseño Textil, S.A.",
+"pays": "Spain",
+"devise": "EUR"
+},
+"JD.L": {
+"nom": "JD Sports Fashion Plc",
+"pays": "United Kingdom",
+"devise": "GBP"
+},
+"KGF.L": {
+"nom": "Kingfisher plc",
+"pays": "United Kingdom",
+"devise": "GBP"
+},
+"LAND.L": {
+"nom": "Land Securities Group Plc",
+"pays": "United Kingdom",
+"devise": "GBP"
+},
+"LEG.DE": {
+"nom": "LEG Immobilien SE",
+"pays": "Germany",
+"devise": "EUR"
+},
+"LGEN.L": {
+"nom": "Legal & General Group Plc",
+"pays": "United Kingdom",
+"devise": "GBP"
+},
+"LI.PA": {
+"nom": "Klépierre SA",
+"pays": "France",
+"devise": "EUR"
+},
+"LOGN.SW": {
+"nom": "Logitech International S.A.",
+"pays": "Switzerland",
+"devise": "USD"
+},
+"LONN.SW": {
+"nom": "Lonza Group AG",
+"pays": "Switzerland",
+"devise": "CHF"
+},
+"LSEG.L": {
+"nom": "London Stock Exchange Group plc",
+"pays": "United Kingdom",
+"devise": "GBP"
+},
+"MAERSK-B.CO": {
+"nom": "A.P. Møller - Mærsk A/S",
+"pays": "Denmark",
+"devise": "USD"
+},
+"MBG.DE": {
+"nom": "Mercedes-Benz Group AG",
+"pays": "Germany",
+"devise": "EUR"
+},
+"MERY.PA": {
+"nom": "Mercialys SA",
+"pays": "France",
+"devise": "EUR"
+},
+"MF.PA": {
+"nom": "Wendel",
+"pays": "France",
+"devise": "EUR"
+},
+"ML.PA": {
+"nom": "Compagnie Générale des Établissements Michelin Société en commandite par actions",
+"pays": null,
+"devise": "EUR"
+},
+"MOWI.OL": {
+"nom": "Mowi ASA",
+"pays": "Norway",
+"devise": "EUR"
+},
+"MRN.PA": {
+"nom": "Mersen S.A.",
+"pays": "France",
+"devise": "EUR"
+},
+"MT.AS": {
+"nom": "ArcelorMittal S.A.",
+"pays": "Luxembourg",
+"devise": "USD"
+},
+"MTX.DE": {
+"nom": "MTU Aero Engines AG",
+"pays": "Germany",
+"devise": "EUR"
+},
+"MUV2.DE": {
+"nom": "Münchener Rückversicherungs-Gesellschaft Aktiengesellschaft in München",
+"pays": "Germany",
+"devise": "EUR"
+},
+"NEX.PA": {
+"nom": "Nexans S.A.",
+"pays": "France",
+"devise": "EUR"
+},
+"NN.AS": {
+"nom": "NN Group N.V.",
+"pays": "Netherlands",
+"devise": "EUR"
+},
+"NOKIA.HE": {
+"nom": "Nokia Oyj",
+"pays": "Finland",
+"devise": "EUR"
+},
+"NOVN.SW": {
+"nom": "Novartis AG",
+"pays": "Switzerland",
+"devise": "USD"
+},
+"NRO.PA": {
+"nom": "Neurones S.A.",
+"pays": "France",
+"devise": "EUR"
+},
+"NWG.L": {
+"nom": "NatWest Group plc",
+"pays": "United Kingdom",
+"devise": "GBP"
+},
+"NXI.PA": {
+"nom": "Nexity SA",
+"pays": "France",
+"devise": "EUR"
+},
+"ORA.PA": {
+"nom": "Orange S.A.",
+"pays": "France",
+"devise": "EUR"
+},
+"ORSTED.CO": {
+"nom": "Ørsted A/S",
+"pays": "Denmark",
+"devise": "DKK"
+},
+"PAH3.DE": {
+"nom": "Porsche Automobil Holding SE",
+"pays": "Germany",
+"devise": "EUR"
+},
+"PRU.L": {
+"nom": "Prudential plc",
+"pays": "Hong Kong",
+"devise": "USD"
+},
+"PRX.AS": {
+"nom": "Prosus N.V.",
+"pays": "Netherlands",
+"devise": "USD"
+},
+"QDT.PA": {
+"nom": "Quadient S.A.",
+"pays": "France",
+"devise": "EUR"
+},
+"RHM.DE": {
+"nom": "Rheinmetall AG",
+"pays": "Germany",
+"devise": "EUR"
+},
+"RNO.PA": {
+"nom": "Renault SA",
+"pays": "France",
+"devise": "EUR"
+},
+"RR.L": {
+"nom": "Rolls-Royce Holdings plc",
+"pays": "United Kingdom",
+"devise": "GBP"
+},
+"RWE.DE": {
+"nom": "RWE Aktiengesellschaft",
+"pays": "Germany",
+"devise": "EUR"
+},
+"RXL.PA": {
+"nom": "Rexel S.A.",
+"pays": "France",
+"devise": "EUR"
+},
+"SAN.PA": {
+"nom": "Sanofi",
+"pays": "France",
+"devise": "EUR"
+},
+"SAP.DE": {
+"nom": "SAP SE",
+"pays": "Germany",
+"devise": "EUR"
+},
+"SBRY.L": {
+"nom": "J Sainsbury plc",
+"pays": "United Kingdom",
+"devise": "GBP"
+},
+"SCR.PA": {
+"nom": "SCOR SE",
+"pays": "France",
+"devise": "EUR"
+},
+"SESG.PA": {
+"nom": "SES S.A.",
+"pays": "Luxembourg",
+"devise": "EUR"
+},
+"SIE.DE": {
+"nom": "Siemens Aktiengesellschaft",
+"pays": "Germany",
+"devise": "EUR"
+},
+"SIKA.SW": {
+"nom": "Sika AG",
+"pays": "Switzerland",
+"devise": "CHF"
+},
+"SMIN.L": {
+"nom": "Smiths Group plc",
+"pays": "United Kingdom",
+"devise": "GBP"
+},
+"SN.L": {
+"nom": "Smith & Nephew plc",
+"pays": "United Kingdom",
+"devise": "USD"
+},
+"SREN.SW": {
+"nom": "Swiss Re AG",
+"pays": "Switzerland",
+"devise": "USD"
+},
+"SRT3.DE": {
+"nom": "Sartorius Aktiengesellschaft",
+"pays": "Germany",
+"devise": "EUR"
+},
+"SSE.L": {
+"nom": "SSE plc",
+"pays": "United Kingdom",
+"devise": "GBP"
+},
+"STMPA.PA": {
+"nom": "STMicroelectronics N.V.",
+"pays": "Switzerland",
+"devise": "USD"
+},
+"SU.PA": {
+"nom": "Schneider Electric S.E.",
+"pays": "France",
+"devise": "EUR"
+},
+"TE.PA": {
+"nom": "Technip Energies N.V.",
+"pays": "France",
+"devise": "EUR"
+},
+"TKO.PA": {
+"nom": "Tikehau Capital",
+"pays": "France",
+"devise": "EUR"
+},
+"TRI.PA": {
+"nom": "Trigano S.A.",
+"pays": "France",
+"devise": "EUR"
+},
+"TTE.PA": {
+"nom": "TotalEnergies SE",
+"pays": "France",
+"devise": "USD"
+},
+"TW.L": {
+"nom": "Taylor Wimpey plc",
+"pays": "United Kingdom",
+"devise": "GBP"
+},
+"UBI.PA": {
+"nom": "Ubisoft Entertainment SA",
+"pays": "France",
+"devise": "EUR"
+},
+"UBSG.SW": {
+"nom": "UBS Group AG",
+"pays": "Switzerland",
+"devise": "USD"
+},
+"UCB.BR": {
+"nom": "UCB SA",
+"pays": "Belgium",
+"devise": "EUR"
+},
+"UCG.MI": {
+"nom": "UniCredit S.p.A.",
+"pays": "Italy",
+"devise": "EUR"
+},
+"ULVR.L": {
+"nom": "Unilever PLC",
+"pays": "United Kingdom",
+"devise": "EUR"
+},
+"VIE.PA": {
+"nom": "Veolia Environnement SA",
+"pays": "France",
+"devise": "EUR"
+},
+"VIV.PA": {
+"nom": "Vivendi SE",
+"pays": "France",
+"devise": "EUR"
+},
+"VK.PA": {
+"nom": "Vallourec S.A.",
+"pays": "France",
+"devise": "USD"
+},
+"VLA.PA": {
+"nom": "Valneva SE",
+"pays": "France",
+"devise": "EUR"
+},
+"VNA.DE": {
+"nom": "Vonovia SE",
+"pays": "Germany",
+"devise": "EUR"
+},
+"VOW3.DE": {
+"nom": "Volkswagen AG",
+"pays": "Germany",
+"devise": "EUR"
+},
+"VRLA.PA": {
+"nom": "Verallia Société Anonyme",
+"pays": "France",
+"devise": "EUR"
+},
+"WPP.L": {
+"nom": "WPP plc",
+"pays": "United Kingdom",
+"devise": "GBP"
+},
+"ZAL.DE": {
+"nom": "Zalando SE",
+"pays": "Germany",
+"devise": "EUR"
+},
+"ZURN.SW": {
+"nom": "Zurich Insurance Group AG",
+"pays": "Switzerland",
+"devise": "USD"
+}
+}
+}
