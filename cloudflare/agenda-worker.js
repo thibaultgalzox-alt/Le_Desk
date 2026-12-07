@@ -226,7 +226,7 @@ async function tour(env, now, ecrire, essaiClaude = false, st = { k: 0 }) {
     .concat(ev.filter(e => { const h = estDepot(e) && depotEcheance(e, now); return h && now > h - 11 * 36e5 && now < h + 3 * 36e5; }))
     .concat(ev.filter(e => { if (!estSansChiffre(e) || evAt(e, now)) return false; const t = evAtSC(e, now); return t && now > t && now < t + SC_FIN(e) * 60000; }));
   // Une seule source relue par tour (en diagnostic : toutes)
-  const macros = essai.filter(e => !/watchlist/i.test(e.zone || ""));
+  const macros = essai.filter(estMacro);
   const offs = macros.map(e => specOfficielle(e)).filter(Boolean);
   const tourOff = !ecrire || (offs.length && st.k % 2 === 1);
   if (macros.length) {
@@ -252,12 +252,12 @@ async function tour(env, now, ecrire, essaiClaude = false, st = { k: 0 }) {
   }
   for (const e of essai) {
     try {
-      const watch = /watchlist/i.test(e.zone || "");
+      const watch = e.type ? e.type === "resultats" : /watchlist/i.test(e.zone || "");
       // Événement sans chiffre (audition, conférence, discours d'un dirigeant) : dépêches et mouvement du cours, puis analyse Claude
       // Dépôt réglementaire attendu (10-Q, 10-K, 20-F) : vérifié sur EDGAR, pas de chiffre ni d'heure précise
       // (une seule fois par minute : les tours rapprochés de 3 s ne servent qu'aux chiffres macro)
       if (estDepot(e)) { if (ecrire && st.k > 0) continue; diag.essais.push(await depot(env, e, doc, now, ecrire)); continue; }
-      if (watch && !/r[ée]sultat/i.test(e.nom || "")) { if (ecrire && st.k > 0) continue; diag.essais.push(await evenement(env, e, doc, now, ecrire)); continue; }
+      if (estSansChiffre(e)) { if (ecrire && st.k > 0) continue; diag.essais.push(await evenement(env, e, doc, now, ecrire)); continue; }
       let r;
       if (watch) { NREQ += 2; r = await resultatsEntreprise(env, e, doc, now); }
       else {
@@ -294,7 +294,7 @@ async function tour(env, now, ecrire, essaiClaude = false, st = { k: 0 }) {
   diag.nasdaq = st.nas ? st.nas.length : null;
   diag.officiel = Object.fromEntries(Object.entries(st.off).map(([k, v]) => [k, v.d ? (v.d.ref || "lu") : "rien"]));
   // « chaud » : une annonce de moins de 15 min attend encore son chiffre, ou une annonce tombe dans la minute
-  const sansChiffre = e => /watchlist/i.test(e.zone || "") && !/r[ée]sultat/i.test(e.nom || "");   // pas besoin de relire toutes les 3 s
+  const sansChiffre = e => estSansChiffre(e) || estDepot(e);   // pas besoin de relire toutes les 3 s
   diag.chaud = ecrire && (dus.some(e => { if (sansChiffre(e)) return false; const t = evAt(e, now); const d = diag.essais.find(x => x.nom === e.nom); return t && now - t < 15 * 60000 && !(d && d.trouve); })
     || ev.some(e => { const t = evAt(e, now); return t && !sansChiffre(e) && !(e.resultat && e.resultat.valeur) && (e.importance || 1) >= IMPORTANCE_MIN && t - now > 0 && t - now < 70000; }));
   return diag;
@@ -343,7 +343,8 @@ function evAt(e, now) {
 }
 
 // Événement sans chiffre de la watchlist (audition, conférence, journée investisseurs, discours, salon)
-const estSansChiffre = e => /watchlist/i.test(e.zone || "") && !/r[ée]sultat/i.test(e.nom || "") && !estDepot(e);
+const estSansChiffre = e => e.type ? e.type === "evenement_societe" || e.type === "conference" || (e.type === "depot_reglementaire" && !estDepot(e)) : /watchlist/i.test(e.zone || "") && !/r[ée]sultat/i.test(e.nom || "") && !estDepot(e);
+const estMacro = e => e.type ? e.type === "chiffre_macro" || e.type === "banque_centrale" : !/watchlist/i.test(e.zone || "");
 // Sans heure précise : traité comme un événement de la journée, à partir de l'ouverture de Wall Street (15h30 à Paris)
 function evAtSC(e, now) { return evAt(e, now) || (estSansChiffre(e) ? evAt(Object.assign({}, e, { heure: "15:30" }), now) : null); }
 // Durée du suivi en minutes : 6 h après le début (7 h pour un événement sans heure, jusqu'à la clôture de New York et un peu après)
@@ -928,7 +929,8 @@ async function evenement(env, e, doc, now, ecrire) {
 // a été déposé. Date limite : 17h30 à New York le jour indiqué. Si le rapport est là, on en lit la partie II (procédures judiciaires,
 // facteurs de risque) pour l'analyse Claude, avec les dépêches du jour et le cours.
 const FORMES = /\b(10-Q|10-K|20-F|40-F)\b/i;
-const estDepot = e => /watchlist/i.test(e.zone || "") && FORMES.test(e.nom || "") && /d[ée]p[ôo]t|dépos|filing|rapport/i.test(e.nom || "");
+// Étape 3 de la refonte : quand le brief donne le type de l'événement (champ type, un des 6 types fixes du journal), il fait foi
+const estDepot = e => e.type ? e.type === "depot_reglementaire" && FORMES.test(e.nom || "") : /watchlist/i.test(e.zone || "") && FORMES.test(e.nom || "") && /d[ée]p[ôo]t|dépos|filing|rapport/i.test(e.nom || "");
 function depotEcheance(e, now) {
   const midi = evAt(Object.assign({}, e, { heure: "12:00" }), now); if (!midi) return null;
   return nyVersUtc(new Date(midi).toLocaleDateString("en-CA", { timeZone: "Europe/Paris" }), "17:30");
@@ -2231,7 +2233,7 @@ async function fondations(env, now, chaud) {
 // le-desk-veilleur) que ce serveur vérifie (signature de GitHub, dépôt Le_Desk, workflow journal.yml, branche main ou claude/…)
 // avant de relayer la lecture ou l'écriture d'une courte liste de fichiers du dépôt de données. Le contenu passe tel quel.
 const R_JWKS = { cles: null, a: 0 };
-const R_LIRE = /^data\/(meta\/(libIndex|veilleur|veilleur_essai)\.json|watchlist\/main\.json|journal\/\d{4}-\d{2}-\d{2}\.json)$/;
+const R_LIRE = /^data\/(meta\/(libIndex|veilleur|veilleur_essai)\.json|watchlist\/main\.json|briefs\/latest\.json|journal\/\d{4}-\d{2}-\d{2}\.json)$/;
 const R_ECRIRE = /^data\/(meta\/(veilleur|veilleur_essai)\.json|journal\/\d{4}-\d{2}-\d{2}\.json)$/;
 const rB64 = s => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((s.length + 3) % 4)), c => c.charCodeAt(0));
 async function oidcOk(req) {

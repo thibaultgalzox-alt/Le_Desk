@@ -500,7 +500,7 @@ def veille_depeches(E, wl, noms):
 MACRO_FR = [
     (r"non ?farm payrolls", "Créations d'emplois non agricoles"), (r"unemployment rate", "Taux de chômage"),
     (r"average hourly earnings", "Salaire horaire moyen"), (r"initial jobless claims", "Inscriptions hebdomadaires au chômage"),
-    (r"adp", "Emplois privés ADP"), (r"jolts", "Offres d'emploi JOLTS"), (r"core pce", "Inflation PCE sous-jacente"),
+    (r"^exports", "Exportations"), (r"^imports", "Importations"), (r"adp", "Emplois privés ADP"), (r"jolts", "Offres d'emploi JOLTS"), (r"core pce", "Inflation PCE sous-jacente"),
     (r"pce", "Inflation PCE"), (r"core inflation rate|core cpi", "Inflation sous-jacente"), (r"inflation rate|cpi|hicp", "Inflation"),
     (r"ppi", "Prix à la production"), (r"gdp", "PIB"), (r"retail sales", "Ventes au détail"), (r"industrial production", "Production industrielle"),
     (r"durable goods", "Commandes de biens durables"), (r"ism manufacturing", "ISM manufacturier"), (r"ism services|ism non", "ISM des services"),
@@ -515,7 +515,33 @@ MACRO_FR = [
     (r"ecb press conference", "Conférence de presse de la BCE"), (r"boe interest rate decision", "Décision de taux de la Banque d'Angleterre"),
     (r"boj interest rate decision", "Décision de taux de la Banque du Japon"), (r"interest rate decision", "Décision de taux"),
 ]
-BC = re.compile(r"interest rate decision|fomc|fed chair|ecb press|monetary policy|deposit facility|refinancing rate|rate statement|press conference|minutes", re.I)
+BC = re.compile(r"^interest rate|interest rate decision|deposit facility|rate projection|fomc|fed chair|ecb press|monetary policy|deposit facility|refinancing rate|rate statement|press conference|minutes", re.I)
+# étape 3 : variantes d'un même chiffre (sur un mois, sur un an...) et période en français, banques centrales nommées
+VARIANTES = [(r"\bMoM\b", "sur un mois"), (r"\bYoY\b", "sur un an"), (r"\bQoQ\b", "sur un trimestre"), (r"\bFlash\b", "première estimation"),
+             (r"\bPrel\b", "préliminaire"), (r"\bNSA\b", "non corrigé")]
+BANQUE = {"US": "la Fed", "EU": "la BCE", "GB": "la Banque d'Angleterre", "JP": "la Banque du Japon", "CN": "la Banque populaire de Chine"}
+MOIS_EN = {"Jan": "janv.", "Feb": "févr.", "Mar": "mars", "Apr": "avr.", "May": "mai", "Jun": "juin", "Jul": "juil.", "Aug": "août",
+           "Sep": "sept.", "Oct": "oct.", "Nov": "nov.", "Dec": "déc."}
+
+
+def periode_fr(x):
+    x = str(x or "")
+    x = re.sub(r"\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\b\.?", lambda m: MOIS_EN[m.group(1)], x)
+    x = re.sub(r"^w/o\s*", "semaine au ", x)
+    x = re.sub(r"([a-zéû]+\.?) (\d{1,2}), (\d{4})", r"\2 \1 \3", x)
+    return re.sub(r"\bQ([1-4])\b", r"T\1", x)
+
+
+def titre_macro(en, p, bc):
+    if bc and re.match(r"(ecb |fed |boe |boj )?interest rate( decision)?$|deposit facility rate|main refinancing rate", en, re.I):
+        return "Décision de taux de " + BANQUE.get(p, "la banque centrale")
+    fr = next((v for k, v in MACRO_FR if re.search(k, en, re.I)), None)
+    if not fr:
+        return None
+    var = [v for k, v in VARIANTES if re.search(k, en)]
+    return fr + (", " + ", ".join(var) if var else "")
+
+
 PAYS_FR = {"US": "États-Unis", "EU": "zone euro", "FR": "France", "DE": "Allemagne", "GB": "Royaume-Uni", "CN": "Chine", "JP": "Japon"}
 
 
@@ -528,10 +554,10 @@ def cal_macro(d0, d1):
         if not x.get("date") or not x.get("title") or imp < (0 if p in ("US", "EU") else 1):
             continue
         en = x["title"].strip()
-        fr = next((v for k, v in MACRO_FR if re.search(k, en, re.I)), None)
         bc = bool(BC.search(en))
+        fr = titre_macro(en, p, bc)
         evs.append({"id": "cal:macro:" + str(x.get("id") or (p + en + x["date"]))[:80], "type": "banque_centrale" if bc else "chiffre_macro",
-                    "quand": x["date"].replace(".000Z", "Z"), "titre": PAYS_FR.get(p, p) + " : " + (fr + (" (" + x["period"] + ")" if x.get("period") and fr else "") if fr else en),
+                    "quand": x["date"].replace(".000Z", "Z"), "titre": PAYS_FR.get(p, p) + " : " + (fr + (" (" + periode_fr(x["period"]) + ")" if x.get("period") else "") if fr else en),
                     "source": "TradingView (calendrier)" + (", " + x["source"] if x.get("source") else ""), "rang": 2,
                     "lien": x.get("source_url") or "https://www.tradingview.com/economic-calendar/",
                     "donnees": {k: v for k, v in {"pays": p, "titreOriginal": en, "importance": imp, "attendu": x.get("forecast"),
@@ -561,6 +587,76 @@ def cal_resultats(U, noms, jours):
                                                         "bpaAttendu": att or None, "nbAnalystes": r.get("noOfEsts"),
                                                         "bpaAnPasse": r.get("lastYearEPS"), "nom": noms.get(t) or r.get("name")}.items() if v not in (None, "", "N/A")}})
     return evs
+
+
+# ---------------------------------------------------------------- événements de société annoncés par le brief (étape 3)
+# Aucune source gratuite et structurée ne donne les journées investisseurs, conférences et dates limites de dépôt.
+# Le brief du matin les cherche sur le site de la société ; il doit donner le type (un des 4 ci-dessous) et le lien
+# de l'annonce. Sans type ou sans lien, l'événement n'entre pas : le type n'est jamais deviné dans le nom.
+TYPES_BRIEF = {"resultats", "depot_reglementaire", "evenement_societe", "conference"}
+MOIS_FR = {"jan": 1, "fév": 2, "fev": 2, "mar": 3, "avr": 4, "mai": 5, "juin": 6, "juil": 7, "aoû": 8, "aou": 8, "sep": 9,
+           "oct": 10, "nov": 11, "déc": 12, "dec": 12}
+
+
+def date_brief(e, ref):
+    if re.match(r"^\d{4}-\d{2}-\d{2}$", str(e.get("date") or "")):
+        return datetime.date.fromisoformat(e["date"])
+    m = re.search(r"(\d{1,2})\s+([a-zéû]+)", str(e.get("jour") or "").lower())
+    if not m:
+        return None
+    mo = next((v for k, v in MOIS_FR.items() if m.group(2).startswith(k)), None)
+    if not mo:
+        return None
+    cands = [datetime.date(y, mo, int(m.group(1))) for y in (ref.year - 1, ref.year, ref.year + 1)]
+    return min(cands, key=lambda d: abs((d - ref).days))
+
+
+def evenements_brief():
+    B, _ = lire("data/briefs/latest.json")
+    if not B:
+        return [], [], 0
+    ref = datetime.date.fromisoformat(str(B.get("date") or JOUR_P(MAINTENANT))[:10])
+    evs, jours, refus = [], set(), 0
+    for e in B.get("semaine") or []:
+        ty = e.get("type")
+        if ty not in TYPES_BRIEF or e.get("jid"):
+            continue                       # macro et banques : le calendrier TradingView fait foi ; jid : déjà dans le journal
+        d = date_brief(e, ref)
+        lien = str(e.get("lien") or "")
+        if not d or not lien.startswith("http"):
+            refus += 1
+            continue
+        h = re.search(r"(\d{1,2})[:h](\d{2})", str(e.get("heure") or ""))
+        hs = str(e.get("heure") or "")
+        if h:
+            q, sans = datetime.datetime(d.year, d.month, d.day, int(h.group(1)), int(h.group(2)), tzinfo=PARIS), False
+        elif re.search(r"apr[eè]s", hs, re.I):
+            q, sans = datetime.datetime(d.year, d.month, d.day, 16, 5, tzinfo=NY), False
+        elif re.search(r"avant", hs, re.I):
+            q, sans = datetime.datetime(d.year, d.month, d.day, 8, 0, tzinfo=NY), False
+        else:
+            q, sans = datetime.datetime(d.year, d.month, d.day, 15, 30, tzinfo=PARIS), True
+        nom = str(e.get("nom") or "").strip()
+        t = str(e.get("ticker") or "").upper().strip() or (re.match(r"^([A-Z][A-Z0-9.\-]{0,9})\s*:", nom) or [None, ""])[1]
+        cle = re.sub(r"[^a-z0-9]+", "-", (nom.split(":", 1)[-1] if t else nom).lower())[:40].strip("-")
+        evs.append({"id": "brief:" + ty + ":" + (t or "x") + ":" + d.isoformat() + ":" + cle, "type": ty, "quand": ISO(q), "titre": nom,
+                    "source": "Brief du matin, d'après " + (str(e.get("sourceNom") or "").strip() or urllib.parse.urlparse(lien).netloc),
+                    "rang": 2, "tickers": [t] if t else [], "lien": lien,
+                    "donnees": {k: v for k, v in {"sansHeure": sans or None, "heureTexte": hs or None, "attente": e.get("attente") or e.get("consensus") or None,
+                                                    "precedent": e.get("precedent") or None, "importance": e.get("importance"),
+                                                    "briefNom": nom, "briefJour": e.get("jour")}.items() if v not in (None, "")}})
+        jours.add(d.isoformat())
+    # le brief couvre aujourd'hui et les jours qu'il cite : un événement retiré du brief disparaît de ces jours-là
+    auj = JOUR_P(MAINTENANT)
+    if str(B.get("date") or "")[:10] == auj:
+        jours |= {auj}
+        der = max(jours) if jours else auj
+        k = datetime.date.fromisoformat(auj)
+        while k.isoformat() < der:
+            k += datetime.timedelta(days=1); jours.add(k.isoformat())
+    else:
+        jours = set()                      # brief d'un autre jour : on ajoute sans rien retirer
+    return evs, sorted(jours), refus
 
 
 # ---------------------------------------------------------------- principal
@@ -609,6 +705,37 @@ def main():
             C.update(nouveaux=nc, refuses=rc)
         E["calendrier"] = dict(C, maj=ISO(MAINTENANT), jusqua=jours[-1])
         rapport["calendrier"] = C
+    # 3 bis. chiffres macro du jour relus à chaque passage (TradingView) : le chiffre publié entre dans le journal
+    elif MODE == "veille":
+        try:
+            loc = MAINTENANT.astimezone(PARIS)
+            d0 = loc.replace(hour=0, minute=0, second=0, microsecond=0)
+            m = [e for e in cal_macro(d0, d0 + datetime.timedelta(days=1)) if JOUR_P(datetime.datetime.fromisoformat(e["quand"].replace("Z", "+00:00"))) == JOUR_P(MAINTENANT)]
+            if m:
+                journaliser(m, remplacer="cal:macro:", jours_remplaces=[JOUR_P(MAINTENANT)])
+                rapport["macroDuJour"] = len(m)
+        except Exception as x:
+            E["erreurs"].append("macro du jour : " + str(x)[:160])
+    # 3 ter. événements de société annoncés par le brief (type et lien donnés par le brief), à chaque passage
+    try:
+        cal_res = set()
+        evb, jb, rb = evenements_brief()
+        # résultats déjà au calendrier de Nasdaq : lus dans les jours concernés
+        jr = sorted({datetime.datetime.fromisoformat(e["quand"].replace("Z", "+00:00")).astimezone(PARIS).strftime("%Y-%m-%d") for e in evb if e["type"] == "resultats"})
+        for j in jr:
+            Jj, _ = lire("data/journal/" + j + ".json")
+            for x in (Jj or {}).get("evenements") or []:
+                if x.get("id", "").startswith("cal:res:"):
+                    for t in x.get("tickers") or []:
+                        cal_res.add((t, j))
+        if cal_res:
+            evb = [e for e in evb if not (e["type"] == "resultats" and e["tickers"] and (e["tickers"][0], JOUR_P(datetime.datetime.fromisoformat(e["quand"].replace("Z", "+00:00")))) in cal_res)]
+        if evb or jb:
+            nb, rbb = journaliser(evb, remplacer="brief:", jours_remplaces=jb)
+            rapport["brief"] = {"evenements": len(evb), "nouveaux": nb, "sansLienNiDate": rb}
+        E["brief"] = {"maj": ISO(MAINTENANT), "evenements": len(evb), "refuses": rb}
+    except Exception as x:
+        E["erreurs"].append("brief : " + str(x)[:160])
     # 4. état et compteurs du jour
     jour = JOUR_P(MAINTENANT)
     cj = E.get("compte") if (E.get("compte") or {}).get("jour") == jour else {"jour": jour, "sec": 0, "depeches": 0, "passages": 0}

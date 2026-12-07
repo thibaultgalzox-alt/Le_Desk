@@ -163,6 +163,22 @@ label.f{display:flex;flex-direction:column;gap:4px;font-size:12.5px;color:var(--
 .ifs .res{grid-column:1/-1;background:#f3dfae;color:#3a2a10}.ifs .res .small{color:inherit;opacity:.8}
 @media(max-width:600px){.ifs{grid-template-columns:1fr}.ev{grid-template-columns:58px minmax(0,1fr)}.ev .t{font-size:18px}}
 
+
+/* agenda sur le journal (étape 3) */
+.jev{display:grid;grid-template-columns:70px minmax(0,1fr);gap:12px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin:0 0 10px;position:relative}
+.jev.td{border:2px solid var(--hot)}.jev[data-ev]{cursor:pointer}.jev[data-ev]:hover h3{color:var(--hot)}
+.jev.imp3::before{content:'';position:absolute;top:-7px;left:-7px;width:22px;height:22px;border-radius:50%;background:#f7931e url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M13 2 4 14h7l-1 8 9-12h-7z' fill='%23fff'/%3E%3C/svg%3E") center/14px no-repeat;box-shadow:0 1px 3px rgba(0,0,0,.25)}
+.jev .t{font:700 24px/1 var(--f-d);white-space:nowrap}.jev .t.tx{font:700 12px/1.25 var(--f-d);white-space:normal}.jev .d{margin-top:6px}
+.jev h3{margin:4px 0 6px;font-size:17px;line-height:1.25}
+.jtl{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.jty{display:inline-block;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:700;color:#fff;background:var(--c)}
+.jst{display:inline-block;padding:1px 8px;border-radius:999px;font-size:11.5px;border:1px solid var(--line);color:var(--mute)}
+.j3{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:6px;margin:4px 0 0}
+.j3>div{background:var(--soft);border-radius:10px;padding:6px 10px;font-size:13.5px}.j3 dt{font-size:11.5px;font-weight:700;color:var(--mute);text-transform:uppercase;letter-spacing:.04em}.j3 dd{margin:2px 0 0}
+.j3 .jso{background:#f3dfae;color:#3a2a10}.j3 .jso dt{color:inherit;opacity:.8}
+.jvar{display:block}.jaut{margin:2px 0 8px}.jaut summary{cursor:pointer;color:var(--mute);padding:4px 2px}.jaut .jev{opacity:.92}
+@media(max-width:600px){.jev{grid-template-columns:56px minmax(0,1fr)}.jev .t{font-size:19px}}
+
 /* watchlist */
 .wl{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:0 14px;overflow-x:auto}
 .wl table{min-width:640px}
@@ -301,9 +317,12 @@ main{overflow-x:clip}.sc-pile a,.sc-pile button,.sc-pile img{-webkit-user-drag:n
 
 <!-- ============ AGENDA ============ -->
 <section class="view band" id="v-agenda">
-  <div class="row sp"><h2 style="margin:0">Agenda</h2><div class="seg" role="group" aria-label="Type d'annonces"><button id="ag-macro" aria-pressed="true">Macro</button><button id="ag-res" aria-pressed="false">Résultats</button></div></div>
+  <div id="ag-new"><div class="row sp"><h2 style="margin:0">Agenda</h2><div class="seg" role="group" aria-label="Type d'événements" id="agj-f"><button data-f="tout" aria-pressed="true">Tout</button><button data-f="macro" aria-pressed="false">Macro</button><button data-f="soc" aria-pressed="false">Sociétés</button></div></div>
+  <div id="a-journal" style="margin-top:4px"></div></div>
+  <div id="ag-old" hidden><div class="row sp"><h2 style="margin:0">Agenda <span class="small muted">(ancienne vue)</span></h2><div class="seg" role="group" aria-label="Type d'annonces"><button id="ag-macro" aria-pressed="true">Macro</button><button id="ag-res" aria-pressed="false">Résultats</button></div></div>
   <div id="ag-p-macro" style="margin-top:4px"><div id="a-macro"></div></div>
-  <div id="ag-p-res" hidden style="margin-top:12px"><div class="row sp"><p class="small" id="cal-meta" style="margin:0"></p><button class="ghost" id="cal-refresh">Rafraîchir</button></div><div id="a-cal"></div></div>
+  <div id="ag-p-res" hidden style="margin-top:12px"><div class="row sp"><p class="small" id="cal-meta" style="margin:0"></p><button class="ghost" id="cal-refresh">Rafraîchir</button></div><div id="a-cal"></div></div></div>
+  <p style="margin:14px 2px 0;text-align:right"><button class="ag-pl" id="ag-vue">Ancienne vue</button></p>
 </section>
 
 <!-- ============ WATCHLIST ============ -->
@@ -867,7 +886,7 @@ function renderBrief(){
   const B=briefMode==='soir'?soir:brief;
   const ev=(brief&&brief.semaine)||[];
   $('#b-events').innerHTML=evHtml(ev)||'<p class="muted">Aucun événement.</p>';
-  renderAgMacro();
+  renderAgMacro();try{renderAgJ()}catch(x){}
   if(!B){$('#b-title').textContent=briefMode==='soir'?'Bilan du soir':'Brief du matin';$('#b-meta').textContent=briefMode==='soir'?'Le bilan du soir arrive chaque jour de semaine vers 22h40, après la clôture de Wall Street.':'Le brief arrive chaque jour de semaine à 7h45.';$('#b-context').innerHTML='';renderAttention();return}
   $('#b-title').textContent=B.titre||(briefMode==='soir'?'Bilan du soir':'Brief du matin');
   $('#b-meta').textContent=(briefMode==='soir'?'Bilan du ':'Brief du ')+new Date(B.generatedAt||B.date).toLocaleString('fr-FR',{weekday:'long',day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'})+(B.date!==TODAY?' · pas encore mis à jour aujourd\'hui':'');
@@ -955,6 +974,119 @@ function renderCal(){
 }
 (()=>{const set=v=>{$('#ag-macro').setAttribute('aria-pressed',v==='macro');$('#ag-res').setAttribute('aria-pressed',v==='res');$('#ag-p-macro').hidden=v!=='macro';$('#ag-p-res').hidden=v!=='res';try{localStorage.setItem('desk-agtab',v)}catch(e){}if(v==='res')try{renderCal()}catch(e){}};
   $('#ag-macro').onclick=()=>set('macro');$('#ag-res').onclick=()=>set('res');let v='macro';try{v=localStorage.getItem('desk-agtab')||'macro'}catch(e){}set(v==='res'?'res':'macro')})();
+
+/* ---------- AGENDA SUR LE JOURNAL (refonte, étape 3, 7 déc. 2026) ----------
+   Chaque carte vient du journal d'événements (data/journal/AAAA-MM-JJ.json) et porte un des 6 types fixes, posé par la source.
+   Trois infos au même endroit : quoi, quand (heure de Paris), ce qu'on attend. Le brief n'apporte que le commentaire
+   (pourquoi, scénarios) et le serveur le résultat en direct ; une annonce du brief absente du journal reste visible, marquée « non classée ». */
+const JTY={chiffre_macro:['Chiffre macro','#1d6fd1'],banque_centrale:['Banque centrale','#7a3fc4'],resultats:['Résultats','#0b7a4b'],depot_reglementaire:['Dépôt officiel','#5b6b73'],evenement_societe:['Événement de la société','#c25e00'],conference:['Conférence chez un tiers','#0f8a8a']};
+const JTY_AIDE={chiffre_macro:'Une statistique publiée à heure fixe (emploi, inflation, croissance) : un chiffre attendu, puis le chiffre réel.',banque_centrale:'Décision de taux, conférence ou compte rendu d\'une banque centrale.',resultats:'La société publie ses comptes du trimestre : chiffre d\'affaires, bénéfice par action, prévisions.',depot_reglementaire:'Document officiel déposé auprès du gendarme de la Bourse (SEC aux États-Unis) : rapport trimestriel, événement important.',evenement_societe:'Organisé par la société elle-même (journée investisseurs, lancement, assemblée) : elle choisit ce qu\'elle annonce, souvent du neuf.',conference:'La société parle chez un tiers (conférence d\'une banque, salon, audition) : surtout des questions-réponses, rarement une annonce.'};
+const J_AG=['chiffre_macro','banque_centrale','resultats','depot_reglementaire','evenement_societe','conference'];
+const jDocs={};let jFiltre='tout',jPast=false,jLd=0,jVue='journal';
+try{jFiltre=localStorage.getItem('desk-agj')||'tout';jVue=localStorage.getItem('desk-agvue')||'journal'}catch(e){}
+const jIso=n=>isoAdd(n);
+async function jLoad(force,past){if(!db)return;const L=[];for(let k=past?-7:0;k<=14;k++)L.push(jIso(k));
+  await Promise.all(L.map(async d=>{if(!force&&d in jDocs&&d!==TODAY)return;try{const s=await db.doc('journal/'+d).get();jDocs[d]=s.exists?s.data():null}catch(e){if(!(d in jDocs))jDocs[d]=null}}));
+  jLd=Date.now();renderAgJ()}
+const jParis=q=>{const d=new Date(q);return{d:d.toLocaleDateString('fr-CA',{timeZone:'Europe/Paris'}),h:d.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit',timeZone:'Europe/Paris'})}};
+const jTk=e=>(e.tickers||[])[0]||'';
+const jWl=t=>{try{return!!(t&&findItem(t))}catch(x){return false}};
+const jNum=(v,u,ech)=>v==null||v===''?'':(typeof v==='number'?fmt(v,Math.abs(v)<10?2:1):esc(v))+(ech&&ech!=='K'?' '+esc(ech):ech==='K'?' k':'')+(u?' '+esc(u):'');
+/* annonces du brief d'un jour et événements du journal : jid, puis (événement recopié du brief) nom et jour,
+   puis pour l'ancien format : même titre (résultats) ou même heure, même zone et mots en commun (macro) */
+const J_VIDES=new Set(['zone','euro','etats','unis','allemagne','france','royaume','uni','chine','japon','des','les','une','sur','aux','par','pour','avec','dans','mois','trimestre','estimation','novembre','decembre','octobre','janvier','fevrier']);
+const jMots=x=>new Set(String(x||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').split(/[^a-z0-9]+/).filter(w=>w.length>=3&&!J_VIDES.has(w)));
+function jApparie(d,ev){const M=new Map(),pris=new Set();
+  for(const x of(brief&&brief.semaine)||[]){if(evISO(x)!==d&&!x.jid)continue;let best=null;
+    if(x.jid)best=ev.find(e=>e.id===x.jid);
+    if(!best&&x.type)best=ev.find(e=>e.donnees&&e.donnees.briefNom===x.nom&&e.donnees.briefJour===x.jour);
+    if(!best&&!x.jid&&!x.type&&evISO(x)===d){
+      if(/watchlist/i.test(x.zone||'')){const t=(String(x.nom||'').match(/^\s*([A-Z][A-Z0-9.\-]{0,9})\s*:/)||[])[1];
+        if(t&&/r[ée]sultat/i.test(x.nom||''))best=ev.find(e=>e.type==='resultats'&&jTk(e)===t&&String(e.id).startsWith('cal:'))}
+      else{const h=String(x.heure||'').match(/(\d{1,2})[:h](\d{2})/),z=String(x.zone||'').toLowerCase(),mx=jMots(x.nom);let sc=-1;
+        if(h)for(const e of ev){if((e.type!=='chiffre_macro'&&e.type!=='banque_centrale')||pris.has(e))continue;if(jParis(e.quand).h!==h[1].padStart(2,'0')+':'+h[2])continue;
+          if(z&&!String(e.titre||'').toLowerCase().startsWith(z))continue;
+          const me=jMots(e.titre+' '+((e.donnees||{}).titreOriginal||''));let n=0;mx.forEach(w=>{if(me.has(w))n++});if(!n)continue;const v=n*10+((e.donnees||{}).importance||0);if(v>sc){sc=v;best=e}}}}
+    if(best&&!pris.has(best)){pris.add(best);M.set(best,x)}}
+  return M}
+const J_VAR=[[/\bMoM\b/,'sur un mois'],[/\bYoY\b/,'sur un an'],[/\bQoQ\b/,'sur un trimestre'],[/Deposit Facility/i,'taux de dépôt'],[/Main Refinancing/i,'taux de refinancement'],[/Interest Rate Decision|^Interest Rate$/i,'taux directeur'],[/\bNSA\b/,'non corrigé'],[/Flash/,'première estimation']];
+function jVar(e){const m=String(e.titre||'').match(/^[^:]+:[^,(]+,\s*([^()]+?)\s*(\(|$)/);if(m)return m[1];const o=String((e.donnees||{}).titreOriginal||'');const v=J_VAR.filter(x=>x[0].test(o)).map(x=>x[1]);return v.length?v.join(', '):o}
+const jBase=e=>String(e.titre||'').replace(/,\s*[^()]*?(?=\s*\(|$)/,'');
+function jGrouper(ev){const G=new Map(),out=[];for(const e of ev){if(e.type!=='chiffre_macro'&&e.type!=='banque_centrale'){out.push(e);continue}
+    const k=e.quand+'|'+jBase(e);const g=G.get(k);if(g){g.groupe.push(e);continue}const c=Object.assign({},e,{groupe:[e]});G.set(k,c);out.push(c)}
+  /* dans un groupe, seules les variantes les plus suivies restent (l'indice brut du CPI, par exemple, est retiré) */
+  for(const c of G.values())if(c.groupe.length>1){const imp=Math.max(...c.groupe.map(x=>(x.donnees||{}).importance??-1));c.groupe=c.groupe.filter(x=>((x.donnees||{}).importance??-1)===imp);
+    Object.assign(c,c.groupe[0],{groupe:c.groupe,titre:jBase(c.groupe[0])})}
+  return out}
+function jImp(E,b){if(b&&b.importance)return+b.importance;const d=E.donnees||{};
+  if(E.type==='chiffre_macro'||E.type==='banque_centrale')return d.importance>=1?3:d.importance===0?2:1;
+  if(E.type==='evenement_societe'||E.type==='conference')return d.importance?+d.importance:2;
+  return jWl(jTk(E))?(E.type==='resultats'?3:2):1}
+/* Ce qu'on attend : un chiffre (macro, résultats) ou une question (événement sans chiffre) */
+function jAttendu(E,b){const d=E.donnees||{};
+  if((E.type==='chiffre_macro'||E.type==='banque_centrale')&&E.groupe&&E.groupe.length>1)return E.groupe.map(x=>{const y=x.donnees||{},a=jNum(y.attendu,y.unite,y.echelle),p=jNum(y.precedent,y.unite,y.echelle);return'<span class="jvar">'+esc(jVar(x))+' : '+(a?'<b>'+a+'</b>':'n.d.')+(p?' <span class="muted">(préc. '+p+')</span>':'')+'</span>'}).join('');
+  if(E.type==='chiffre_macro'||E.type==='banque_centrale'){const a=jNum(d.attendu,d.unite,d.echelle),p=jNum(d.precedent,d.unite,d.echelle);
+    if(a||p)return(a?'<b>'+a+'</b>':'<span class="muted">pas de prévision</span>')+(p?' · précédent '+p:'');return b&&b.consensus?esc(b.consensus):'<span class="muted">pas de prévision publiée</span>'}
+  if(E.type==='resultats')return d.bpaAttendu?'Bénéfice par action <b>'+esc(d.bpaAttendu)+'</b>'+(d.nbAnalystes?' ('+esc(d.nbAnalystes)+' analystes)':'')+(d.bpaAnPasse?' · il y a un an '+esc(d.bpaAnPasse):''):b&&b.consensus?esc(b.consensus):d.attente?esc(d.attente):'<span class="muted">pas de prévision publiée</span>';
+  if(E.type==='depot_reglementaire'){if(String(E.id).startsWith('sec:'))return d.comptes?'Comptes du trimestre : la fiche sera recalculée':d.rubriques?'Rubriques '+esc([].concat(d.rubriques).join(', '))+(d.important?' (importante)':''):'Document déposé';return d.attente?esc(d.attente):'Le document sera-t-il déposé à temps ?'}
+  if(E.type==='?'&&b&&b.consensus)return esc(b.consensus)+(b.precedent?' · précédent '+esc(b.precedent):'');
+  return d.attente||(b&&b.attente)?'<b>'+esc(d.attente||b.attente)+'</b>':'<span class="muted">non précisée par le brief</span>'}
+/* Ce qui est sorti : chiffre publié (journal), résultat du serveur (brief), dépôt SEC du jour */
+function jSorti(E,b,sec){const d=E.donnees||{},r=b&&R(b);
+  if(r)return(r.provisoire?'<span style="color:var(--up)">● En cours</span> : ':'')+esc(r.valeur);
+  if((E.type==='chiffre_macro'||E.type==='banque_centrale')&&E.groupe&&E.groupe.length>1){const L=E.groupe.filter(x=>(x.donnees||{}).publie!=null&&(x.donnees||{}).publie!=='');return L.length?L.map(x=>{const y=x.donnees;return'<span class="jvar">'+esc(jVar(x))+' : <b>'+jNum(y.publie,y.unite,y.echelle)+'</b>'+(typeof y.publie==='number'&&typeof y.attendu==='number'?(y.publie>y.attendu?' (plus haut que prévu)':y.publie<y.attendu?' (plus bas que prévu)':' (conforme)'):'')+'</span>'}).join(''):''}
+  if((E.type==='chiffre_macro'||E.type==='banque_centrale')&&d.publie!=null&&d.publie!=='')return'<b>'+jNum(d.publie,d.unite,d.echelle)+'</b>'+(typeof d.publie==='number'&&typeof d.attendu==='number'?(d.publie>d.attendu?' (plus haut que prévu)':d.publie<d.attendu?' (plus bas que prévu)':' (conforme)'):'');
+  if(sec)return'Communiqué de résultats déposé à la SEC à '+esc(jParis(sec.quand).h)+(sec.donnees&&sec.donnees.titreOriginal?' : « '+esc(String(sec.donnees.titreOriginal).slice(0,120))+' »':'');
+  if(String(E.id).startsWith('sec:'))return'Déposé à '+esc(jParis(E.quand).h);
+  return''}
+function jQuand(E){const d=E.donnees||{},P=jParis(E.quand);if(d.sansHeure)return'Dans la journée (heure non précisée)';
+  if(E.type==='resultats'&&d.heureApprox)return/avant/i.test(d.moment||'')?'Avant l\'ouverture de Wall Street (vers 14h à Paris)':/apr/i.test(d.moment||'')?'Après la clôture de Wall Street (vers 22h à Paris)':'Heure non précisée';
+  return P.h+' (heure de Paris)'}
+function jT(E){const d=E.donnees||{};if(d.sansHeure)return'<div class="t tx">Journée</div>';if(E.type==='resultats'&&d.heureApprox)return'<div class="t tx">'+(/avant/i.test(d.moment||'')?'☀ Pré-ouv.':/apr/i.test(d.moment||'')?'☾ Après clôt.':'Non précisé')+'</div>';return'<div class="t">'+esc(jParis(E.quand).h)+'</div>'}
+function jCarte(E,b,sec,ctx){const ty=JTY[E.type]||['Non classé (brief)','#8a8f93'],imp=jImp(E,b),passe=Date.parse(E.quand)<Date.now();
+  const sorti=jSorti(E,b,sec),manque=b?evManque(b):'',lien=safeUrl(E.lien),secl=sec&&safeUrl(sec.lien);
+  const st=sorti?'':manque?'':passe&&!(E.donnees&&E.donnees.sansHeure)?'<span class="jst">passé</span>':'<span class="jst">à venir</span>';
+  const ex=b?`<p style="margin:6px 0 0">${esc(b.pourquoi||'')}</p>${b.siPlusHaut||b.siPlusBas?`<div class="ifs"><div class="${R(b)&&R(b).sens==='haut'?'hit':''}">${E.type==='evenement_societe'||E.type==='conference'?'<b class="up">Si la réponse rassure</b>':'<b class="down">Si plus haut que prévu</b>'}${esc(b.siPlusHaut||'')}</div><div class="${R(b)&&R(b).sens==='bas'?'hit':''}">${E.type==='evenement_societe'||E.type==='conference'?'<b class="down">Si elle déçoit</b>':'<b class="up">Si plus bas que prévu</b>'}${esc(b.siPlusBas||'')}</div>${resBox(b)}</div>`:(R(b)?`<div class="ifs">${resBox(b)}</div>`:'')}`:'';
+  return`<div class="jev${ctx.td?' td':''}${imp>=3?' imp3':''}" ${ex||JTY_AIDE[E.type]?'role="button" tabindex="0" aria-expanded="false" data-ev':''}><div>${jT(E)}<div class="d">${[1,2,3].map(i=>'<span class="imp'+(i<=imp?' on':'')+'"></span>').join('')}</div></div><div style="min-width:0">`
+   +`<div class="jtl"><span class="jty" style="--c:${ty[1]}">${esc(ty[0])}</span>${st}${jWl(jTk(E))?'<span class="jst">watchlist</span>':''}</div><h3>${esc(E.titre)}</h3>`
+   +(manque?'<div class="small warn" style="margin:2px 0 4px">⚠ '+esc(manque)+'</div>':'')
+   +`<dl class="j3"><div><dt>Quand</dt><dd>${esc(jQuand(E))}</dd></div><div><dt>${E.type==='evenement_societe'||E.type==='conference'||(E.type==='?'&&!(b&&b.consensus))?'La question':'Attendu'}</dt><dd>${jAttendu(E,b)}</dd></div>${sorti?'<div class="jso"><dt>'+(E.type==='depot_reglementaire'||sec?'Déposé':J_AG.slice(0,3).includes(E.type)?'Publié':'Ce qui en sort')+'</dt><dd>'+sorti+'</dd></div>':''}</dl>`
+   +`<p class="small muted" style="margin:6px 0 0">Source : ${lien?'<a href="'+esc(lien)+'" target="_blank" rel="noopener">'+esc(E.source)+'</a>':esc(E.source)}${secl?' · <a href="'+esc(secl)+'" target="_blank" rel="noopener">dépôt SEC</a>':''}</p>`
+   +`<div class="evx" hidden>${JTY_AIDE[E.type]?'<p class="small" style="margin:6px 0 0"><b>'+esc(ty[0])+'.</b> '+esc(JTY_AIDE[E.type])+'</p>':''}${ex}</div></div></div>`}
+function jJour(d){const J=jDocs[d],ev=jGrouper(((J&&J.evenements)||[]).filter(e=>J_AG.includes(e.type))),M=jApparie(d,ev),used=new Set(M.values()),main=[],autres=[];
+  const secRes={};ev.forEach(e=>{if(e.type==='resultats'&&String(e.id).startsWith('sec:'))secRes[jTk(e)]=e});
+  const calTk=new Set(ev.filter(e=>String(e.id).startsWith('cal:res:')).map(jTk));
+  for(const e of ev){if(e.type==='resultats'&&String(e.id).startsWith('sec:')&&calTk.has(jTk(e)))continue;   // rattaché à l'annonce du calendrier
+    const b=M.get(e)||null,sec=e.type==='resultats'&&String(e.id).startsWith('cal:')?secRes[jTk(e)]:null;
+    const imp=jImp(e,b),soc=!(e.type==='chiffre_macro'||e.type==='banque_centrale');
+    if(jFiltre==='macro'&&soc||jFiltre==='soc'&&!soc)continue;
+    const fort=b||imp>=3||e.type==='evenement_societe'||e.type==='conference'||(soc&&jWl(jTk(e)))||(e.donnees&&e.donnees.important&&jWl(jTk(e)));
+    (fort?main:autres).push([e,b,sec])}
+  /* annonces du brief de ce jour sans événement du journal : gardées, marquées non classées */
+  ((brief&&brief.semaine)||[]).forEach(x=>{if(used.has(x)||evISO(x)!==d)return;if(x.type&&ev.some(e=>e.donnees&&e.donnees.briefNom===x.nom))return;
+    const macro=!/watchlist/i.test(x.zone||'');if(jFiltre==='macro'&&!macro||jFiltre==='soc'&&macro)return;
+    const at=evT(x),E={id:'brief-seul',type:x.type&&JTY[x.type]?x.type:'?',quand:new Date(at||Date.parse(d+'T15:30:00')).toISOString(),titre:x.nom,source:'Brief du matin (pas encore dans le journal)',donnees:{sansHeure:!evAt(x),attente:x.attente||x.consensus,importance:x.importance}};
+    main.push([E,x,null])});
+  main.sort((a,b)=>a[0].quand<b[0].quand?-1:1);return{main,autres,n:ev.length}}
+function renderAgJ(){const box=$('#a-journal');if(!box)return;
+  document.querySelectorAll('#agj-f button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.f===jFiltre));
+  if(!db){box.innerHTML='<p class="muted">Journal non disponible.</p>';return}
+  const ds=Object.keys(jDocs).sort().filter(d=>d>=TODAY||jPast);if(!ds.length){box.innerHTML='<p class="muted">Chargement du journal…</p>';return}
+  let h='<div class="row sp" style="margin:0 0 6px;gap:8px;align-items:baseline"><p class="small muted" style="margin:0">Journal relu à '+(jLd?new Date(jLd).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'}):'…')+'</p><button class="ag-pl" id="agj-past">'+(jPast?'Masquer les jours passés':'Voir les 7 derniers jours')+'</button></div>',vide=true;
+  for(const d of ds){if(d<TODAY&&!jPast)continue;if(d===TODAY&&jPast)h+='<div class="ag-sep">Aujourd\'hui et à venir</div>';const J=jJour(d);if(!J.main.length&&!J.autres.length)continue;vide=false;const j=days(d);
+    h+='<div class="ern-day"><span>'+esc(frDate(d))+'</span><span>'+(j===0?'Aujourd\'hui':j===1?'Demain':j===-1?'Hier':j<0?'Il y a '+(-j)+' j':'')+'</span></div>';
+    h+=J.main.map(x=>jCarte(x[0],x[1],x[2],{td:j===0})).join('')||'<p class="small muted" style="margin:4px 2px">Rien d\'important ce jour.</p>';
+    if(J.autres.length)h+='<details class="jaut"><summary class="small">'+J.autres.length+' autre'+(J.autres.length>1?'s':'')+' (moins suivis ou hors watchlist)</summary>'+J.autres.map(x=>jCarte(x[0],x[1],x[2],{td:false})).join('')+'</details>'}
+  box.innerHTML=h+(vide?'<p class="muted">Aucun événement dans le journal pour ces jours.</p>':'')+'<p class="small muted" style="margin:14px 2px 0">Chaque carte vient du journal d\'événements : le type est donné par la source (calendrier TradingView, calendrier Nasdaq, SEC, ou annonce citée par le brief), jamais deviné dans le nom. Touche une carte pour le commentaire et les scénarios.</p>';
+  const pb=$('#agj-past');if(pb)pb.onclick=()=>{jPast=!jPast;if(jPast)jLoad(false,true);else renderAgJ()}}
+(()=>{const set=v=>{jVue=v;try{localStorage.setItem('desk-agvue',v)}catch(e){}$('#ag-new').hidden=v!=='journal';$('#ag-old').hidden=v==='journal';$('#ag-vue').textContent=v==='journal'?'Ancienne vue':'Nouvelle vue';if(v==='journal')renderAgJ()};
+  $('#ag-vue').onclick=()=>set(jVue==='journal'?'ancien':'journal');
+  document.querySelectorAll('#agj-f button').forEach(b=>b.onclick=()=>{jFiltre=b.dataset.f;try{localStorage.setItem('desk-agj',jFiltre)}catch(e){}renderAgJ()});
+  set(jVue==='ancien'?'ancien':'journal');
+  /* le journal du jour est relu toutes les 2 min quand l'Agenda est à l'écran (le veilleur écrit toutes les 5 min) */
+  setInterval(()=>{if(document.visibilityState!=='visible'||location.hash!=='#agenda'||jVue!=='journal')return;if(Date.now()-jLd>12e4)jLoad(false,jPast)},5e3);
+  addEventListener('hashchange',()=>{if(location.hash==='#agenda'&&Date.now()-jLd>6e4)jLoad(false,jPast)});
+})();
 
 /* ---------- WATCHLIST ---------- */
 const KLAB={index:'indice',fx:'devise',crypto:'crypto',commo:'matière première',etf:'ETF',stock:''};
@@ -2027,7 +2159,7 @@ $('#cfg-test').onclick=async e=>{
 };
 $('#cfg-show')&&($('#cfg-show').onclick=e=>{const f=[...document.querySelectorAll('#cfg-form input[id^="cfg-"]')].filter(i=>i.id!=='cfg-ghRepo');const vis=f.some(i=>i.type==='text');f.forEach(i=>i.type=vis?'password':'text');e.target.textContent=vis?'Afficher les clés':'Masquer les clés'});
 /* ---------- Version de l'appli et mise à jour (même site pour le web, l'iPhone et l'APK Android) ---------- */
-const DESK_VER='2026-12-07 k';
+const DESK_VER='2026-12-07 l';
 if('serviceWorker' in navigator&&location.protocol==='https:'){
   const hadCtl=!!navigator.serviceWorker.controller;let reloaded=false;
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadCtl&&!reloaded){reloaded=true;location.reload()}});
@@ -2719,6 +2851,7 @@ setInterval(()=>{try{renderFrais()}catch(e){}},30000);
   const timer=setTimeout(()=>{if(!brief)$('#b-meta').textContent='Le brief ne répond pas encore, il s\'affichera dès que possible.'},10000);
   db.doc('briefs/latest').onSnapshot(s=>{clearTimeout(timer);evOkAt=Date.now();brief=s.exists?s.data():null;renderBrief()},()=>{clearTimeout(timer);$('#b-meta').textContent='Brief illisible pour le moment.'});
   evWatch();
+  jLoad(true,false);
   db.doc('briefs/soir').onSnapshot(s=>{soir=s.exists?s.data():null;renderBrief()},()=>{});
   db.doc('macro/latest').onSnapshot(s=>{macro=s.exists?s.data():null;renderMacro();renderAttention();renderWL()},()=>{$('#m-meta').textContent='Macro illisible pour le moment'});
   db.doc('meta/audit').get().then(s=>{audit=s.exists?s.data():null}).catch(()=>{});
