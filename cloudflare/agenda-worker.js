@@ -1070,7 +1070,7 @@ async function ecrireRes(env, e, r, now, par = "serveur") {
 //  1. Une seule analyse par annonce : l'annonce est réservée dans le compteur (data/meta/claude.json du dépôt de données)
 //     AVANT l'appel. Si deux tours du serveur tombent en même temps, GitHub refuse la 2e écriture (sha) : pas de 2e appel.
 //     Un appel raté n'est jamais refait par le serveur (la tâche de 22h37 complète).
-//  2. Plafonds : 8 annonces par jour, 60 par mois, 2 essais (?test=2) par jour, et 3 $ de dépense estimée par mois.
+//  2. Plafonds : 12 annonces par jour, 120 par mois, 2 essais (?test=2) par jour, et 3 $ de dépense estimée par mois.
 //  3. Taille fixe : chaque appel part de zéro (aucune mémoire), titre du brief coupé à 600 caractères, réponse plafonnée
 //     (max_tokens 600, sans réflexion) : environ 1 centime au plus par analyse, sans 2e essai. Le coût ne grossit pas avec le temps.
 //     4 déc. 2026 : Opus 5.5 ne permet pas de couper la réflexion ; à effort bas elle a mangé les 450 jetons et l'analyse de l'emploi
