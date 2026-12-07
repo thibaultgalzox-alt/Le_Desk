@@ -2181,7 +2181,7 @@ $('#cfg-test').onclick=async e=>{
 };
 $('#cfg-show')&&($('#cfg-show').onclick=e=>{const f=[...document.querySelectorAll('#cfg-form input[id^="cfg-"]')].filter(i=>i.id!=='cfg-ghRepo');const vis=f.some(i=>i.type==='text');f.forEach(i=>i.type=vis?'password':'text');e.target.textContent=vis?'Afficher les clés':'Masquer les clés'});
 /* ---------- Version de l'appli et mise à jour (même site pour le web, l'iPhone et l'APK Android) ---------- */
-const DESK_VER='2026-12-07 s';
+const DESK_VER='2026-12-07 t';
 if('serviceWorker' in navigator&&location.protocol==='https:'){
   const hadCtl=!!navigator.serviceWorker.controller;let reloaded=false;
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadCtl&&!reloaded){reloaded=true;location.reload()}});
@@ -2306,7 +2306,7 @@ function heatRender(){if(!hmOn)return;heatDraw();if(hmScope==='mk')hmFetch().the
 function route(){let v=location.hash.slice(1);if(v==='aujourdhui')v='jour';if(!VIEWS.includes(v))v='jour';for(const x of VIEWS)$('#v-'+x).classList.toggle('on',x===v);const navV={portefeuille:'watchlist',biblio:'titre',testeur:'titre'}[v]||v;if(v==='testeur'&&window.tsShow)tsShow();document.querySelectorAll('nav a').forEach(a=>a.toggleAttribute('aria-current',a.getAttribute('href')==='#'+navV));if(v==='reglages')fillCfg();navShow();if(v==='watchlist'&&hmOn)setTimeout(heatRender,30);if(v==='watchlist'){renderTVWL();try{renderNative()}catch(e){}}if(v==='titre'&&current&&chartObj)setTimeout(()=>chartObj&&chartObj.timeScale().fitContent(),50)}
 window.addEventListener('hashchange',route);route();showQuota();
 document.addEventListener('click',e=>{
-  const evb=e.target.closest('[data-ev]');if(evb&&!e.target.closest('a,button')){const x=evb.querySelector('.evx');x.hidden=!x.hidden;evb.setAttribute('aria-expanded',!x.hidden);return}
+  const evb=e.target.closest('[data-ev]');if(evb&&!e.target.closest('a,button,.jplus')){const x=evb.querySelector('.evx');x.hidden=!x.hidden;evb.setAttribute('aria-expanded',!x.hidden);return}
   const mt=e.target.closest('[data-mt]');if(mt){const l=mt.querySelector('.lec');l.hidden=!l.hidden;mt.setAttribute('aria-expanded',!l.hidden);return}
   const rm=e.target.closest('[data-rm]');if(rm){e.stopPropagation();const[s,i]=rm.dataset.rm.split(':').map(Number);wl.sections[s].items.splice(i,1);renderWL();saveWL();return}
   const pr=e.target.closest('[data-pfrm]');if(pr){pf.positions.splice(+pr.dataset.pfrm,1);savePF();return}
