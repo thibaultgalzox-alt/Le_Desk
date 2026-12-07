@@ -448,6 +448,9 @@ def eu_compte(faits):
     return {"fin": fin, "devise": dev, "ca": ca, "ligneCa": lca, "rn": rn, "bpa": bpa, "bpad": bpad, "capitaux": cap, "actions": nsh, "actionsMoy": wsh}
 
 
+PREC = {}
+
+
 def lire_europe(lib):
     """{ticker: compte annuel} pour les fiches européennes : identifiant LEI (scripts/comptes/lei.json, sinon nom exact
     dans la liste des sociétés de filings.xbrl.org), dernier rapport annuel déposé, chiffres consolidés"""
@@ -466,6 +469,9 @@ def lire_europe(lib):
             return t, None, "sans_lei"
         ds = (web(f"{FX}/api/filings?filter[entity.identifier]={l}&page[size]=50", 2) or {}).get("data", [])
         ds = sorted([d["attributes"] for d in ds if d["attributes"].get("json_url")], key=lambda a: (a.get("period_end") or "", a.get("date_added") or ""), reverse=True)
+        p = PREC.get(t)
+        if p and ds and p.get("json") == ds[0]["json_url"]:
+            return t, p, "lu"          # même rapport qu'hier : pas de nouveau téléchargement
         for a in ds[:2]:
             j = web(FX + a["json_url"], 2)
             if not j:
@@ -478,7 +484,7 @@ def lire_europe(lib):
                 faits.append([d.get("concept"), d.get("unit"), d.get("period", ""), f.get("value"), f.get("decimals")])
             R = eu_compte(faits)
             if R:
-                R.update({"lei": l, "rapport": (FX + a["report_url"]) if a.get("report_url") else None, "depose": (a.get("date_added") or "")[:10], "pays": a.get("country")})
+                R.update({"json": a["json_url"], "lei": l, "rapport": (FX + a["report_url"]) if a.get("report_url") else None, "depose": (a.get("date_added") or "")[:10], "pays": a.get("country")})
                 return t, R, "lu"
         return t, None, "sans_rapport"
 
@@ -549,6 +555,10 @@ def main():
     os.remove(tmp)
     for k in sorted(stats):
         print(" ", k, stats[k])
+    try:   # comptes européens de la veille : un rapport déjà lu n'est pas retéléchargé
+        PREC.update((relais("data/meta/officiel.json", brut=True) or {}).get("europe") or {})
+    except SystemExit:
+        pass
     europe = lire_europe(items)
     doc = {"europe": europe, "change": change(), "maj": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "source": "SEC EDGAR companyfacts",
            "n": len(out), "fiches": out}
