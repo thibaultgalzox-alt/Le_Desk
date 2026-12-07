@@ -79,7 +79,7 @@ export default {
     if (url.pathname === "/fred") return serieFred(url);
     if (url.pathname === "/vapid") { try { const c = await clesVapid(env); return Response.json({ cle: c.pub }, { headers: CORS }); } catch (e) { return Response.json({ erreur: String(e) }, { status: 500, headers: CORS }); } }
     if (url.pathname === "/graphiques-test" || url.pathname === "/graphiques-go") {
-      try { NREQ = 0; return Response.json(await graphiquesSoir(env, Date.now(), { force: true, ecrire: url.pathname === "/graphiques-go", lot: url.pathname === "/graphiques-go" ? G_LOT : 2 }), { headers: CORS }); }
+      try { NREQ = 0; return Response.json(await graphiquesSoir(env, Date.now(), { force: true, ecrire: url.pathname === "/graphiques-go", lot: url.pathname === "/graphiques-go" ? G_LOT : 1 }), { headers: CORS }); }
       catch (e) { return Response.json({ erreur: String(e) }, { status: 500, headers: CORS }); }
     }
     if (url.pathname === "/alertes-test") { try { return Response.json(await alertes(env, Date.now(), true), { headers: CORS }); } catch (e) { return Response.json({ erreur: String(e) }, { status: 500, headers: CORS }); } }
@@ -1769,7 +1769,7 @@ async function chiffresFinnhub(url, env) {
 // État du soir dans data/meta/graphiques.json (titres faits, échecs). Après 20h à New York, second passage pour les titres calculés
 // avant la fin de la séance (volume du jour encore incomplet dans la source). Diagnostic : /graphiques-test ; passage forcé : /graphiques-go.
 const G_ETAT = "data/meta/graphiques.json";
-const G_LOT = 10;
+const G_LOT = 5;
 let G_FINI = null;
 function nyMinutes(now) {
   const [h, m] = new Date(now).toLocaleTimeString("en-GB", { timeZone: "America/New_York", hour12: false }).split(":").map(Number);
@@ -1781,24 +1781,33 @@ const gDate = s => { const [y, m, d] = s.split("-").map(Number); return d + " " 
 const gDev = { USD: "$", EUR: "€", GBP: "£", GBp: "p", CHF: "CHF", DKK: "DKK", SEK: "SEK", JPY: "¥" };
 function gLundi(s) { const t = Date.parse(s + "T12:00:00Z"), wd = new Date(t).getUTCDay(); return new Date(t - ((wd + 6) % 7) * 864e5).toISOString().slice(0, 10); }
 async function gHistorique(t) {
-  NREQ++;
-  const r = await fetch("https://query1.finance.yahoo.com/v8/finance/chart/" + encodeURIComponent(t.replace(/_/g, "-")) + "?range=3y&interval=1d",
-    { headers: { "User-Agent": UA, Accept: "application/json" } });
-  if (!r.ok) throw new Error("Yahoo " + r.status);
-  const j = await r.json(), x = j && j.chart && j.chart.result && j.chart.result[0];
-  if (!x || !x.timestamp) throw new Error("Yahoo : pas de données");
-  const q = ((x.indicators || {}).quote || [{}])[0], L = [];
+  // deux petites lectures (1 an en journalier, 3 ans en hebdomadaire) : beaucoup moins de calcul qu'un historique journalier de 3 ans
+  const lire = async (q) => {
+    NREQ++;
+    const r = await fetch("https://query1.finance.yahoo.com/v8/finance/chart/" + encodeURIComponent(t.replace(/_/g, "-")) + "?" + q, { headers: { "User-Agent": UA, Accept: "application/json" } });
+    if (!r.ok) throw new Error("Yahoo " + r.status);
+    const j = await r.json(), x = j && j.chart && j.chart.result && j.chart.result[0];
+    if (!x || !x.timestamp) throw new Error("Yahoo : pas de données");
+    return x;
+  };
+  const [x, y] = await Promise.all([lire("range=1y&interval=1d"), lire("range=3y&interval=1wk").catch(() => null)]);
+  const q = ((x.indicators || {}).quote || [{}])[0], D = [];
   const k = v => v == null ? null : Math.round(v * 10000) / 10000;
-  for (let i = 0; i < x.timestamp.length; i++) if (q.close[i] != null) L.push([nyJour(x.timestamp[i] * 1000), k(q.open[i]), k(q.high[i]), k(q.low[i]), k(q.close[i]), q.volume[i] || 0]);
-  // la dernière ligne peut être doublée (cotation en cours) : garder une ligne par date
-  const D = []; for (const l of L) { if (D.length && D[D.length - 1][0] === l[0]) D[D.length - 1] = l; else D.push(l); }
-  return { D, dev: (x.meta || {}).currency || "USD" };
+  for (let i = 0; i < x.timestamp.length; i++) if (q.close[i] != null) {
+    const l = [nyJour(x.timestamp[i] * 1000), k(q.open[i]), k(q.high[i]), k(q.low[i]), k(q.close[i]), q.volume[i] || 0];
+    if (D.length && D[D.length - 1][0] === l[0]) D[D.length - 1] = l; else D.push(l);   // ligne de la cotation en cours parfois doublée
+  }
+  const W = [];
+  if (y && y.timestamp) { const c = (((y.indicators || {}).quote || [{}])[0].close) || []; for (let i = 0; i < y.timestamp.length; i++) if (c[i] != null) { const w = gLundi(nyJour(y.timestamp[i] * 1000)); if (W.length && W[W.length - 1][0] === w) W[W.length - 1][1] = k(c[i]); else W.push([w, k(c[i])]); } }
+  return { D, W, dev: (x.meta || {}).currency || "USD" };
 }
-function gCalcul(t, D, dev, provisoire) {
+function gCalcul(t, D, W0, dev, provisoire) {
   const c = D.map(l => l[4]), n = c.length, last = c[n - 1], dl = D[n - 1][0];
   const moy = (a) => a.length ? a.reduce((s, v) => s + v, 0) / a.length : null;
   const mm20 = n >= 20 ? moy(c.slice(-20)) : null, mm50 = n >= 50 ? moy(c.slice(-50)) : null;
-  const W = []; for (const l of D) { const w = gLundi(l[0]); if (W.length && W[W.length - 1][0] === w) W[W.length - 1][1] = l[4]; else W.push([w, l[4]]); }
+  // semaines : l'hebdomadaire de 3 ans, dont la dernière semaine est recalée sur la dernière clôture journalière
+  const W = (W0 || []).filter(w => w[0] <= gLundi(dl));
+  { const lw = gLundi(dl); if (W.length && W[W.length - 1][0] === lw) W[W.length - 1] = [lw, last]; else W.push([lw, last]); }
   const mm40w = W.length >= 40 ? moy(W.slice(-40).map(w => w[1])) : null;
   const ch = n >= 2 ? (last / c[n - 2] - 1) * 100 : null, p1m = n >= 22 ? (last / c[n - 22] - 1) * 100 : null;
   const rsi = rsi14(c.slice(-120));
@@ -1810,7 +1819,7 @@ function gCalcul(t, D, dev, provisoire) {
   if (mm50 != null && mm40w != null) { const a = last > mm50, b = last > mm40w; tr = a && b ? "Haussière" : !a && !b ? "Baissière" : b ? "Correction" : "Rebond"; trc = a && b ? "up" : !a && !b ? "down" : "warn"; }
   else if (mm50 != null) { tr = last > mm50 ? "Haussière (50 j)" : "Baissière (50 j)"; trc = last > mm50 ? "up" : "down"; }
   else { tr = "Historique trop court"; trc = "warn"; }
-  let depuis = 0; if (mm50 != null) { const cote = last > mm50; for (let i = n - 1; i >= 50; i--) { const m = moy(c.slice(i - 49, i + 1)); if ((c[i] > m) !== cote) break; depuis++; } }
+  let depuis = 0; if (mm50 != null) { const cote = last > mm50; let sm = c.slice(-50).reduce((a, v) => a + v, 0); for (let i = n - 1; i >= 49; i--) { if ((c[i] > sm / 50) !== cote) break; depuis++; if (i >= 50) sm += c[i - 50] - c[i]; } }
   const u = gDev[dev] || dev, P = x => gNb(x) + " " + u, pc = x => (x >= 0 ? "+" : "") + gNb(x, 1) + " %";
   const pos = (m, nom) => m == null ? "" : (last > m ? "au-dessus" : "en dessous") + " de la moyenne " + nom + " (" + P(m) + ", écart " + pc((last / m - 1) * 100) + ")";
   const tendance = "Clôture à " + P(last) + (ch != null ? " (" + pc(ch) + " sur la séance)" : "") + ", " + [pos(mm50, "50 jours"), pos(mm40w, "40 semaines")].filter(Boolean).join(" et ") + "." +
@@ -1869,7 +1878,7 @@ async function graphiquesSoir(env, now, opts = {}) {
     while (h.D.length && h.D[h.D.length - 1][0] > jour) h.D.pop();   // séance suivante déjà ouverte : on s'arrête à la séance visée
     if (h.D.length < 30) { E.echecs[t] = 9; log.push(t + " : historique trop court"); continue; }
     const fin = h.D[h.D.length - 1][0], prov = !nuit && fin === jour && !/\./.test(t);
-    const { doc, idx } = gCalcul(t, h.D, h.dev, prov);
+    const { doc, idx } = gCalcul(t, h.D, h.W, h.dev, prov);
     fichiers["data/charts/" + t + ".json"] = doc; I.items[t] = idx; R.charts[t] = nyJour(now);
     if (E.faits.includes(t)) E.passe2.push(t); else E.faits.push(t);
     if (fin < jour) log.push(t + " : dernière séance chez Yahoo " + fin);
