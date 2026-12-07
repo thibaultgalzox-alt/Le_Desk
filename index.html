@@ -786,7 +786,11 @@ function renderMacro(){
   const groups=[];for(const it of macro.items){let g=groups.find(x=>x.n===it.groupe);if(!g){g={n:it.groupe||'Autres',a:[]};groups.push(g)}g.a.push(it)}
   box.innerHTML=groups.map(g=>`<div class="mg"><h4>${esc(g.n)}</h4>${g.a.map((it,i)=>{
     const u=it.unite||'';const isRate=u==='%';
-    const f=x=>x==null?'n.d.':(x>0?'+':'')+fmt(x,isRate?2:Math.abs(x)<10?2:1)+(isRate?' pt':u==='$'?' $':'');
+    /* cours en direct (Yahoo, même relevé que la watchlist) s'il est plus récent que le brief : valeur et variation cohérentes (en % ; en points pour un taux) */
+    const Y=YQ&&YQ.q&&YQ.q[it.id];let live=null;
+    if(Y&&Y.p!=null&&Y.pc&&Y.t&&ymd(new Date(Y.t))>=String(it.date||'')){const d=new Date(Y.t),z=x=>String(x).padStart(2,'0');live={v:Y.p,ch:isRate?Y.p-Y.pc:(Y.p/Y.pc-1)*100,h:shortD(ymd(d))+' '+z(d.getHours())+':'+z(d.getMinutes())}}
+    if(live)it=Object.assign({},it,{valeur:live.v,var1j:live.ch,var1m:null,source:'Yahoo Finance en direct ('+live.h+')',date:null});
+    const f=x=>x==null?'n.d.':(x>0?'+':'')+fmt(x,isRate?2:Math.abs(x)<10?2:1)+(isRate?' pt':live?' %':u==='$'?' $':'');
     const c=it.sens==='inverse'?cls(-(it.var1j||0)):cls(it.var1j);
     return`<button class="tile" type="button" aria-expanded="false" data-mt><span class="n">${esc(it.nom)}</span><span class="v">${typeof it.valeur==='number'?fmt(it.valeur,it.dec??2)+(u&&u!=='$'?' '+esc(u):u==='$'?' $':''):esc(it.valeur??'n.d.')}</span><span class="c"><span class="${cls(it.var1j)}">${f(it.var1j)}</span>${it.var1m!=null?' · <span class="'+cls(it.var1m)+'">1 m '+f(it.var1m)+'</span>':''}</span><span class="lec" hidden>${esc(it.lecture||'')}<br><span class="small">${esc(it.source||'')}${it.date?' · '+esc(shortD(it.date)):''}</span></span></button>`}).join('')}</div>`).join('')+
    (macro.banques&&macro.banques.length?`<div class="mg"><h4>Banques centrales</h4>${macro.banques.map(b=>`<div class="tile" style="cursor:default;grid-column:1/-1"><span class="n">${esc(b.nom)} · prochaine réunion ${esc(b.prochaine||'n.d.')}</span><span class="v">${esc(b.taux||'')}</span><span class="small">${esc(b.attendu||'')}</span>${b.source?'<span class="small">'+esc(b.source)+'</span>':''}</div>`).join('')}</div>`:'');
@@ -1665,7 +1669,7 @@ async function yqLive(force){
     await Promise.all(parts.map(async P=>{const r=await fetch(base+'/yq?s='+encodeURIComponent(P.join(',')),{cache:'no-store'});if(!r.ok)return;const a=await r.json();yqOkAt=Date.now();
       for(const x of a){const q=x.d?yParse(x.d):null;const ts=by[x.s]||[];
         for(const t of ts){if(q){const old=YQ.q[t];if(old&&old.pts&&q.pts.length<2)q.pts=old.pts;q.y=x.s;YQ.q[t]=q;delete yqMiss[t]}else yqMiss[t]=(yqMiss[t]||0)+1}}}));
-    renderNative();
+    renderNative();try{if(macro&&location.hash!=='#watchlist'&&!document.querySelector('#m-tiles [aria-expanded="true"]'))renderMacro()}catch(x){}
     /* titre introuvable chez Yahoo : on cherche le bon symbole une fois, puis on le retient */
     for(const t of Object.keys(yqMiss)){if(yqMiss[t]!==2)continue;const i=findItem(t);if(!i)continue;
       try{const j=await (await fetch(base+'/ys?q='+encodeURIComponent(i.n||fullName(i)||t))).json();const c=(j.q||[]).find(x=>x.s&&x.s!==ySym(i));if(c){YFIX[t]=c.s;try{localStorage.setItem('desk-ysym',JSON.stringify(YFIX))}catch(e){}}}catch(e){}}
@@ -1930,7 +1934,7 @@ $('#cfg-test').onclick=async e=>{
 };
 $('#cfg-show')&&($('#cfg-show').onclick=e=>{const f=[...document.querySelectorAll('#cfg-form input[id^="cfg-"]')].filter(i=>i.id!=='cfg-ghRepo');const vis=f.some(i=>i.type==='text');f.forEach(i=>i.type=vis?'password':'text');e.target.textContent=vis?'Afficher les clés':'Masquer les clés'});
 /* ---------- Version de l'appli et mise à jour (même site pour le web, l'iPhone et l'APK Android) ---------- */
-const DESK_VER='2026-12-07 b';
+const DESK_VER='2026-12-07 c';
 if('serviceWorker' in navigator&&location.protocol==='https:'){
   const hadCtl=!!navigator.serviceWorker.controller;let reloaded=false;
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadCtl&&!reloaded){reloaded=true;location.reload()}});
