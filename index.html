@@ -998,7 +998,7 @@ const J_VIDES=new Set(['zone','euro','etats','unis','allemagne','france','royaum
 const jMots=x=>new Set(String(x||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').split(/[^a-z0-9]+/).filter(w=>w.length>=3&&!J_VIDES.has(w)));
 function jApparie(d,ev){const M=new Map(),pris=new Set();
   for(const x of(brief&&brief.semaine)||[]){if(evISO(x)!==d&&!x.jid)continue;let best=null;
-    if(x.jid)best=ev.find(e=>e.id===x.jid);
+    if(x.jid)best=ev.find(e=>e.id===x.jid||(e.groupe||[]).some(g=>g.id===x.jid));
     if(!best&&x.type)best=ev.find(e=>e.donnees&&e.donnees.briefNom===x.nom&&e.donnees.briefJour===x.jour);
     if(!best&&!x.jid&&!x.type&&evISO(x)===d){
       if(/watchlist/i.test(x.zone||'')){const t=(String(x.nom||'').match(/^\s*([A-Z][A-Z0-9.\-]{0,9})\s*:/)||[])[1];
@@ -1047,12 +1047,14 @@ function jCarte(E,b,sec,ctx){const ty=JTY[E.type]||['Non classé (brief)','#8a8f
   const sorti=jSorti(E,b,sec),manque=b?evManque(b):'',lien=safeUrl(E.lien),secl=sec&&safeUrl(sec.lien);
   const st=sorti?'':manque?'':passe&&!(E.donnees&&E.donnees.sansHeure)?'<span class="jst">passé</span>':'<span class="jst">à venir</span>';
   const ex=b?`<p style="margin:6px 0 0">${esc(b.pourquoi||'')}</p>${b.siPlusHaut||b.siPlusBas?`<div class="ifs"><div class="${R(b)&&R(b).sens==='haut'?'hit':''}">${E.type==='evenement_societe'||E.type==='conference'?'<b class="up">Si la réponse rassure</b>':'<b class="down">Si plus haut que prévu</b>'}${esc(b.siPlusHaut||'')}</div><div class="${R(b)&&R(b).sens==='bas'?'hit':''}">${E.type==='evenement_societe'||E.type==='conference'?'<b class="down">Si elle déçoit</b>':'<b class="up">Si plus bas que prévu</b>'}${esc(b.siPlusBas||'')}</div>${resBox(b)}</div>`:(R(b)?`<div class="ifs">${resBox(b)}</div>`:'')}`:'';
-  return`<div class="jev${ctx.td?' td':''}${imp>=3?' imp3':''}" ${ex||JTY_AIDE[E.type]?'role="button" tabindex="0" aria-expanded="false" data-ev':''}><div>${jT(E)}<div class="d">${[1,2,3].map(i=>'<span class="imp'+(i<=imp?' on':'')+'"></span>').join('')}</div></div><div style="min-width:0">`
+  const scen=b&&(b.siPlusHaut||b.siPlusBas);
+  const noScen=scen?'':'<p class="small muted" style="margin:6px 0 0">Scénarios pas encore écrits : le brief du matin les rédige pour chaque événement important des 7 jours à venir.</p>';
+  return`<div class="jev${ctx.td?' td':''}${imp>=3?' imp3':''}" ${ex||JTY_AIDE[E.type]?'role="button" tabindex="0" aria-expanded="false" data-ev':''}><div title="${esc(jQuand(E))}">${jT(E)}<div class="d">${[1,2,3].map(i=>'<span class="imp'+(i<=imp?' on':'')+'"></span>').join('')}</div></div><div style="min-width:0">`
    +`<div class="jtl"><span class="jty" style="--c:${ty[1]}">${esc(ty[0])}</span>${st}${jWl(jTk(E))?'<span class="jst">watchlist</span>':''}</div><h3>${esc(E.titre)}</h3>`
    +(manque?'<div class="small warn" style="margin:2px 0 4px">⚠ '+esc(manque)+'</div>':'')
-   +`<dl class="j3"><div><dt>Quand</dt><dd>${esc(jQuand(E))}</dd></div><div><dt>${E.type==='evenement_societe'||E.type==='conference'||(E.type==='?'&&!(b&&b.consensus))?'La question':'Attendu'}</dt><dd>${jAttendu(E,b)}</dd></div>${sorti?'<div class="jso"><dt>'+(E.type==='depot_reglementaire'||sec?'Déposé':J_AG.slice(0,3).includes(E.type)?'Publié':'Ce qui en sort')+'</dt><dd>'+sorti+'</dd></div>':''}</dl>`
+   +`<dl class="j3"><div><dt>${E.type==='evenement_societe'||E.type==='conference'||E.type==='depot_reglementaire'||(E.type==='?'&&!(b&&b.consensus))?'Sujet':'Attendu'}</dt><dd>${jAttendu(E,b)}</dd></div>${sorti?'<div class="jso"><dt>'+(E.type==='depot_reglementaire'||sec?'Déposé':J_AG.slice(0,3).includes(E.type)?'Publié':'Ce qui en sort')+'</dt><dd>'+sorti+'</dd></div>':''}</dl>`
    +`<p class="small muted" style="margin:6px 0 0">Source : ${lien?'<a href="'+esc(lien)+'" target="_blank" rel="noopener">'+esc(E.source)+'</a>':esc(E.source)}${secl?' · <a href="'+esc(secl)+'" target="_blank" rel="noopener">dépôt SEC</a>':''}</p>`
-   +`<div class="evx" hidden>${JTY_AIDE[E.type]?'<p class="small" style="margin:6px 0 0"><b>'+esc(ty[0])+'.</b> '+esc(JTY_AIDE[E.type])+'</p>':''}${ex}</div></div></div>`}
+   +`<div class="evx" hidden>${JTY_AIDE[E.type]?'<p class="small" style="margin:6px 0 0"><b>'+esc(ty[0])+'.</b> '+esc(JTY_AIDE[E.type])+'</p>':''}${ex}${passe?'':noScen}</div></div></div>`}
 function jJour(d){const J=jDocs[d],ev=jGrouper(((J&&J.evenements)||[]).filter(e=>J_AG.includes(e.type))),M=jApparie(d,ev),used=new Set(M.values()),main=[],autres=[];
   const secRes={};ev.forEach(e=>{if(e.type==='resultats'&&String(e.id).startsWith('sec:'))secRes[jTk(e)]=e});
   const calTk=new Set(ev.filter(e=>String(e.id).startsWith('cal:res:')).map(jTk));
@@ -2159,7 +2161,7 @@ $('#cfg-test').onclick=async e=>{
 };
 $('#cfg-show')&&($('#cfg-show').onclick=e=>{const f=[...document.querySelectorAll('#cfg-form input[id^="cfg-"]')].filter(i=>i.id!=='cfg-ghRepo');const vis=f.some(i=>i.type==='text');f.forEach(i=>i.type=vis?'password':'text');e.target.textContent=vis?'Afficher les clés':'Masquer les clés'});
 /* ---------- Version de l'appli et mise à jour (même site pour le web, l'iPhone et l'APK Android) ---------- */
-const DESK_VER='2026-12-07 l';
+const DESK_VER='2026-12-07 n';
 if('serviceWorker' in navigator&&location.protocol==='https:'){
   const hadCtl=!!navigator.serviceWorker.controller;let reloaded=false;
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadCtl&&!reloaded){reloaded=true;location.reload()}});
