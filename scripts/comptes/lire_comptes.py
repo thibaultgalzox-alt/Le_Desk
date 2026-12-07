@@ -154,6 +154,8 @@ def entites():
     json.dump(out, open("sortie_entites.json", "w"), ensure_ascii=False)
     print("entités ESEF :", len(out))
 
+if MODE == "docs":
+    import runpy; runpy.run_path(os.path.join(ICI, "verif_docs.py"))
 if MODE == "explore":
     explore()
 if MODE in ("entites", "us", "tout"):

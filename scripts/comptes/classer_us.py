@@ -125,6 +125,13 @@ def classe(t, L, X):
         # fiche hors compte, ou au moins deux autres sources d'accord sur une autre ligne publiée : la fiche a pris la mauvaise ligne
         if meilleure and meilleure not in trouve and not nom.startswith("Bénéfice") and (verdict != "definition" or accord[meilleure] >= 2):
             verdict = "corrige"
+        # garde-fou (contrôle du 7 déc.) : la ligne retenue n'est crédible que si elle reste dans la fourchette des autres sources
+        # (15 % autour) ; sinon c'est une ligne partielle ou un fait mal étiqueté (chiffre nul, commissions seules d'une banque...)
+        vals = [s["v"] for s in autres if s.get("v") is not None]
+        if verdict == "definition":
+            lo, hi = (min(vals), max(vals)) if vals else (None, None)
+            if not vals or not v1 or (v1 > 0 and not (lo * 0.85 <= v1 <= hi * 1.15)) or (v1 < 0 and not (lo * 1.15 <= v1 <= hi * 0.85)):
+                verdict = "hors_fourchette"
         if verdict == "definition" and not expl:
             vals = [s["v"] for s in autres]
             if len(vals) >= 2 and max(vals) > 0 and (max(vals) - min(vals)) / abs(max(vals)) * 100 > 2:
