@@ -292,11 +292,28 @@ def texte_piece(lien, types=("EX-99.1", "EX-99")):
                 t = html.unescape(re.sub(r"<[^>]+>", "\n", d.decode("utf-8", "replace")[:60000]))
                 for l in (re.sub(r"\s+", " ", x).strip() for x in t.split("\n")):
                     if 25 <= len(l) <= 220 and not re.search(r"^(exhibit|ex-?99|for immediate release|press release|news release|contact|media|investor|source:|\(?nyse|\(?nasdaq|page \d)", l, re.I) \
+                            and not BANAL.search(l) \
                             and not re.match(r"^[\W\d]*(january|february|march|april|may|june|july|august|september|october|november|december)\b", l, re.I) \
                             and re.search(r"[a-z]", l):
                         return l
                 return None
     return None
+
+
+BANAL = re.compile(r"\.html?$|pursuant to rule|report of foreign|securities and exchange commission|incorporated in|commission file|"
+                   r"form 6-k|form 20-f|washington, d\.?c|indicate by check|^\(?(state|address|name|exact name)|ltd\.?$|inc\.?$|plc$|limited$", re.I)
+ROUTINE = re.compile(r"monthly return|next day disclosure|transaction in own shares|total voting rights|director/pdmr|form 8\.3|"
+                     r"share ?buy ?backs?|weekly|block listing|holding\(s\) in company", re.I)
+QUALITES = [(r"chief executive|\bceo\b", "le directeur général"), (r"chief financial|\bcfo\b", "le directeur financier"),
+            (r"chief operating|\bcoo\b", "le directeur des opérations"), (r"chief technology|\bcto\b", "le directeur technique"),
+            (r"general counsel|chief legal", "le directeur juridique"), (r"chief accounting", "le directeur comptable"),
+            (r"chairman|chair\b", "le président du conseil"), (r"^president", "le président"), (r"vice president|\bevp\b|\bsvp\b", "un vice président")]
+
+
+def qualite_fr(q):
+    if q in ("administrateur", "dirigeant", "actionnaire de plus de 10 %", "initié"):
+        return {"administrateur": "un administrateur", "dirigeant": "un dirigeant", "initié": "un initié"}.get(q, "un " + q)
+    return next((v for k, v in QUALITES if re.search(k, q, re.I)), "un dirigeant")
 
 
 def formulaire4(cik, acc):
@@ -368,11 +385,13 @@ def evenement_sec(f, t, noms, pieces):
         if pieces[0] > 0:
             pieces[0] -= 1
             try:
-                to = texte_piece(f["lien"], ("EX-99.1", "EX-99", "6-K"))
+                to = texte_piece(f["lien"], ("EX-99.1", "EX-99", "EX-99.2"))
                 if to:
                     d["titreOriginal"] = to
             except RuntimeError:
                 pass
+        if ROUTINE.search(d.get("titreOriginal", "")):
+            d["routine"] = True
         return dict(base, type="communique", titre=t + " : communication d'une société étrangère (6-K)", donnees=d)
     if "13D" in F:
         return dict(base, type="depot_reglementaire", titre=t + " : un investisseur déclare plus de 5 % du capital avec l'intention d'agir (13D)", donnees=dict(d, important=True))
@@ -383,7 +402,7 @@ def evenement_sec(f, t, noms, pieces):
         c = "P" if x["P"]["P"][1] >= x["P"]["S"][1] else "S"
         n, v = x["P"][c]
         sens = "acquiert sur le marché" if c == "P" else "cède sur le marché"
-        titre = t + " : " + x["qualite"] + " " + sens + " pour " + montant(v) + (" (plan programmé)" if x["plan"] and c == "S" else "")
+        titre = t + " : " + qualite_fr(x["qualite"]) + " " + sens + " pour " + montant(v) + (" (plan programmé)" if x["plan"] and c == "S" else "")
         return dict(base, type="initie", titre=titre, donnees=dict(d, nom=x["nom"], qualite=x["qualite"], code=c, actions=round(n),
                                                                    montant=round(v), prixMoyen=round(v / n, 2) if n else None,
                                                                    plan10b51=x["plan"], dateTransaction=x["date"]))
@@ -569,8 +588,9 @@ def main():
             E["erreurs"].append("dépêches : " + str(x)[:160])
     n, refus = journaliser(tous) if tous else (0, 0)
     rapport.update(nouveaux=n, refuses=refus)
-    # 3. calendriers
-    if MODE in ("matin", "essai"):
+    # 3. calendriers : le matin, ou au premier passage du jour si celui de 7h00 a raté (rattrapage)
+    cal_fait = ((E.get("calendrier") or {}).get("maj") or "")[:10] and JOUR_P(datetime.datetime.fromisoformat(E["calendrier"]["maj"].replace("Z", "+00:00"))) == JOUR_P(MAINTENANT)
+    if MODE in ("matin", "essai") or (not cal_fait and MAINTENANT.astimezone(PARIS).weekday() < 5):
         loc = MAINTENANT.astimezone(PARIS)
         jours = [(loc + datetime.timedelta(days=k)).strftime("%Y-%m-%d") for k in range(0, 15)]
         ouvres = [j for j in jours if datetime.date.fromisoformat(j).weekday() < 5][:10]
