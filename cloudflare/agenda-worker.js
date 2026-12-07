@@ -82,6 +82,16 @@ export default {
       try { NREQ = 0; return Response.json(await graphiquesSoir(env, Date.now(), { force: true, ecrire: url.pathname === "/graphiques-go", lot: url.pathname === "/graphiques-go" ? G_LOT : 1 }), { headers: CORS }); }
       catch (e) { return Response.json({ erreur: String(e) }, { status: 500, headers: CORS }); }
     }
+    // Événements sans chiffre de la watchlist : /evenement-test montre ce que lit le serveur (sources, dépêches, cours), sans écrire ni appeler Claude
+    //   ?q=LLY pour un événement précis (même passé), sinon ceux du jour
+    if (url.pathname === "/evenement-test") {
+      try {
+        NREQ = 0; const now = Date.now(), { doc } = await lire(env), q = (url.searchParams.get("q") || "").toLowerCase();
+        const L = ((doc && doc.semaine) || []).filter(e => estSansChiffre(e) && (q ? (e.nom || "").toLowerCase().includes(q) : evAtSC(e, now) && Math.abs(now - evAtSC(e, now)) < 864e5));
+        const out = []; for (const e of L.slice(0, 3)) out.push(Object.assign(await evenement(env, e, doc, now, false), { resultatActuel: e.resultat || null }));
+        return Response.json({ maintenant: new Date(now).toISOString(), evenements: out }, { headers: CORS });
+      } catch (e) { return Response.json({ erreur: String(e) }, { status: 500, headers: CORS }); }
+    }
     if (url.pathname === "/alertes-test") { try { return Response.json(await alertes(env, Date.now(), true), { headers: CORS }); } catch (e) { return Response.json({ erreur: String(e) }, { status: 500, headers: CORS }); } }
     // Veille : /veille-test montre ce que ferait le prochain passage (sans écrire) ; /veille-go fait un passage tout de suite
     if (url.pathname === "/veille-test" || url.pathname === "/veille-go") {
@@ -193,10 +203,11 @@ async function tour(env, now, ecrire, essaiClaude = false, st = { k: 0 }) {
   const ev = (doc && doc.semaine) || [];
   const dus = ev.filter(e => aTraiter(e, now));
   const diag = { ok: true, maintenant: new Date(now).toISOString(), jeton: !!env.GH_TOKEN, finnhub: !!env.FINNHUB_KEY, claude: !!env.ANTHROPIC_KEY, fcm: !!env.FCM_SA, bls: env.BLS_KEY ? "clé" : "sans clé",
-    evenements: ev.map(e => ({ nom: e.nom, jour: e.jour, heure: e.heure, a: evAt(e, now) && new Date(evAt(e, now)).toISOString(), importance: e.importance, resultat: !!(e.resultat && e.resultat.valeur) })), essais: [] };
+    evenements: ev.map(e => ({ nom: e.nom, jour: e.jour, heure: e.heure, a: evAtSC(e, now) && new Date(evAtSC(e, now)).toISOString(), importance: e.importance, resultat: !!(e.resultat && e.resultat.valeur) })), essais: [] };
   // En diagnostic, on essaie aussi la dernière annonce passée, pour vérifier la correspondance avec le calendrier
   const essai = ecrire ? dus : ev.filter(e => evAt(e, now) && evAt(e, now) < now && (e.importance || 1) >= IMPORTANCE_MIN).slice(-3)
-    .concat(ev.filter(e => { const h = estDepot(e) && depotEcheance(e, now); return h && now > h - 11 * 36e5 && now < h + 3 * 36e5; }));
+    .concat(ev.filter(e => { const h = estDepot(e) && depotEcheance(e, now); return h && now > h - 11 * 36e5 && now < h + 3 * 36e5; }))
+    .concat(ev.filter(e => { if (!estSansChiffre(e) || evAt(e, now)) return false; const t = evAtSC(e, now); return t && now > t && now < t + SC_FIN(e) * 60000; }));
   // Une seule source relue par tour (en diagnostic : toutes)
   const macros = essai.filter(e => !/watchlist/i.test(e.zone || ""));
   const offs = macros.map(e => specOfficielle(e)).filter(Boolean);
@@ -227,8 +238,9 @@ async function tour(env, now, ecrire, essaiClaude = false, st = { k: 0 }) {
       const watch = /watchlist/i.test(e.zone || "");
       // Événement sans chiffre (audition, conférence, discours d'un dirigeant) : dépêches et mouvement du cours, puis analyse Claude
       // Dépôt réglementaire attendu (10-Q, 10-K, 20-F) : vérifié sur EDGAR, pas de chiffre ni d'heure précise
-      if (estDepot(e)) { diag.essais.push(await depot(env, e, doc, now, ecrire)); continue; }
-      if (watch && !/r[ée]sultat/i.test(e.nom || "")) { diag.essais.push(await evenement(env, e, doc, now, ecrire)); continue; }
+      // (une seule fois par minute : les tours rapprochés de 3 s ne servent qu'aux chiffres macro)
+      if (estDepot(e)) { if (ecrire && st.k > 0) continue; diag.essais.push(await depot(env, e, doc, now, ecrire)); continue; }
+      if (watch && !/r[ée]sultat/i.test(e.nom || "")) { if (ecrire && st.k > 0) continue; diag.essais.push(await evenement(env, e, doc, now, ecrire)); continue; }
       let r;
       if (watch) { NREQ += 2; r = await resultatsEntreprise(env, e, doc, now); }
       else {
@@ -284,6 +296,12 @@ function aTraiter(e, now) {
     const m = Math.floor((now - h) / 60000);
     return m >= -660 && m <= 180 && (m % 10 === 0 || (m >= 10 && m <= 14));
   }
+  if (estSansChiffre(e)) {
+    // Événement sans chiffre : suivi dès le début, toutes les 5 min pendant 1 h 30, puis toutes les 10 min jusqu'à la fin du suivi
+    const t = evAtSC(e, now); if (!t) return false;
+    const m = Math.floor((now - t) / 60000), fin = SC_FIN(e);
+    return m >= 0 && m <= fin + 10 && (m <= 90 ? m % 5 === 0 : m % 10 === 0);
+  }
   const t = evAt(e, now); if (!t) return false;
   const min = Math.floor((now - t) / 60000);
   return (min >= 0 && min <= 30) || (min > 30 && min <= 180 && min % 5 === 0);
@@ -306,6 +324,13 @@ function evAt(e, now) {
   const diff = (oh % 24) * 60 + om - (+h[1] * 60 + +h[2]);
   return guess - ((((diff + 720) % 1440) + 1440) % 1440 - 720) * 60000;
 }
+
+// Événement sans chiffre de la watchlist (audition, conférence, journée investisseurs, discours, salon)
+const estSansChiffre = e => /watchlist/i.test(e.zone || "") && !/r[ée]sultat/i.test(e.nom || "") && !estDepot(e);
+// Sans heure précise : traité comme un événement de la journée, à partir de l'ouverture de Wall Street (15h30 à Paris)
+function evAtSC(e, now) { return evAt(e, now) || (estSansChiffre(e) ? evAt(Object.assign({}, e, { heure: "15:30" }), now) : null); }
+// Durée du suivi en minutes : 6 h après le début (7 h pour un événement sans heure, jusqu'à la clôture de New York et un peu après)
+const SC_FIN = e => /\d{1,2}[:h]\d{2}/.test(e.heure || "") ? 360 : 420;
 
 // ---------- Macro : calendrier économique public de TradingView ----------
 async function calendrier(now, minutes = 240) {
@@ -715,24 +740,79 @@ async function resultatsEntreprise(env, e, doc, now) {
   return { valeur, sens, lecture: divergence ? "Les deux sources ne donnent pas le même chiffre : prudence, l'analyse attend une vérification." : lecture(e, sens), source, divergence };
 }
 
-// ---------- Événements sans chiffre de la watchlist (audition, conférence, salon, discours) ----------
-// Lus de 75 min à 3 h après le début, toutes les 5 min, jusqu'à trouver des dépêches parues depuis le début.
-// Dépêches : Finnhub (clé gratuite) et Yahoo Finance ; cours : Yahoo (variation depuis l'heure de l'événement).
-async function depeches(env, tick, t) {
-  const out = [], vu = new Set();
-  const ajoute = (titre, resume, quand, src) => { const k = String(titre || "").toLowerCase().slice(0, 60); if (!titre || vu.has(k) || quand < t - 30 * 60000) return; vu.add(k); out.push({ titre: String(titre).slice(0, 200), resume: String(resume || "").slice(0, 240), heure: new Date(quand).toISOString().slice(11, 16) + " UTC", source: src }); };
-  if (env.FINNHUB_KEY) {
-    try {
-      const j0 = new Date(t - 864e5).toISOString().slice(0, 10), j1 = new Date(Date.now() + 864e5).toISOString().slice(0, 10);
-      NREQ++; const r = await fetch(`https://finnhub.io/api/v1/company-news?symbol=${encodeURIComponent(tick)}&from=${j0}&to=${j1}&token=${env.FINNHUB_KEY}`);
-      if (r.ok) for (const x of (await r.json()) || []) ajoute(x.headline, x.summary, x.datetime * 1000, x.source || "Finnhub");
-    } catch (x) {}
+// ---------- Événements sans chiffre de la watchlist (audition, conférence, journée investisseurs, salon, discours) ----------
+// 7 déc. 2026 : la journée investisseurs de LLY (15h) n'a rien affiché avant 16h15, puis une seule lecture, figée, qui ne parlait
+// pas de l'événement (les dépêches le couvrant sont arrivées plus tard). Désormais :
+//  - suivi dès le début, toutes les 5 min pendant 1 h 30 puis toutes les 10 min, jusqu'à 6 h après (7 h pour un événement sans heure) ;
+//  - un résultat « en cours » (provisoire) s'affiche dès la 1re dépêche et se met à jour quand de nouvelles arrivent ;
+//  - 4 sources de dépêches : Finnhub, recherche Yahoo, flux RSS Yahoo Finance, Google Actualités (nom de la société, sans clé),
+//    chaque dépêche marquée « sur l'événement » si elle cite les mots de l'événement (Innovation Day, investor day, hearing...) ;
+//  - analyse Claude dès que l'événement est couvert (2 dépêches qui en parlent dès 20 min, ou 1 dépêche dès 1 h), puis une
+//    mise à jour seulement si au moins 3 nouvelles dépêches sur l'événement arrivent après 2 h 30 : 2 appels au plus (environ 1 centime chacun) ;
+//  - à la fin du suivi, le résultat devient définitif ; sans aucune dépêche, il le dit (champ vide) et l'appli l'affiche en orange.
+const entites = s => String(s || "").replace(/<!\[CDATA\[|\]\]>/g, "").replace(/<[^>]+>/g, " ").replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#0?39;|&apos;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&#(\d+);/g, (m, n) => String.fromCharCode(+n)).replace(/\s+/g, " ").trim();
+function lireRss(xml) {
+  const out = [];
+  for (const m of String(xml).matchAll(/<item\b[\s\S]*?<\/item>/g)) {
+    const it = m[0], g = re => { const x = it.match(re); return x ? entites(x[1]) : ""; };
+    out.push({ titre: g(/<title[^>]*>([\s\S]*?)<\/title>/), resume: g(/<description[^>]*>([\s\S]*?)<\/description>/), quand: Date.parse(g(/<pubDate[^>]*>([\s\S]*?)<\/pubDate>/)), source: g(/<source[^>]*>([\s\S]*?)<\/source>/) });
   }
-  try {
-    NREQ++; const r = await fetch("https://query1.finance.yahoo.com/v1/finance/search?q=" + encodeURIComponent(tick) + "&quotesCount=0&newsCount=15", { headers: { "User-Agent": UA, Accept: "application/json" } });
-    if (r.ok) for (const x of ((await r.json()).news || [])) ajoute(x.title, "", x.providerPublishTime * 1000, x.publisher || "Yahoo");
-  } catch (x) {}
-  return out.sort((a, b) => a.heure < b.heure ? 1 : -1).slice(0, 12);
+  return out;
+}
+const nomCourt = n => { let s = String(n || "").trim(), k = 0; while (k++ < 4) { const t = s.replace(/[,.]?\s+(and Company|& Co\.?|Incorporated|Inc\.?|Corporation|Corp\.?|Company|Co\.?|Ltd\.?|Limited|plc|PLC|N\.V\.|S\.A\.|SE|AG|Holdings?|Group)\s*$/i, "").trim(); if (t === s) break; s = t; } return s; };
+// Mots qui disent qu'une dépêche parle bien de l'événement (titres en anglais)
+function motsCles(e) {
+  const n = String(e.nom || "").replace(/^\s*[A-Z][A-Z0-9.\-]*\s*:\s*/, ""), m = [];
+  for (const x of n.match(/\(([^)]{3,40})\)/g) || []) m.push(x.slice(1, -1).replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+  const T = [[/investisseur|investor|innovation|capital markets|analyst/i, "investor day|investor event|investor meeting|innovation day|capital markets day|analyst day|long-term (?:outlook|target|guidance|growth)|20[3-4]\\d (?:target|outlook|goal)|financial targets|new targets"],
+    [/audition|commission|s[ée]nat|chambre|congr[èe]s|parlement/i, "hearing|testif|testimony|congress|senate|house|committee|lawmakers|senators|capitol"],
+    [/conf[ée]rence|keynote|salon|pr[ée]sentation|discours|intervention|sommet/i, "conference|keynote|presentation|presents|unveil|remarks|speech|fireside|summit|says"],
+    [/assembl[ée]e|actionnaires|vote/i, "shareholder|annual meeting|vote|proxy"],
+    [/rachat|dividende/i, "buyback|repurchase|dividend"],
+    [/essai|fda|autorisation|approbation|clinique|m[ée]dicament/i, "fda|approval|approves|trial|data|phase"],
+    [/lancement|produit|sortie/i, "launch|unveil|release|debut"]];
+  for (const [re, x] of T) if (re.test(n)) m.push(x);
+  return m.length ? new RegExp("\\b(?:" + m.join("|") + ")", "i") : null;
+}
+async function depeches(env, tick, t, o = {}) {
+  const out = [], vu = new Set(), src = {};
+  o.sources = src;
+  const ajoute = (titre, resume, quand, source, via) => {
+    titre = entites(titre); resume = entites(resume);
+    if (via === "Google") titre = titre.replace(/\s+-\s+[^-]{2,60}$/, "");   // Google ajoute « - Éditeur » au titre
+    const k = titre.toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 50);
+    if (!titre || !isFinite(quand) || quand < t - 30 * 60000 || vu.has(k)) return; vu.add(k);
+    src[via] = (src[via] || 0) + 1;
+    out.push({ titre: titre.slice(0, 200), resume: resume.slice(0, 240), heure: new Date(quand).toISOString().slice(11, 16) + " UTC", quand, source: source || via, pertinent: !!(o.mots && o.mots.test(titre + " " + resume)) });
+  };
+  const essai = async (via, f) => { try { NREQ++; await f(); } catch (x) { src[via + "Erreur"] = String(x).slice(0, 80); } };
+  if (env.FINNHUB_KEY) await essai("Finnhub", async () => {
+    const j0 = new Date(t - 864e5).toISOString().slice(0, 10), j1 = new Date(Date.now() + 864e5).toISOString().slice(0, 10);
+    const r = await fetch(`https://finnhub.io/api/v1/company-news?symbol=${encodeURIComponent(tick)}&from=${j0}&to=${j1}&token=${env.FINNHUB_KEY}`);
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    for (const x of (await r.json()) || []) ajoute(x.headline, x.summary, x.datetime * 1000, x.source, "Finnhub");
+  });
+  await essai("Yahoo", async () => {
+    const r = await fetch("https://query1.finance.yahoo.com/v1/finance/search?q=" + encodeURIComponent(tick) + "&quotesCount=1&newsCount=20", { headers: { "User-Agent": UA, Accept: "application/json" } });
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    const j = await r.json(), q = (j.quotes || []).find(x => String(x.symbol).toUpperCase() === tick.toUpperCase());
+    if (q && !o.nom) o.nom = nomCourt(q.longname || q.shortname);
+    for (const x of j.news || []) ajoute(x.title, "", x.providerPublishTime * 1000, x.publisher, "Yahoo");
+  });
+  if (!o.rapide) {
+    await essai("YahooRSS", async () => {
+      const r = await fetch("https://feeds.finance.yahoo.com/rss/2.0/headline?s=" + encodeURIComponent(tick) + "&region=US&lang=en-US", { headers: { "User-Agent": UA, Accept: "application/rss+xml, text/xml" } });
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      for (const x of lireRss(await r.text())) ajoute(x.titre, x.resume, x.quand, x.source || "Yahoo Finance", "YahooRSS");
+    });
+    await essai("Google", async () => {
+      const q = (o.nom ? '"' + o.nom + '"' : tick + " stock") + " when:1d";
+      const r = await fetch("https://news.google.com/rss/search?q=" + encodeURIComponent(q) + "&hl=en-US&gl=US&ceid=US:en", { headers: { "User-Agent": UA, Accept: "application/rss+xml, text/xml" } });
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      for (const x of lireRss(await r.text()).slice(0, 40)) ajoute(x.titre, "", x.quand, x.source, "Google");
+    });
+  }
+  return out.sort((a, b) => (b.pertinent - a.pertinent) || (b.quand - a.quand)).slice(0, 15);
 }
 async function mouvement(tick, t) {
   try {
@@ -746,27 +826,50 @@ async function mouvement(tick, t) {
   } catch (x) { return null; }
 }
 async function evenement(env, e, doc, now, ecrire) {
-  const t = evAt(e, now), min = Math.floor((now - t) / 60000);
+  const t = evAtSC(e, now), min = Math.floor((now - t) / 60000), fin = SC_FIN(e);
   const tick = ((e.nom || "").match(/^\s*([A-Z][A-Z0-9]{0,5}(?:[.-][A-Z]{1,2})?)\b/) || (e.nom || "").match(/\b([A-Z]{2,5})\b/) || [])[1];
-  const d = { nom: e.nom, genre: "événement sans chiffre", ticker: tick || null };
+  const d = { nom: e.nom, genre: "événement sans chiffre", ticker: tick || null, minutes: min, finDuSuivi: fin };
   if (!tick) return Object.assign(d, { rien: "pas de titre reconnu dans le nom" });
-  if (ecrire && min < 75) return Object.assign(d, { attente: "dépêches lues à partir de 75 min après le début" });
-  const news = await depeches(env, tick, t), px = await mouvement(tick, t);
-  Object.assign(d, { depeches: news.length, cours: px });
-  if (!ecrire || (!news.length && min < 175)) return d;
-  const hh = (e.heure || "").replace(":", "h");
-  const valeur = tick + (px ? " : " + sg(px.var) + " % depuis " + hh + " (" + String(px.avant).replace(".", ",") + " puis " + String(px.dernier).replace(".", ",") + " " + px.devise + ")" : "") + " ; " + news.length + " dépêche" + (news.length > 1 ? "s" : "") + " depuis le début";
-  const r = { valeur, sens: null, source: "Dépêches " + [...new Set(news.map(x => x.source))].slice(0, 4).join(", ") + (px ? " ; cours Yahoo" : ""),
-    lecture: news.length ? "Dernières dépêches : " + news.slice(0, 3).map(x => x.titre).join(" ; ") : "Aucune dépêche trouvée sur l'événement dans les 3 heures qui ont suivi." };
-  let par = "serveur";
-  if (news.length && env.ANTHROPIC_KEY && NREQ < 40) {
+  const o = { mots: motsCles(e) };
+  const news = await depeches(env, tick, t, o), px = await mouvement(tick, t);
+  const pert = news.filter(x => x.pertinent);
+  Object.assign(d, { societe: o.nom || null, mots: o.mots ? String(o.mots).slice(0, 120) : null, sources: o.sources, depeches: news.length, surLEvenement: pert.length, cours: px,
+    titres: news.slice(0, 6).map(x => (x.pertinent ? "★ " : "") + x.heure + " " + x.titre) });
+  if (!ecrire) return d;
+  const prec = e.resultat && e.resultat.valeur ? e.resultat : null;   // résultat provisoire déjà écrit (le définitif n'est plus relu)
+  const s = Object.assign({ analyses: 0, nPert: 0, nDep: 0 }, (prec && prec.suivi) || {});
+  const final = min >= fin;
+  if (!news.length && !final) return Object.assign(d, { attente: "aucune dépêche depuis le début : relu toutes les 5 à 10 min jusqu'à " + fin + " min" });
+  const hh = /\d/.test(e.heure || "") ? e.heure.replace(":", "h") : "l'ouverture";
+  const valeur = tick + (px ? " : " + sg(px.var) + " % depuis " + hh + " (" + String(px.avant).replace(".", ",") + " puis " + String(px.dernier).replace(".", ",") + " " + px.devise + ")" : "")
+    + " ; " + news.length + " dépêche" + (news.length > 1 ? "s" : "") + " depuis le début" + (pert.length ? " dont " + pert.length + " sur l'événement" : "");
+  const srcTxt = (news.length ? "Dépêches " + [...new Set(news.map(x => x.source))].slice(0, 4).join(", ") : "Finnhub, Yahoo, Google Actualités : aucune dépêche") + (px ? " ; cours Yahoo" : "");
+  // Analyse Claude : 1re quand l'événement est couvert, 2de (mise à jour) si l'actualité de l'événement s'est vraiment étoffée
+  let suite = false, veut = false;
+  if (s.analyses === 0 && ((pert.length >= 2 && min >= 20) || (news.length && min >= 60) || (final && news.length))) veut = true;
+  else if (s.analyses === 1 && min >= 150 && pert.length >= s.nPert + 3) { veut = true; suite = true; }
+  let lecture = prec && prec.par === "ia" ? prec.lecture : news.length
+    ? (pert.length ? "En cours. Dépêches sur l'événement : " + pert.slice(0, 3).map(x => x.titre).join(" ; ") : "En cours. Aucune dépêche ne cite encore l'événement lui-même ; dernières sur le titre : " + news.slice(0, 3).map(x => x.titre).join(" ; "))
+    : "Aucune dépêche trouvée (Finnhub, Yahoo, Google Actualités) dans les " + Math.round(fin / 60) + " heures qui ont suivi le début.";
+  let par = prec && prec.par === "ia" ? "ia" : "serveur", nouvelle = false;
+  if (veut && env.ANTHROPIC_KEY && NREQ < 36) {
     NREQ += 6;
-    const a = await analyseSure(env, e, Object.assign({}, r, { depeches: news, cours: px }), doc, "annonce");
+    const eA = suite ? Object.assign({}, e, { nom: e.nom + " (mise à jour)" }) : e;
+    const a = await analyseSure(env, eA, { valeur, sens: null, source: srcTxt, enCours: !final, depeches: (pert.length ? pert.concat(news.filter(x => !x.pertinent).slice(0, 3)) : news).slice(0, 10).map(x => ({ titre: x.titre, resume: x.resume, heure: x.heure, source: x.source, surLEvenement: x.pertinent })), cours: px }, doc, "annonce");
     d.claude = a;
-    if (a.texte) { r.lecture = a.texte; r.source += " ; analyse Claude"; par = "ia"; }
+    s.analyses = suite ? 2 : 1;   // réussie ou non : jamais de nouvel essai pour la même étape
+    if (a.texte) { lecture = a.texte; par = "ia"; nouvelle = true; s.nPert = pert.length; }
   }
+  if (!(nouvelle || final || !prec || news.length !== s.nDep || (veut && !nouvelle))) return Object.assign(d, { rien: "pas de nouvelle dépêche" });
+  s.nDep = news.length;
+  const r = { valeur, sens: null, lecture, source: srcTxt + (par === "ia" ? " ; analyse Claude" : ""), provisoire: !final, suivi: s, vide: !news.length,
+    depeches: news.slice(0, 6).map(x => ({ titre: x.titre, source: x.source, heure: x.heure, ev: x.pertinent || undefined })) };
   NREQ += 2;
-  if (await ecrireRes(env, e, r, now, par)) { e.resultat = { valeur }; d.trouve = r; await notifier(env, e, r, par === "ia" ? "analyse" : "chiffre"); }
+  if (await ecrireRes(env, e, r, now, par)) {
+    e.resultat = Object.assign({}, r, { par }); d.trouve = r;
+    if (nouvelle) await notifier(env, e, r, "analyse");
+    else if (!prec) await notifier(env, e, Object.assign({}, r, { valeur: "En cours : " + valeur }), "chiffre");
+  }
   return d;
 }
 // ---------- Dépôts réglementaires attendus de la watchlist (10-Q, 10-K, 20-F) ----------
@@ -894,8 +997,14 @@ async function ecrireRes(env, e, r, now, par = "serveur") {
     if (!c) return false;
     // le chiffre s'écrit une seule fois ; l'analyse Claude remplace seulement la lecture provisoire du serveur
     if (c.resultat && c.resultat.valeur && !c.resultat.provisoire && !(par === "ia" && c.resultat.par === "serveur")) return false;
-    const chiffreA = (c.resultat && !c.resultat.provisoire && (c.resultat.chiffreA || c.resultat.majA)) || new Date(now).toISOString();
-    c.resultat = { valeur: r.valeur, sens: r.sens, lecture: r.lecture, source: r.source, majA: new Date(now).toISOString(), chiffreA, par };
+    // un suivi d'événement en cours garde l'heure de sa 1re info ; une analyse Claude déjà écrite n'est jamais remplacée par une lecture du serveur
+    if (r.suivi && c.resultat && c.resultat.par === "ia" && par !== "ia") r = Object.assign({}, r, { lecture: c.resultat.lecture });
+    const chiffreA = (c.resultat && (!c.resultat.provisoire || r.suivi) && (c.resultat.chiffreA || c.resultat.majA)) || new Date(now).toISOString();
+    c.resultat = { valeur: r.valeur, sens: r.sens, lecture: r.lecture, source: r.source, majA: new Date(now).toISOString(), chiffreA, par: r.suivi && c.resultat && c.resultat.par === "ia" ? "ia" : par };
+    if (r.provisoire) c.resultat.provisoire = true;
+    if (r.vide) c.resultat.vide = true;
+    if (r.suivi) c.resultat.suivi = r.suivi;
+    if (r.depeches && r.suivi) c.resultat.depeches = r.depeches;
     const w = await gh(env, PATH, { method: "PUT", body: JSON.stringify({ message: "Agenda : résultat " + e.nom, content: b64e(JSON.stringify(doc, null, 2) + "\n"), sha }) });
     if (w.ok) return true;
     if (w.status !== 409 && w.status !== 422) throw new Error("GitHub écriture " + w.status);
@@ -991,10 +1100,10 @@ async function appelClaude(env, e, r, doc) {
   let sys = consigne;
   if (r.depeches && !r.depot) {
     // événement sans chiffre : on résume ce que disent les dépêches parues depuis le début, sans rien inventer
-    sys = consigne.replace(/Une annonce économique[^.]*\./, "Un événement sans chiffre (audition, conférence, discours) vient d'avoir lieu.")
+    sys = consigne.replace(/Une annonce économique[^.]*\./, "Un événement sans chiffre (audition, conférence, journée investisseurs, discours) a commencé" + (r.enCours ? " et peut être encore en cours : dis-le si les dépêches ne couvrent qu'une partie." : "."))
       .replace(/dans cet ordre : 1\)[^;]*;/, "dans cet ordre : 1) ce qui ressort de l'événement selon les dépêches fournies (seulement celles qui en parlent), comparé aux deux scénarios préparés le matin ;")
       .replace("ne décris pas la réaction du marché (tu ne la connais pas)", "pour la réaction du marché, cite seulement la variation du cours fournie, sans en déduire de cause certaine ; si aucune dépêche ne parle vraiment de l'événement, dis-le simplement");
-    donnees = Object.assign(donnees, { publie: null, depeches: r.depeches, coursDepuisLeDebut: r.cours ? { variationPct: r.cours.var, avant: r.cours.avant, dernier: r.cours.dernier, devise: r.cours.devise } : null });
+    donnees = Object.assign(donnees, { publie: null, depeches: r.depeches, consigneDepeches: "surLEvenement vrai : la dépêche cite l'événement ; faux : actualité du titre le même jour, à ne pas présenter comme le contenu de l'événement", coursDepuisLeDebut: r.cours ? { variationPct: r.cours.var, avant: r.cours.avant, dernier: r.cours.dernier, devise: r.cours.devise } : null });
   }
   if (r.depot) {
     // dépôt réglementaire (10-Q, 10-K) : statut vérifié sur EDGAR, extrait de la partie II du rapport s'il est déposé, dépêches du jour

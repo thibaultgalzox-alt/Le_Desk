@@ -828,10 +828,21 @@ let evLast=0,evOkAt=0;function evWatch(){setInterval(()=>{if(document.visibility
   const ra=window.DESK_READAT&&window.DESK_READAT['briefs/latest'];if(ra){evOkAt=ra;document.querySelectorAll('.ev-at').forEach(x=>x.textContent=new Date(ra).toLocaleTimeString('fr-FR'))}},1000)}
 const SENS={haut:'Plus haut que prévu',bas:'Plus bas que prévu',conforme:'Conforme aux attentes'};
 const hhmm=t=>{const d=new Date(t);return isNaN(d)?'':d.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit',second:'2-digit',timeZone:'Europe/Paris'})};
-function resPied(r){const a=[];const ch=r.chiffreA||(r.par!=='ia'?r.majA:null);if(ch)a.push('Chiffre reçu à '+hhmm(ch));
+function resPied(r){const a=[];
+  if(r.suivi){if(r.chiffreA)a.push('Première info à '+hhmm(r.chiffreA));if(r.majA)a.push((r.provisoire?'mis à jour à ':'bilan écrit à ')+hhmm(r.majA));if(r.provisoire)a.push('suivi en cours : relu toutes les 5 à 10 min jusqu\'à 6 h après le début'+(r.par==='ia'?'':', analyse dès que l\'événement est couvert'));if(r.source)a.push('Source : '+esc(r.source));return a.join(' · ')}
+  const ch=r.chiffreA||(r.par!=='ia'?r.majA:null);if(ch)a.push('Chiffre reçu à '+hhmm(ch));
   if(r.par==='ia'&&r.majA)a.push('analyse écrite à '+hhmm(r.majA));else if(r.par==='serveur')a.push('lecture provisoire du matin, l\'analyse suit en général dans la minute (sinon vers 22h40)');
   if(r.source)a.push('Source : '+esc(r.source));return a.join(' · ')}
-function resBox(e){const r=R(e);if(!r)return'';return`<div class="res"><b>Résultat : ${esc(r.valeur)}</b>${r.sens?'<span class="small"> · '+esc(SENS[r.sens]||r.sens)+'</span>':''}<p style="margin:6px 0 0">${esc(r.lecture||'')}</p>${r.reaction?'<p class="small" style="margin:4px 0 0">Réaction du marché : '+esc(r.reaction)+'</p>':''}<p class="small muted" style="margin:6px 0 0">${resPied(r)}</p></div>`}
+/* Événement passé sans info : alerte orange sur la carte (le serveur suit les événements sans chiffre de la watchlist 6 h, les chiffres 3 h) */
+const evSC=e=>/watchlist/i.test(e.zone||'')&&!/r[ée]sultat/i.test(e.nom||'')&&!/\b(10-Q|10-K|20-F|40-F)\b/i.test(e.nom||'');
+function evT(e){return evAt(e)||(evSC(e)?evAt(Object.assign({},e,{heure:'15:30'})):null)}
+function evManque(e){const r=R(e);if(r&&r.vide)return'Aucune dépêche trouvée sur cet événement (Finnhub, Yahoo, Google Actualités).';if(r)return'';
+  const t=evT(e);if(!t)return'';const m=(Date.now()-t)/6e4;if(m<(evSC(e)?30:20)||m>3*1440)return'';
+  return'Aucune info reçue '+(m<60?'depuis '+Math.round(m)+' min':'depuis '+hhmm(t).slice(0,5))+(m<(evSC(e)?360:180)?' : le serveur continue de chercher.':' : le serveur a arrêté de chercher, signale-le dans le projet.')}
+const hUtc=h=>{const m=String(h||'').match(/^(\d{2}):(\d{2}) UTC$/);if(!m)return h||'';const d=new Date();d.setUTCHours(+m[1],+m[2],0,0);return d.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit',timeZone:'Europe/Paris'})};
+function resBox(e){const r=R(e);if(!r)return'';const dp=r.depeches&&r.depeches.length?'<ul class="small" style="margin:6px 0 0 16px;padding:0">'+r.depeches.map(x=>'<li>'+(x.ev?'<b>':'')+esc(x.titre)+(x.ev?'</b>':'')+' <span style="opacity:.7">('+esc(x.source||'')+', '+esc(hUtc(x.heure))+')</span></li>').join('')+'</ul>':'';
+  if(r.suivi)return`<div class="res"><b>${r.provisoire?'En cours':'Bilan'} : ${esc(r.valeur)}</b><p style="margin:6px 0 0">${esc(r.lecture||'')}</p>${dp}<p class="small muted" style="margin:6px 0 0">${resPied(r)}</p></div>`;
+  return`<div class="res"><b>Résultat : ${esc(r.valeur)}</b>${r.sens?'<span class="small"> · '+esc(SENS[r.sens]||r.sens)+'</span>':''}<p style="margin:6px 0 0">${esc(r.lecture||'')}</p>${r.reaction?'<p class="small" style="margin:4px 0 0">Réaction du marché : '+esc(r.reaction)+'</p>':''}<p class="small muted" style="margin:6px 0 0">${resPied(r)}</p></div>`}
 // Jours passés de l'Agenda : masqués par défaut, « Voir les 30 derniers jours » les déplie (archive data/agenda/archive.json écrite par scripts/scanner.py, plus le brief et le calendrier en mémoire)
 let agArc=null,agArcLd=false;const agPast={macro:false,res:false};
 const isoAdd=n=>{const d=new Date(TODAY+'T12:00:00');d.setDate(d.getDate()+n);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
@@ -849,7 +860,7 @@ function renderAgMacro(){const box=$('#a-macro');if(!box)return;const ev=(brief&
   box.innerHTML='<div class="row sp" style="margin:0 0 6px;gap:8px;align-items:baseline"><p class="small muted" style="margin:0">Agenda relu à <span class="ev-at">'+(evOkAt?new Date(evOkAt).toLocaleTimeString('fr-FR'):'…')+'</span></p>'+agLink('macro')+'</div>'+past+(evDays(fut)||'<p class="muted">Aucun événement à venir.</p>')}
 function evDays(ev){let h='',last=null;for(const e of ev){if(e.jour!==last){last=e.jour;h+='<div class="ern-day"><span>'+esc(e.jour||'')+'</span><span>'+(evIsToday(e)?'Aujourd\'hui':'')+'</span></div>'}h+=evHtml([e])}return h}
 function evIsToday(e){const m=String(e.jour||'').toLowerCase().match(/(\d{1,2})\s+([a-zéû]+)/);if(!m)return false;const k=Object.keys(MOIS_FR).find(x=>m[2].startsWith(x));const n=new Date();return k!=null&&+m[1]===n.getDate()&&MOIS_FR[k]===n.getMonth()}
-function evHtml(ev){return ev.map(e=>`<div class="ev${evIsToday(e)?' td':''}${(e.importance||0)>=3?' imp3':''}" role="button" tabindex="0" aria-expanded="false" data-ev><div>${/^\s*\d{1,2}[:h]\d{2}\s*$/.test(e.heure||'')||!e.heure?'<div class="t">'+esc(e.heure||'')+'</div>':'<div class="t tx">'+esc(/apr[eè]s/i.test(e.heure)?'After-market':/avant/i.test(e.heure)?'Pre-market':e.heure)+'</div>'}<div class="d">${esc(e.jour||'')}<br>${esc(e.zone||'')}</div></div><div><h3>${esc(e.nom)}</h3><div class="small">${[1,2,3].map(i=>'<span class="imp'+(i<=(e.importance||1)?' on':'')+'"></span>').join('')} ${e.consensus?'Attendu : <b>'+esc(e.consensus)+'</b>':''}${e.precedent?' · Précédent : '+esc(e.precedent):''}</div><div class="evx" hidden><p style="margin:6px 0 0">${esc(e.pourquoi||'')}</p>${e.siPlusHaut||e.siPlusBas?`<div class="ifs"><div class="${R(e)&&R(e).sens==='haut'?'hit':''}"><b class="down">Si plus haut que prévu</b>${esc(e.siPlusHaut||'')}</div><div class="${R(e)&&R(e).sens==='bas'?'hit':''}"><b class="up">Si plus bas que prévu</b>${esc(e.siPlusBas||'')}</div>${resBox(e)}</div>`:(R(e)?`<div class="ifs">${resBox(e)}</div>`:'')}</div></div></div>`).join('')}
+function evHtml(ev){return ev.map(e=>`<div class="ev${evIsToday(e)?' td':''}${(e.importance||0)>=3?' imp3':''}" role="button" tabindex="0" aria-expanded="false" data-ev><div>${/^\s*\d{1,2}[:h]\d{2}\s*$/.test(e.heure||'')||!e.heure?'<div class="t">'+esc(e.heure||'')+'</div>':'<div class="t tx">'+esc(/apr[eè]s/i.test(e.heure)?'After-market':/avant/i.test(e.heure)?'Pre-market':e.heure)+'</div>'}<div class="d">${esc(e.jour||'')}<br>${esc(e.zone||'')}</div></div><div><h3>${esc(e.nom)}</h3>${evManque(e)?'<div class="small warn" style="margin:2px 0 4px">⚠ '+esc(evManque(e))+'</div>':R(e)&&R(e).provisoire?'<div class="small" style="margin:2px 0 4px;color:var(--up)">● En cours : '+esc(R(e).valeur)+'</div>':''}<div class="small">${[1,2,3].map(i=>'<span class="imp'+(i<=(e.importance||1)?' on':'')+'"></span>').join('')} ${e.consensus?'Attendu : <b>'+esc(e.consensus)+'</b>':''}${e.precedent?' · Précédent : '+esc(e.precedent):''}</div><div class="evx" hidden><p style="margin:6px 0 0">${esc(e.pourquoi||'')}</p>${e.siPlusHaut||e.siPlusBas?`<div class="ifs"><div class="${R(e)&&R(e).sens==='haut'?'hit':''}"><b class="down">Si plus haut que prévu</b>${esc(e.siPlusHaut||'')}</div><div class="${R(e)&&R(e).sens==='bas'?'hit':''}"><b class="up">Si plus bas que prévu</b>${esc(e.siPlusBas||'')}</div>${resBox(e)}</div>`:(R(e)?`<div class="ifs">${resBox(e)}</div>`:'')}</div></div></div>`).join('')}
 function renderBrief(){
   if(briefMode==null){const h=new Date().getHours();briefMode=soir&&soir.date===TODAY&&h>=22?'soir':'matin'}
   $('#bm-matin').setAttribute('aria-pressed',briefMode==='matin');$('#bm-soir').setAttribute('aria-pressed',briefMode==='soir');
@@ -2015,7 +2026,7 @@ $('#cfg-test').onclick=async e=>{
 };
 $('#cfg-show')&&($('#cfg-show').onclick=e=>{const f=[...document.querySelectorAll('#cfg-form input[id^="cfg-"]')].filter(i=>i.id!=='cfg-ghRepo');const vis=f.some(i=>i.type==='text');f.forEach(i=>i.type=vis?'password':'text');e.target.textContent=vis?'Afficher les clés':'Masquer les clés'});
 /* ---------- Version de l'appli et mise à jour (même site pour le web, l'iPhone et l'APK Android) ---------- */
-const DESK_VER='2026-12-07 e';
+const DESK_VER='2026-12-07 f';
 if('serviceWorker' in navigator&&location.protocol==='https:'){
   const hadCtl=!!navigator.serviceWorker.controller;let reloaded=false;
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadCtl&&!reloaded){reloaded=true;location.reload()}});
@@ -2654,6 +2665,7 @@ function jourOuvre(h){const e=new Date();if(e.getHours()+e.getMinutes()/60<h)e.s
 function renderFrais(){const box=$('#frais');if(!box||!db)return;const L=[];
   const chk=(nom,d,attendu,quoi)=>{if(d==null)return;d=String(d).slice(0,10);if(d<attendu)L.push('<b>'+nom+'</b> : '+(quoi||'dernière mise à jour')+' le '+esc(shortD(d))+', attendue le '+esc(shortD(attendu)))};
   if(brief)chk('Brief du matin',brief.date,jourOuvre(9.5));
+  if(brief&&brief.date===TODAY)((brief.semaine)||[]).forEach(e=>{if(!evIsToday(e)||(e.importance||1)<2)return;const w=evManque(e);if(w)L.push('<b>Agenda</b> : '+esc(e.nom)+(e.heure?' ('+esc(e.heure)+')':'')+'. '+esc(w))});
   if(macro)chk('Macro en un coup d\'oeil',macro.asOf,jourOuvre(9.5));
   if(cIdx&&Object.keys(cIdx).length){const att=seanceUS(40),ts=allItems().filter(i=>(i.k==='stock'||i.k==='etf')&&!i.eu).map(i=>i.t);
     const vieux=ts.filter(t=>!cIdx[t]||String(cIdx[t].d||'')<att);
