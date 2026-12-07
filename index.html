@@ -210,6 +210,7 @@ details.lesson dl{display:grid;grid-template-columns:110px minmax(0,1fr);gap:6px
 details.lesson dt{font-weight:600;color:var(--mute);font-size:13.5px}details.lesson dd{margin:0}
 @media(max-width:600px){details.lesson dl{grid-template-columns:1fr}}
 .lg h3{margin-top:18px}
+details.bx{background:var(--card);border:1px solid var(--line);border-radius:12px;margin-bottom:8px;padding:0 14px}details.bx>summary{cursor:pointer;padding:13px 0;display:flex;align-items:center;gap:10px;list-style:none}details.bx>summary::-webkit-details-marker{display:none}details.bx>summary::before{content:"▸";color:var(--mute);transition:transform .15s}details.bx[open]>summary::before{transform:rotate(90deg)}details.bx>summary b{font:700 16.5px var(--f-d)}details.bx>summary .small{margin-left:auto}.bx-l{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;align-items:center;padding:9px 2px;border-top:1px solid var(--line);cursor:pointer}.bx-l:hover{background:var(--soft)}.bx-l .nm{max-width:none}.bx-l .r{text-align:right;white-space:nowrap}
 .chip{display:inline-flex;align-items:center;padding:4px 10px;margin:2px;border-radius:999px;border:1px solid var(--line);background:var(--card);font:600 13px var(--f-b);cursor:pointer;color:var(--ink);min-height:32px}
 .chip:hover{border-color:var(--hot)}
 .prog{height:8px;background:var(--line);border-radius:4px;overflow:hidden;margin:8px 0 12px}.prog span{display:block;height:100%;background:var(--hot);width:0}
@@ -328,7 +329,7 @@ main{overflow-x:clip}.sc-pile a,.sc-pile button,.sc-pile img{-webkit-user-drag:n
 <section class="view band" id="v-titre">
   <div class="seg big seg3" role="tablist" style="margin-bottom:14px"><a role="tab" class="segb on" href="#titre">Un titre</a><a role="tab" class="segb" href="#biblio">Bibliothèque</a><a role="tab" class="segb" href="#testeur">Testeur</a></div>
   <form id="t-form" autocomplete="off" style="position:relative"><input id="t-in" type="search" enterkeyhint="search" placeholder="Recherche un ticker" aria-label="Recherche un ticker" autocapitalize="characters" spellcheck="false" style="width:100%;font-size:17px;min-height:50px;padding:10px 14px;border-radius:12px"><div id="t-sugg" class="card" hidden style="position:absolute;left:0;right:0;top:56px;z-index:20;padding:0 8px;max-height:60vh;overflow:auto;box-shadow:0 10px 30px rgba(0,0,0,.18)"></div></form>
-  <div id="t-body"><p class="muted" style="margin-top:16px">Choisis un titre dans ta watchlist ou tape un ticker.</p></div>
+  <div id="t-body"><p class="muted" style="margin-top:16px">Choisis un titre dans ta watchlist ou tape un ticker.</p><div id="t-home"></div></div>
 </section>
 
 <!-- ============ BIBLIOTHEQUE ============ -->
@@ -1061,6 +1062,33 @@ function renderWL(){
 }
 function macroRow(t){const it=macro&&(macro.items||[]).find(m=>m.id===t);if(!it||typeof it.valeur!=='number')return null;const rate=it.unite==='%';const prev=it.var1j!=null?it.valeur-it.var1j:null;return{c:it.valeur,ch:!rate&&prev?it.var1j/prev*100:null,p1m:null,d:it.date,tr:null}}
 async function saveWL(){if(!db||wlErr||!wl)return;try{await db.doc('watchlist/main').set(wl)}catch(e){}}
+
+/* ---------- ANALYSE : affichage par défaut, titres par place de cotation ---------- */
+let bourses=null;
+const BXG={NMS:'nasdaq',NGM:'nasdaq',NCM:'nasdaq',NYQ:'nyse',TEX:'nyse',BTS:'cboe',PAR:'par',LSE:'lse',GER:'ger',AMS:'ams',BRU:'bru',EBS:'six',STO:'sto',CPH:'cph',HEL:'hel',OSL:'osl',MIL:'mil',MCE:'mce'};
+const BXL={nasdaq:['🇺🇸','Nasdaq','New York, surtout tech et santé'],nyse:['🇺🇸','NYSE','Bourse historique de New York'],cboe:['🇺🇸','Cboe','Bourse américaine de Chicago'],us:['🇺🇸','États-Unis, place non précisée',''],par:['🇫🇷','Euronext Paris','CAC 40 et SBF 120'],lse:['🇬🇧','Londres','London Stock Exchange, cours en pence'],ger:['🇩🇪','Francfort (Xetra)','DAX'],ams:['🇳🇱','Euronext Amsterdam','AEX'],bru:['🇧🇪','Euronext Bruxelles','BEL 20'],six:['🇨🇭','Zurich (SIX)','SMI'],sto:['🇸🇪','Stockholm','Nasdaq Stockholm, OMX 30'],cph:['🇩🇰','Copenhague','Nasdaq Copenhague'],hel:['🇫🇮','Helsinki','Nasdaq Helsinki'],osl:['🇳🇴','Oslo','Euronext Oslo'],mil:['🇮🇹','Milan','Borsa Italiana, FTSE MIB'],mce:['🇪🇸','Madrid','IBEX 35'],autre:['🌐','Autres places','']};
+const BXSEG={NMS:'Global Select',NGM:'Global Market',NCM:'Capital Market',TEX:'NYSE Texas'};
+const BXSUF={PA:'par',L:'lse',DE:'ger',AS:'ams',BR:'bru',SW:'six',ST:'sto',CO:'cph',HE:'hel',OL:'osl',MI:'mil',MC:'mce'};
+function bxOf(t){const c=bourses&&bourses.items&&bourses.items[t];if(c&&BXG[c])return BXG[c];const m=/\.([A-Z]{1,2})$/.exec(t);if(m)return BXSUF[m[1]]||'autre';return'us'}
+let bxOpen=new Set();
+function bxGroups(){const L=(libIdx&&libIdx.items)||{};const G={};for(const t in L){const g=bxOf(t);(G[g]=G[g]||[]).push(t)}
+  for(const g in G)G[g].sort((a,b)=>(hmCap(b)||0)-(hmCap(a)||0));return Object.keys(G).sort((a,b)=>G[b].length-G[a].length).map(g=>[g,G[g]])}
+function bxRows(ts){const L=libIdx.items;return ts.map(t=>{const r=L[t],c=bourses&&bourses.items&&bourses.items[t];const sec=r.secteur?(SECFR[r.secteur]||r.secteur):'';
+  return'<div class="bx-l" role="button" tabindex="0" data-t="'+esc(t)+'"><div style="min-width:0"><span class="tk">'+esc(t)+'</span>'+(BXSEG[c]?' <span class="small muted">'+esc(BXSEG[c])+'</span>':'')+'<span class="nm">'+esc(r.nom||'')+(sec?' · '+esc(sec):'')+'</span></div><div class="r"><span class="small">'+(hmCap(t)?'capi. '+big(hmCap(t))+' $':'')+'</span><br><span class="small mono '+cls(r.p12)+'">'+(r.p12!=null?pct(r.p12,0)+' sur 1 an':'')+'</span></div></div>'}).join('')}
+function renderTitreHome(){const box=$('#t-home');if(!box||current)return;
+  if(!libIdx||!libIdx.items){box.innerHTML='<p class="small muted">Chargement des fiches…</p>';return}
+  const G=bxGroups();
+  box.innerHTML='<div class="row sp" style="margin:18px 0 8px"><h3 style="margin:0">Parcourir par place de cotation</h3><span class="small">'+Object.keys(libIdx.items).length.toLocaleString('fr-FR')+' sociétés</span></div><p class="small" style="margin-top:0">La place de cotation est la Bourse où l\'action s\'échange. Déroule une place pour voir ses sociétés, des plus grosses aux plus petites (capitalisation, convertie en dollars). Touche une ligne pour ouvrir sa fiche.</p>'+
+    G.map(([g,ts])=>{const l=BXL[g]||BXL.autre;return'<details class="bx" data-bx="'+g+'"'+(bxOpen.has(g)?' open':'')+'><summary><span aria-hidden="true">'+l[0]+'</span><span><b>'+esc(l[1])+'</b>'+(l[2]?'<span class="nm">'+esc(l[2])+'</span>':'')+'</span><span class="small">'+ts.length+'</span></summary><div class="bx-b">'+(bxOpen.has(g)?bxRows(ts):'')+'</div></details>'}).join('');
+  box.querySelectorAll('details.bx').forEach(d=>d.addEventListener('toggle',()=>{const g=d.dataset.bx;if(d.open){bxOpen.add(g);const b=d.querySelector('.bx-b');if(!b.innerHTML){const x=bxGroups().find(z=>z[0]===g);b.innerHTML=x?bxRows(x[1]):''}}else bxOpen.delete(g)}))}
+/* toucher « Analyse » (ou l'onglet « Un titre ») quand on y est déjà : quitter la fiche et revenir à l'affichage par défaut */
+function resetTitre(){current=null;whyFor='';
+  if(chartObj){try{chartObj.remove()}catch(e){}chartObj=null}if(rsiObj){try{rsiObj.remove()}catch(e){}rsiObj=null}
+  const i=$('#t-in');if(i)i.value='';const sg=$('#t-sugg');if(sg)sg.hidden=true;
+  $('#t-body').innerHTML='<p class="muted" style="margin-top:16px">Choisis un titre dans ta watchlist ou tape un ticker.</p><div id="t-home"></div>';
+  renderTitreHome();try{window.scrollTo({top:0,behavior:'smooth'})}catch(e){}}
+document.addEventListener('click',e=>{const a=e.target.closest('a[href="#titre"]');if(a&&location.hash==='#titre'&&current){e.preventDefault();resetTitre()}},true);
+document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches('.bx-l[data-t]')){e.preventDefault();openTicker(e.target.dataset.t)}});
 
 /* ---------- ANALYSE TITRE ---------- */
 let chartObj=null,rsiObj=null,tf='d',sub='graph';
@@ -1934,7 +1962,7 @@ $('#cfg-test').onclick=async e=>{
 };
 $('#cfg-show')&&($('#cfg-show').onclick=e=>{const f=[...document.querySelectorAll('#cfg-form input[id^="cfg-"]')].filter(i=>i.id!=='cfg-ghRepo');const vis=f.some(i=>i.type==='text');f.forEach(i=>i.type=vis?'password':'text');e.target.textContent=vis?'Afficher les clés':'Masquer les clés'});
 /* ---------- Version de l'appli et mise à jour (même site pour le web, l'iPhone et l'APK Android) ---------- */
-const DESK_VER='2026-12-07 c';
+const DESK_VER='2026-12-07 d';
 if('serviceWorker' in navigator&&location.protocol==='https:'){
   const hadCtl=!!navigator.serviceWorker.controller;let reloaded=false;
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadCtl&&!reloaded){reloaded=true;location.reload()}});
@@ -2598,7 +2626,8 @@ setInterval(()=>{try{renderFrais()}catch(e){}},30000);
   db.doc('briefs/soir').onSnapshot(s=>{soir=s.exists?s.data():null;renderBrief()},()=>{});
   db.doc('macro/latest').onSnapshot(s=>{macro=s.exists?s.data():null;renderMacro();renderAttention();renderWL()},()=>{$('#m-meta').textContent='Macro illisible pour le moment'});
   db.doc('meta/audit').get().then(s=>{audit=s.exists?s.data():null}).catch(()=>{});
-  db.doc('meta/libIndex').onSnapshot(s=>{libIdx=s.exists?s.data():null;renderLib()},()=>{});
+  db.doc('meta/libIndex').onSnapshot(s=>{libIdx=s.exists?s.data():null;renderLib();renderTitreHome()},()=>{});
+  db.doc('meta/bourses').get().then(s=>{bourses=s.exists?s.data():null;renderTitreHome()}).catch(()=>{});
   db.doc('meta/library').get().then(s=>{libMeta=s.exists?s.data():null;renderLib()}).catch(()=>{});
   db.doc('meta/scanner').onSnapshot(s=>{scanDoc=s.exists?s.data():null;renderScan();feedSoon()},()=>{});
   db.doc('meta/veille').onSnapshot(s=>{veilleDoc=s.exists?s.data():null;renderVeille();feedSoon();if(current&&location.hash==='#titre')try{ficheVeille(current);ficheInit(current)}catch(x){}},()=>{});
