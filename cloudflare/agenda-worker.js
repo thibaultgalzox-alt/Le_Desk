@@ -65,6 +65,8 @@ export default {
       if (st.k <= 1 && NREQ < 12 && gOk && V_FINI !== sea) { try { const v = await veille(env, Date.now()); if (v.etape === "fini" || /déjà fait/.test(v.saute || "")) V_FINI = seanceUS(Date.now()); } catch (x) {} }
       if (st.k <= 1 && NREQ < 12) { try { await alertes(env, Date.now()); } catch (x) {} }
       if (st.k <= 1 && NREQ < 22 && sea && G_FINI !== gCle) { try { const g = await graphiquesSoir(env, Date.now()); if (g.etape === "fini") G_FINI = gCle; } catch (x) {} }
+      // Fondations : horloge des tâches GitHub Actions (même pendant une annonce), puis journal et santé quand la minute est calme
+      try { await fondations(env, Date.now(), st.k > 1); } catch (x) {}
     })());
   },
   // Diagnostic : https://<worker>.workers.dev/?test=1 (aucune écriture)
@@ -111,6 +113,11 @@ export default {
       // n'envoie qu'à l'appareil qui le demande (identifiant connu), avec un texte fixe
       try { const err = []; const n = await pousser(env, { title: "Le Desk", body: "Notifications activées : tu seras prévenu à chaque chiffre de l'Agenda, puis à chaque analyse.", tag: "desk-test" }, url.searchParams.get("id") || "-", err);
         return Response.json({ envoyes: n, fcmConfigure: !!env.FCM_SA, erreurs: err }, { headers: CORS }); }
+      catch (e) { return Response.json({ erreur: String(e) }, { status: 500, headers: CORS }); }
+    }
+    // Tableau de santé : /sante montre le contrôle sans écrire ; /sante-go l'écrit (et notifie les retards)
+    if (url.pathname === "/sante" || url.pathname === "/sante-go") {
+      try { NREQ = 0; const now = Date.now(); return Response.json(await sante(env, now, { ecrire: url.pathname === "/sante-go" }), { headers: CORS }); }
       catch (e) { return Response.json({ erreur: String(e) }, { status: 500, headers: CORS }); }
     }
     if (!["1", "2"].includes(url.searchParams.get("test"))) return new Response("Le Desk : serveur de l'agenda et des cours. Ajoute ?test=1 pour un diagnostic.");
@@ -2032,4 +2039,144 @@ async function graphiquesSoir(env, now, opts = {}) {
   if (opts.ecrire === false) return { etape: "apercu", jour, lot, log, exemple: Object.values(fichiers)[0] };
   await gCommit(env, fichiers, "Graphiques : " + jour + ", " + (lot.length - log.filter(l => !/dernière séance/.test(l)).length) + " titres (" + E.faits.length + " sur " + tous.length + ")");
   return { etape: "lot", jour, lot, log, faits: E.faits.length, sur: tous.length };
+}
+
+// ---------- Fondations (refonte du 7 déc. 2026, étape 1) : horloge unique, tableau de santé, journal d'événements ----------
+// Horloge : le réveil minute de ce serveur lance lui-même les tâches GitHub Actions de Le_Desk (les programmations
+// « schedule » de GitHub n'y ont jamais démarré). Pour chaque créneau, il regarde d'abord si un lancement existe déjà
+// depuis l'heure prévue (plusieurs copies du serveur peuvent tourner), sinon il le lance ; il réessaie pendant 15 min.
+// Jeton : GH_ACTIONS_TOKEN s'il existe, sinon GH_TOKEN ; il doit avoir le droit « Actions : lecture et écriture » sur Le_Desk.
+// Santé : toutes les 15 min, chaque étape de la boucle est comparée à l'heure où elle aurait dû passer ; le résultat va dans
+// data/meta/sante.json (lu par l'Accueil) ; une étape en retard depuis plus d'une heure envoie une notification, une fois par jour.
+// Journal : data/journal/AAAA-MM-JJ.json, une ligne par événement de marché (format dans data/journal/LISEZ-MOI.md).
+const F_REPO_APPLI = "thibaultgalzox-alt/Le_Desk";
+const F_CRENEAUX = [   // heure de Paris ; jours : 1 = lundi … 6 = samedi
+  { id: "mesure", wf: "mesure.yml", nom: "Mesure honnête", hm: "07:30", jours: [2, 3, 4, 5, 6] },
+  { id: "inities-1", wf: "inities.yml", nom: "Initiés groupés (1er passage)", hm: "11:20", jours: [1, 2, 3, 4, 5] },
+  { id: "inities-2", wf: "inities.yml", nom: "Initiés groupés (2e passage)", hm: "13:50", jours: [1, 2, 3, 4, 5] },
+];
+const F_FERIES_US = ["2026-12-25", "2027-01-01", "2027-01-18", "2027-02-15", "2027-03-26", "2027-05-31", "2027-06-18", "2027-07-05", "2027-09-06", "2027-11-25", "2027-12-24"];
+const F_SANTE = "data/meta/sante.json";
+const F_TYPES = ["chiffre_macro", "banque_centrale", "resultats", "depot_reglementaire", "evenement_societe", "conference", "initie", "communique", "depeche", "mouvement"];
+const F_H = {};          // créneaux déjà vérifiés : id + date -> état
+let F_SANTE_A = 0;       // dernier contrôle de santé (cette copie du serveur)
+let F_JOURNAL = [];      // événements en attente d'écriture
+// Décalage d'un fuseau en ms (un seul appel Intl, cher pour le serveur gratuit)
+function fDecal(now, tz) { const s = new Date(now).toLocaleString("sv-SE", { timeZone: tz }); return Date.parse(s.replace(" ", "T") + "Z") - Math.floor(now / 1000) * 1000; }
+const fYmd = t => new Date(t).toISOString().slice(0, 10);
+const fJourPrec = s => fYmd(Date.parse(s + "T12:00:00Z") - 864e5);
+const fWd = s => new Date(s + "T12:00:00Z").getUTCDay();
+// Dernier jour de semaine (Paris) passé l'heure h ; renvoie le jour et l'heure d'échéance (ms)
+function fJourOuvre(now, offP, h) {
+  const loc = new Date(now + offP); let d = fYmd(loc);
+  if (loc.getUTCHours() + loc.getUTCMinutes() / 60 < h) d = fJourPrec(d);
+  while (fWd(d) === 0 || fWd(d) === 6) d = fJourPrec(d);
+  return { jour: d, due: Date.parse(d + "T00:00:00Z") + h * 3600e3 - offP };
+}
+// Dernière séance de New York close depuis au moins `grace` minutes
+function fSeance(now, offNY, grace) {
+  const loc = new Date(now + offNY); let d = fYmd(loc);
+  if (loc.getUTCHours() * 60 + loc.getUTCMinutes() < 16 * 60 + grace) d = fJourPrec(d);
+  while (fWd(d) === 0 || fWd(d) === 6 || F_FERIES_US.includes(d)) d = fJourPrec(d);
+  return { jour: d, due: Date.parse(d + "T00:00:00Z") + (16 * 60 + grace) * 60e3 - offNY };
+}
+function fGhApi(env, chemin, init = {}) {
+  return fetch("https://api.github.com/repos/" + F_REPO_APPLI + chemin, Object.assign({}, init, {
+    headers: { Authorization: "Bearer " + (env.GH_ACTIONS_TOKEN || env.GH_TOKEN), Accept: "application/vnd.github+json", "User-Agent": "le-desk-horloge", "Content-Type": "application/json" } }));
+}
+async function horloge(env, now, offP) {
+  const loc = new Date(now + offP), jour = fYmd(loc), wd = loc.getUTCDay() || 7, mn = loc.getUTCHours() * 60 + loc.getUTCMinutes();
+  for (const c of F_CRENEAUX) {
+    const [h, m] = c.hm.split(":").map(Number), cle = c.id + ":" + jour;
+    if (!c.jours.includes(wd) || mn < h * 60 + m || mn >= h * 60 + m + 15) continue;
+    if (F_H[cle] && F_H[cle].ok) continue;
+    const depuis = new Date(Date.parse(jour + "T00:00:00Z") + (h * 60 + m) * 60e3 - offP).toISOString().slice(0, 19) + "Z";
+    const e = { creneau: c.id, wf: c.wf, nom: c.nom, prevu: depuis, essai: new Date(now).toISOString() };
+    try {
+      NREQ++;
+      const r = await fGhApi(env, "/actions/workflows/" + c.wf + "/runs?per_page=1&created=" + encodeURIComponent(">=" + depuis));
+      if (r.ok && (await r.json()).total_count > 0) { e.ok = true; e.etat = "déjà lancé"; }
+      else {
+        NREQ++;
+        const d = await fGhApi(env, "/actions/workflows/" + c.wf + "/dispatches", { method: "POST", body: JSON.stringify({ ref: "main" }) });
+        e.ok = d.status === 204;
+        e.etat = e.ok ? "lancé" : "refusé par GitHub (" + d.status + ")" + (d.status === 403 || d.status === 404 ? " : le jeton du serveur n'a pas le droit Actions sur Le_Desk" : "");
+      }
+    } catch (x) { e.ok = false; e.etat = "erreur : " + String(x).slice(0, 120); }
+    F_H[cle] = e;
+  }
+}
+// Étapes de la boucle : où lire leur dernier passage, et quand elles auraient dû passer
+async function fEtapes(env, now, offP, offNY) {
+  const lit = async P => { NREQ++; const r = await ghBrut(env, P); if (r.status === 404) return null; if (!r.ok) throw new Error(P + " " + r.status); return r.json(); };
+  const E = [];
+  const ajoute = async (id, nom, P, lireDate, att) => {
+    const e = { id, nom, attendu: att.jour };
+    try { const v = await lit(P); e.derniere = v ? lireDate(v) : null; } catch (x) { e.erreur = String(x.message || x).slice(0, 120); }
+    e.statut = e.erreur ? "inconnu" : e.derniere && String(e.derniere).slice(0, 10) >= att.jour ? "ok" : "retard";
+    if (e.statut === "retard") e.depuisMin = Math.max(0, Math.round((now - att.due) / 60e3));
+    E.push(e);
+  };
+  const tsJour = s => s ? fYmd(Date.parse(s) + offP) : null;
+  await ajoute("brief", "Brief du matin", "data/briefs/latest.json", v => v.date, fJourOuvre(now, offP, 9.5));
+  await ajoute("macro", "Macro en un coup d'œil", "data/macro/latest.json", v => v.asOf, fJourOuvre(now, offP, 9.5));
+  await ajoute("graphiques", "Graphiques du soir", "data/meta/graphiques.json", v => v.fin ? v.jour : fJourPrec(v.jour || "2000-01-02"), fSeance(now, offNY, 40));
+  await ajoute("veille", "Veille événements", VEILLE, v => v.etat && (v.etat.etape === "fini" ? v.etat.jour : fJourPrec(v.etat.jour || "2000-01-02")), fSeance(now, offNY, 60));
+  await ajoute("bilan", "Bilan du soir", "data/briefs/soir.json", v => v.date, fSeance(now, offNY, 90));
+  await ajoute("scanner", "Scanner", "data/meta/scanner.json", v => v.date, fJourOuvre(now, offP, 9.5));
+  await ajoute("inities", "Initiés groupés", "data/meta/inities.json", v => tsJour(v.maj), fJourOuvre(now, offP, 15));
+  const m3 = fJourOuvre(now - 2 * 864e5, offP, 9.5);
+  await ajoute("mesure", "Mesure honnête", "data/meta/mesure.json", v => tsJour(v.maj), m3);
+  return E;
+}
+async function sante(env, now, opts = {}) {
+  const offP = fDecal(now, "Europe/Paris"), offNY = fDecal(now, "America/New_York");
+  const { v: S0, sha } = await lireJson(env, F_SANTE);
+  const S = { maj: new Date(now).toISOString(), version: "1", etapes: await fEtapes(env, now, offP, offNY),
+    horloge: Object.values(F_H).sort((a, b) => a.prevu < b.prevu ? 1 : -1).slice(0, 6),
+    notifies: (S0 && S0.notifies) || {}, journal: { jour: fYmd(now + offP), enAttente: F_JOURNAL.length } };
+  // garder les derniers états d'horloge connus si cette copie du serveur n'a rien vu
+  if (!S.horloge.length && S0 && S0.horloge) S.horloge = S0.horloge;
+  const jour = fYmd(now + offP), tard = S.etapes.filter(e => e.statut === "retard" && e.depuisMin >= 60 && S.notifies[e.id] !== jour);
+  S.horloge.filter(h => h.ok === false && S.notifies["h:" + h.creneau] !== jour).forEach(h => tard.push({ id: "h:" + h.creneau, nom: "Lancement de " + h.nom, horloge: h }));
+  if (opts.ecrire === false) return S;
+  if (tard.length) {
+    try {
+      await pousser(env, { title: "Le Desk : " + (tard.length > 1 ? tard.length + " étapes en retard" : "étape en retard"),
+        body: tard.map(e => e.nom + (e.horloge ? " : " + e.horloge.etat : " : attendu " + e.attendu)).join(" ; ").slice(0, 300), tag: "desk-sante" });
+      tard.forEach(e => S.notifies[e.id] = jour);
+    } catch (x) {}
+  }
+  Object.keys(S.notifies).forEach(k => { if (S.notifies[k] < fJourPrec(fJourPrec(jour))) delete S.notifies[k]; });
+  NREQ++;
+  await gh(env, F_SANTE, { method: "PUT", body: JSON.stringify({ message: "Santé : " + S.etapes.filter(e => e.statut === "ok").length + " étapes sur " + S.etapes.length + " à l'heure", content: b64e(JSON.stringify(S, null, 1) + "\n"), sha }) });
+  return S;
+}
+// Journal d'événements : les autres parties du serveur appellent journaliser() ; l'écriture se fait par paquets
+function journaliser(ev) {
+  if (!ev || !F_TYPES.includes(ev.type) || !ev.quand || !ev.titre || !ev.source) return false;   // contrôle d'entrée minimal
+  ev.id = ev.id || (ev.type + ":" + (ev.tickers || []).join(",") + ":" + ev.quand + ":" + ev.titre).slice(0, 200);
+  F_JOURNAL.push(ev);
+  return true;
+}
+async function ecrireJournal(env, now) {
+  if (!F_JOURNAL.length) return 0;
+  const offP = fDecal(now, "Europe/Paris"), par = {};
+  for (const e of F_JOURNAL.splice(0)) (par[fYmd(Date.parse(e.quand) + offP)] = par[fYmd(Date.parse(e.quand) + offP)] || []).push(e);
+  let n = 0;
+  for (const [jour, evs] of Object.entries(par)) {
+    const P = "data/journal/" + jour + ".json", { v, sha } = await lireJson(env, P), J = v || { jour, evenements: [] }, vus = new Set(J.evenements.map(e => e.id));
+    for (const e of evs) if (!vus.has(e.id)) { e.vu = new Date(now).toISOString(); J.evenements.push(e); vus.add(e.id); n++; }
+    J.evenements.sort((a, b) => a.quand < b.quand ? -1 : 1); J.maj = new Date(now).toISOString();
+    NREQ += 2;
+    await gh(env, P, { method: "PUT", body: JSON.stringify({ message: "Journal : " + jour + ", " + evs.length + " événement(s)", content: b64e(JSON.stringify(J, null, 1) + "\n"), sha }) });
+  }
+  return n;
+}
+async function fondations(env, now, chaud) {
+  const offP = fDecal(now, "Europe/Paris");
+  try { await horloge(env, now, offP); } catch (x) {}
+  if (chaud || NREQ > 25) return;
+  if (F_JOURNAL.length >= 20 || (F_JOURNAL.length && now - F_SANTE_A > 5 * 60e3)) { try { await ecrireJournal(env, now); } catch (x) {} }
+  if (now - F_SANTE_A >= 15 * 60e3) { F_SANTE_A = now; try { await sante(env, now); } catch (x) {} }
 }

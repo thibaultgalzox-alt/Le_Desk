@@ -2026,7 +2026,7 @@ $('#cfg-test').onclick=async e=>{
 };
 $('#cfg-show')&&($('#cfg-show').onclick=e=>{const f=[...document.querySelectorAll('#cfg-form input[id^="cfg-"]')].filter(i=>i.id!=='cfg-ghRepo');const vis=f.some(i=>i.type==='text');f.forEach(i=>i.type=vis?'password':'text');e.target.textContent=vis?'Afficher les clés':'Masquer les clés'});
 /* ---------- Version de l'appli et mise à jour (même site pour le web, l'iPhone et l'APK Android) ---------- */
-const DESK_VER='2026-12-07 h';
+const DESK_VER='2026-12-07 i';
 if('serviceWorker' in navigator&&location.protocol==='https:'){
   const hadCtl=!!navigator.serviceWorker.controller;let reloaded=false;
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadCtl&&!reloaded){reloaded=true;location.reload()}});
@@ -2470,7 +2470,7 @@ function suiviScanHtml(){const S=suiviDoc&&suiviDoc.stats||{};const hs=HZ_IDEE.f
 
 /* ---------- mesure honnête (data/meta/mesure.json, calculée chaque matin par scripts/mesure.py dans GitHub Actions) ----------
    Portefeuilles fictifs du scanner, des idées et des initiés : rapport QuantStats contre QQQ et décomposition par facteurs Ken French. */
-let mesureDoc=null;
+let mesureDoc=null;let santeDoc=null;
 function mesCourbe(c){if(!c||c.length<2)return'';const W=300,H=90,v=c.flatMap(x=>[x[1],x[2]]),lo=Math.min(0,...v),hi=Math.max(0,...v),sp=hi-lo||1;
   const X=i=>(i/(c.length-1)*W).toFixed(1),Y=y=>(H-4-(y-lo)/sp*(H-8)).toFixed(1),ln=k=>c.map((x,i)=>(i?'L':'M')+X(i)+' '+Y(x[k])).join('');
   return'<svg viewBox="0 0 '+W+' '+H+'" style="width:100%;max-width:420px;height:auto;display:block;margin:4px 0" role="img" aria-label="Courbe cumulée du portefeuille et de QQQ"><line x1="0" x2="'+W+'" y1="'+Y(0)+'" y2="'+Y(0)+'" stroke="currentColor" stroke-opacity=".25" stroke-dasharray="3 3"/><path d="'+ln(2)+'" fill="none" stroke="currentColor" stroke-opacity=".45" stroke-width="1.5"/><path d="'+ln(1)+'" fill="none" stroke="var(--acc,#3b82f6)" stroke-width="2"/></svg>'
@@ -2674,10 +2674,12 @@ function renderFrais(){const box=$('#frais');if(!box||!db)return;const L=[];
   if(soir)chk('Bilan du soir',soir.date,seanceUS(90),'dernier bilan');
   if(scanDoc)chk('Scanner',scanDoc.date,jourOuvre(9.5),'dernier calcul');
   if(initDoc&&initDoc.maj)chk('Initiés groupés',ymd(new Date(initDoc.maj)),jourOuvre(15),'dernier relevé SEC');
+  if(santeDoc&&santeDoc.maj){const age=Math.round((Date.now()-Date.parse(santeDoc.maj))/60000);if(age>45)L.push('<b>Serveur</b> : dernier contrôle de santé il y a '+(age>=120?Math.round(age/60)+' h':age+' min')+' (attendu toutes les 15 min) : le serveur Cloudflare ne tourne peut-être plus');
+    (santeDoc.horloge||[]).filter(h=>h.ok===false).forEach(h=>L.push('<b>Horloge</b> : lancement de '+esc(h.nom)+' prévu à '+esc(String(new Date(h.prevu).toTimeString()).slice(0,5))+' : '+esc(h.etat)))}
   if(mesureDoc&&mesureDoc.maj){const a=new Date();a.setDate(a.getDate()-3);chk('Mesure honnête',ymd(new Date(mesureDoc.maj)),ymd(a),'dernier calcul')}
   const z=x=>String(x).padStart(2,'0'),h=new Date();
   box.innerHTML=L.length?'<div class="att" style="max-width:720px"><b>⚠ Données en retard</b><ul style="margin:6px 0 4px 18px;padding:0">'+L.map(x=>'<li class="small" style="margin:3px 0">'+x+'</li>').join('')+'</ul><p class="small muted" style="margin:4px 0 0">Les cartes concernées peuvent afficher des chiffres dépassés : ne t\'appuie pas dessus pour anticiper. La plupart se rattrapent seules au passage suivant ; si un retard dure plus d\'une journée, signale-le dans le projet.</p></div>'
-    :'<p class="small muted" style="margin:0 0 8px">✓ Données à jour (contrôle de '+z(h.getHours())+':'+z(h.getMinutes())+')</p>'}
+    :'<p class="small muted" style="margin:0 0 8px">✓ Tout tourne (contrôle de '+z(h.getHours())+':'+z(h.getMinutes())+(santeDoc&&santeDoc.maj?', serveur '+String(new Date(santeDoc.maj).toTimeString()).slice(0,5):'')+')</p>'}
 setInterval(()=>{try{renderFrais()}catch(e){}},30000);
 /* ---------- démarrage ---------- */
 (async()=>{
@@ -2700,6 +2702,7 @@ setInterval(()=>{try{renderFrais()}catch(e){}},30000);
   db.doc('meta/veille').onSnapshot(s=>{veilleDoc=s.exists?s.data():null;renderVeille();feedSoon();if(current&&location.hash==='#titre')try{ficheVeille(current);ficheInit(current)}catch(x){}},()=>{});
   db.doc('meta/inities').onSnapshot(s=>{initDoc=s.exists?s.data():null;renderInit();feedSoon();if(current&&location.hash==='#titre')try{ficheInit(current)}catch(x){}},()=>{});
   db.doc('meta/suivi').onSnapshot(s=>{suiviDoc=s.exists?s.data():null;renderScan();renderJournal();feedSoon()},()=>{});
+  db.doc('meta/sante').onSnapshot(s=>{santeDoc=s.exists?s.data():null;try{renderFrais()}catch(x){}},()=>{});
   db.doc('meta/mesure').onSnapshot(s=>{mesureDoc=s.exists?s.data():null;renderScan();renderJournal()},()=>{});
   routineLoad();learnLoad();
   setTimeout(()=>{try{renderFrais()}catch(e){}},5000);
