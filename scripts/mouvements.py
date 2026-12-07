@@ -35,7 +35,8 @@ SEUIL_SIGMA = 2.5         # … et au moins 2,5 fois l'écart quotidien habituel
 FEN = 15 * 60             # fenêtre du décrochage, en secondes
 AVANT, APRES = 45 * 60, 10 * 60   # tolérance autour de la fenêtre pour rattacher un événement du journal
 RESUME = re.compile(r"\b(why (is|are|did)|what'?s going on|here'?s why|stock (is )?(soar|jump|surg|plung|tumbl|sink|fall|drop|rall|climb|slid)\w*|shares (are )?(soar|jump|surg|plung|tumbl|sink|fall|drop|rall|climb|slid)\w*|(is|are) (up|down|higher|lower) today|trending|movers?)\b", re.I)
-OPINION = re.compile(r"\b(should you|is it time|buy now|could|prediction|top \d+|best stocks?|stocks? to (buy|watch)|why I|I'm|my |motley|reddit contributors|famous investor|hedge fund (took|bought|sold)|own .* here'?s who)\b", re.I)
+OPINION = re.compile(r"\b(should you|is it time|buy now|could|prediction|top \d+|best stocks?|stocks? to (buy|watch)|why I|I'm|my |motley|reddit contributors|famous investor|hedge fund (took|bought|sold)|own .* here'?s who|takeaways|long-term investors|things to know|reasons? (to|why)|\d+ (key|things|reasons|stocks)|vs\.?|or\b.*\bwhich|buying opportunity|millionaire|retire|dividend stocks?|forever)\b|\?\s*$", re.I)
+FAIT = re.compile(r"\b(announc\w*|report\w*|results?|earnings|revenue|guidance|forecast|outlook|contract|deal|agreement|acqui\w*|merger|takeover|buyout|partner\w*|upgrad\w*|downgrad\w*|price target|rating|initiat\w*|fda|approv\w*|clearance|trial|recall|lawsuit|sue[sd]?|probe|investigat\w*|subpoena|settle\w*|offering|stake|buyback|repurchase|dividend|split|launch\w*|unveil\w*|order|award\w*|wins?|won|selected|cuts?|raises?|lifts?|lowers?|layoffs?|resign\w*|steps down|appoint\w*|ceo|tariff\w*|ban\w*|sanction\w*|halt\w*|suspend\w*|delist\w*|bankrupt\w*|default|downturn|warn\w*|short seller|hack\w*|breach|outage|data|sales|deliveries|shipments?)\b", re.I)
 CAUSE_DANS = re.compile(r"\b(after|on|following|amid|as|over|despite)\b\s+(.{8,})$", re.I)
 
 
@@ -228,7 +229,19 @@ def decrochage(serie, total):
 
 
 # ---------------------------------------------------------------- cause datée tirée du journal
-def poids(e):
+def sujet(brut, t, nom):
+    """la société est-elle le sujet de la dépêche (citée dans les 35 premiers caractères, ou sous la forme (TICKER)) ?"""
+    tk = t.split(".")[0]
+    if re.search(r"[($:]" + re.escape(tk) + r"\b", brut):
+        return True
+    debut = brut[:35]
+    if re.search(r"(?<![A-Za-z])" + re.escape(tk) + r"(?![A-Za-z])", debut):
+        return True
+    mots = [m for m in re.findall(r"[A-Za-zÀ-ÿ0-9&]+", nom or "") if m.lower() not in ("inc", "corp", "corporation", "company", "co", "ltd", "plc", "group", "holdings", "the", "sa", "se", "nv", "ag", "class", "and") and len(m) > 2]
+    return bool(mots) and re.search(r"\b" + re.escape(mots[0]) + r"\b", debut, re.I) is not None
+
+
+def poids(e, t="", nom=""):
     d = e.get("donnees") or {}
     ty, ti = e.get("type"), e.get("titre") or ""
     if ty == "initie" or d.get("routine"):
@@ -241,6 +254,11 @@ def poids(e):
     resume = ty == "depeche" and RESUME.search(brut)
     if resume and not CAUSE_DANS.search(brut):
         return None    # « pourquoi l'action monte » : décrit le mouvement, ne dit pas sa cause
+    if ty == "depeche":
+        if not sujet(brut, t, nom):
+            return None    # la société n'est citée qu'en passant (« trivago … sur Muse, de Meta »)
+        if (e.get("rang") or 3) >= 3 and not FAIT.search(brut):
+            return None    # presse sans fait daté (annonce, chiffre, décision) : pas une cause
     p = {1: 30, 2: 20, 3: 10}.get(e.get("rang") or 3, 10)
     if ty == "resultats":
         p += 25
@@ -257,7 +275,7 @@ def poids(e):
     return p
 
 
-def cause(t, deb, fin, ferme, lire_jour):
+def cause(t, deb, fin, ferme, lire_jour, nom="", macro=False):
     """événements du titre publiés dans la fenêtre du décrochage (élargie de 45 min avant et 10 min après)"""
     a, b = deb - AVANT, fin + APRES
     if ferme:
@@ -266,7 +284,13 @@ def cause(t, deb, fin, ferme, lire_jour):
     cand = []
     for j in jours:
         for e in lire_jour(j):
-            if t not in (e.get("tickers") or []):
+            if macro:
+                if e.get("type") not in ("chiffre_macro", "banque_centrale"):
+                    continue
+                dd = e.get("donnees") or {}
+                if dd.get("publie") in (None, "") and e.get("type") == "chiffre_macro":
+                    continue    # chiffre pas encore publié
+            elif t not in (e.get("tickers") or []):
                 continue
             try:
                 q = datetime.datetime.fromisoformat(e["quand"].replace("Z", "+00:00")).timestamp()
@@ -275,7 +299,7 @@ def cause(t, deb, fin, ferme, lire_jour):
             if not (a <= q <= b):
                 continue
             # résultats au calendrier : heure approchée (8h00 ou 16h05 à New York), acceptée dans une fenêtre fermée ou proche
-            p = poids(e)
+            p = (20 + 5 * int((e.get("donnees") or {}).get("importance") or 0)) if macro else poids(e, t, nom)
             if p is None:
                 continue
             ecart = 0 if deb <= q <= fin else (deb - q if q < deb else q - fin)
@@ -304,7 +328,7 @@ def heure(t):
     return datetime.datetime.fromtimestamp(t, PARIS).strftime("%Hh%M")
 
 
-def analyser(items, wl_items, E, lire_jour, maintenant, erreurs, paris):
+def analyser(items, noms, E, lire_jour, maintenant, erreurs, paris):
     global PARIS
     PARIS = paris
     jour = maintenant.astimezone(paris).strftime("%Y-%m-%d")
@@ -345,10 +369,7 @@ def analyser(items, wl_items, E, lire_jour, maintenant, erreurs, paris):
         fort = abs(anorm) >= SEUIL_ANORMAL and (mult is None or mult >= SEUIL_SIGMA)
         if abs(brut) < SEUIL_BRUT and not fort:
             continue
-        serie = [(R["t0"], 0.0)] + [(tt, (pp / R["ref"] - 1) * 100 - be * (rdt(M, t0, tt) or 0.0)) for tt, pp in R["pts"]]
-        D = decrochage(serie, anorm if abs(anorm) >= 0.5 else brut)
-        if D and abs(anorm) < 0.5:
-            D = None
+        serie = [(t0, 0.0)] + [(tt, (pp / R["ref"] - 1) * 100 - be * (rdt(M, t0, tt) or 0.0)) for tt, pp in R["pts"]]
         # verdict : propre au titre, porté par son groupe, ou par le marché
         if abs(anorm) < max(1.0, (sig or 1.5)):
             verdict = "marche"
@@ -356,28 +377,46 @@ def analyser(items, wl_items, E, lire_jour, maintenant, erreurs, paris):
             verdict = "groupe"
         else:
             verdict = "propre"
-        C, F = ([], None)
-        if D and D["part"] >= 0.3:
-            C, F = cause(t, D["debut"], D["fin"], D["ferme"], lire_jour)
-        elif verdict != "marche":
-            # mouvement progressif : on cherche sur toute la période, avec un rattachement plus faible
-            C, F = cause(t, R["t0"], der_t, True, lire_jour)
+        D, C, F, X = None, [], None, None
+        if verdict != "marche":
+            # décrochage du rendement anormal, puis événements du titre autour de cette heure
+            D = decrochage(serie, anorm)
+            if D and D["part"] >= 0.3:
+                C, F = cause(t, D["debut"], D["fin"], D["ferme"], lire_jour, noms.get(t, ""))
+            else:
+                C, F = cause(t, t0, der_t, True, lire_jour, noms.get(t, ""))   # mouvement progressif : toute la période
+        # ce qui a fait bouger le marché (ou le groupe) : son propre décrochage et un chiffre macro publié autour
+        if verdict in ("marche", "groupe"):
+            B, nomB = (M, p.get("marcheNom") or MARCHE_US[1]) if verdict == "marche" else (G, p.get("groupeNom"))
+            if B:
+                sb = [(t0, 0.0)] + [(tt, rdt(B, t0, tt) or 0.0) for tt, _ in B["pts"] if t0 < tt <= der_t]
+                tot = sb[-1][1] if len(sb) > 1 else 0
+                DB = decrochage(sb, tot) if abs(tot) >= 0.3 else None
+                Cm, Fm = (cause("", DB["debut"], DB["fin"], DB["ferme"], lire_jour, macro=True) if DB and DB["part"] >= 0.3 else ([], None))
+                X = {"qui": verdict, "nom": nomB, "var": round(tot, 2),
+                     "decrochage": {"debut": ISO(datetime.datetime.fromtimestamp(DB["debut"], UTC)), "fin": ISO(datetime.datetime.fromtimestamp(DB["fin"], UTC)),
+                                    "part": DB["part"], "ferme": DB["ferme"]} if DB and DB["part"] >= 0.3 else None,
+                     "macro": Cm[:2]}
+        net = bool(D and D["part"] >= 0.3)
         cpt["retenus"] += 1
         cpt["avecCause"] += 1 if C else 0
-        quand = D["debut"] if D else R["t0"]
+        quand = D["debut"] if net else t0
         mn = p.get("marcheNom") or MARCHE_US[1]
-        titre = t + " : " + fr(brut) + " %" + (", " + fr(anorm) + " points face au " + mn if verdict != "marche" else ", comme le marché") \
-            + (", décrochage " + ("Bourse fermée, entre " + heure(D["debut"]) + " et " + heure(D["fin"]) if D["ferme"] else "entre " + heure(D["debut"]) + " et " + heure(D["fin"])) if D and D["part"] >= 0.3 else ", mouvement progressif")
-        d = {"seance": R["jour"], "ref": round(R["ref"], 4), "dernier": round(der_p, 4), "a": ISO(datetime.datetime.fromtimestamp(der_t, UTC)),
+        if verdict == "marche":
+            titre = t + " : " + fr(brut) + " %, comme le marché (" + mn + " " + fr(rm) + " %)"
+        else:
+            titre = t + " : " + fr(brut) + " %, dont " + fr(anorm) + " points hors effet du " + mn \
+                + (", décrochage " + ("Bourse fermée, entre " if D["ferme"] else "entre ") + heure(D["debut"]) + " et " + heure(D["fin"]) if net else ", mouvement progressif")
+        iso = lambda x: ISO(datetime.datetime.fromtimestamp(x, UTC))
+        d = {"seance": R["jour"], "ref": round(R["ref"], 4), "dernier": round(der_p, 4), "depuis": iso(t0), "a": iso(der_t),
              "var": round(brut, 2), "marche": {"sym": p.get("marche") or MARCHE_US[0], "nom": mn, "var": round(rm, 2), "beta": round(be, 2)},
              "anormal": round(anorm, 2), "habituel": sig, "multiple": round(mult, 1) if mult else None, "verdict": verdict,
              "groupe": {"sym": p["groupe"], "nom": p["groupeNom"], "var": round(rg, 2), "anormal": round(anorm_g, 2), "corr": p.get("corrG")} if rg is not None else None,
-             "decrochage": {"debut": ISO(datetime.datetime.fromtimestamp(D["debut"], UTC)), "fin": ISO(datetime.datetime.fromtimestamp(D["fin"], UTC)),
-                            "part": D["part"], "ferme": D["ferme"]} if D else None,
-             "net": bool(D and D["part"] >= 0.3),
-             "fenetre": [ISO(datetime.datetime.fromtimestamp(F[0], UTC)), ISO(datetime.datetime.fromtimestamp(F[1], UTC))] if F else None,
-             "cause": C[0] if C else None, "autres": C[1:], "courbe": [round(v, 2) for _, v in serie[::max(1, len(serie) // 60)]][-60:]}
-        evs.append({"id": "mvt:" + t + ":" + R["jour"], "type": "mouvement", "quand": ISO(datetime.datetime.fromtimestamp(quand, UTC)),
+             "decrochage": {"debut": iso(D["debut"]), "fin": iso(D["fin"]), "part": D["part"], "ferme": D["ferme"]} if D else None,
+             "net": net, "fenetre": [iso(F[0]), iso(F[1])] if F else None,
+             "cause": C[0] if C else None, "autres": C[1:], "contexte": X,
+             "courbe": [round(v, 2) for _, v in serie[::max(1, len(serie) // 60)]][-60:]}
+        evs.append({"id": "mvt:" + t + ":" + R["jour"], "type": "mouvement", "quand": iso(quand),
                     "titre": titre, "source": "Le Desk (cours Yahoo, toutes les 5 min)", "rang": 1, "tickers": [t],
                     "lien": "https://finance.yahoo.com/quote/" + urllib.parse.quote(s), "donnees": d})
     return evs, cpt

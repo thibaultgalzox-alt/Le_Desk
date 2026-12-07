@@ -753,7 +753,7 @@ def main():
                 if ESSAI:   # en essai rien n'est écrit : on ajoute ce que ce passage a trouvé
                     cache[j] += [e for e in tous if JOUR_P(datetime.datetime.fromisoformat(e["quand"].replace("Z", "+00:00"))) == j]
             return cache[j]
-        mv, cm = mouvements.analyser(dict(YS), None, E, lire_jour, MAINTENANT, E["erreurs"], PARIS)
+        mv, cm = mouvements.analyser(dict(YS), noms, E, lire_jour, MAINTENANT, E["erreurs"], PARIS)
         ecr = mouvements.a_ecrire(mv, E, MAINTENANT)
         if ecr:
             nm, _ = journaliser([e for e, _ in ecr], remplacer="mvt:")
