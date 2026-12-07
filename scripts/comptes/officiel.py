@@ -453,15 +453,10 @@ def lire_europe(lib):
     dans la liste des sociétés de filings.xbrl.org), dernier rapport annuel déposé, chiffres consolidés"""
     lei = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "lei.json")))
     eu = {t: v for t, v in lib.items() if re.search(r"\.[A-Z]{1,3}$", t)}
-    ent, n = {}, 1
-    while n < 40:
-        r = web(f"{FX}/api/entities?page[size]=500&page[number]={n}") or {}
-        d = r.get("data", [])
-        for x in d:
-            ent.setdefault(norm(x["attributes"].get("name")), x["attributes"].get("identifier"))
-        if not d or not (r.get("links") or {}).get("next"):
-            break
-        n += 1
+    # liste des sociétés de filings.xbrl.org (LEI, nom) gardée dans le dépôt : la relire en entier prend plus de 10 min
+    ent = {}
+    for l, nm in json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "esef_entites.json"))):
+        ent.setdefault(norm(nm), l)
     out, st = {}, collections.Counter()
 
     def un(t_it):
@@ -489,8 +484,10 @@ def lire_europe(lib):
 
     from concurrent.futures import ThreadPoolExecutor
     with ThreadPoolExecutor(8) as ex:
-        for t, R, etat in ex.map(un, sorted(eu.items())):
+        for i, (t, R, etat) in enumerate(ex.map(un, sorted(eu.items()))):
             st[etat] += 1
+            if i % 40 == 0:
+                print("  Europe", i, dict(st), flush=True)
             if R:
                 out[t] = R
     print("Europe :", dict(st), flush=True)
