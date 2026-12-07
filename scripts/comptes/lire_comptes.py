@@ -140,8 +140,22 @@ def explore():
             r = get(u, UA, brut=True)
             print("====", u, "\n", (r or b"<rien>")[:2500].decode("utf-8", "replace"))
 
+def entites():
+    out, n = [], 1
+    while True:
+        r = get(f"{FX}/api/entities?page[size]=500&page[number]={n}") or {}
+        d = r.get("data", [])
+        out += [[x["attributes"]["identifier"], x["attributes"]["name"]] for x in d]
+        if not d or not (r.get("links") or {}).get("next"):
+            break
+        n += 1; time.sleep(0.3)
+    json.dump(out, open("sortie_entites.json", "w"), ensure_ascii=False)
+    print("entités ESEF :", len(out))
+
 if MODE == "explore":
     explore()
+if MODE in ("entites", "us", "tout"):
+    entites()
 if MODE in ("us", "tout"):
     lire_us()
 if MODE in ("eu", "tout"):
