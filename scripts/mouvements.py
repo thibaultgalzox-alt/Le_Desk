@@ -27,8 +27,8 @@ MARCHE_US = ("QQQ", "Nasdaq 100")
 GROUPES = {"SMH": "semi-conducteurs", "IGV": "logiciels", "CIBR": "cybersécurité", "XLK": "technologie", "XLC": "communication et internet",
            "XLY": "consommation cyclique", "XLP": "consommation courante", "XLV": "santé", "XBI": "biotechnologies", "IHI": "matériel médical",
            "XLE": "énergie", "XLU": "services aux collectivités", "URA": "uranium et nucléaire", "GDX": "mines d'or", "XLI": "industrie",
-           "XLB": "matériaux", "XLF": "finance", "XLRE": "immobilier", "QTUM": "informatique quantique", "WGMI": "mineurs de bitcoin",
-           "ITA": "défense et aéronautique", "UFO": "spatial", "KWEB": "internet chinois", "TAN": "solaire", "ARKK": "innovation"}
+           "XLB": "matériaux", "XLF": "finance", "XLRE": "immobilier", "QTUM": "quantique et calcul avancé", "WGMI": "mineurs de bitcoin",
+           "ITA": "défense et aéronautique", "UFO": "spatial", "KWEB": "internet chinois", "TAN": "solaire", "ARKK": "valeurs d'innovation (ARK)"}
 SEUIL_BRUT = 3.0          # % : le seuil historique des bulles « Ça bouge »
 SEUIL_ANORMAL = 2.0       # % : rendement anormal minimal…
 SEUIL_SIGMA = 2.5         # … et au moins 2,5 fois l'écart quotidien habituel du titre
