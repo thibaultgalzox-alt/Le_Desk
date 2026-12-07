@@ -122,6 +122,9 @@ export default {
         return Response.json({ jeton: env.GH_ACTIONS_TOKEN ? "GH_ACTIONS_TOKEN" : "GH_TOKEN", lectureActions: lu.status, permissionsAccordees: d.headers.get("x-accepted-github-permissions"), statut: d.status, ok: d.status === 204, detail: d.status === 204 ? "lancé : le jeton a bien le droit Actions sur Le_Desk" : (await d.text()).slice(0, 300) }, { headers: CORS }); }
       catch (e) { return Response.json({ erreur: String(e) }, { status: 500, headers: CORS }); }
     }
+    // Veilleur du journal (scripts/journal.py, GitHub Actions) : lecture et écriture du journal dans le dépôt de données,
+    // seulement pour un jeton OIDC signé par GitHub pour le workflow journal.yml de Le_Desk
+    if (url.pathname === "/relais-gh") { try { return await relaisGh(req, env, url); } catch (e) { return Response.json({ erreur: String(e).slice(0, 200) }, { status: 500 }); } }
     // Tableau de santé : /sante montre le contrôle sans écrire ; /sante-go l'écrit (et notifie les retards)
     if (url.pathname === "/sante" || url.pathname === "/sante-go") {
       try { NREQ = 0; const now = Date.now(); return Response.json(await sante(env, now, { ecrire: url.pathname === "/sante-go" }), { headers: CORS }); }
@@ -2061,6 +2064,9 @@ const F_CRENEAUX = [   // heure de Paris ; jours : 1 = lundi … 6 = samedi
   { id: "mesure", wf: "mesure.yml", nom: "Mesure honnête", hm: "07:30", jours: [2, 3, 4, 5, 6] },
   { id: "inities-1", wf: "inities.yml", nom: "Initiés groupés (1er passage)", hm: "11:20", jours: [1, 2, 3, 4, 5] },
   { id: "inities-2", wf: "inities.yml", nom: "Initiés groupés (2e passage)", hm: "13:50", jours: [1, 2, 3, 4, 5] },
+  // étape 2 : le veilleur du journal (calendriers le matin, puis dépôts SEC, communiqués et dépêches toutes les 5 min)
+  { id: "veilleur-matin", wf: "journal.yml", nom: "Veilleur (calendriers du matin)", hm: "07:00", jours: [1, 2, 3, 4, 5], inputs: { mode: "matin" } },
+  { id: "veilleur", wf: "journal.yml", nom: "Veilleur du journal", hm: "08:00", fin: "22:30", tous: 5, jours: [1, 2, 3, 4, 5], inputs: { mode: "veille" } },
 ];
 const F_FERIES_US = ["2026-12-25", "2027-01-01", "2027-01-18", "2027-02-15", "2027-03-26", "2027-05-31", "2027-06-18", "2027-07-05", "2027-09-06", "2027-11-25", "2027-12-24"];
 const F_SANTE = "data/meta/sante.json";
@@ -2068,6 +2074,7 @@ const F_TYPES = ["chiffre_macro", "banque_centrale", "resultats", "depot_regleme
 const F_H = {};          // créneaux déjà vérifiés : id + date -> état
 let F_SANTE_A = 0;       // dernier contrôle de santé (cette copie du serveur)
 let F_JOURNAL = [];      // événements en attente d'écriture
+let F_VC = null;         // compteurs du jour du veilleur (pour le tableau de santé)
 // Décalage d'un fuseau en ms (un seul appel Intl, cher pour le serveur gratuit)
 function fDecal(now, tz) { const s = new Date(now).toLocaleString("sv-SE", { timeZone: tz }); return Date.parse(s.replace(" ", "T") + "Z") - Math.floor(now / 1000) * 1000; }
 const fYmd = t => new Date(t).toISOString().slice(0, 10);
@@ -2094,18 +2101,27 @@ function fGhApi(env, chemin, init = {}) {
 async function horloge(env, now, offP) {
   const loc = new Date(now + offP), jour = fYmd(loc), wd = loc.getUTCDay() || 7, mn = loc.getUTCHours() * 60 + loc.getUTCMinutes();
   for (const c of F_CRENEAUX) {
-    const [h, m] = c.hm.split(":").map(Number), cle = c.id + ":" + jour;
-    if (!c.jours.includes(wd) || mn < h * 60 + m || mn >= h * 60 + m + 15) continue;
-    if (F_H[cle] && F_H[cle].ok) continue;
+    let [h, m] = c.hm.split(":").map(Number), cle = c.id + ":" + jour;
+    if (!c.jours.includes(wd)) continue;
+    if (c.tous) {   // créneau qui revient (toutes les c.tous minutes de hm à fin) : une seule entrée, la dernière
+      const [fh, fm] = c.fin.split(":").map(Number), d0 = h * 60 + m;
+      if (mn < d0 || mn > fh * 60 + fm) continue;
+      const pas = d0 + Math.floor((mn - d0) / c.tous) * c.tous; h = Math.floor(pas / 60); m = pas % 60; cle = c.id;
+      if (F_H[cle] && F_H[cle].ok && F_H[cle].slot === jour + " " + pas) continue;
+    } else {
+      if (mn < h * 60 + m || mn >= h * 60 + m + 15) continue;
+      if (F_H[cle] && F_H[cle].ok) continue;
+    }
     const depuis = new Date(Date.parse(jour + "T00:00:00Z") + (h * 60 + m) * 60e3 - offP).toISOString().slice(0, 19) + "Z";
     const e = { creneau: c.id, wf: c.wf, nom: c.nom, prevu: depuis, essai: new Date(now).toISOString() };
+    if (c.tous) e.slot = jour + " " + (h * 60 + m);
     try {
       NREQ++;
       const r = await fGhApi(env, "/actions/workflows/" + c.wf + "/runs?per_page=1&created=" + encodeURIComponent(">=" + depuis));
       if (r.ok && (await r.json()).total_count > 0) { e.ok = true; e.etat = "déjà lancé"; }
       else {
         NREQ++;
-        const d = await fGhApi(env, "/actions/workflows/" + c.wf + "/dispatches", { method: "POST", body: JSON.stringify({ ref: "main" }) });
+        const d = await fGhApi(env, "/actions/workflows/" + c.wf + "/dispatches", { method: "POST", body: JSON.stringify(c.inputs ? { ref: "main", inputs: c.inputs } : { ref: "main" }) });
         e.ok = d.status === 204;
         e.etat = e.ok ? "lancé" : "refusé par GitHub (" + d.status + ")" + (d.status === 403 || d.status === 404 ? " : le jeton du serveur n'a pas le droit Actions sur Le_Desk" : "");
       }
@@ -2134,6 +2150,27 @@ async function fEtapes(env, now, offP, offNY) {
   await ajoute("inities", "Initiés groupés", "data/meta/inities.json", v => tsJour(v.maj), fJourOuvre(now, offP, 15));
   const m3 = fJourOuvre(now - 2 * 864e5, offP, 9.5);
   await ajoute("mesure", "Mesure honnête", "data/meta/mesure.json", v => tsJour(v.maj), m3);
+  // Veilleur du journal : un passage attendu toutes les 5 min de 8h00 à 22h30 (Paris) en semaine, en retard au-delà de 20 min ;
+  // calendriers attendus chaque jour de semaine à 7h00
+  let V = null, err = null;
+  try { V = await lit("data/meta/veilleur.json"); } catch (x) { err = String(x.message || x).slice(0, 120); }
+  const loc = new Date(now + offP), mn = loc.getUTCHours() * 60 + loc.getUTCMinutes(), ouvre = loc.getUTCDay() % 6 !== 0;
+  const ev = { id: "veilleur", nom: "Veilleur du journal (SEC, communiqués, dépêches)", derniere: V && V.maj || null };
+  if (err) { ev.statut = "inconnu"; ev.erreur = err; }
+  else if (ouvre && mn >= 8 * 60 + 20 && mn <= 22 * 60 + 50) {
+    const age = ev.derniere ? (now - Date.parse(ev.derniere)) / 60e3 : 1e9;
+    ev.attendu = "toutes les 5 min"; ev.statut = age <= 20 ? "ok" : "retard"; if (age > 20) ev.depuisMin = Math.round(Math.min(age, (mn - 8 * 60)) - 5);
+  } else {
+    const att = fJourOuvre(now, offP, 8.4); ev.attendu = att.jour;
+    ev.statut = ev.derniere && tsJour(ev.derniere) >= att.jour ? "ok" : "retard"; if (ev.statut === "retard") ev.depuisMin = Math.max(0, Math.round((now - att.due) / 60e3));
+  }
+  if (V && V.erreurs && V.erreurs.length) ev.alerte = V.erreurs.slice(0, 2).join(" ; ");
+  E.push(ev);
+  const ac = fJourOuvre(now, offP, 7.25), cm = V && V.calendrier && V.calendrier.maj;
+  const ec = { id: "calendrier", nom: "Calendriers du matin (résultats, macro)", attendu: ac.jour, derniere: cm || null, statut: err ? "inconnu" : cm && tsJour(cm) >= ac.jour ? "ok" : "retard" };
+  if (ec.statut === "retard") ec.depuisMin = Math.max(0, Math.round((now - ac.due) / 60e3));
+  E.push(ec);
+  F_VC = V && V.compte && V.compte.jour === fYmd(now + offP) ? V.compte : null;
   return E;
 }
 async function sante(env, now, opts = {}) {
@@ -2142,6 +2179,7 @@ async function sante(env, now, opts = {}) {
   const S = { maj: new Date(now).toISOString(), version: "1", etapes: await fEtapes(env, now, offP, offNY),
     horloge: Object.values(F_H).sort((a, b) => a.prevu < b.prevu ? 1 : -1).slice(0, 6),
     notifies: (S0 && S0.notifies) || {}, journal: { jour: fYmd(now + offP), enAttente: F_JOURNAL.length } };
+  if (F_VC) Object.assign(S.journal, { depotsSec: F_VC.sec, depeches: F_VC.depeches, passages: F_VC.passages });
   // garder les derniers états d'horloge connus si cette copie du serveur n'a rien vu
   if (!S.horloge.length && S0 && S0.horloge) S.horloge = S0.horloge;
   const jour = fYmd(now + offP), tard = S.etapes.filter(e => e.statut === "retard" && e.depuisMin >= 60 && S.notifies[e.id] !== jour);
@@ -2186,4 +2224,45 @@ async function fondations(env, now, chaud) {
   if (chaud || NREQ > 25) return;
   if (F_JOURNAL.length >= 20 || (F_JOURNAL.length && now - F_SANTE_A > 5 * 60e3)) { try { await ecrireJournal(env, now); } catch (x) {} }
   if (now - F_SANTE_A >= 15 * 60e3) { F_SANTE_A = now; try { await sante(env, now); } catch (x) {} }
+}
+
+// ---------- Relais du veilleur (refonte, étape 2) ----------
+// Le veilleur tourne dans GitHub Actions (dépôt public, aucun secret) ; il demande à GitHub un jeton OIDC (audience
+// le-desk-veilleur) que ce serveur vérifie (signature de GitHub, dépôt Le_Desk, workflow journal.yml, branche main ou claude/…)
+// avant de relayer la lecture ou l'écriture d'une courte liste de fichiers du dépôt de données. Le contenu passe tel quel.
+const R_JWKS = { cles: null, a: 0 };
+const R_LIRE = /^data\/(meta\/(libIndex|veilleur|veilleur_essai)\.json|watchlist\/main\.json|journal\/\d{4}-\d{2}-\d{2}\.json)$/;
+const R_ECRIRE = /^data\/(meta\/(veilleur|veilleur_essai)\.json|journal\/\d{4}-\d{2}-\d{2}\.json)$/;
+const rB64 = s => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((s.length + 3) % 4)), c => c.charCodeAt(0));
+async function oidcOk(req) {
+  const m = /^Bearer ([\w-]+)\.([\w-]+)\.([\w-]+)$/.exec(req.headers.get("Authorization") || "");
+  if (!m) return "jeton absent ou illisible";
+  const td = new TextDecoder(), H = JSON.parse(td.decode(rB64(m[1]))), P = JSON.parse(td.decode(rB64(m[2]))), t = Date.now() / 1000;
+  if (P.iss !== "https://token.actions.githubusercontent.com" || P.aud !== "le-desk-veilleur") return "émetteur ou audience refusés";
+  if (String(P.repository || "").toLowerCase() !== F_REPO_APPLI.toLowerCase()) return "dépôt refusé";
+  if (!/\/\.github\/workflows\/journal\.yml@refs\/heads\/(main|claude\/[\w.\-]+)$/.test(P.workflow_ref || "")) return "workflow refusé";
+  if (!(P.exp > t && (P.nbf || 0) <= t + 60)) return "jeton expiré";
+  if (!R_JWKS.cles || Date.now() - R_JWKS.a > 6 * 3600e3 || !R_JWKS.cles.some(k => k.kid === H.kid)) {
+    const r = await fetch("https://token.actions.githubusercontent.com/.well-known/jwks");
+    if (!r.ok) return "clés de GitHub illisibles (" + r.status + ")";
+    R_JWKS.cles = (await r.json()).keys || []; R_JWKS.a = Date.now();
+  }
+  const jwk = R_JWKS.cles.find(k => k.kid === H.kid);
+  if (!jwk || H.alg !== "RS256") return "clé de signature inconnue";
+  const cle = await crypto.subtle.importKey("jwk", { kty: jwk.kty, n: jwk.n, e: jwk.e, alg: "RS256", ext: true }, { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["verify"]);
+  const ok = await crypto.subtle.verify("RSASSA-PKCS1-v1_5", cle, rB64(m[3]), new TextEncoder().encode(m[1] + "." + m[2]));
+  return ok ? true : "signature invalide";
+}
+async function relaisGh(req, env, url) {
+  if (!env.GH_TOKEN) return Response.json({ erreur: "pas de jeton GitHub sur le serveur" }, { status: 503 });
+  const pourquoi = await oidcOk(req);
+  if (pourquoi !== true) return Response.json({ erreur: pourquoi }, { status: 401 });
+  const P = url.searchParams.get("p") || "";
+  const permis = req.method === "GET" ? R_LIRE.test(P) : req.method === "PUT" ? R_ECRIRE.test(P) : false;
+  if (!permis) return Response.json({ erreur: "fichier ou méthode refusés" }, { status: 403 });
+  const brut = req.headers.get("Accept") === "application/vnd.github.raw+json";
+  const r = await fetch(`https://api.github.com/repos/${env.GH_REPO || "thibaultgalzox-alt/le_desk_data"}/contents/${P}`, {
+    method: req.method, body: req.method === "PUT" ? await req.text() : undefined,
+    headers: { Authorization: "Bearer " + env.GH_TOKEN, Accept: brut ? "application/vnd.github.raw+json" : "application/vnd.github+json", "User-Agent": "le-desk-relais", "Content-Type": "application/json" } });
+  return new Response(r.body, { status: r.status, headers: { "Content-Type": r.headers.get("Content-Type") || "application/json", "Cache-Control": "no-store" } });
 }
