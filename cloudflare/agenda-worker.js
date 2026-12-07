@@ -745,8 +745,9 @@ async function resultatsEntreprise(env, e, doc, now) {
 // pas de l'événement (les dépêches le couvrant sont arrivées plus tard). Désormais :
 //  - suivi dès le début, toutes les 5 min pendant 1 h 30 puis toutes les 10 min, jusqu'à 6 h après (7 h pour un événement sans heure) ;
 //  - un résultat « en cours » (provisoire) s'affiche dès la 1re dépêche et se met à jour quand de nouvelles arrivent ;
-//  - 6 sources de dépêches : Finnhub, recherche Yahoo, flux RSS Yahoo Finance, Nasdaq.com, Google Actualités puis Bing Actualités (nom de la société, sans clé),
-//    chaque dépêche marquée « sur l'événement » si elle cite les mots de l'événement (Innovation Day, investor day, hearing...) ;
+//  - 7 sources de dépêches : Finnhub, recherche Yahoo, flux RSS Yahoo Finance, Nasdaq.com (articles et communiqués), Google Actualités puis Bing Actualités (nom de la société, sans clé),
+//    chaque dépêche marquée « sur l'événement » si elle cite les mots de l'événement (Innovation Day, investor day, hearing...),
+//    et celles-là sont gardées même parues jusqu'à 12 h avant le début (le communiqué de LLY était sorti 40 min avant) ;
 //  - analyse Claude dès que l'événement est couvert (2 dépêches qui en parlent dès 20 min, ou 1 dépêche dès 1 h), puis une
 //    mise à jour seulement si au moins 3 nouvelles dépêches sur l'événement arrivent après 2 h 30 : 2 appels au plus (environ 1 centime chacun) ;
 //  - à la fin du suivi, le résultat devient définitif ; sans aucune dépêche, il le dit (champ vide) et l'appli l'affiche en orange.
@@ -780,10 +781,11 @@ async function depeches(env, tick, t, o = {}) {
   const ajoute = (titre, resume, quand, source, via) => {
     titre = entites(titre); resume = entites(resume);
     if (via === "Google") titre = titre.replace(/\s+-\s+[^-]{2,60}$/, "");   // Google ajoute « - Éditeur » au titre
-    const k = titre.toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 50);
-    if (!titre || !isFinite(quand) || quand < t - 30 * 60000 || vu.has(k)) return; vu.add(k);
+    const k = titre.toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 50), pertinent = !!(o.mots && o.mots.test(titre + " " + resume));
+    // une dépêche qui cite l'événement compte même parue jusqu'à 12 h avant (communiqué publié avant l'ouverture : LLY le 7 déc.)
+    if (!titre || !isFinite(quand) || quand < t - (pertinent ? 12 * 36e5 : 30 * 60000) || vu.has(k)) return; vu.add(k);
     src[via] = (src[via] || 0) + 1;
-    out.push({ titre: titre.slice(0, 200), resume: resume.slice(0, 240), heure: new Date(quand).toISOString().slice(11, 16) + " UTC", quand, source: source || via, pertinent: !!(o.mots && o.mots.test(titre + " " + resume)) });
+    out.push({ titre: titre.slice(0, 200), resume: resume.slice(0, 240), heure: new Date(quand).toISOString().slice(11, 16) + " UTC", quand, source: source || via, pertinent });
   };
   const essai = async (via, f) => { try { NREQ++; await f(); } catch (x) { src[via + "Erreur"] = String(x).slice(0, 80); } };
   if (env.FINNHUB_KEY) await essai("Finnhub", async () => {
@@ -815,6 +817,18 @@ async function depeches(env, tick, t, o = {}) {
         const m = String(x.ago || "").match(/(\d+)\s+(minute|hour|day)s?\s+ago/i);
         const quand = m ? Date.now() - +m[1] * U[m[2].toLowerCase()] : Date.parse(x.created);
         ajoute(x.title, x.description, quand, x.publisher, "Nasdaq");
+      }
+    });
+    // Communiqués de la société repris par Nasdaq.com (PR Newswire, Business Wire, GlobeNewswire)
+    await essai("Communiqués", async () => {
+      const r = await fetch("https://api.nasdaq.com/api/news/topic/press_release?q=" + encodeURIComponent("symbol:" + tick.toLowerCase() + "|assetclass:stocks") + "&limit=15&offset=0",
+        { headers: { "User-Agent": UA, Accept: "application/json, text/plain, */*", Origin: "https://www.nasdaq.com", Referer: "https://www.nasdaq.com/" } });
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      const U = { minute: 6e4, hour: 36e5, day: 864e5 };
+      for (const x of (((await r.json()).data || {}).rows || [])) {
+        if (!(x.related_symbols || []).some(z => String(z).split("|")[0] === tick.toLowerCase())) continue;
+        const m = String(x.ago || "").match(/(\d+)\s+(minute|hour|day)s?\s+ago/i);
+        ajoute(x.title, x.description, m ? Date.now() - +m[1] * U[m[2].toLowerCase()] : Date.parse(x.created), "Communiqué de la société", "Communiqués");
       }
     });
     // Recherche par le nom de la société : Google Actualités, sinon Bing Actualités (les deux sans clé)
