@@ -169,7 +169,8 @@ label.f{display:flex;flex-direction:column;gap:4px;font-size:12.5px;color:var(--
 .jev.td{border:2px solid var(--hot)}.jev[data-ev]{cursor:pointer}.jev[data-ev]:hover h3{color:var(--hot)}
 .jev.imp3::before{content:'';position:absolute;top:-7px;left:-7px;width:22px;height:22px;border-radius:50%;background:#f7931e url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M13 2 4 14h7l-1 8 9-12h-7z' fill='%23fff'/%3E%3C/svg%3E") center/14px no-repeat;box-shadow:0 1px 3px rgba(0,0,0,.25)}
 .jev .t{font:700 24px/1 var(--f-d);white-space:nowrap}.jev .t.tx{font:700 12px/1.25 var(--f-d);white-space:normal}.jev .d{margin-top:6px}
-.jev h3{margin:4px 0 6px;font-size:17px;line-height:1.25}
+.jev h3{margin:4px 0 6px;font-size:17px;line-height:1.25;text-wrap:wrap}
+.jev>.evx{grid-column:1/-1;margin-top:-4px}.jev>.jsrc{grid-column:2/-1;margin:-6px 0 0}
 .jtl{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .jty{display:inline-block;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:700;color:#fff;background:var(--c)}
 .jst{display:inline-block;padding:1px 8px;border-radius:999px;font-size:11.5px;border:1px solid var(--line);color:var(--mute)}
@@ -1053,8 +1054,8 @@ function jCarte(E,b,sec,ctx){const ty=JTY[E.type]||['Non classé (brief)','#8a8f
    +`<div class="jtl"><span class="jty" style="--c:${ty[1]}">${esc(ty[0])}</span>${st}${jWl(jTk(E))?'<span class="jst">watchlist</span>':''}</div><h3>${esc(E.titre)}</h3>`
    +(manque?'<div class="small warn" style="margin:2px 0 4px">⚠ '+esc(manque)+'</div>':'')
    +(att||sorti?`<dl class="j3">${att?`<div><dt>${E.type==='evenement_societe'||E.type==='conference'||E.type==='depot_reglementaire'||(E.type==='?'&&!(b&&b.consensus))?'Sujet':'Attendu'}</dt><dd>${att}</dd></div>`:''}${sorti?'<div class="jso"><dt>'+(E.type==='depot_reglementaire'||sec?'Déposé':J_AG.slice(0,3).includes(E.type)?'Publié':'Ce qui en sort')+'</dt><dd>'+sorti+'</dd></div>':''}</dl>`:'')
-   +`<p class="small muted" style="margin:6px 0 0">Source : ${lien?'<a href="'+esc(lien)+'" target="_blank" rel="noopener">'+esc(E.source)+'</a>':esc(E.source)}${secl?' · <a href="'+esc(secl)+'" target="_blank" rel="noopener">dépôt SEC</a>':''}</p>`
-   +`<div class="evx" hidden>${JTY_AIDE[E.type]?'<p class="small" style="margin:6px 0 0"><b>'+esc(ty[0])+'.</b> '+esc(JTY_AIDE[E.type])+'</p>':''}${ex}${passe?'':noScen}</div></div></div>`}
+   +`</div><div class="evx" hidden>${JTY_AIDE[E.type]?'<p class="small" style="margin:6px 0 0"><b>'+esc(ty[0])+'.</b> '+esc(JTY_AIDE[E.type])+'</p>':''}${ex}${passe?'':noScen}</div>`
+   +`<p class="small muted jsrc">Source : ${lien?'<a href="'+esc(lien)+'" target="_blank" rel="noopener">'+esc(E.source)+'</a>':esc(E.source)}${secl?' · <a href="'+esc(secl)+'" target="_blank" rel="noopener">dépôt SEC</a>':''}</p></div>`}
 function jJour(d){const J=jDocs[d],ev=jGrouper(((J&&J.evenements)||[]).filter(e=>J_AG.includes(e.type))),M=jApparie(d,ev),used=new Set(M.values()),main=[],autres=[];
   const secRes={};ev.forEach(e=>{if(e.type==='resultats'&&String(e.id).startsWith('sec:'))secRes[jTk(e)]=e});
   const calTk=new Set(ev.filter(e=>String(e.id).startsWith('cal:res:')).map(jTk));
@@ -2161,7 +2162,7 @@ $('#cfg-test').onclick=async e=>{
 };
 $('#cfg-show')&&($('#cfg-show').onclick=e=>{const f=[...document.querySelectorAll('#cfg-form input[id^="cfg-"]')].filter(i=>i.id!=='cfg-ghRepo');const vis=f.some(i=>i.type==='text');f.forEach(i=>i.type=vis?'password':'text');e.target.textContent=vis?'Afficher les clés':'Masquer les clés'});
 /* ---------- Version de l'appli et mise à jour (même site pour le web, l'iPhone et l'APK Android) ---------- */
-const DESK_VER='2026-12-07 p';
+const DESK_VER='2026-12-07 q';
 if('serviceWorker' in navigator&&location.protocol==='https:'){
   const hadCtl=!!navigator.serviceWorker.controller;let reloaded=false;
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadCtl&&!reloaded){reloaded=true;location.reload()}});
