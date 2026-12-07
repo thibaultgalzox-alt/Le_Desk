@@ -745,7 +745,7 @@ async function resultatsEntreprise(env, e, doc, now) {
 // pas de l'événement (les dépêches le couvrant sont arrivées plus tard). Désormais :
 //  - suivi dès le début, toutes les 5 min pendant 1 h 30 puis toutes les 10 min, jusqu'à 6 h après (7 h pour un événement sans heure) ;
 //  - un résultat « en cours » (provisoire) s'affiche dès la 1re dépêche et se met à jour quand de nouvelles arrivent ;
-//  - 4 sources de dépêches : Finnhub, recherche Yahoo, flux RSS Yahoo Finance, Google Actualités (nom de la société, sans clé),
+//  - 6 sources de dépêches : Finnhub, recherche Yahoo, flux RSS Yahoo Finance, Nasdaq.com, Google Actualités puis Bing Actualités (nom de la société, sans clé),
 //    chaque dépêche marquée « sur l'événement » si elle cite les mots de l'événement (Innovation Day, investor day, hearing...) ;
 //  - analyse Claude dès que l'événement est couvert (2 dépêches qui en parlent dès 20 min, ou 1 dépêche dès 1 h), puis une
 //    mise à jour seulement si au moins 3 nouvelles dépêches sur l'événement arrivent après 2 h 30 : 2 appels au plus (environ 1 centime chacun) ;
@@ -805,11 +805,29 @@ async function depeches(env, tick, t, o = {}) {
       if (!r.ok) throw new Error("HTTP " + r.status);
       for (const x of lireRss(await r.text())) ajoute(x.titre, x.resume, x.quand, x.source || "Yahoo Finance", "YahooRSS");
     });
+    // Nasdaq.com (fil d'actualité par titre : RTTNews, Zacks, Barchart, Motley Fool...) ; heure donnée en relatif (« 2 hours ago »)
+    await essai("Nasdaq", async () => {
+      const r = await fetch("https://api.nasdaq.com/api/news/topic/articlebysymbol?q=" + encodeURIComponent(tick.toLowerCase() + "|stocks") + "&offset=0&limit=20",
+        { headers: { "User-Agent": UA, Accept: "application/json, text/plain, */*", Origin: "https://www.nasdaq.com", Referer: "https://www.nasdaq.com/" } });
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      const U = { minute: 6e4, hour: 36e5, day: 864e5 };
+      for (const x of (((await r.json()).data || {}).rows || [])) {
+        const m = String(x.ago || "").match(/(\d+)\s+(minute|hour|day)s?\s+ago/i);
+        const quand = m ? Date.now() - +m[1] * U[m[2].toLowerCase()] : Date.parse(x.created);
+        ajoute(x.title, x.description, quand, x.publisher, "Nasdaq");
+      }
+    });
+    // Recherche par le nom de la société : Google Actualités, sinon Bing Actualités (les deux sans clé)
+    const q = o.nom ? '"' + o.nom + '"' : tick + " stock";
     await essai("Google", async () => {
-      const q = (o.nom ? '"' + o.nom + '"' : tick + " stock") + " when:1d";
-      const r = await fetch("https://news.google.com/rss/search?q=" + encodeURIComponent(q) + "&hl=en-US&gl=US&ceid=US:en", { headers: { "User-Agent": UA, Accept: "application/rss+xml, text/xml" } });
+      const r = await fetch("https://news.google.com/rss/search?q=" + encodeURIComponent(q + " when:1d") + "&hl=en-US&gl=US&ceid=US:en", { headers: { "User-Agent": UA, Accept: "application/rss+xml, text/xml" } });
       if (!r.ok) throw new Error("HTTP " + r.status);
       for (const x of lireRss(await r.text()).slice(0, 40)) ajoute(x.titre, "", x.quand, x.source, "Google");
+    });
+    if (!src.Google) await essai("Bing", async () => {
+      const r = await fetch("https://www.bing.com/news/search?q=" + encodeURIComponent(q) + "&qft=sortbydate%3d%221%22&format=rss&setlang=en-US", { headers: { "User-Agent": UA, Accept: "application/rss+xml, text/xml" } });
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      for (const x of lireRss(await r.text()).slice(0, 40)) ajoute(x.titre, x.resume, x.quand, x.source || "Bing", "Bing");
     });
   }
   return out.sort((a, b) => (b.pertinent - a.pertinent) || (b.quand - a.quand)).slice(0, 15);
@@ -843,14 +861,14 @@ async function evenement(env, e, doc, now, ecrire) {
   const hh = /\d/.test(e.heure || "") ? e.heure.replace(":", "h") : "l'ouverture";
   const valeur = tick + (px ? " : " + sg(px.var) + " % depuis " + hh + " (" + String(px.avant).replace(".", ",") + " puis " + String(px.dernier).replace(".", ",") + " " + px.devise + ")" : "")
     + " ; " + news.length + " dépêche" + (news.length > 1 ? "s" : "") + " depuis le début" + (pert.length ? " dont " + pert.length + " sur l'événement" : "");
-  const srcTxt = (news.length ? "Dépêches " + [...new Set(news.map(x => x.source))].slice(0, 4).join(", ") : "Finnhub, Yahoo, Google Actualités : aucune dépêche") + (px ? " ; cours Yahoo" : "");
+  const srcTxt = (news.length ? "Dépêches " + [...new Set(news.map(x => x.source))].slice(0, 4).join(", ") : "Finnhub, Yahoo, Nasdaq, Google et Bing Actualités : aucune dépêche") + (px ? " ; cours Yahoo" : "");
   // Analyse Claude : 1re quand l'événement est couvert, 2de (mise à jour) si l'actualité de l'événement s'est vraiment étoffée
   let suite = false, veut = false;
   if (s.analyses === 0 && ((pert.length >= 2 && min >= 20) || (news.length && min >= 60) || (final && news.length))) veut = true;
   else if (s.analyses === 1 && min >= 150 && pert.length >= s.nPert + 3) { veut = true; suite = true; }
   let lecture = prec && prec.par === "ia" ? prec.lecture : news.length
     ? (pert.length ? "En cours. Dépêches sur l'événement : " + pert.slice(0, 3).map(x => x.titre).join(" ; ") : "En cours. Aucune dépêche ne cite encore l'événement lui-même ; dernières sur le titre : " + news.slice(0, 3).map(x => x.titre).join(" ; "))
-    : "Aucune dépêche trouvée (Finnhub, Yahoo, Google Actualités) dans les " + Math.round(fin / 60) + " heures qui ont suivi le début.";
+    : "Aucune dépêche trouvée (Finnhub, Yahoo, Nasdaq, Google et Bing Actualités) dans les " + Math.round(fin / 60) + " heures qui ont suivi le début.";
   let par = prec && prec.par === "ia" ? "ia" : "serveur", nouvelle = false;
   if (veut && env.ANTHROPIC_KEY && NREQ < 36) {
     NREQ += 6;

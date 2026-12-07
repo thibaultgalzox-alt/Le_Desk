@@ -836,7 +836,7 @@ function resPied(r){const a=[];
 /* Événement passé sans info : alerte orange sur la carte (le serveur suit les événements sans chiffre de la watchlist 6 h, les chiffres 3 h) */
 const evSC=e=>/watchlist/i.test(e.zone||'')&&!/r[ée]sultat/i.test(e.nom||'')&&!/\b(10-Q|10-K|20-F|40-F)\b/i.test(e.nom||'');
 function evT(e){return evAt(e)||(evSC(e)?evAt(Object.assign({},e,{heure:'15:30'})):null)}
-function evManque(e){const r=R(e);if(r&&r.vide)return'Aucune dépêche trouvée sur cet événement (Finnhub, Yahoo, Google Actualités).';if(r)return'';
+function evManque(e){const r=R(e);if(r&&r.vide)return'Aucune dépêche trouvée sur cet événement (Finnhub, Yahoo, Nasdaq, Google et Bing Actualités).';if(r)return'';
   const t=evT(e);if(!t)return'';const m=(Date.now()-t)/6e4;if(m<(evSC(e)?30:20)||m>3*1440)return'';
   return'Aucune info reçue '+(m<60?'depuis '+Math.round(m)+' min':'depuis '+hhmm(t).slice(0,5))+(m<(evSC(e)?360:180)?' : le serveur continue de chercher.':' : le serveur a arrêté de chercher, signale-le dans le projet.')}
 const hUtc=h=>{const m=String(h||'').match(/^(\d{2}):(\d{2}) UTC$/);if(!m)return h||'';const d=new Date();d.setUTCHours(+m[1],+m[2],0,0);return d.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit',timeZone:'Europe/Paris'})};
@@ -2026,7 +2026,7 @@ $('#cfg-test').onclick=async e=>{
 };
 $('#cfg-show')&&($('#cfg-show').onclick=e=>{const f=[...document.querySelectorAll('#cfg-form input[id^="cfg-"]')].filter(i=>i.id!=='cfg-ghRepo');const vis=f.some(i=>i.type==='text');f.forEach(i=>i.type=vis?'password':'text');e.target.textContent=vis?'Afficher les clés':'Masquer les clés'});
 /* ---------- Version de l'appli et mise à jour (même site pour le web, l'iPhone et l'APK Android) ---------- */
-const DESK_VER='2026-12-07 f';
+const DESK_VER='2026-12-07 g';
 if('serviceWorker' in navigator&&location.protocol==='https:'){
   const hadCtl=!!navigator.serviceWorker.controller;let reloaded=false;
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadCtl&&!reloaded){reloaded=true;location.reload()}});
