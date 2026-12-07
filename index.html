@@ -1026,11 +1026,11 @@ function jImp(E,b){if(b&&b.importance)return+b.importance;const d=E.donnees||{};
 function jAttendu(E,b){const d=E.donnees||{};
   if((E.type==='chiffre_macro'||E.type==='banque_centrale')&&E.groupe&&E.groupe.length>1)return E.groupe.map(x=>{const y=x.donnees||{},a=jNum(y.attendu,y.unite,y.echelle),p=jNum(y.precedent,y.unite,y.echelle);return'<span class="jvar">'+esc(jVar(x))+' : '+(a?'<b>'+a+'</b>':'n.d.')+(p?' <span class="muted">(préc. '+p+')</span>':'')+'</span>'}).join('');
   if(E.type==='chiffre_macro'||E.type==='banque_centrale'){const a=jNum(d.attendu,d.unite,d.echelle),p=jNum(d.precedent,d.unite,d.echelle);
-    if(a||p)return(a?'<b>'+a+'</b>':'<span class="muted">pas de prévision</span>')+(p?' · précédent '+p:'');return b&&b.consensus?esc(b.consensus):'<span class="muted">pas de prévision publiée</span>'}
-  if(E.type==='resultats')return d.bpaAttendu?'Bénéfice par action <b>'+esc(d.bpaAttendu)+'</b>'+(d.nbAnalystes?' ('+esc(d.nbAnalystes)+' analystes)':'')+(d.bpaAnPasse?' · il y a un an '+esc(d.bpaAnPasse):''):b&&b.consensus?esc(b.consensus):d.attente?esc(d.attente):'<span class="muted">pas de prévision publiée</span>';
-  if(E.type==='depot_reglementaire'){if(String(E.id).startsWith('sec:'))return d.comptes?'Comptes du trimestre : la fiche sera recalculée':d.rubriques?'Rubriques '+esc([].concat(d.rubriques).join(', '))+(d.important?' (importante)':''):'Document déposé';return d.attente?esc(d.attente):'Le document sera-t-il déposé à temps ?'}
+    if(a||p)return(a?'<b>'+a+'</b>':'<span class="muted">pas de prévision</span>')+(p?' · précédent '+p:'');return b&&b.consensus?esc(b.consensus):''}
+  if(E.type==='resultats')return d.bpaAttendu?'Bénéfice par action <b>'+esc(d.bpaAttendu)+'</b>'+(d.nbAnalystes?' ('+esc(d.nbAnalystes)+' analystes)':'')+(d.bpaAnPasse?' · il y a un an '+esc(d.bpaAnPasse):''):b&&b.consensus?esc(b.consensus):d.attente?esc(d.attente):'';
+  if(E.type==='depot_reglementaire'){if(String(E.id).startsWith('sec:'))return d.comptes?'Comptes du trimestre : la fiche sera recalculée':d.rubriques?'Rubriques '+esc([].concat(d.rubriques).join(', '))+(d.important?' (importante)':''):'';return d.attente?esc(d.attente):''}
   if(E.type==='?'&&b&&b.consensus)return esc(b.consensus)+(b.precedent?' · précédent '+esc(b.precedent):'');
-  return d.attente||(b&&b.attente)?'<b>'+esc(d.attente||b.attente)+'</b>':'<span class="muted">non précisée par le brief</span>'}
+  return d.attente||(b&&b.attente)?'<b>'+esc(d.attente||b.attente)+'</b>':''}
 /* Ce qui est sorti : chiffre publié (journal), résultat du serveur (brief), dépôt SEC du jour */
 function jSorti(E,b,sec){const d=E.donnees||{},r=b&&R(b);
   if(r)return(r.provisoire?'<span style="color:var(--up)">● En cours</span> : ':'')+esc(r.valeur);
@@ -1047,12 +1047,12 @@ function jCarte(E,b,sec,ctx){const ty=JTY[E.type]||['Non classé (brief)','#8a8f
   const sorti=jSorti(E,b,sec),manque=b?evManque(b):'',lien=safeUrl(E.lien),secl=sec&&safeUrl(sec.lien);
   const st=sorti?'':manque?'':passe&&!(E.donnees&&E.donnees.sansHeure)?'<span class="jst">passé</span>':'<span class="jst">à venir</span>';
   const ex=b?`<p style="margin:6px 0 0">${esc(b.pourquoi||'')}</p>${b.siPlusHaut||b.siPlusBas?`<div class="ifs"><div class="${R(b)&&R(b).sens==='haut'?'hit':''}">${E.type==='evenement_societe'||E.type==='conference'?'<b class="up">Si la réponse rassure</b>':'<b class="down">Si plus haut que prévu</b>'}${esc(b.siPlusHaut||'')}</div><div class="${R(b)&&R(b).sens==='bas'?'hit':''}">${E.type==='evenement_societe'||E.type==='conference'?'<b class="down">Si elle déçoit</b>':'<b class="up">Si plus bas que prévu</b>'}${esc(b.siPlusBas||'')}</div>${resBox(b)}</div>`:(R(b)?`<div class="ifs">${resBox(b)}</div>`:'')}`:'';
-  const scen=b&&(b.siPlusHaut||b.siPlusBas);
+  const scen=b&&(b.siPlusHaut||b.siPlusBas),att=jAttendu(E,b);  /* une case sans contenu réel est masquée, jamais remplie d'un texte d'attente */
   const noScen=scen?'':'<p class="small muted" style="margin:6px 0 0">Scénarios pas encore écrits : le brief du matin les rédige pour chaque événement important des 7 jours à venir.</p>';
   return`<div class="jev${ctx.td?' td':''}${imp>=3?' imp3':''}" ${ex||JTY_AIDE[E.type]?'role="button" tabindex="0" aria-expanded="false" data-ev':''}><div title="${esc(jQuand(E))}">${jT(E)}<div class="d">${[1,2,3].map(i=>'<span class="imp'+(i<=imp?' on':'')+'"></span>').join('')}</div></div><div style="min-width:0">`
    +`<div class="jtl"><span class="jty" style="--c:${ty[1]}">${esc(ty[0])}</span>${st}${jWl(jTk(E))?'<span class="jst">watchlist</span>':''}</div><h3>${esc(E.titre)}</h3>`
    +(manque?'<div class="small warn" style="margin:2px 0 4px">⚠ '+esc(manque)+'</div>':'')
-   +`<dl class="j3"><div><dt>${E.type==='evenement_societe'||E.type==='conference'||E.type==='depot_reglementaire'||(E.type==='?'&&!(b&&b.consensus))?'Sujet':'Attendu'}</dt><dd>${jAttendu(E,b)}</dd></div>${sorti?'<div class="jso"><dt>'+(E.type==='depot_reglementaire'||sec?'Déposé':J_AG.slice(0,3).includes(E.type)?'Publié':'Ce qui en sort')+'</dt><dd>'+sorti+'</dd></div>':''}</dl>`
+   +(att||sorti?`<dl class="j3">${att?`<div><dt>${E.type==='evenement_societe'||E.type==='conference'||E.type==='depot_reglementaire'||(E.type==='?'&&!(b&&b.consensus))?'Sujet':'Attendu'}</dt><dd>${att}</dd></div>`:''}${sorti?'<div class="jso"><dt>'+(E.type==='depot_reglementaire'||sec?'Déposé':J_AG.slice(0,3).includes(E.type)?'Publié':'Ce qui en sort')+'</dt><dd>'+sorti+'</dd></div>':''}</dl>`:'')
    +`<p class="small muted" style="margin:6px 0 0">Source : ${lien?'<a href="'+esc(lien)+'" target="_blank" rel="noopener">'+esc(E.source)+'</a>':esc(E.source)}${secl?' · <a href="'+esc(secl)+'" target="_blank" rel="noopener">dépôt SEC</a>':''}</p>`
    +`<div class="evx" hidden>${JTY_AIDE[E.type]?'<p class="small" style="margin:6px 0 0"><b>'+esc(ty[0])+'.</b> '+esc(JTY_AIDE[E.type])+'</p>':''}${ex}${passe?'':noScen}</div></div></div>`}
 function jJour(d){const J=jDocs[d],ev=jGrouper(((J&&J.evenements)||[]).filter(e=>J_AG.includes(e.type))),M=jApparie(d,ev),used=new Set(M.values()),main=[],autres=[];
@@ -2161,7 +2161,7 @@ $('#cfg-test').onclick=async e=>{
 };
 $('#cfg-show')&&($('#cfg-show').onclick=e=>{const f=[...document.querySelectorAll('#cfg-form input[id^="cfg-"]')].filter(i=>i.id!=='cfg-ghRepo');const vis=f.some(i=>i.type==='text');f.forEach(i=>i.type=vis?'password':'text');e.target.textContent=vis?'Afficher les clés':'Masquer les clés'});
 /* ---------- Version de l'appli et mise à jour (même site pour le web, l'iPhone et l'APK Android) ---------- */
-const DESK_VER='2026-12-07 n';
+const DESK_VER='2026-12-07 o';
 if('serviceWorker' in navigator&&location.protocol==='https:'){
   const hadCtl=!!navigator.serviceWorker.controller;let reloaded=false;
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadCtl&&!reloaded){reloaded=true;location.reload()}});
