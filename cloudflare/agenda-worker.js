@@ -1866,6 +1866,7 @@ async function graphiquesSoir(env, now, opts = {}) {
   const res = await Promise.all(lot.map(t => gHistorique(t).then(h => ({ t, h }), e => ({ t, e: String(e.message || e) }))));
   for (const { t, h, e } of res) {
     if (e) { E.echecs[t] = (E.echecs[t] || 0) + 1; log.push(t + " : " + e); continue; }
+    while (h.D.length && h.D[h.D.length - 1][0] > jour) h.D.pop();   // séance suivante déjà ouverte : on s'arrête à la séance visée
     if (h.D.length < 30) { E.echecs[t] = 9; log.push(t + " : historique trop court"); continue; }
     const fin = h.D[h.D.length - 1][0], prov = !nuit && fin === jour && !/\./.test(t);
     const { doc, idx } = gCalcul(t, h.D, h.dev, prov);
