@@ -22,6 +22,8 @@ Usage : python3 scripts/journal.py [veille|matin|essai]   (SEC_CONTACT dans l'en
 import base64, datetime, html, json, os, re, sys, time, urllib.error, urllib.parse, urllib.request
 import xml.etree.ElementTree as ET
 from zoneinfo import ZoneInfo
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import mouvements
 
 ICI = os.path.dirname(os.path.abspath(__file__))
 # Aucun secret : le dépôt privé de données est lu et écrit par le relais du serveur Cloudflare (route /relais-gh),
@@ -188,9 +190,13 @@ def journaliser(evs, remplacer=None, jours_remplaces=()):
 
 
 # ---------------------------------------------------------------- univers
+YS = {}   # titre de la watchlist -> symbole Yahoo
+
+
 def univers():
     """titres suivis : watchlist (privée) + bibliothèque + univers du bilan ; rien de tout cela n'est affiché"""
     U, noms, wl = set(), {}, []
+    YS.clear()
     try:
         U |= {l.strip().upper() for l in open(os.path.join(ICI, "retro_univers.txt")) if l.strip()}
     except OSError:
@@ -204,7 +210,7 @@ def univers():
     for s in (W or {}).get("sections") or []:
         for i in s.get("items") or []:
             if i.get("k") == "stock" and i.get("t"):
-                t = i["t"].upper(); U.add(t); wl.append(t)
+                t = i["t"].upper(); U.add(t); wl.append(t); YS[t] = mouvements.ysym(i)
                 if i.get("n"):
                     noms.setdefault(t, i["n"])
     return U, noms, wl
@@ -736,6 +742,27 @@ def main():
         E["brief"] = {"maj": ISO(MAINTENANT), "evenements": len(evb), "refuses": rb}
     except Exception as x:
         E["erreurs"].append("brief : " + str(x)[:160])
+    # 3 quater. « Ça bouge » : rendement anormal, heure du décrochage, cause datée tirée du journal (étape 4)
+    try:
+        mouvements.init(NY, get)
+        cache = {}
+        def lire_jour(j):
+            if j not in cache:
+                J, _ = lire("data/journal/" + j + ".json")
+                cache[j] = list((J or {}).get("evenements") or [])
+                if ESSAI:   # en essai rien n'est écrit : on ajoute ce que ce passage a trouvé
+                    cache[j] += [e for e in tous if JOUR_P(datetime.datetime.fromisoformat(e["quand"].replace("Z", "+00:00"))) == j]
+            return cache[j]
+        mv, cm = mouvements.analyser(dict(YS), None, E, lire_jour, MAINTENANT, E["erreurs"], PARIS)
+        ecr = mouvements.a_ecrire(mv, E, MAINTENANT)
+        if ecr:
+            nm, _ = journaliser([e for e, _ in ecr], remplacer="mvt:")
+            cm["ecrits"] = len(ecr)
+        rapport["mouvements"] = cm
+        if ESSAI:
+            tous = mv + tous
+    except Exception as x:
+        E["erreurs"].append("mouvements : " + (type(x).__name__ + " " + str(x))[:160])
     # 4. état et compteurs du jour
     jour = JOUR_P(MAINTENANT)
     cj = E.get("compte") if (E.get("compte") or {}).get("jour") == jour else {"jour": jour, "sec": 0, "depeches": 0, "passages": 0}

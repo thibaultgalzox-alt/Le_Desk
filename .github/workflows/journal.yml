@@ -9,7 +9,7 @@ on:
       mode: { description: 'veille, matin ou essai', default: 'veille' }
   push:
     branches: ['claude/**']
-    paths: ['scripts/journal.py', '.github/workflows/journal.yml']
+    paths: ['scripts/journal.py', 'scripts/mouvements.py', '.github/workflows/journal.yml']
 permissions:
   contents: read
   id-token: write     # jeton OIDC : le serveur Cloudflare vérifie qu'il vient bien de ce workflow avant de relayer
