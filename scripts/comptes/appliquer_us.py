@@ -10,6 +10,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from classer_us import series, lib, D
 
 cl = json.load(open(sys.argv[1])); X = json.load(open(sys.argv[2])); repo = sys.argv[3]
+if len(sys.argv) > 5:   # extrait récent (depuis 2024) pour les titres absents de l'historique complet
+    for t, v in json.load(open(sys.argv[5])).items(): X.setdefault(t, v)
 src = open(sys.argv[4], encoding="utf-8").read()
 ns = {"statistics": statistics, "datetime": datetime}
 for f in ("ttm_eps_at", "radar"):

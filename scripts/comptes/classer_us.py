@@ -122,7 +122,8 @@ def classe(t, L, X):
             verdict = "ligne_partielle"
         else:
             verdict = "definition"
-        if verdict != "definition" and meilleure and meilleure not in trouve and not nom.startswith("Bénéfice"):
+        # fiche hors compte, ou au moins deux autres sources d'accord sur une autre ligne publiée : la fiche a pris la mauvaise ligne
+        if meilleure and meilleure not in trouve and not nom.startswith("Bénéfice") and (verdict != "definition" or accord[meilleure] >= 2):
             verdict = "corrige"
         if verdict == "definition" and not expl:
             vals = [s["v"] for s in autres]
@@ -136,7 +137,7 @@ def classe(t, L, X):
                     "principaleV": C.get(principale), "fins": fins, "expl": expl, "autres": [(s["s"], s["v"]) for s in autres]})
     return res
 
-if __name__ == "__main__":
+if __name__ == "__main__" and sys.argv[0].endswith("classer_us.py"):
     X = json.load(open(sys.argv[1])); repo = sys.argv[2]
     out = {}
     for t, x in X.items():
