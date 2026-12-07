@@ -810,6 +810,16 @@ const findItem=t=>allItems().find(i=>i.t===t);
 const sectionOf=t=>wl&&wl.sections.find(s=>s.items.some(i=>i.t===t));
 const docId=t=>String(t).replace(/[^A-Za-z0-9._\-]/g,'_');
 async function getChart(t){if(t in charts)return charts[t];charts[t]=null;if(!db)return null;try{const s=await db.doc('charts/'+docId(t)).get();if(s.exists)charts[t]=s.data()}catch(e){}return charts[t]}
+/* Historique Yahoo à la demande (route /yh du serveur, gratuite) : remplit 1 mois, 3 mois, Tendance et le graphique des titres hors des 130 recalculés chaque soir, ou dont le graphique stocké a plus de 4 jours. */
+async function yahooChart(t){try{const base=await srvUrl();if(!base)return null;const i=findItem(t)||{k:'stock',t};
+  const r=await fetch(base+'/yh?s='+encodeURIComponent(ySym(i))+'&d='+(Math.floor(Date.now()/1000)-3*365*86400));if(!r.ok)return null;const j=await r.json();
+  const R=j&&j.chart&&j.chart.result&&j.chart.result[0];if(!R||!R.timestamp)return null;const q=(R.indicators&&R.indicators.quote&&R.indicators.quote[0])||{};const off=(R.meta&&R.meta.gmtoffset)||0;
+  const d=[];R.timestamp.forEach((ts,k)=>{const c=q.close&&q.close[k];if(c==null)return;const day=new Date((ts+off)*1000).toISOString().slice(0,10);const x=[day,q.open[k]??c,q.high[k]??c,q.low[k]??c,c,q.volume[k]||0];if(d.length&&d[d.length-1][0]===day)d[d.length-1]=x;else d.push(x)});
+  if(d.length<20)return null;const wk=s=>{const z=new Date(s+'T12:00:00');z.setDate(z.getDate()-((z.getDay()+6)%7));return ymd(z)};const w=[];
+  for(const x of d){if(w.length&&wk(w[w.length-1][0])===wk(x[0]))w[w.length-1]=[x[0],x[4]];else w.push([x[0],x[4]])}
+  const W=w.slice(-160);return{t,asOf:d[d.length-1][0],d:d.slice(-300),w:W,wAsOf:W[W.length-1][0],src:'Yahoo Finance'}}catch(e){return null}}
+async function getChartFull(t){const C=await getChart(t);if(C&&C.d&&C.d.length>=20&&days(C.d[C.d.length-1][0])>=-4)return C;
+  const Y=await yahooChart(t);if(Y&&(!C||!C.d||!C.d.length||Y.asOf>C.d[C.d.length-1][0])){charts[t]=Y;return Y}return C}
 const libs={};let libIdx=null,libMeta=null,lbSort={k:'score',d:-1};
 async function getLib(t){if(t in libs)return libs[t];libs[t]=null;if(!db)return null;try{const s=await db.doc('lib/'+docId(t)).get();if(s.exists)libs[t]=s.data()}catch(e){}return libs[t]}
 async function getFond(t){if(t in fonds)return fonds[t];fonds[t]=null;if(!db)return null;try{const s=await db.doc('fond/'+docId(t)).get();if(s.exists)fonds[t]=s.data()}catch(e){}return fonds[t]}
@@ -1346,7 +1356,7 @@ async function openTicker(t){
   if(location.hash!=='#titre')location.hash='titre';
   $('#t-in').value=t;const body=$('#t-body');const it=findItem(t);try{window.scrollTo({top:0})}catch(e){}
   body.innerHTML='<p class="muted" style="margin-top:16px">Chargement de '+esc(t)+'…</p>';
-  const [C,F0,L0]=await Promise.all([getChart(t),getFond(t),getLib(t)]);const F=F0||(L0&&L0.ov?{t,asOf:L0.asOf,ov:L0.ov,q:(L0.fQ||[]).slice(-8),src:'ratios Yahoo Finance, comptes SEC'}:null);if(F&&!fonds[t])fonds[t]=F;if(F&&L0&&L0.these&&(!F.these||String(L0.these.majA||'')>String(F.these.majA||'')))F.these=L0.these;
+  const [C,F0,L0]=await Promise.all([getChartFull(t),getFond(t),getLib(t)]);const F=F0||(L0&&L0.ov?{t,asOf:L0.asOf,ov:L0.ov,q:(L0.fQ||[]).slice(-8),src:'ratios Yahoo Finance, comptes SEC'}:null);if(F&&!fonds[t])fonds[t]=F;if(F&&L0&&L0.these&&(!F.these||String(L0.these.majA||'')>String(F.these.majA||'')))F.these=L0.these;
   if(current!==t)return;
   renderTitre(t,it,C,F);
 }
@@ -2253,7 +2263,7 @@ $('#cfg-test').onclick=async e=>{
 };
 $('#cfg-show')&&($('#cfg-show').onclick=e=>{const f=[...document.querySelectorAll('#cfg-form input[id^="cfg-"]')].filter(i=>i.id!=='cfg-ghRepo');const vis=f.some(i=>i.type==='text');f.forEach(i=>i.type=vis?'password':'text');e.target.textContent=vis?'Afficher les clés':'Masquer les clés'});
 /* ---------- Version de l'appli et mise à jour (même site pour le web, l'iPhone et l'APK Android) ---------- */
-const DESK_VER='2026-12-07 z';
+const DESK_VER='2026-12-07 z2';
 if('serviceWorker' in navigator&&location.protocol==='https:'){
   const hadCtl=!!navigator.serviceWorker.controller;let reloaded=false;
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadCtl&&!reloaded){reloaded=true;location.reload()}});
