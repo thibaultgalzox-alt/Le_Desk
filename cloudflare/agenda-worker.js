@@ -118,7 +118,8 @@ export default {
     // Horloge : /horloge-go lance tout de suite la mesure honnête (sans effet de bord), pour vérifier le droit Actions du jeton
     if (url.pathname === "/horloge-go") {
       try { const d = await fGhApi(env, "/actions/workflows/mesure.yml/dispatches", { method: "POST", body: JSON.stringify({ ref: "main" }) });
-        return Response.json({ statut: d.status, ok: d.status === 204, detail: d.status === 204 ? "lancé : le jeton a bien le droit Actions sur Le_Desk" : (await d.text()).slice(0, 300) }, { headers: CORS }); }
+        const lu = await fGhApi(env, "/actions/workflows?per_page=1");
+        return Response.json({ jeton: env.GH_ACTIONS_TOKEN ? "GH_ACTIONS_TOKEN" : "GH_TOKEN", lectureActions: lu.status, permissionsAccordees: d.headers.get("x-accepted-github-permissions"), statut: d.status, ok: d.status === 204, detail: d.status === 204 ? "lancé : le jeton a bien le droit Actions sur Le_Desk" : (await d.text()).slice(0, 300) }, { headers: CORS }); }
       catch (e) { return Response.json({ erreur: String(e) }, { status: 500, headers: CORS }); }
     }
     // Tableau de santé : /sante montre le contrôle sans écrire ; /sante-go l'écrit (et notifie les retards)
