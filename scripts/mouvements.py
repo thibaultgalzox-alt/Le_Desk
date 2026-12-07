@@ -36,7 +36,9 @@ FEN = 15 * 60             # fenêtre du décrochage, en secondes
 AVANT, APRES = 45 * 60, 10 * 60   # tolérance autour de la fenêtre pour rattacher un événement du journal
 RESUME = re.compile(r"\b(why (is|are|did)|what'?s going on|here'?s why|stock (is )?(soar|jump|surg|plung|tumbl|sink|fall|drop|rall|climb|slid)\w*|shares (are )?(soar|jump|surg|plung|tumbl|sink|fall|drop|rall|climb|slid)\w*|(is|are) (up|down|higher|lower) today|trending|movers?)\b", re.I)
 OPINION = re.compile(r"\b(should you|is it time|buy now|could|prediction|top \d+|best stocks?|stocks? to (buy|watch)|why I|I'm|my |motley|reddit contributors|famous investor|hedge fund (took|bought|sold)|own .* here'?s who|takeaways|long-term investors|things to know|reasons? (to|why)|\d+ (key|things|reasons|stocks)|vs\.?|or\b.*\bwhich|buying opportunity|millionaire|retire|dividend stocks?|forever)\b|\?\s*$", re.I)
-FAIT = re.compile(r"\b(announc\w*|report\w*|results?|earnings|revenue|guidance|forecast|outlook|contract|deal|agreement|acqui\w*|merger|takeover|buyout|partner\w*|upgrad\w*|downgrad\w*|price target|rating|initiat\w*|fda|approv\w*|clearance|trial|recall|lawsuit|sue[sd]?|probe|investigat\w*|subpoena|settle\w*|offering|stake|buyback|repurchase|dividend|split|launch\w*|unveil\w*|order|award\w*|wins?|won|selected|cuts?|raises?|lifts?|lowers?|layoffs?|resign\w*|steps down|appoint\w*|ceo|tariff\w*|ban\w*|sanction\w*|halt\w*|suspend\w*|delist\w*|bankrupt\w*|default|downturn|warn\w*|short seller|hack\w*|breach|outage|data|sales|deliveries|shipments?)\b", re.I)
+FAIT = re.compile(r"\b(announc\w*|report\w*|results?|earnings|revenue|guidance|forecast|outlook|contract|deal|agreement|acqui\w*|merger|takeover|buyout|partner\w*|upgrad\w*|downgrad\w*|price target|rating|initiat\w*|fda|approv\w*|clearance|trial|recall|lawsuit|sue[sd]?|probe|investigat\w*|subpoena|settle\w*|offering|stake|buyback|repurchase|dividend|split|launch\w*|unveil\w*|order|award\w*|wins?|won|selected|cuts?|raises?|lifts?|lowers?|layoffs?|resign\w*|steps down|appoint\w*|ceo|tariff\w*|ban\w*|sanction\w*|halt\w*|suspend\w*|delist\w*|bankrupt\w*|default|downturn|warn\w*|short seller|hack\w*|breach|outage|data|sales|deliveries|shipments?|miss\w*|filing|deadline|delay\w*|weakness\w*|restat\w*|accounting|talks|call(s|ed)? off|ends?|terminat\w*|cancel\w*)\b", re.I)
+MOUV = re.compile(r"\b(soar|jump|surg|plung|tumbl|sink|sank|fall|fell|drop|rall|climb|slid|slump|rise|rises|rose|gain|spike|pop|crater|dive|dip|down \d|up \d)\w*", re.I)
+EXPLI = 150 * 60          # une dépêche qui explique le mouvement (« X chute de 6 % après … ») peut paraître jusqu'à 2 h 30 après
 CAUSE_DANS = re.compile(r"\b(after|on|following|amid|as|over|despite)\b\s+(.{8,})$", re.I)
 
 
@@ -229,6 +231,17 @@ def decrochage(serie, total):
 
 
 # ---------------------------------------------------------------- cause datée tirée du journal
+def pos_sujet(brut, t, nom):
+    tk = t.split(".")[0]
+    P = [m.start() for m in [re.search(r"(?<![A-Za-z])\(?\$?" + re.escape(tk) + r"\)?(?![A-Za-z])", brut)] if m]
+    mots = [m for m in re.findall(r"[A-Za-zÀ-ÿ0-9&]+", nom or "") if m.lower() not in ("inc", "corp", "corporation", "company", "co", "ltd", "plc", "group", "holdings", "the", "sa", "se", "nv", "ag", "class", "and") and len(m) > 2]
+    if mots:
+        m = re.search(r"\b" + re.escape(mots[0]) + r"\b", brut, re.I)
+        if m:
+            P.append(m.start())
+    return min(P) if P else None
+
+
 def sujet(brut, t, nom):
     """la société est-elle le sujet de la dépêche (citée dans les 35 premiers caractères, ou sous la forme (TICKER)) ?"""
     tk = t.split(".")[0]
@@ -251,13 +264,17 @@ def poids(e, t="", nom=""):
     brut = ti.split(" : ", 1)[-1]
     if ty == "depeche" and OPINION.search(brut):
         return None
-    resume = ty == "depeche" and RESUME.search(brut)
+    resume = ty == "depeche" and (RESUME.search(brut) or MOUV.search(brut))
     if resume and not CAUSE_DANS.search(brut):
         return None    # « pourquoi l'action monte » : décrit le mouvement, ne dit pas sa cause
     if ty == "depeche":
+        if resume:
+            m, ps = MOUV.search(brut) or RESUME.search(brut), pos_sujet(brut, t, nom)
+            if ps is None or ps > m.start():
+                return None    # « Shopify monte grâce à Meta » explique Shopify, pas Meta
         if not sujet(brut, t, nom):
             return None    # la société n'est citée qu'en passant (« trivago … sur Muse, de Meta »)
-        if (e.get("rang") or 3) >= 3 and not FAIT.search(brut):
+        if (e.get("rang") or 3) >= 3 and not FAIT.search(brut) and not resume:
             return None    # presse sans fait daté (annonce, chiffre, décision) : pas une cause
     p = {1: 30, 2: 20, 3: 10}.get(e.get("rang") or 3, 10)
     if ty == "resultats":
@@ -272,12 +289,13 @@ def poids(e, t="", nom=""):
         p += 8
     if resume:
         p -= 5
+        e["_expli"] = True
     return p
 
 
 def cause(t, deb, fin, ferme, lire_jour, nom="", macro=False):
     """événements du titre publiés dans la fenêtre du décrochage (élargie de 45 min avant et 10 min après)"""
-    a, b = deb - AVANT, fin + APRES
+    a, b = deb - AVANT, fin + (APRES if macro else EXPLI)
     if ferme:
         a = deb - 15 * 60
     jours = sorted({datetime.datetime.fromtimestamp(x, NY).astimezone(PARIS).strftime("%Y-%m-%d") for x in (a, b, (a + b) / 2)})
@@ -299,21 +317,24 @@ def cause(t, deb, fin, ferme, lire_jour, nom="", macro=False):
             if not (a <= q <= b):
                 continue
             # résultats au calendrier : heure approchée (8h00 ou 16h05 à New York), acceptée dans une fenêtre fermée ou proche
+            e.pop("_expli", None)
             p = (20 + 5 * int((e.get("donnees") or {}).get("importance") or 0)) if macro else poids(e, t, nom)
-            if p is None:
+            expli = bool(e.pop("_expli", False))
+            if p is None or (q > fin + APRES and not expli):
                 continue
             ecart = 0 if deb <= q <= fin else (deb - q if q < deb else q - fin)
-            cand.append((p - ecart / 600, q, e))
+            # une explication après coup compte moins qu'un fait publié avant ou pendant le décrochage
+            cand.append((p - ecart / (1800 if expli else 600) - (8 if expli else 0), q, e, expli))
     cand.sort(key=lambda x: (-x[0], x[1]))
     vus, L = set(), []
-    for s, q, e in cand:
+    for s, q, e, expli in cand:
         k = re.sub(r"[^a-z0-9]", "", (e.get("titre") or "").lower())[:50]
         if k in vus:
             continue
         vus.add(k)
         L.append({"id": e.get("id"), "type": e.get("type"), "titre": e.get("titre"), "quand": e.get("quand"), "source": e.get("source"),
                   "rang": e.get("rang"), "lien": e.get("lien"), "titreOriginal": (e.get("donnees") or {}).get("titreOriginal"),
-                  "ecartMin": round((q - deb) / 60) if q < deb else round((q - fin) / 60) if q > fin else 0})
+                  "ecartMin": round((q - deb) / 60) if q < deb else round((q - fin) / 60) if q > fin else 0, "apresCoup": expli})
     return L[:3], (a, b)
 
 
@@ -371,20 +392,24 @@ def analyser(items, noms, E, lire_jour, maintenant, erreurs, paris):
             continue
         serie = [(t0, 0.0)] + [(tt, (pp / R["ref"] - 1) * 100 - be * (rdt(M, t0, tt) or 0.0)) for tt, pp in R["pts"]]
         # verdict : propre au titre, porté par son groupe, ou par le marché
-        if abs(anorm) < max(1.0, (sig or 1.5)):
+        expl_m = be * rm
+        if abs(anorm) < 1.0 or (abs(expl_m) >= 0.5 * abs(brut) and expl_m * brut > 0 and abs(anorm) < (sig or 1.5)):
             verdict = "marche"
         elif anorm_g is not None and abs(anorm_g) < max(1.0, (p.get("sigG") or 1.5)) and rg is not None and rg * anorm > 0:
             verdict = "groupe"
+        elif abs(anorm) < (sig or 1.5):
+            verdict = "habituel"   # écart propre dans sa marge d'un jour ordinaire
         else:
             verdict = "propre"
         D, C, F, X = None, [], None, None
-        if verdict != "marche":
-            # décrochage du rendement anormal, puis événements du titre autour de cette heure
-            D = decrochage(serie, anorm)
-            if D and D["part"] >= 0.3:
-                C, F = cause(t, D["debut"], D["fin"], D["ferme"], lire_jour, noms.get(t, ""))
-            else:
-                C, F = cause(t, t0, der_t, True, lire_jour, noms.get(t, ""))   # mouvement progressif : toute la période
+        # décrochage : du rendement anormal, ou du cours lui-même si le marché explique l'essentiel ;
+        # puis, toujours, les événements du titre autour de cette heure (une nouvelle propre peut entraîner tout un secteur)
+        brute = [(t0, 0.0)] + [(tt, (pp / R["ref"] - 1) * 100) for tt, pp in R["pts"]]
+        D = decrochage(serie, anorm) if verdict != "marche" else decrochage(brute, brut)
+        if D and D["part"] >= 0.3:
+            C, F = cause(t, D["debut"], D["fin"], D["ferme"], lire_jour, noms.get(t, ""))
+        else:
+            C, F = cause(t, t0, der_t, True, lire_jour, noms.get(t, ""))   # mouvement progressif : toute la période
         # ce qui a fait bouger le marché (ou le groupe) : son propre décrochage et un chiffre macro publié autour
         if verdict in ("marche", "groupe"):
             B, nomB = (M, p.get("marcheNom") or MARCHE_US[1]) if verdict == "marche" else (G, p.get("groupeNom"))
@@ -403,7 +428,7 @@ def analyser(items, noms, E, lire_jour, maintenant, erreurs, paris):
         quand = D["debut"] if net else t0
         mn = p.get("marcheNom") or MARCHE_US[1]
         if verdict == "marche":
-            titre = t + " : " + fr(brut) + " %, comme le marché (" + mn + " " + fr(rm) + " %)"
+            titre = t + " : " + fr(brut) + " %, dans la ligne du marché (" + mn + " " + fr(rm) + " %, " + t + " bouge d'habitude " + ("%.1f" % be).replace(".", ",") + " fois plus)"
         else:
             titre = t + " : " + fr(brut) + " %, dont " + fr(anorm) + " points hors effet du " + mn \
                 + (", décrochage " + ("Bourse fermée, entre " if D["ferme"] else "entre ") + heure(D["debut"]) + " et " + heure(D["fin"]) if net else ", mouvement progressif")

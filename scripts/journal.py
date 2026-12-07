@@ -42,7 +42,7 @@ ETAT = "data/meta/veilleur.json"
 MAINTENANT = datetime.datetime.now(datetime.timezone.utc)
 ISO = lambda d: d.astimezone(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 JOUR_P = lambda d: d.astimezone(PARIS).strftime("%Y-%m-%d")
-FORMES = ["8-K", "10-Q", "10-K", "20-F", "40-F", "6-K", "SC 13D", "SCHEDULE 13D", "4"]
+FORMES = ["8-K", "10-Q", "10-K", "20-F", "40-F", "6-K", "SC 13D", "SCHEDULE 13D", "4", "NT 10-Q", "NT 10-K"]
 PAGES_MAX = {"4": 12, "8-K": 6}
 COMPTE = {"n": 0}   # requêtes SEC de ce passage
 
@@ -399,6 +399,8 @@ def evenement_sec(f, t, noms, pieces):
         if ROUTINE.search(d.get("titreOriginal", "")):
             d["routine"] = True
         return dict(base, type="communique", titre=t + " : communication d'une société étrangère (6-K)", donnees=d)
+    if F.startswith("NT "):
+        return dict(base, type="depot_reglementaire", titre=t + " : annonce un retard dans le dépôt de ses comptes (" + f["forme"] + ")", donnees=dict(d, important=True))
     if "13D" in F:
         return dict(base, type="depot_reglementaire", titre=t + " : un investisseur déclare plus de 5 % du capital avec l'intention d'agir (13D)", donnees=dict(d, important=True))
     if F in ("4", "4/A"):
