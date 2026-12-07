@@ -765,7 +765,7 @@ const nomCourt = n => { let s = String(n || "").trim(), k = 0; while (k++ < 4) {
 function motsCles(e) {
   const n = String(e.nom || "").replace(/^\s*[A-Z][A-Z0-9.\-]*\s*:\s*/, ""), m = [];
   for (const x of n.match(/\(([^)]{3,40})\)/g) || []) m.push(x.slice(1, -1).replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
-  const T = [[/investisseur|investor|innovation|capital markets|analyst/i, "investor day|investor event|investor meeting|innovation day|capital markets day|analyst day|long-term (?:outlook|target|guidance|growth)|20[3-4]\\d (?:target|outlook|goal)|financial targets|new targets"],
+  const T = [[/investisseur|investor|innovation|capital markets|analyst/i, "investor day|investor event|investor meeting|innovation day|capital markets day|analyst day|long-term (?:outlook|target|guidance)|20[3-4]\\d (?:target|outlook|goal)|financial targets|new targets"],
     [/audition|commission|s[ée]nat|chambre|congr[èe]s|parlement/i, "hearing|testif|testimony|congress|senate|house|committee|lawmakers|senators|capitol"],
     [/conf[ée]rence|keynote|salon|pr[ée]sentation|discours|intervention|sommet/i, "conference|keynote|presentation|presents|unveil|remarks|speech|fireside|summit|says"],
     [/assembl[ée]e|actionnaires|vote/i, "shareholder|annual meeting|vote|proxy"],
@@ -783,7 +783,8 @@ async function depeches(env, tick, t, o = {}) {
     if (via === "Google") titre = titre.replace(/\s+-\s+[^-]{2,60}$/, "");   // Google ajoute « - Éditeur » au titre
     const k = titre.toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 50), pertinent = !!(o.mots && o.mots.test(titre + " " + resume));
     // une dépêche qui cite l'événement compte même parue jusqu'à 12 h avant (communiqué publié avant l'ouverture : LLY le 7 déc.)
-    if (!titre || !isFinite(quand) || quand < t - (pertinent ? 12 * 36e5 : 30 * 60000) || vu.has(k)) return; vu.add(k);
+    const nomOk = () => new RegExp("\\b(?:" + tick.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + (o.nom ? o.nom.split(/\s+/).filter(w => w.length >= 4).map(w => "|" + w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("") : "") + ")\\b", "i").test(titre + " " + resume);
+    if (!titre || !isFinite(quand) || quand < t - (pertinent && nomOk() ? 12 * 36e5 : 30 * 60000) || vu.has(k)) return; vu.add(k);
     src[via] = (src[via] || 0) + 1;
     out.push({ titre: titre.slice(0, 200), resume: resume.slice(0, 240), heure: new Date(quand).toISOString().slice(11, 16) + " UTC", quand, source: source || via, pertinent });
   };
