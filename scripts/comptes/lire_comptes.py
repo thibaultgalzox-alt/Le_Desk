@@ -31,11 +31,12 @@ def get(url, h=UA, essais=4, brut=False):
 # ---------------- SEC ----------------
 RX_US = re.compile(r"Revenue|Revenues|SalesRevenue|NetIncome|ProfitLoss|EarningsPerShare|EarningsLossPerShare|InterestAndDividendIncome|NoninterestIncome|InterestIncomeExpense|WeightedAverage|PremiumsEarned|RegulatedAndUnregulatedOperatingRevenue|ElectricUtilityRevenue|OperatingIncomeLoss|GrossProfit|BenefitsLossesAndExpenses|InterestExpense$|NetInterestIncome")
 
-def lire_us():
+def lire_us(liste=None, debut="2024-06-01", sortie="sortie_us.json"):
     tick = get("https://www.sec.gov/files/company_tickers.json", UA_SEC) or {}
     CIK = {v["ticker"].upper(): str(v["cik_str"]).zfill(10) for v in tick.values()}
     out = {}
-    for n, t in enumerate(E["us"]):
+    liste = liste or E["us"]
+    for n, t in enumerate(liste):
         cik = CIK.get(t.replace(".", "-")) or CIK.get(t)
         if not cik:
             out[t] = {"erreur": "pas de CIK"}; continue
@@ -50,13 +51,13 @@ def lire_us():
                     continue
                 for unit, rows in c.get("units", {}).items():
                     for r in rows:
-                        if "start" not in r or r["end"] < "2024-06-01":
+                        if "start" not in r or r["end"] < debut:
                             continue
                         faits.append([nom, unit, r["start"], r["end"], r["val"], r.get("form"), r.get("filed"), r.get("frame")])
         out[t] = {"cik": cik, "nomSec": f.get("entityName"), "faits": faits}
         if n % 20 == 0:
-            print(f"SEC {n}/{len(E['us'])} {t} {len(faits)} faits", flush=True)
-    json.dump(out, open("sortie_us.json", "w"), separators=(",", ":"))
+            print(f"SEC {n}/{len(liste)} {t} {len(faits)} faits", flush=True)
+    json.dump(out, open(sortie, "w"), separators=(",", ":"))
     print("SEC :", sum(1 for v in out.values() if "faits" in v), "sur", len(out))
 
 # ---------------- ESEF (filings.xbrl.org) ----------------
@@ -106,17 +107,20 @@ def faits_xbrl_json(url):
 def lire_eu():
     out = {}
     for n, (t, info) in enumerate(E["eu"].items()):
-        cand = leis(info["nom"])
+        if "lei" in info:
+            cand = [(info["lei"], info["nom"])] if info["lei"] else []
+        else:
+            cand = leis(info["nom"])
         res = {"nom": info["nom"], "candidats": cand}
         for lei, nm in cand:
-            ds = depots(lei)
+            ds = (get(f"{FX}/api/filings?filter[entity.identifier]={lei}&page[size]=50") or {}).get("data", [])
             if not ds:
                 continue
             ds = sorted(ds, key=lambda d: d["attributes"].get("period_end") or "", reverse=True)
             res.update({"lei": lei, "nomLei": nm, "depots": []})
-            for d in ds[:4]:
+            for d in ds[:8]:
                 a = d["attributes"]
-                if (a.get("period_end") or "") < "2024-12-01":
+                if (a.get("period_end") or "") < "2024-06-01" or not a.get("json_url"):
                     continue
                 url = a.get("json_url")
                 fa = faits_xbrl_json(FX + url) if url else None
@@ -158,5 +162,7 @@ if MODE in ("entites", "us", "tout"):
     entites()
 if MODE in ("us", "tout"):
     lire_us()
-if MODE in ("eu", "tout"):
+if MODE in ("uscomplet", "suite"):
+    lire_us(E.get("us_complet"), "2014-01-01", "sortie_us_complet.json")
+if MODE in ("eu", "tout", "suite"):
     lire_eu()

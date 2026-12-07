@@ -228,667 +228,848 @@
 "AAL.L": {
 "nom": "Anglo American plc",
 "pays": "United Kingdom",
-"devise": "USD"
+"devise": "USD",
+"lei": "549300S9XF92D1X8ME43"
 },
 "ABBN.SW": {
 "nom": "ABB Ltd",
 "pays": "Switzerland",
-"devise": "USD"
+"devise": "USD",
+"lei": null
 },
 "ABI.BR": {
 "nom": "Anheuser-Busch InBev SA/NV",
 "pays": "Belgium",
-"devise": "USD"
+"devise": "USD",
+"lei": "5493008H3828EMEXB082"
 },
 "AC.PA": {
 "nom": "Accor SA",
 "pays": "France",
-"devise": "EUR"
+"devise": "EUR",
+"lei": "969500QZC2Q0TK11NV07"
 },
 "ADM.L": {
 "nom": "Admiral Group plc",
 "pays": "United Kingdom",
-"devise": "GBP"
+"devise": "GBP",
+"lei": "213800FGVM7Z9EJB2685"
 },
 "ADYEN.AS": {
 "nom": "Adyen N.V.",
 "pays": "Netherlands",
-"devise": "EUR"
+"devise": "EUR",
+"lei": "724500973ODKK3IFQ447"
 },
 "AKE.PA": {
 "nom": "Arkema S.A.",
 "pays": "France",
-"devise": "EUR"
+"devise": "EUR",
+"lei": "9695000EHMS84KKP2785"
 },
 "ALO.PA": {
 "nom": "Alstom SA",
 "pays": "France",
-"devise": "EUR"
+"devise": "EUR",
+"lei": "96950032TUYMW11FB530"
 },
 "ALTA.PA": {
 "nom": "Altarea SCA",
 "pays": "France",
-"devise": "EUR"
+"devise": "EUR",
+"lei": "969500ICGCY1PD6OT783"
 },
 "ARGX.BR": {
 "nom": "argenx SE",
 "pays": "Netherlands",
-"devise": "USD"
+"devise": "USD",
+"lei": "7245009C5FZE6G9ODQ71"
 },
 "ASRNL.AS": {
 "nom": "ASR Nederland N.V.",
 "pays": "Netherlands",
-"devise": "EUR"
+"devise": "EUR",
+"lei": "7245000G0HS48PZWUD53"
 },
 "AV.L": {
 "nom": "Aviva plc",
 "pays": "United Kingdom",
-"devise": "GBP"
+"devise": "GBP",
+"lei": "YF0Y5B0IB8SM0ZFG9G81"
 },
 "AYV.PA": {
 "nom": "Ayvens",
 "pays": "France",
-"devise": "EUR"
+"devise": "EUR",
+"lei": "969500E7V019H9NP7427"
 },
 "BA.L": {
 "nom": "BAE Systems plc",
 "pays": "United Kingdom",
-"devise": "GBP"
+"devise": "GBP",
+"lei": "8SVCSVKSGDWMW2QHOH83"
 },
 "BARC.L": {
 "nom": "Barclays PLC",
 "pays": "United Kingdom",
-"devise": "GBP"
+"devise": "GBP",
+"lei": "213800LBQA1Y9L22JB70"
 },
 "BEN.PA": {
 "nom": "Bénéteau S.A.",
 "pays": "France",
-"devise": "EUR"
+"devise": "EUR",
+"lei": null
 },
 "BESI.AS": {
 "nom": "BE Semiconductor Industries N.V.",
 "pays": "Netherlands",
-"devise": "EUR"
+"devise": "EUR",
+"lei": "7245007A1YFLI2GNYX06"
 },
 "BIM.PA": {
 "nom": "bioMérieux S.A.",
 "pays": "France",
-"devise": "EUR"
+"devise": "EUR",
+"lei": "549300AK8Y0LBIQ4T071"
 },
 "BNP.PA": {
 "nom": "BNP Paribas SA",
 "pays": "France",
-"devise": "EUR"
+"devise": "EUR",
+"lei": "R0MUWSFPU8MPRO8K5P83"
 },
 "BNZL.L": {
 "nom": "Bunzl plc",
 "pays": "United Kingdom",
-"devise": "GBP"
+"devise": "GBP",
+"lei": "213800Q1Q9DV4L78UM09"
 },
 "BOL.PA": {
 "nom": "Bolloré SE",
 "pays": "France",
-"devise": "EUR"
+"devise": "EUR",
+"lei": "969500LEKCHH6VV86P94"
 },
 "BP.L": {
 "nom": "BP p.l.c.",
 "pays": "United Kingdom",
-"devise": "USD"
+"devise": "USD",
+"lei": "213800LH1BZH3DI6G760"
 },
 "BVI.PA": {
 "nom": "Bureau Veritas SA",
 "pays": "France",
-"devise": "EUR"
+"devise": "EUR",
+"lei": "969500TPU5T3HA5D1F11"
 },
 "CA.PA": {
 "nom": "Carrefour SA",
 "pays": "France",
-"devise": "EUR"
+"devise": "EUR",
+"lei": "549300B8P6MUJ1YWTS08"
 },
 "CAP.PA": {
 "nom": "Capgemini SE",
 "pays": "France",
-"devise": "EUR"
+"devise": "EUR",
+"lei": "96950077L0TN7BAROX36"
 },
 "CBK.DE": {
 "nom": "Commerzbank AG",
 "pays": "Germany",
-"devise": "EUR"
+"devise": "EUR",
+"lei": "851WYGNLUQLFZBSYGB56"
 },
 "CCH.L": {
 "nom": "Coca-Cola HBC AG",
 "pays": "Switzerland",
-"devise": "EUR"
+"devise": "EUR",
+"lei": "549300EFP3TNG7JGVE49"
 },
 "CNA.L": {
 "nom": "Centrica plc",
 "pays": "United Kingdom",
-"devise": "GBP"
+"devise": "GBP",
+"lei": "E26EDV109X6EEPBKVH76"
 },
 "CON.DE": {
 "nom": "Continental Aktiengesellschaft",
 "pays": "Germany",
-"devise": "EUR"
+"devise": "EUR",
+"lei": null
 },
 "CPG.L": {
 "nom": "Compass Group PLC",
 "pays": "United Kingdom",
-"devise": "USD"
+"devise": "USD",
+"lei": "2138008M6MH9OZ6U2T68"
 },
 "DB1.DE": {
 "nom": "Deutsche Börse AG",
 "pays": "Germany",
-"devise": "EUR"
+"devise": "EUR",
+"lei": "529900G3SW56SHYNPR95"
 },
 "DBG.PA": {
 "nom": "Derichebourg SA",
 "pays": "France",
-"devise": "EUR"
+"devise": "EUR",
+"lei": "969500QOO4C4IPGID263"
 },
 "DNB.OL": {
 "nom": "DNB Bank ASA",
 "pays": "Norway",
-"devise": "NOK"
+"devise": "NOK",
+"lei": "549300GKFG0RYRRQ1414"
 },
 "DSY.PA": {
 "nom": "Dassault Systèmes SE",
 "pays": "France",
-"devise": "EUR"
+"devise": "EUR",
+"lei": "96950065LBWY0APQIM86"
 },
 "EDEN.PA": {
 "nom": "Edenred SE",
 "pays": "France",
-"devise": "EUR"
+"devise": "EUR",
+"lei": "9695006LOD5B2D7Y0N70"
 },
 "ELIS.PA": {
 "nom": "Elis SA",
 "pays": "France",
-"devise": "EUR"
+"devise": "EUR",
+"lei": "969500UX71LCE8MAY492"
 },
 "EN.PA": {
 "nom": "Bouygues SA",
 "pays": "France",
-"devise": "EUR"
+"devise": "EUR",
+"lei": "969500MOCLNQFNZN0D63"
 },
 "ENEL.MI": {
 "nom": "Enel SpA",
 "pays": "Italy",
-"devise": "EUR"
+"devise": "EUR",
+"lei": "WOCMU6HCI0OJWNPRZS33"
 },
 "ENGI.PA": {
 "nom": "Engie SA",
 "pays": "France",
-"devise": "EUR"
+"devise": "EUR",
+"lei": "LAXUQCHT4FH58LRZDY46"
 },
 "ENI.MI": {
 "nom": "Eni S.p.A.",
 "pays": "Italy",
-"devise": "EUR"
+"devise": "EUR",
+"lei": "BUCRF72VH5RBN7X3VL35"
 },
 "EQNR.OL": {
 "nom": "Equinor ASA",
 "pays": "Norway",
-"devise": "USD"
+"devise": "USD",
+"lei": "OW6OFBNCKXC4US5C7523"
 },
 "ERA.PA": {
 "nom": "ERAMET S.A.",
 "pays": "France",
-"devise": "EUR"
+"devise": "EUR",
+"lei": "549300LUH78PG2MP6N64"
 },
 "ERF.PA": {
 "nom": "Eurofins Scientific SE",
 "pays": "Luxembourg",
-"devise": "EUR"
+"devise": "EUR",
+"lei": "529900JEHFM47DYY3S57"
 },
 "EVO.ST": {
 "nom": "Evolution AB (publ)",
 "pays": "Sweden",
-"devise": "EUR"
+"devise": "EUR",
+"lei": "549300SUH6ZR1RF6TA88"
 },
 "EXO.AS": {
 "nom": "Exor N.V.",
 "pays": "Netherlands",
-"devise": "EUR"
+"devise": "EUR",
+"lei": "5493002ENHZ6NYET7405"
 },
 "FME.DE": {
 "nom": "Fresenius Medical Care AG",
 "pays": "Germany",
-"devise": "EUR"
+"devise": "EUR",
+"lei": "549300CP8NY40UP89Q40"
 },
 "FNAC.PA": {
 "nom": "Fnac Darty SA",
 "pays": "France",
-"devise": "EUR"
+"devise": "EUR",
+"lei": "96950091FL62XSLPHO35"
 },
 "FRVIA.PA": {
 "nom": "Forvia SE",
 "pays": "France",
-"devise": "EUR"
+"devise": "EUR",
+"lei": "969500F0VMZLK2IULV85"
 },
 "GLE.PA": {
 "nom": "Société Générale Société anonyme",
 "pays": "France",
-"devise": "EUR"
+"devise": "EUR",
+"lei": "O2RNE8IBXP4R0TD8PU41"
 },
 "GLEN.L": {
 "nom": "Glencore plc",
 "pays": "Switzerland",
-"devise": "USD"
+"devise": "USD",
+"lei": "2138002658CPO9NBH955"
 },
 "GSK.L": {
 "nom": "GSK plc",
 "pays": "United Kingdom",
-"devise": "GBP"
+"devise": "GBP",
+"lei": "5493000HZTVUYLO1D793"
 },
 "HEN3.DE": {
 "nom": "Henkel AG & Co. KGaA",
 "pays": "Germany",
-"devise": "EUR"
+"devise": "EUR",
+"lei": "549300VZCL1HTH4O4Y49"
 },
 "IAG.L": {
 "nom": "International Consolidated Airlines Group S.A.",
 "pays": "United Kingdom",
-"devise": "EUR"
+"devise": "EUR",
+"lei": "959800TZHQRUSH1ESL13"
 },
 "IBE.MC": {
 "nom": "Iberdrola, S.A.",
 "pays": "Spain",
-"devise": "EUR"
+"devise": "EUR",
+"lei": "5QK37QC7NWOJ8D7WVQ45"
 },
 "ICAD.PA": {
 "nom": "Icade",
 "pays": "France",
-"devise": "EUR"
+"devise": "EUR",
+"lei": "969500UDH342QLTE1M42"
 },
 "IDL.PA": {
 "nom": "ID Logistics Group SA",
 "pays": "France",
-"devise": "EUR"
+"devise": "EUR",
+"lei": "969500U1DQN70VMJ9P45"
 },
 "IFX.DE": {
 "nom": "Infineon Technologies AG",
 "pays": "Germany",
-"devise": "EUR"
+"devise": "EUR",
+"lei": null
 },
 "IHG.L": {
 "nom": "InterContinental Hotels Group PLC",
 "pays": "United Kingdom",
-"devise": "USD"
+"devise": "USD",
+"lei": "2138007ZFQYRUSLU3J98"
 },
 "IMB.L": {
 "nom": "Imperial Brands PLC",
 "pays": "United Kingdom",
-"devise": "GBP"
+"devise": "GBP",
+"lei": "549300DFVPOB67JL3A42"
 },
 "IPS.PA": {
 "nom": "Ipsos SA",
 "pays": "France",
-"devise": "EUR"
+"devise": "EUR",
+"lei": "9695002OY2X35E9X8W87"
 },
 "ISP.MI": {
 "nom": "Intesa Sanpaolo S.p.A.",
 "pays": "Italy",
-"devise": "EUR"
+"devise": "EUR",
+"lei": "2W8N8UU78PMDQKZENC08"
 },
 "ITX.MC": {
 "nom": "Industria de Diseño Textil, S.A.",
 "pays": "Spain",
-"devise": "EUR"
+"devise": "EUR",
+"lei": "549300TTCXZOGZM2EY83"
 },
 "JD.L": {
 "nom": "JD Sports Fashion Plc",
 "pays": "United Kingdom",
-"devise": "GBP"
+"devise": "GBP",
+"lei": "213800HROV6Y9MUU8375"
 },
 "KGF.L": {
 "nom": "Kingfisher plc",
 "pays": "United Kingdom",
-"devise": "GBP"
+"devise": "GBP",
+"lei": "213800KBMEV7I92FY281"
 },
 "LAND.L": {
 "nom": "Land Securities Group Plc",
 "pays": "United Kingdom",
-"devise": "GBP"
+"devise": "GBP",
+"lei": "213800V8IAVKS37D6B88"
 },
 "LEG.DE": {
 "nom": "LEG Immobilien SE",
 "pays": "Germany",
-"devise": "EUR"
+"devise": "EUR",
+"lei": "391200SO40AKONBO0Z96"
 },
 "LGEN.L": {
 "nom": "Legal & General Group Plc",
 "pays": "United Kingdom",
-"devise": "GBP"
+"devise": "GBP",
+"lei": "213800JH9QQWHLO99821"
 },
 "LI.PA": {
 "nom": "Klépierre SA",
 "pays": "France",
-"devise": "EUR"
+"devise": "EUR",
+"lei": "969500PB4U31KEFHZ621"
 },
 "LOGN.SW": {
 "nom": "Logitech International S.A.",
 "pays": "Switzerland",
-"devise": "USD"
+"devise": "USD",
+"lei": null
 },
 "LONN.SW": {
 "nom": "Lonza Group AG",
 "pays": "Switzerland",
-"devise": "CHF"
+"devise": "CHF",
+"lei": null
 },
 "LSEG.L": {
 "nom": "London Stock Exchange Group plc",
 "pays": "United Kingdom",
-"devise": "GBP"
+"devise": "GBP",
+"lei": "213800QAUUUP6I445N30"
 },
 "MAERSK-B.CO": {
 "nom": "A.P. Møller - Mærsk A/S",
 "pays": "Denmark",
-"devise": "USD"
+"devise": "USD",
+"lei": "549300D2K6PKKKXVNN73"
 },
 "MBG.DE": {
 "nom": "Mercedes-Benz Group AG",
 "pays": "Germany",
-"devise": "EUR"
+"devise": "EUR",
+"lei": null
 },
 "MERY.PA": {
 "nom": "Mercialys SA",
 "pays": "France",
-"devise": "EUR"
+"devise": "EUR",
+"lei": "969500081CGAXB7YS433"
 },
 "MF.PA": {
 "nom": "Wendel",
 "pays": "France",
-"devise": "EUR"
+"devise": "EUR",
+"lei": "969500M98ZMIZYJD5O34"
 },
 "ML.PA": {
 "nom": "Compagnie Générale des Établissements Michelin Société en commandite par actions",
 "pays": null,
-"devise": "EUR"
+"devise": "EUR",
+"lei": "549300SOSI58J6VIW052"
 },
 "MOWI.OL": {
 "nom": "Mowi ASA",
 "pays": "Norway",
-"devise": "EUR"
+"devise": "EUR",
+"lei": "549300W1OGQF5LZIH349"
 },
 "MRN.PA": {
 "nom": "Mersen S.A.",
 "pays": "France",
-"devise": "EUR"
+"devise": "EUR",
+"lei": "OQXDLNM5DTBULYMF5U27"
 },
 "MT.AS": {
 "nom": "ArcelorMittal S.A.",
 "pays": "Luxembourg",
-"devise": "USD"
+"devise": "USD",
+"lei": "2EULGUTUI56JI9SAL165"
 },
 "MTX.DE": {
 "nom": "MTU Aero Engines AG",
 "pays": "Germany",
-"devise": "EUR"
+"devise": "EUR",
+"lei": "529900807L67JY81RD65"
 },
 "MUV2.DE": {
 "nom": "Münchener Rückversicherungs-Gesellschaft Aktiengesellschaft in München",
 "pays": "Germany",
-"devise": "EUR"
+"devise": "EUR",
+"lei": "529900MUF4C20K50JS49"
 },
 "NEX.PA": {
 "nom": "Nexans S.A.",
 "pays": "France",
-"devise": "EUR"
+"devise": "EUR",
+"lei": "96950015FU78G84UIV14"
 },
 "NN.AS": {
 "nom": "NN Group N.V.",
 "pays": "Netherlands",
-"devise": "EUR"
+"devise": "EUR",
+"lei": "724500OHYNDT9OY6Q215"
 },
 "NOKIA.HE": {
 "nom": "Nokia Oyj",
 "pays": "Finland",
-"devise": "EUR"
+"devise": "EUR",
+"lei": "549300A0JPRWG1KI7U06"
 },
 "NOVN.SW": {
 "nom": "Novartis AG",
 "pays": "Switzerland",
-"devise": "USD"
+"devise": "USD",
+"lei": null
 },
 "NRO.PA": {
 "nom": "Neurones S.A.",
 "pays": "France",
-"devise": "EUR"
+"devise": "EUR",
+"lei": "9695008Y07TSG8SZCG57"
 },
 "NWG.L": {
 "nom": "NatWest Group plc",
 "pays": "United Kingdom",
-"devise": "GBP"
+"devise": "GBP",
+"lei": "2138005O9XJIJN4JPN90"
 },
 "NXI.PA": {
 "nom": "Nexity SA",
 "pays": "France",
-"devise": "EUR"
+"devise": "EUR",
+"lei": "969500JJ71T2DIPDVV84"
 },
 "ORA.PA": {
 "nom": "Orange S.A.",
 "pays": "France",
-"devise": "EUR"
+"devise": "EUR",
+"lei": "969500MCOONR8990S771"
 },
 "ORSTED.CO": {
 "nom": "Ørsted A/S",
 "pays": "Denmark",
-"devise": "DKK"
+"devise": "DKK",
+"lei": "W9NG6WMZIYEU8VEDOG48"
 },
 "PAH3.DE": {
 "nom": "Porsche Automobil Holding SE",
 "pays": "Germany",
-"devise": "EUR"
+"devise": "EUR",
+"lei": null
 },
 "PRU.L": {
 "nom": "Prudential plc",
 "pays": "Hong Kong",
-"devise": "USD"
+"devise": "USD",
+"lei": "5493001Z3ZE83NGK8Y12"
 },
 "PRX.AS": {
 "nom": "Prosus N.V.",
 "pays": "Netherlands",
-"devise": "USD"
+"devise": "USD",
+"lei": "635400Z5LQ5F9OLVT688"
 },
 "QDT.PA": {
 "nom": "Quadient S.A.",
 "pays": "France",
-"devise": "EUR"
+"devise": "EUR",
+"lei": "549300K4W3A5ITOPTK67"
 },
 "RHM.DE": {
 "nom": "Rheinmetall AG",
 "pays": "Germany",
-"devise": "EUR"
+"devise": "EUR",
+"lei": "5299001OU9CSE29O6S05"
 },
 "RNO.PA": {
 "nom": "Renault SA",
 "pays": "France",
-"devise": "EUR"
+"devise": "EUR",
+"lei": "969500F7JLTX36OUI695"
 },
 "RR.L": {
 "nom": "Rolls-Royce Holdings plc",
 "pays": "United Kingdom",
-"devise": "GBP"
+"devise": "GBP",
+"lei": "213800EC7997ZBLZJH69"
 },
 "RWE.DE": {
 "nom": "RWE Aktiengesellschaft",
 "pays": "Germany",
-"devise": "EUR"
+"devise": "EUR",
+"lei": null
 },
 "RXL.PA": {
 "nom": "Rexel S.A.",
 "pays": "France",
-"devise": "EUR"
+"devise": "EUR",
+"lei": "969500N6AVPA51648T62"
 },
 "SAN.PA": {
 "nom": "Sanofi",
 "pays": "France",
-"devise": "EUR"
+"devise": "EUR",
+"lei": "549300E9PC51EN656011"
 },
 "SAP.DE": {
 "nom": "SAP SE",
 "pays": "Germany",
-"devise": "EUR"
+"devise": "EUR",
+"lei": "529900D6BF99LW9R2E68"
 },
 "SBRY.L": {
 "nom": "J Sainsbury plc",
 "pays": "United Kingdom",
-"devise": "GBP"
+"devise": "GBP",
+"lei": "213800VGZAAJIKJ9Y484"
 },
 "SCR.PA": {
 "nom": "SCOR SE",
 "pays": "France",
-"devise": "EUR"
+"devise": "EUR",
+"lei": "96950056ULJ4JI7V3752"
 },
 "SESG.PA": {
 "nom": "SES S.A.",
 "pays": "Luxembourg",
-"devise": "EUR"
+"devise": "EUR",
+"lei": "5493008JPA4HYMH1HX51"
 },
 "SIE.DE": {
 "nom": "Siemens Aktiengesellschaft",
 "pays": "Germany",
-"devise": "EUR"
+"devise": "EUR",
+"lei": "W38RGI023J3WT1HWRP32"
 },
 "SIKA.SW": {
 "nom": "Sika AG",
 "pays": "Switzerland",
-"devise": "CHF"
+"devise": "CHF",
+"lei": null
 },
 "SMIN.L": {
 "nom": "Smiths Group plc",
 "pays": "United Kingdom",
-"devise": "GBP"
+"devise": "GBP",
+"lei": "213800MJL6IPZS3ASA11"
 },
 "SN.L": {
 "nom": "Smith & Nephew plc",
 "pays": "United Kingdom",
-"devise": "USD"
+"devise": "USD",
+"lei": "213800ZTMDN8S67S1H61"
 },
 "SREN.SW": {
 "nom": "Swiss Re AG",
 "pays": "Switzerland",
-"devise": "USD"
+"devise": "USD",
+"lei": null
 },
 "SRT3.DE": {
 "nom": "Sartorius Aktiengesellschaft",
 "pays": "Germany",
-"devise": "EUR"
+"devise": "EUR",
+"lei": "529900EQV2DY4FOAMU38"
 },
 "SSE.L": {
 "nom": "SSE plc",
 "pays": "United Kingdom",
-"devise": "GBP"
+"devise": "GBP",
+"lei": "549300KI75VYLLMSK856"
 },
 "STMPA.PA": {
 "nom": "STMicroelectronics N.V.",
 "pays": "Switzerland",
-"devise": "USD"
+"devise": "USD",
+"lei": "213800Z8NOHIKRI42W10"
 },
 "SU.PA": {
 "nom": "Schneider Electric S.E.",
 "pays": "France",
-"devise": "EUR"
+"devise": "EUR",
+"lei": "969500A1YF1XUYYXS284"
 },
 "TE.PA": {
 "nom": "Technip Energies N.V.",
 "pays": "France",
-"devise": "EUR"
+"devise": "EUR",
+"lei": "724500FLODI49NSCIP70"
 },
 "TKO.PA": {
 "nom": "Tikehau Capital",
 "pays": "France",
-"devise": "EUR"
+"devise": "EUR",
+"lei": "969500BY8TEU16U3SJ94"
 },
 "TRI.PA": {
 "nom": "Trigano S.A.",
 "pays": "France",
-"devise": "EUR"
+"devise": "EUR",
+"lei": null
 },
 "TTE.PA": {
 "nom": "TotalEnergies SE",
 "pays": "France",
-"devise": "USD"
+"devise": "USD",
+"lei": "529900S21EQ1BO4ESM68"
 },
 "TW.L": {
 "nom": "Taylor Wimpey plc",
 "pays": "United Kingdom",
-"devise": "GBP"
+"devise": "GBP",
+"lei": "21380089BTRXTD8S3R66"
 },
 "UBI.PA": {
 "nom": "Ubisoft Entertainment SA",
 "pays": "France",
-"devise": "EUR"
+"devise": "EUR",
+"lei": "969500I7C8V1LBIMSM05"
 },
 "UBSG.SW": {
 "nom": "UBS Group AG",
 "pays": "Switzerland",
-"devise": "USD"
+"devise": "USD",
+"lei": null
 },
 "UCB.BR": {
 "nom": "UCB SA",
 "pays": "Belgium",
-"devise": "EUR"
+"devise": "EUR",
+"lei": "2138008J191VLSGY5A09"
 },
 "UCG.MI": {
 "nom": "UniCredit S.p.A.",
 "pays": "Italy",
-"devise": "EUR"
+"devise": "EUR",
+"lei": "549300TRUWO2CD2G5692"
 },
 "ULVR.L": {
 "nom": "Unilever PLC",
 "pays": "United Kingdom",
-"devise": "EUR"
+"devise": "EUR",
+"lei": "549300MKFYEKVRWML317"
 },
 "VIE.PA": {
 "nom": "Veolia Environnement SA",
 "pays": "France",
-"devise": "EUR"
+"devise": "EUR",
+"lei": "969500LENY69X51OOT31"
 },
 "VIV.PA": {
 "nom": "Vivendi SE",
 "pays": "France",
-"devise": "EUR"
+"devise": "EUR",
+"lei": "969500FU4DRAEVJW7U54"
 },
 "VK.PA": {
 "nom": "Vallourec S.A.",
 "pays": "France",
-"devise": "USD"
+"devise": "USD",
+"lei": "969500P2Q1B47H4MCJ34"
 },
 "VLA.PA": {
 "nom": "Valneva SE",
 "pays": "France",
-"devise": "EUR"
+"devise": "EUR",
+"lei": "969500DIVIP5VKNW4948"
 },
 "VNA.DE": {
 "nom": "Vonovia SE",
 "pays": "Germany",
-"devise": "EUR"
+"devise": "EUR",
+"lei": "5299005A2ZEP6AP7KM81"
 },
 "VOW3.DE": {
 "nom": "Volkswagen AG",
 "pays": "Germany",
-"devise": "EUR"
+"devise": "EUR",
+"lei": "529900NNUPAGGOMPXZ31"
 },
 "VRLA.PA": {
 "nom": "Verallia Société Anonyme",
 "pays": "France",
-"devise": "EUR"
+"devise": "EUR",
+"lei": "5299007YZU978DE0ZY32"
 },
 "WPP.L": {
 "nom": "WPP plc",
 "pays": "United Kingdom",
-"devise": "GBP"
+"devise": "GBP",
+"lei": "549300LSGBXPYHXGDT93"
 },
 "ZAL.DE": {
 "nom": "Zalando SE",
 "pays": "Germany",
-"devise": "EUR"
+"devise": "EUR",
+"lei": "529900YRFFGH5AXU4S86"
 },
 "ZURN.SW": {
 "nom": "Zurich Insurance Group AG",
 "pays": "Switzerland",
-"devise": "USD"
+"devise": "USD",
+"lei": null
 }
-}
+},
+"us_complet": [
+"AXP",
+"CHTR",
+"CRWD",
+"CTVA",
+"CVNA",
+"DLR",
+"DOW",
+"FANG",
+"FCX",
+"FDX",
+"FLR",
+"FOUR",
+"GLW",
+"GM",
+"HAS",
+"HOG",
+"HON",
+"IBKR",
+"KIM",
+"KR",
+"MDB",
+"MIDD",
+"MOD",
+"MTDR",
+"NOV",
+"NTAP",
+"NTRS",
+"O",
+"OHI",
+"OKE",
+"OWL",
+"PIPR",
+"PLD",
+"PLXS",
+"PR",
+"RYAN",
+"SOFI",
+"SPGI",
+"SRE",
+"TAP",
+"VC",
+"VIRT",
+"WFRD",
+"WHR",
+"WLK",
+"WSO"
+]
 }
