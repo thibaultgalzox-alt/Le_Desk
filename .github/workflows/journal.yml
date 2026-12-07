@@ -1,0 +1,31 @@
+name: Veilleur du journal
+# Remplit le journal d'événements du Desk (data/journal du dépôt privé de données) : dépôts EDGAR des sociétés suivies,
+# formulaires 4, communiqués et dépêches de la watchlist, et le matin les calendriers (résultats, macro).
+# Lancé par l'horloge du serveur Cloudflare : mode matin à 7h00 (Paris), mode veille toutes les 5 min de 8h00 à 22h30, en semaine.
+# Le journal de ce workflow est public : le script n'y écrit que des nombres.
+on:
+  workflow_dispatch:
+    inputs:
+      mode: { description: 'veille, matin ou essai', default: 'veille' }
+  push:
+    branches: ['claude/**']
+    paths: ['scripts/journal.py', '.github/workflows/journal.yml']
+permissions:
+  contents: read
+  id-token: write     # jeton OIDC : le serveur Cloudflare vérifie qu'il vient bien de ce workflow avant de relayer
+concurrency:
+  group: veilleur
+  cancel-in-progress: false
+jobs:
+  veilleur:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: scripts
+      - name: Sources officielles vers le journal
+        env:
+          SEC_CONTACT: ${{ secrets.SEC_CONTACT || vars.SEC_CONTACT }}
+          MODE: ${{ github.event.inputs.mode || 'essai' }}
+        run: python3 scripts/journal.py "$MODE"
