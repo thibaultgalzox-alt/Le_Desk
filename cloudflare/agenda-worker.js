@@ -1078,7 +1078,7 @@ async function ecrireRes(env, e, r, now, par = "serveur") {
 //  4. Crédit épuisé, clé refusée ou trop de requêtes : le serveur s'arrête 24 h et le note dans le compteur.
 //  5. Contrôle du texte : aucune formule de conseil d'achat ou de vente, aucun chiffre absent des données. Un texte trop long est
 //     coupé à la dernière phrase complète, jamais jeté. Un texte écarté reste lisible dans le compteur (champ ecartes).
-const PLAF = { jour: 8, mois: 60, essaisJour: 2, dollarsMois: 3 };
+const PLAF = { jour: 12, mois: 120, essaisJour: 2, dollarsMois: 3 };
 const PRIX = { entree: 2 / 1e6, sortie: 10 / 1e6 };   // Claude Sonnet 5.5, $ par jeton
 const CPT = "data/meta/claude.json";
 const parisJour = t => new Date(t).toLocaleDateString("fr-CA", { timeZone: "Europe/Paris" });
