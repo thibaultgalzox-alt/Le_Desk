@@ -749,7 +749,7 @@ async function resultatsEntreprise(env, e, doc, now) {
 //    chaque dépêche marquée « sur l'événement » si elle cite les mots de l'événement (Innovation Day, investor day, hearing...),
 //    et celles-là sont gardées même parues jusqu'à 12 h avant le début (le communiqué de LLY était sorti 40 min avant) ;
 //  - analyse Claude dès que l'événement est couvert (2 dépêches qui en parlent dès 20 min, ou 1 dépêche dès 1 h), puis une
-//    mise à jour seulement si au moins 3 nouvelles dépêches sur l'événement arrivent après 2 h 30 : 2 appels au plus (environ 1 centime chacun) ;
+//    mise à jour seulement si au moins 2 nouvelles dépêches sur l'événement arrivent (après 2 h 30) : 2 appels au plus (environ 1 centime chacun) ;
 //  - à la fin du suivi, le résultat devient définitif ; sans aucune dépêche, il le dit (champ vide) et l'appli l'affiche en orange.
 const entites = s => String(s || "").replace(/<!\[CDATA\[|\]\]>/g, "").replace(/<[^>]+>/g, " ").replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#0?39;|&apos;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&#(\d+);/g, (m, n) => String.fromCharCode(+n)).replace(/\s+/g, " ").trim();
 function lireRss(xml) {
