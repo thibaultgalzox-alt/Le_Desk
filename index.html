@@ -262,6 +262,7 @@ main{overflow-x:clip}.sc-pile a,.sc-pile button,.sc-pile img{-webkit-user-drag:n
 <!-- ============ TABLEAU DE BORD ============ -->
 <section class="view band" id="v-jour">
   <div id="al-dash"></div>
+  <div id="frais"></div>
   <div class="rt-card" id="routine"></div>
   <div class="row sp" id="feed-h" style="max-width:720px"><h2 style="margin:0 0 8px">Aujourd'hui</h2><span class="small muted">20 secondes par carte</span></div>
   <div class="feed" id="feed"><div class="empty">Le fil se remplit avec l'agenda, ta watchlist, le scanner et ta notion du jour.</div></div>
@@ -1098,7 +1099,7 @@ function renderGraph(t,C,A,isMkt){
   if(!C){box.innerHTML='<div class="card" style="padding:0;overflow:hidden"><div id="tvg" style="height:min(60vh,520px)"></div></div><p class="small">Graphique TradingView en direct (aucun historique stocké dans le Desk pour ce titre, donc pas de signaux techniques calculés).</p>';tvWidget($('#tvg'),'advanced-chart',{autosize:true,symbol:tvSym(t),interval:'D',timezone:'Europe/Paris',theme:tvTheme(),style:'1',locale:'fr',allow_symbol_change:true,withdateranges:true,studies:['STD;RSI'],support_host:'https://www.tradingview.com'});return;
     box.innerHTML=`<div class="empty">Pas encore de graphique stocké pour ${esc(t)}. Les graphiques sont mis à jour chaque soir par rotation (titres qui publient bientôt et titres les plus anciens d'abord).${!isMkt?` <div class="row" style="margin-top:8px"><button id="ld-chart">Charger maintenant (2 requêtes Alpha Vantage)</button></div>`:''}</div>`;const b=$('#ld-chart');if(b)b.onclick=()=>loadChartNow(t,b);return}
   const S=signals(A,t);
-  box.innerHTML=`<div class="grid"><div><div class="card"><div class="row sp"><div class="seg" role="group" aria-label="Période"><button data-tf="d" aria-pressed="${tf==='d'}">Journalier (${C.d.length} séances)</button><button data-tf="w" aria-pressed="${tf==='w'}" ${!(C.w&&C.w.length)?'disabled':''}>Hebdo (3 ans)</button></div><span class="small">Alpha Vantage · ${esc(shortD(C.asOf||A.date))}</span></div>
+  box.innerHTML=`<div class="grid"><div><div class="card"><div class="row sp"><div class="seg" role="group" aria-label="Période"><button data-tf="d" aria-pressed="${tf==='d'}">Journalier (${C.d.length} séances)</button><button data-tf="w" aria-pressed="${tf==='w'}" ${!(C.w&&C.w.length)?'disabled':''}>Hebdo (3 ans)</button></div><span class="small">${esc((C.src||'Source inconnue').replace(/ \(.*\)$/,''))} · ${esc(shortD(C.asOf||A.date))}${String(C.asOf||A.date||'')<seanceUS(40)?' · <b style="color:#d99a1e">pas à jour</b>':''}</span></div>
   <div class="legend" id="lg"></div><div id="chart"></div><div class="small">RSI 14 (lignes à 30 et 70)</div><div id="rsi"></div></div>
   ${C.lecture?`<div class="card"><h3>Lecture du soir</h3>${['tendance','momentum','niveaux'].filter(k=>C.lecture[k]).map(k=>'<p><b>'+({tendance:'Tendance',momentum:'Momentum',niveaux:'Niveaux'}[k])+'.</b> '+esc(C.lecture[k])+'</p>').join('')}<p class="small">Rédigée le ${esc(shortD(C.asOf))}</p></div>`:''}</div>
   <aside><div class="card"><h3>Ce que dit le graphique</h3>${S.map(s=>`<div class="sig"><span class="k">${esc(s.k)}</span><span class="v ${s.c}">${esc(s.v)}</span><span></span><span style="font-size:14px">${esc(s.txt)}</span><span></span><details><summary>Ce que ça ne dit pas</summary><p class="small">${esc(s.no)}</p></details></div>`).join('')}</div>
@@ -1929,7 +1930,7 @@ $('#cfg-test').onclick=async e=>{
 };
 $('#cfg-show')&&($('#cfg-show').onclick=e=>{const f=[...document.querySelectorAll('#cfg-form input[id^="cfg-"]')].filter(i=>i.id!=='cfg-ghRepo');const vis=f.some(i=>i.type==='text');f.forEach(i=>i.type=vis?'password':'text');e.target.textContent=vis?'Afficher les clés':'Masquer les clés'});
 /* ---------- Version de l'appli et mise à jour (même site pour le web, l'iPhone et l'APK Android) ---------- */
-const DESK_VER='2026-12-07 a';
+const DESK_VER='2026-12-07 b';
 if('serviceWorker' in navigator&&location.protocol==='https:'){
   const hadCtl=!!navigator.serviceWorker.controller;let reloaded=false;
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadCtl&&!reloaded){reloaded=true;location.reload()}});
@@ -2554,6 +2555,32 @@ document.addEventListener('toggle',e=>{if(e.target.matches&&e.target.matches('[d
 addEventListener('hashchange',()=>{if(location.hash==='#agenda')rtMark('agenda');if(location.hash==='#watchlist')setTimeout(rtWl,600);if(location.hash==='#apprendre')renderNotions();if(location.hash===''||location.hash==='#jour')renderFeed()});
 renderRoutine();
 
+
+/* ---------- Fraîcheur des données : chaque source comparée à son rythme attendu (alerte en tête de l'Accueil) ---------- */
+const US_FERIES=['2026-12-25','2027-01-01','2027-01-18','2027-02-15','2027-03-26','2027-05-31','2027-06-18','2027-07-05','2027-09-06','2027-11-25','2027-12-24'];
+function nyParts(){const p=new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false}).formatToParts(new Date()),g=k=>(p.find(x=>x.type===k)||{}).value;return{d:g('year')+'-'+g('month')+'-'+g('day'),m:(+g('hour')%24)*60+ +g('minute')}}
+const jPrec=s=>{const d=new Date(s+'T12:00:00Z');d.setUTCDate(d.getUTCDate()-1);return d.toISOString().slice(0,10)};
+const jOuvreUS=s=>{const wd=new Date(s+'T12:00:00Z').getUTCDay();return wd>0&&wd<6&&!US_FERIES.includes(s)};
+/* dernière séance de New York close depuis au moins `grace` minutes (16h + grace) */
+function seanceUS(grace){const n=nyParts();let d=n.d;if(n.m<16*60+grace)d=jPrec(d);while(!jOuvreUS(d))d=jPrec(d);return d}
+/* dernier jour de semaine (heure de l'appareil) passé l'heure h */
+function jourOuvre(h){const e=new Date();if(e.getHours()+e.getMinutes()/60<h)e.setDate(e.getDate()-1);while(e.getDay()===0||e.getDay()===6)e.setDate(e.getDate()-1);return ymd(e)}
+function renderFrais(){const box=$('#frais');if(!box||!db)return;const L=[];
+  const chk=(nom,d,attendu,quoi)=>{if(d==null)return;d=String(d).slice(0,10);if(d<attendu)L.push('<b>'+nom+'</b> : '+(quoi||'dernière mise à jour')+' le '+esc(shortD(d))+', attendue le '+esc(shortD(attendu)))};
+  if(brief)chk('Brief du matin',brief.date,jourOuvre(9.5));
+  if(macro)chk('Macro en un coup d\'oeil',macro.asOf,jourOuvre(9.5));
+  if(cIdx&&Object.keys(cIdx).length){const att=seanceUS(40),ts=allItems().filter(i=>(i.k==='stock'||i.k==='etf')&&!i.eu).map(i=>i.t);
+    const vieux=ts.filter(t=>!cIdx[t]||String(cIdx[t].d||'')<att);
+    if(vieux.length){const ds=vieux.map(t=>cIdx[t]&&cIdx[t].d).filter(Boolean).sort();L.push('<b>Graphiques et indicateurs</b> : '+vieux.length+' titre'+(vieux.length>1?'s':'')+' de la watchlist sur '+ts.length+' sans la séance du '+esc(shortD(att))+(ds.length?' (le plus ancien au '+esc(shortD(ds[0]))+')':'')+' : '+esc(vieux.slice(0,8).join(', '))+(vieux.length>8?'…':''))}}
+  if(veilleDoc&&veilleDoc.etat)chk('Veille événements',veilleDoc.etat.etape==='fini'?veilleDoc.etat.jour:jPrec(veilleDoc.etat.jour||'2000-01-02'),seanceUS(60),'dernière séance relevée');
+  if(soir)chk('Bilan du soir',soir.date,seanceUS(90),'dernier bilan');
+  if(scanDoc)chk('Scanner',scanDoc.date,jourOuvre(9.5),'dernier calcul');
+  if(initDoc&&initDoc.maj)chk('Initiés groupés',ymd(new Date(initDoc.maj)),jourOuvre(15),'dernier relevé SEC');
+  if(mesureDoc&&mesureDoc.maj){const a=new Date();a.setDate(a.getDate()-3);chk('Mesure honnête',ymd(new Date(mesureDoc.maj)),ymd(a),'dernier calcul')}
+  const z=x=>String(x).padStart(2,'0'),h=new Date();
+  box.innerHTML=L.length?'<div class="att" style="max-width:720px"><b>⚠ Données en retard</b><ul style="margin:6px 0 4px 18px;padding:0">'+L.map(x=>'<li class="small" style="margin:3px 0">'+x+'</li>').join('')+'</ul><p class="small muted" style="margin:4px 0 0">Les cartes concernées peuvent afficher des chiffres dépassés : ne t\'appuie pas dessus pour anticiper. La plupart se rattrapent seules au passage suivant ; si un retard dure plus d\'une journée, signale-le dans le projet.</p></div>'
+    :'<p class="small muted" style="margin:0 0 8px">✓ Données à jour (contrôle de '+z(h.getHours())+':'+z(h.getMinutes())+')</p>'}
+setInterval(()=>{try{renderFrais()}catch(e){}},30000);
 /* ---------- démarrage ---------- */
 (async()=>{
   const [D,M,S]=await Promise.all([claude.use('db').catch(()=>null),claude.use('mcp').catch(()=>null),claude.use('sample').catch(()=>null)]);
@@ -2575,6 +2602,7 @@ renderRoutine();
   db.doc('meta/suivi').onSnapshot(s=>{suiviDoc=s.exists?s.data():null;renderScan();renderJournal();feedSoon()},()=>{});
   db.doc('meta/mesure').onSnapshot(s=>{mesureDoc=s.exists?s.data():null;renderScan();renderJournal()},()=>{});
   routineLoad();learnLoad();
+  setTimeout(()=>{try{renderFrais()}catch(e){}},5000);
   db.doc('meta/chartsIndex').onSnapshot(s=>{cIdx=s.exists?JSON.parse(JSON.stringify(s.data().items||{})):{};renderWL();renderMovers()},()=>{});
   const loadWL=async()=>{try{const w=await db.doc('watchlist/main').get();wl=w.exists?JSON.parse(JSON.stringify(w.data())):{sections:[{name:'Ma liste',items:[]}]};wlErr=null}catch(e){wlErr=(window.DESK_LASTERR||e.message||String(e));if(!wl)wl=null;setTimeout(()=>loadWL().then(()=>{renderWL()}),30000)}};
   await loadWL();

@@ -59,8 +59,12 @@ export default {
       }
       // Alertes personnalisées : chaque minute (cours relu toutes les 3 à 8 s), seulement quand l'agenda n'occupe pas la minute
       // Veille événements : le soir après la clôture de New York, une vingtaine de requêtes par minute jusqu'à la fin du relevé
-      if (st.k <= 1 && NREQ < 12 && V_FINI !== seanceUS(Date.now())) { try { const v = await veille(env, Date.now()); if (v.etape === "fini" || /déjà fait/.test(v.saute || "")) V_FINI = seanceUS(Date.now()); } catch (x) {} }
+      // Graphiques du soir d'abord (dès 16h08 à New York, une dizaine de minutes), puis la veille (au plus tard dès 16h45)
+      const sea = seanceUS(Date.now()), nmn = nyMinutes(Date.now()), gCle = sea + (nmn >= 20 * 60 || nmn < 9 * 60 ? ":nuit" : ":soir");
+      const gOk = String(G_FINI).startsWith(sea + ":") || nmn >= 16 * 60 + 45;
+      if (st.k <= 1 && NREQ < 12 && gOk && V_FINI !== sea) { try { const v = await veille(env, Date.now()); if (v.etape === "fini" || /déjà fait/.test(v.saute || "")) V_FINI = seanceUS(Date.now()); } catch (x) {} }
       if (st.k <= 1 && NREQ < 12) { try { await alertes(env, Date.now()); } catch (x) {} }
+      if (st.k <= 1 && NREQ < 22 && sea && G_FINI !== gCle) { try { const g = await graphiquesSoir(env, Date.now()); if (g.etape === "fini") G_FINI = gCle; } catch (x) {} }
     })());
   },
   // Diagnostic : https://<worker>.workers.dev/?test=1 (aucune écriture)
@@ -74,6 +78,10 @@ export default {
     if (url.pathname === "/yh") return historiqueYahoo(url);
     if (url.pathname === "/fred") return serieFred(url);
     if (url.pathname === "/vapid") { try { const c = await clesVapid(env); return Response.json({ cle: c.pub }, { headers: CORS }); } catch (e) { return Response.json({ erreur: String(e) }, { status: 500, headers: CORS }); } }
+    if (url.pathname === "/graphiques-test" || url.pathname === "/graphiques-go") {
+      try { NREQ = 0; return Response.json(await graphiquesSoir(env, Date.now(), { force: true, ecrire: url.pathname === "/graphiques-go", lot: url.pathname === "/graphiques-go" ? G_LOT : 2 }), { headers: CORS }); }
+      catch (e) { return Response.json({ erreur: String(e) }, { status: 500, headers: CORS }); }
+    }
     if (url.pathname === "/alertes-test") { try { return Response.json(await alertes(env, Date.now(), true), { headers: CORS }); } catch (e) { return Response.json({ erreur: String(e) }, { status: 500, headers: CORS }); } }
     // Veille : /veille-test montre ce que ferait le prochain passage (sans écrire) ; /veille-go fait un passage tout de suite
     if (url.pathname === "/veille-test" || url.pathname === "/veille-go") {
@@ -1752,4 +1760,122 @@ async function chiffresFinnhub(url, env) {
   const ser = (j && j.series && j.series.quarterly) || {};
   const der = k => { const a = ser[k]; return Array.isArray(a) && a.length ? a[0] : null; };
   return Response.json({ symbole: j && j.symbol, metric: out, trimestre: { eps: der("eps"), bookValue: der("bookValue"), salesPerShare: der("salesPerShare"), netMargin: der("netMargin") } }, { headers: CORS });
+}
+
+// ---------- Graphiques du soir (Yahoo Finance, gratuit, sans Claude) ----------
+// Chaque soir de Bourse dès 16h08 à New York (22h08 à Paris), le serveur relit l'historique de chaque titre qui a un graphique
+// stocké (data/charts) et de chaque action ou ETF américain de la watchlist, puis réécrit charts/T.json (100 séances, 160 semaines,
+// lecture chiffrée), meta/chartsIndex.json et meta/rotation.json, par lots de G_LOT titres par minute, en un seul commit par lot.
+// État du soir dans data/meta/graphiques.json (titres faits, échecs). Après 20h à New York, second passage pour les titres calculés
+// avant la fin de la séance (volume du jour encore incomplet dans la source). Diagnostic : /graphiques-test ; passage forcé : /graphiques-go.
+const G_ETAT = "data/meta/graphiques.json";
+const G_LOT = 10;
+let G_FINI = null;
+function nyMinutes(now) {
+  const [h, m] = new Date(now).toLocaleTimeString("en-GB", { timeZone: "America/New_York", hour12: false }).split(":").map(Number);
+  return h * 60 + m;
+}
+const gNb = (x, n = 2) => x == null || !isFinite(x) ? "?" : x.toLocaleString("fr-FR", { minimumFractionDigits: n, maximumFractionDigits: n }).replace(/ | /g, " ");
+const gMois = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."];
+const gDate = s => { const [y, m, d] = s.split("-").map(Number); return d + " " + gMois[m - 1] + " " + y; };
+const gDev = { USD: "$", EUR: "€", GBP: "£", GBp: "p", CHF: "CHF", DKK: "DKK", SEK: "SEK", JPY: "¥" };
+function gLundi(s) { const t = Date.parse(s + "T12:00:00Z"), wd = new Date(t).getUTCDay(); return new Date(t - ((wd + 6) % 7) * 864e5).toISOString().slice(0, 10); }
+async function gHistorique(t) {
+  NREQ++;
+  const r = await fetch("https://query1.finance.yahoo.com/v8/finance/chart/" + encodeURIComponent(t.replace(/_/g, "-")) + "?range=3y&interval=1d",
+    { headers: { "User-Agent": UA, Accept: "application/json" } });
+  if (!r.ok) throw new Error("Yahoo " + r.status);
+  const j = await r.json(), x = j && j.chart && j.chart.result && j.chart.result[0];
+  if (!x || !x.timestamp) throw new Error("Yahoo : pas de données");
+  const q = ((x.indicators || {}).quote || [{}])[0], L = [];
+  const k = v => v == null ? null : Math.round(v * 10000) / 10000;
+  for (let i = 0; i < x.timestamp.length; i++) if (q.close[i] != null) L.push([nyJour(x.timestamp[i] * 1000), k(q.open[i]), k(q.high[i]), k(q.low[i]), k(q.close[i]), q.volume[i] || 0]);
+  // la dernière ligne peut être doublée (cotation en cours) : garder une ligne par date
+  const D = []; for (const l of L) { if (D.length && D[D.length - 1][0] === l[0]) D[D.length - 1] = l; else D.push(l); }
+  return { D, dev: (x.meta || {}).currency || "USD" };
+}
+function gCalcul(t, D, dev, provisoire) {
+  const c = D.map(l => l[4]), n = c.length, last = c[n - 1], dl = D[n - 1][0];
+  const moy = (a) => a.length ? a.reduce((s, v) => s + v, 0) / a.length : null;
+  const mm20 = n >= 20 ? moy(c.slice(-20)) : null, mm50 = n >= 50 ? moy(c.slice(-50)) : null;
+  const W = []; for (const l of D) { const w = gLundi(l[0]); if (W.length && W[W.length - 1][0] === w) W[W.length - 1][1] = l[4]; else W.push([w, l[4]]); }
+  const mm40w = W.length >= 40 ? moy(W.slice(-40).map(w => w[1])) : null;
+  const ch = n >= 2 ? (last / c[n - 2] - 1) * 100 : null, p1m = n >= 22 ? (last / c[n - 22] - 1) * 100 : null;
+  const rsi = rsi14(c.slice(-120));
+  const v = D.map(l => l[5]), vRel = n >= 21 && moy(v.slice(-21, -1)) ? v[n - 1] / moy(v.slice(-21, -1)) : null;
+  const an = D.slice(-252); let hi = an[0], lo = an[0]; for (const l of an) { if (l[2] > hi[2]) hi = l; if (l[3] < lo[3]) lo = l; }
+  const s20 = D.slice(-20), h20 = Math.max(...s20.map(l => l[2])), b20 = Math.min(...s20.map(l => l[3]));
+  const s100 = D.slice(-100), h100 = Math.max(...s100.map(l => l[2])), b100 = Math.min(...s100.map(l => l[3]));
+  let tr, trc;
+  if (mm50 != null && mm40w != null) { const a = last > mm50, b = last > mm40w; tr = a && b ? "Haussière" : !a && !b ? "Baissière" : b ? "Correction" : "Rebond"; trc = a && b ? "up" : !a && !b ? "down" : "warn"; }
+  else if (mm50 != null) { tr = last > mm50 ? "Haussière (50 j)" : "Baissière (50 j)"; trc = last > mm50 ? "up" : "down"; }
+  else { tr = "Historique trop court"; trc = "warn"; }
+  let depuis = 0; if (mm50 != null) { const cote = last > mm50; for (let i = n - 1; i >= 50; i--) { const m = moy(c.slice(i - 49, i + 1)); if ((c[i] > m) !== cote) break; depuis++; } }
+  const u = gDev[dev] || dev, P = x => gNb(x) + " " + u, pc = x => (x >= 0 ? "+" : "") + gNb(x, 1) + " %";
+  const pos = (m, nom) => m == null ? "" : (last > m ? "au-dessus" : "en dessous") + " de la moyenne " + nom + " (" + P(m) + ", écart " + pc((last / m - 1) * 100) + ")";
+  const tendance = "Clôture à " + P(last) + (ch != null ? " (" + pc(ch) + " sur la séance)" : "") + ", " + [pos(mm50, "50 jours"), pos(mm40w, "40 semaines")].filter(Boolean).join(" et ") + "." +
+    (mm50 != null ? " Le cours est " + (last > mm50 ? "au-dessus" : "en dessous") + " de sa moyenne 50 jours depuis " + depuis + " séance" + (depuis > 1 ? "s" : "") + "." : "");
+  const momentum = (rsi != null ? "RSI 14 à " + Math.round(rsi) + ", " + (rsi >= 70 ? "zone de surachat (au-dessus de 70 : la hausse a été rapide, sans dire qu'elle s'arrête)" : rsi <= 30 ? "zone de survente (sous 30 : la baisse a été rapide, sans dire qu'elle s'arrête)" : "élan neutre (entre 30 et 70)") + ". " : "") +
+    (p1m != null ? "Sur un mois (21 séances), le titre fait " + pc(p1m) + ". " : "") +
+    (provisoire ? "Volume du jour encore incomplet dans la source au moment du calcul : volume relatif à confirmer dans la nuit." : vRel != null ? "Volume de la séance égal à " + gNb(vRel, 1) + " fois la moyenne des 20 précédentes" + (vRel >= 1.5 ? " : mouvement suivi par beaucoup d'échanges." : vRel <= 0.6 ? " : séance calme." : ".") : "");
+  const niveaux = "Sur 20 séances, le cours évolue entre " + P(b20) + " (plus bas, premier support) et " + P(h20) + " (plus haut, première résistance) ; sur 100 séances, entre " + P(b100) + " et " + P(h100) + ". " +
+    "Le cours est " + gNb(Math.abs(last / hi[2] - 1) * 100, 1) + " % sous son plus haut 52 semaines (" + P(hi[2]) + ", " + gDate(hi[0]) + ") et " + gNb((last / lo[3] - 1) * 100, 1) + " % au-dessus de son plus bas 52 semaines (" + P(lo[3]) + ", " + gDate(lo[0]) + ").";
+  const r2 = x => x == null ? null : Math.round(x * 100) / 100;
+  const doc = { t, asOf: dl, d: D.slice(-100), w: W.slice(-160), wAsOf: W[W.length - 1][0], src: "Yahoo Finance (serveur, chaque soir)", dev, majA: new Date().toISOString(),
+    lecture: { tendance, momentum: momentum.trim(), niveaux } };
+  if (provisoire) doc.volProvisoire = true;
+  const idx = { c: r2(last), ch: r2(ch), p1m: r2(p1m), rsi: rsi == null ? null : Math.round(rsi * 10) / 10, tr, trc, d: dl };
+  if (provisoire) idx.vp = 1;
+  return { doc, idx };
+}
+async function gCommit(env, fichiers, message) {
+  const repo = env.GH_REPO || "thibaultgalzox-alt/le_desk_data", H = { Authorization: "Bearer " + env.GH_TOKEN, Accept: "application/vnd.github+json", "User-Agent": "le-desk-agenda", "Content-Type": "application/json" };
+  const api = (p, init) => { NREQ++; return fetch("https://api.github.com/repos/" + repo + "/git/" + p, Object.assign({ headers: H }, init || {})); };
+  const ref = await api("ref/heads/main"); if (!ref.ok) throw new Error("GitHub ref " + ref.status);
+  const parent = (await ref.json()).object.sha;
+  const com = await api("commits/" + parent); if (!com.ok) throw new Error("GitHub commit " + com.status);
+  const base = (await com.json()).tree.sha;
+  const tree = await api("trees", { method: "POST", body: JSON.stringify({ base_tree: base, tree: Object.entries(fichiers).map(([path, v]) => ({ path, mode: "100644", type: "blob", content: (/\/charts\//.test(path) ? JSON.stringify(v) : JSON.stringify(v, null, 1)) + "\n" })) }) });
+  if (!tree.ok) throw new Error("GitHub arbre " + tree.status);
+  const c2 = await api("commits", { method: "POST", body: JSON.stringify({ message, tree: (await tree.json()).sha, parents: [parent] }) });
+  if (!c2.ok) throw new Error("GitHub nouveau commit " + c2.status);
+  const up = await api("refs/heads/main", { method: "PATCH", body: JSON.stringify({ sha: (await c2.json()).sha }) });
+  if (!up.ok) throw new Error("GitHub mise à jour de main " + up.status + " (réessai à la minute suivante)");
+}
+async function graphiquesSoir(env, now, opts = {}) {
+  let jour = opts.jour || seanceUS(now);
+  for (let k = 1; !jour && opts.force && k < 4; k++) jour = seanceUS(now - k * 864e5);
+  const mn = nyMinutes(now), apres = mn >= 16 * 60 + 8 || mn < 9 * 60;
+  if (!opts.force && (!jour || !apres)) return { saute: "heures de Bourse ou week-end" };
+  if (!env.GH_TOKEN) return { saute: "pas de jeton GitHub" };
+  const nuit = mn >= 20 * 60 || mn < 9 * 60;   // second passage : volumes définitifs
+  NREQ += 4;
+  const [E0, I0, R0, W, Ls] = await Promise.all([ghBrut(env, G_ETAT), ghBrut(env, "data/meta/chartsIndex.json"), ghBrut(env, "data/meta/rotation.json"), ghBrut(env, "data/watchlist/main.json"), gh(env, "data/charts")]);
+  const E = E0.ok ? await E0.json() : {}, I = I0.ok ? await I0.json() : { items: {} }, R = R0.ok ? await R0.json() : {};
+  I.items = I.items || {}; R.charts = R.charts || {};
+  if (E.jour !== jour) Object.assign(E, { jour, faits: [], echecs: {}, debut: new Date(now).toISOString(), fin: null, passe2: [] });
+  E.faits = E.faits || []; E.echecs = E.echecs || {}; E.passe2 = E.passe2 || [];
+  const cibles = new Set();
+  if (Ls.ok) for (const f of await Ls.json()) if (/\.json$/.test(f.name)) cibles.add(f.name.slice(0, -5));
+  if (W.ok) for (const s of (await W.json()).sections || []) for (const i of s.items || []) if ((i.k === "stock" || i.k === "etf") && !i.eu && /^[A-Z][A-Z0-9.\-]{0,9}$/.test(i.t)) cibles.add(i.t);
+  const tous = [...cibles].sort();
+  let aFaire = tous.filter(t => !E.faits.includes(t) && (E.echecs[t] || 0) < 3);
+  if (!aFaire.length && nuit) aFaire = tous.filter(t => I.items[t] && I.items[t].vp && I.items[t].d === jour && !E.passe2.includes(t));
+  if (!aFaire.length) { if (!E.fin) { E.fin = new Date(now).toISOString(); if (opts.ecrire !== false) await gCommit(env, { [G_ETAT]: E }, "Graphiques : séance du " + jour + " terminée"); } return { etape: "fini", jour, faits: E.faits.length, sur: tous.length, echecs: E.echecs }; }
+  const lot = aFaire.slice(0, opts.lot || G_LOT), fichiers = {}, log = [];
+  const res = await Promise.all(lot.map(t => gHistorique(t).then(h => ({ t, h }), e => ({ t, e: String(e.message || e) }))));
+  for (const { t, h, e } of res) {
+    if (e) { E.echecs[t] = (E.echecs[t] || 0) + 1; log.push(t + " : " + e); continue; }
+    if (h.D.length < 30) { E.echecs[t] = 9; log.push(t + " : historique trop court"); continue; }
+    const fin = h.D[h.D.length - 1][0], prov = !nuit && fin === jour && !/\./.test(t);
+    const { doc, idx } = gCalcul(t, h.D, h.dev, prov);
+    fichiers["data/charts/" + t + ".json"] = doc; I.items[t] = idx; R.charts[t] = nyJour(now);
+    if (E.faits.includes(t)) E.passe2.push(t); else E.faits.push(t);
+    if (fin < jour) log.push(t + " : dernière séance chez Yahoo " + fin);
+  }
+  E.maj = new Date(now).toISOString(); E.sur = tous.length;
+  fichiers["data/meta/chartsIndex.json"] = I; fichiers["data/meta/rotation.json"] = R; fichiers[G_ETAT] = E;
+  if (opts.ecrire === false) return { etape: "apercu", jour, lot, log, exemple: Object.values(fichiers)[0] };
+  await gCommit(env, fichiers, "Graphiques : " + jour + ", " + (lot.length - log.filter(l => !/dernière séance/.test(l)).length) + " titres (" + E.faits.length + " sur " + tous.length + ")");
+  return { etape: "lot", jour, lot, log, faits: E.faits.length, sur: tous.length };
 }
