@@ -174,6 +174,8 @@ label.f{display:flex;flex-direction:column;gap:4px;font-size:12.5px;color:var(--
 #etq-f{position:fixed;inset:0;z-index:90;background:rgba(0,0,0,.35);display:flex;align-items:flex-end;justify-content:center}#etq-f[hidden]{display:none}
 .etq-b{background:var(--card,#fff);color:inherit;width:100%;max-width:560px;border-radius:16px 16px 0 0;padding:14px 14px calc(14px + env(safe-area-inset-bottom));box-shadow:0 -4px 20px rgba(0,0,0,.2)}
 .etq-l{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.etq-i{display:inline-flex;align-items:center}.etq-l button[data-etq]{border:1.5px solid var(--c);color:var(--c);background:transparent;border-radius:999px 0 0 999px;padding:5px 10px;font:inherit;font-size:13px;font-weight:600}
+.etq-t{border:1.5px solid var(--c);color:var(--c);background:transparent;border-radius:999px;padding:5px 10px;font:inherit;font-size:13px;font-weight:600}.etq-t[aria-pressed=true]{background:var(--c);color:#fff}
+.etq-p{display:flex;flex-wrap:wrap;gap:10px;margin-top:10px}.etq-p button{width:28px;height:28px;border-radius:50%;border:0;padding:0;box-shadow:0 0 0 2px var(--card,#fff),0 0 0 3px transparent}.etq-p button[aria-checked=true]{box-shadow:0 0 0 2px var(--card,#fff),0 0 0 4px currentColor}
 .etq-l button[data-etq][aria-pressed=true]{background:var(--c);color:#fff}.etq-s{border:1.5px solid #ccc;border-left:0;background:transparent;border-radius:0 999px 999px 0;padding:5px 8px;font:inherit;font-size:13px;color:var(--mute)}
 .jplus{margin:8px 0 0;color:var(--mute)}.jplus>summary{list-style:none;cursor:pointer;font-size:12.5px;text-decoration:underline;display:inline}.jplus>summary::-webkit-details-marker{display:none}.jplus[open]>summary{display:block;margin-bottom:2px}
 .jtl{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
@@ -1068,7 +1070,7 @@ function jQuand(E){const d=E.donnees||{},P=jParis(E.quand);if(d.sansHeure)return
   if(E.type==='resultats'&&d.heureApprox)return/avant/i.test(d.moment||'')?'Avant l\'ouverture de Wall Street (vers 14h à Paris)':/apr/i.test(d.moment||'')?'Après la clôture de Wall Street (vers 22h à Paris)':'Heure non précisée';
   return P.h+' (heure de Paris)'}
 function jT(E){const d=E.donnees||{};if(d.sansHeure)return'<div class="t tx">Journée</div>';if(E.type==='resultats'&&d.heureApprox)return'<div class="t tx">'+(/avant/i.test(d.moment||'')?'☀ Pré-ouv.':/apr/i.test(d.moment||'')?'☾ Après clôt.':'Non précisé')+'</div>';return'<div class="t">'+esc(jParis(E.quand).h)+'</div>'}
-function jCarte(E,b,sec,ctx){const ty=JTY[E.type]||['Non classé (brief)','#8a8f93'],imp=jImp(E,b),passe=Date.parse(E.quand)<Date.now();
+function jCarte(E,b,sec,ctx){const ty=JTY[etqTy(E)]||['Non classé (brief)','#8a8f93'],imp=jImp(E,b),passe=Date.parse(E.quand)<Date.now();
   const sorti=jSorti(E,b,sec),manque=b?evManque(b):'',lien=safeUrl(E.lien),secl=sec&&safeUrl(sec.lien);
   const st=sorti?'':manque?'':passe&&!(E.donnees&&E.donnees.sansHeure)?'<span class="jst">passé</span>':'<span class="jst">à venir</span>';
   const ex=b?`<p style="margin:6px 0 0">${esc(b.pourquoi||'')}</p>${b.siPlusHaut||b.siPlusBas?`<div class="ifs"><div class="${R(b)&&R(b).sens==='haut'?'hit':''}">${E.type==='evenement_societe'||E.type==='conference'?'<b class="up">Si la réponse rassure</b>':'<b class="down">Si plus haut que prévu</b>'}${esc(b.siPlusHaut||'')}</div><div class="${R(b)&&R(b).sens==='bas'?'hit':''}">${E.type==='evenement_societe'||E.type==='conference'?'<b class="down">Si elle déçoit</b>':'<b class="up">Si plus bas que prévu</b>'}${esc(b.siPlusBas||'')}</div>${jRes(b)[0]}</div>`:(R(b)?`<div class="ifs">${jRes(b)[0]}</div>`:'')}`:'';
@@ -1076,7 +1078,7 @@ function jCarte(E,b,sec,ctx){const ty=JTY[E.type]||['Non classé (brief)','#8a8f
   const plus='<details class="jplus"><summary>plus</summary>'+(b?jRes(b)[1]:'')+srcL+'</details>';
   const scen=b&&(b.siPlusHaut||b.siPlusBas),att=jAttendu(E,b);  /* une case sans contenu réel est masquée, jamais remplie d'un texte d'attente */
   const noScen=scen?'':'<p class="small muted" style="margin:6px 0 0">Scénarios pas encore écrits : le brief du matin les rédige pour chaque événement important des 7 jours à venir.</p>';
-  return`<div class="jev${ctx.td?' td':''}${imp>=3?' imp3':''}" data-jk="${esc(etqK(E))}" ${ex||JTY_AIDE[E.type]?'role="button" tabindex="0" aria-expanded="false" data-ev':''}><div title="${esc(jQuand(E))}">${jT(E)}<div class="d">${[1,2,3].map(i=>'<span class="imp'+(i<=imp?' on':'')+'"></span>').join('')}</div></div><div style="min-width:0">`
+  return`<div class="jev${ctx.td?' td':''}${imp>=3?' imp3':''}" data-jk="${esc(etqK(E))}" data-jty="${esc(E.type||'')}" ${ex||JTY_AIDE[E.type]?'role="button" tabindex="0" aria-expanded="false" data-ev':''}><div title="${esc(jQuand(E))}">${jT(E)}<div class="d">${[1,2,3].map(i=>'<span class="imp'+(i<=imp?' on':'')+'"></span>').join('')}</div></div><div style="min-width:0">`
    +`<div class="jtl"><span class="jty" style="--c:${ty[1]}">${esc(ty[0])}</span>${st}${jWl(jTk(E))?'<span class="jst">watchlist</span>':''}${etqChips(etqK(E))}</div><h3>${esc(E.titre)}</h3>`
    +(manque?'<div class="small warn" style="margin:2px 0 4px">⚠ '+esc(manque)+'</div>':'')
    +(att||sorti?`<dl class="j3">${att?`<div><dt>${E.type==='evenement_societe'||E.type==='conference'||E.type==='depot_reglementaire'||(E.type==='?'&&!(b&&b.consensus))?'Sujet':'Attendu'}${jFlAtt(E)}</dt><dd>${att}</dd></div>`:''}${sorti?'<div class="jso"><dt>'+(E.type==='depot_reglementaire'||sec?'Déposé':J_AG.slice(0,3).includes(E.type)?'Publié':'Ce qui en sort')+jFlPub(E,b)+'</dt><dd>'+sorti+'</dd></div>':''}</dl>`:'')
@@ -1086,7 +1088,7 @@ function jJour(d){const J=jDocs[d],ev=jGrouper(((J&&J.evenements)||[]).filter(e=
   const calTk=new Set(ev.filter(e=>String(e.id).startsWith('cal:res:')).map(jTk));
   for(const e of ev){if(e.type==='resultats'&&String(e.id).startsWith('sec:')&&calTk.has(jTk(e)))continue;   // rattaché à l'annonce du calendrier
     const b=M.get(e)||null,sec=e.type==='resultats'&&String(e.id).startsWith('cal:')?secRes[jTk(e)]:null;
-    const imp=jImp(e,b),soc=!(e.type==='chiffre_macro'||e.type==='banque_centrale');
+    const imp=jImp(e,b),et=etqTy(e),soc=!(et==='chiffre_macro'||et==='banque_centrale');
     if(jFiltre==='macro'&&soc||jFiltre==='soc'&&!soc)continue;
     const fort=b||imp>=3||e.type==='evenement_societe'||e.type==='conference'||(soc&&jWl(jTk(e)))||(e.donnees&&e.donnees.important&&jWl(jTk(e)));
     (fort?main:autres).push([e,b,sec])}
@@ -1119,37 +1121,45 @@ function renderAgJ(){const box=$('#a-journal');if(!box)return;
 /* ---------- ÉTIQUETTES DE L'AGENDA (appui long sur une carte) ----------
    Rangées dans data/etiquettes/agenda.json (le_desk_data) pour suivre d'un appareil à l'autre, copie locale en secours.
    Clé d'une carte = id du journal (stable d'un jour à l'autre) ; pour un événement connu du seul brief : date + titre. */
-const ETQ_COUL=['#1d6fd8','#d6336c','#2f9e44','#e8590c','#7048e8','#0c8599','#868e96'];
-const ETQ_BASE=[{n:'À suivre',c:'#1d6fd8'},{n:'Important pour moi',c:'#d6336c'},{n:'À comprendre',c:'#2f9e44'}];
-let etq=(()=>{try{const x=JSON.parse(localStorage.getItem('desk-etq')||'null');if(x&&x.liste&&x.cartes)return x}catch(e){}return{liste:ETQ_BASE.slice(),cartes:{}}})(),etqLu=false;
+/* Les étiquettes proposées d'abord sont les 6 types de l'Agenda : en choisir un reclasse la carte (etq.types[clé]), il remplace le type affiché.
+   Les étiquettes personnelles s'ajoutent en plus, avec une couleur choisie dans la palette. */
+const ETQ_COUL=['#1d6fd8','#d6336c','#2f9e44','#e8590c','#7048e8','#0c8599','#e0a800','#868e96'];
+const ETQ_VIEUX=['À suivre','Important pour moi','À comprendre'];
+function etqNet(x){x.types=x.types||{};x.liste=x.liste.filter(l=>!ETQ_VIEUX.includes(l.n)||Object.values(x.cartes).some(L=>L.includes(l.n)));return x}
+let etq=(()=>{try{const x=JSON.parse(localStorage.getItem('desk-etq')||'null');if(x&&x.liste&&x.cartes)return etqNet(x)}catch(e){}return{liste:[],cartes:{},types:{}}})(),etqLu=false,etqC=ETQ_COUL[0];
+function etqTy(E){const t=etq.types[etqK(E)];return t&&JTY[t]?t:E.type}
 function etqK(E){return E.id==='brief-seul'?'bs:'+String(E.quand||'').slice(0,10)+':'+(E.titre||''):String(E.id||'')}
 function etqCoul(n){const x=etq.liste.find(l=>l.n===n);return x?x.c:'#868e96'}
 function etqChips(k){const L=(etq.cartes[k]||[]).filter(n=>etq.liste.some(l=>l.n===n));return L.map(n=>'<span class="jetq" style="--c:'+etqCoul(n)+'">'+esc(n)+'</span>').join('')}
-async function etqCharger(){if(etqLu||!db)return;etqLu=true;try{const d=await db.doc('etiquettes/agenda').get();if(d.exists){const v=d.data();if(v&&v.liste&&v.cartes){etq=JSON.parse(JSON.stringify(v));try{localStorage.setItem('desk-etq',JSON.stringify(etq))}catch(e){}if(typeof renderAgJ==='function')renderAgJ()}}}catch(e){}}
+async function etqCharger(){if(etqLu||!db)return;etqLu=true;try{const d=await db.doc('etiquettes/agenda').get();if(d.exists){const v=d.data();if(v&&v.liste&&v.cartes){etq=etqNet(JSON.parse(JSON.stringify(v)));try{localStorage.setItem('desk-etq',JSON.stringify(etq))}catch(e){}if(typeof renderAgJ==='function')renderAgJ()}}}catch(e){}}
 async function etqSauver(){etq.majA=new Date().toISOString();try{localStorage.setItem('desk-etq',JSON.stringify(etq))}catch(e){}if(db)try{await db.doc('etiquettes/agenda').set(etq)}catch(e){}}
 function etqMaj(k){document.querySelectorAll('.jev[data-jk]').forEach(c=>{if(c.dataset.jk!==k)return;const t=c.querySelector('.jtl');if(!t)return;t.querySelectorAll('.jetq').forEach(x=>x.remove());t.insertAdjacentHTML('beforeend',etqChips(k))})}
-function etqFeuille(k,titre){
+function etqFeuille(k,titre,ty){
   let f=$('#etq-f');if(!f){f=document.createElement('div');f.id='etq-f';document.body.appendChild(f);
     f.addEventListener('click',e=>{if(e.target===f){f.hidden=true;return}
       const b=e.target.closest('[data-etq]'),k=f.dataset.k;
+      const ty=e.target.closest('[data-etqty]');if(ty){const t=ty.dataset.etqty;if(etq.types[k]===t)delete etq.types[k];else etq.types[k]=t;etqSauver();if(typeof renderAgJ==='function')renderAgJ();dessin();return}
+      const pc=e.target.closest('[data-etqc]');if(pc){etqC=pc.dataset.etqc;dessin();const i=$('#etq-n');if(i)i.focus();return}
       if(b){const n=b.dataset.etq,L=etq.cartes[k]||[];etq.cartes[k]=L.includes(n)?L.filter(x=>x!==n):L.concat(n);if(!etq.cartes[k].length)delete etq.cartes[k];etqSauver();etqMaj(k);dessin();return}
       const s=e.target.closest('[data-etqsup]');if(s){const n=s.dataset.etqsup;etq.liste=etq.liste.filter(l=>l.n!==n);for(const c in etq.cartes){etq.cartes[c]=etq.cartes[c].filter(x=>x!==n);if(!etq.cartes[c].length)delete etq.cartes[c]}etqSauver();document.querySelectorAll('.jev[data-jk]').forEach(c=>etqMaj(c.dataset.jk));dessin();return}
       if(e.target.closest('#etq-ok'))ajout();
       if(e.target.closest('#etq-x'))f.hidden=true});
     f.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='etq-n'){e.preventDefault();ajout()}if(e.key==='Escape')f.hidden=true})}
   function ajout(){const i=$('#etq-n'),n=(i.value||'').trim().slice(0,24),k=f.dataset.k;if(!n)return;
-    if(!etq.liste.some(l=>l.n.toLowerCase()===n.toLowerCase()))etq.liste.push({n,c:ETQ_COUL[etq.liste.length%ETQ_COUL.length]});
+    if(!etq.liste.some(l=>l.n.toLowerCase()===n.toLowerCase()))etq.liste.push({n,c:etqC});
     const nom=etq.liste.find(l=>l.n.toLowerCase()===n.toLowerCase()).n,L=etq.cartes[k]||[];if(!L.includes(nom))etq.cartes[k]=L.concat(nom);etqSauver();etqMaj(k);dessin()}
-  function dessin(){const k=f.dataset.k,L=etq.cartes[k]||[];
+  function dessin(){const k=f.dataset.k,L=etq.cartes[k]||[],tk=etq.types[k]||f.dataset.ty;
     f.innerHTML='<div class="etq-b" role="dialog" aria-label="Étiquettes"><div class="row sp" style="align-items:flex-start;gap:8px"><div style="min-width:0"><p class="small muted" style="margin:0">Étiquettes</p><b style="display:block">'+esc(f.dataset.titre)+'</b></div><button id="etq-x" class="ag-pl" aria-label="Fermer">Fermer</button></div>'
-      +'<div class="etq-l">'+etq.liste.map(l=>'<span class="etq-i"><button data-etq="'+esc(l.n)+'" aria-pressed="'+L.includes(l.n)+'" style="--c:'+l.c+'">'+(L.includes(l.n)?'✓ ':'')+esc(l.n)+'</button><button class="etq-s" data-etqsup="'+esc(l.n)+'" aria-label="Supprimer l\'étiquette '+esc(l.n)+'">×</button></span>').join('')+'</div>'
-      +'<div class="row" style="gap:6px;margin-top:10px"><input id="etq-n" maxlength="24" placeholder="Nouvelle étiquette" style="flex:1;min-width:0"><button id="etq-ok" class="ag-pl">Ajouter</button></div></div>'}
-  f.dataset.k=k;f.dataset.titre=titre;dessin();f.hidden=false}
+      +'<p class="small muted" style="margin:10px 0 0">Type de la carte</p><div class="etq-l" style="margin-top:6px">'+Object.entries(JTY).map(([t,v])=>'<button class="etq-t" data-etqty="'+t+'" aria-pressed="'+(tk===t)+'" style="--c:'+v[1]+'">'+(tk===t?'✓ ':'')+esc(v[0])+'</button>').join('')+'</div>'
+      +'<p class="small muted" style="margin:12px 0 0">Mes étiquettes</p><div class="etq-l" style="margin-top:6px">'+(etq.liste.length?'':'<span class="small muted">Aucune pour l\'instant : crée la tienne ci-dessous.</span>')+etq.liste.map(l=>'<span class="etq-i"><button data-etq="'+esc(l.n)+'" aria-pressed="'+L.includes(l.n)+'" style="--c:'+l.c+'">'+(L.includes(l.n)?'✓ ':'')+esc(l.n)+'</button><button class="etq-s" data-etqsup="'+esc(l.n)+'" aria-label="Supprimer l\'étiquette '+esc(l.n)+'">×</button></span>').join('')+'</div>'
+      +'<div class="etq-p" role="radiogroup" aria-label="Couleur">'+ETQ_COUL.map(c=>'<button data-etqc="'+c+'" role="radio" aria-checked="'+(c===etqC)+'" aria-label="Couleur '+c+'" style="background:'+c+'"></button>').join('')+'</div>'
+      +'<div class="row" style="gap:6px;margin-top:8px"><input id="etq-n" maxlength="24" placeholder="Nouvelle étiquette" style="flex:1;min-width:0"><button id="etq-ok" class="ag-pl">Ajouter</button></div></div>'}
+  f.dataset.k=k;f.dataset.titre=titre;f.dataset.ty=ty||'';dessin();f.hidden=false}
 (()=>{let t=null,x0=0,y0=0,tire=false;
   const fin=()=>{clearTimeout(t);t=null};
   document.addEventListener('pointerdown',e=>{const c=e.target.closest('#a-journal .jev[data-jk]');if(!c||e.target.closest('a,button,summary,.jplus')||(e.pointerType==='mouse'&&e.button!==0))return;
     x0=e.clientX;y0=e.clientY;fin();t=setTimeout(()=>{t=null;tire=true;try{navigator.vibrate&&navigator.vibrate(15)}catch(_){}
-      const h=c.querySelector('h3');etqFeuille(c.dataset.jk,h?h.textContent:'')},520)});
+      const h=c.querySelector('h3');etqFeuille(c.dataset.jk,h?h.textContent:'',c.dataset.jty)},520)});
   document.addEventListener('pointermove',e=>{if(t&&Math.hypot(e.clientX-x0,e.clientY-y0)>8)fin()});
   ['pointerup','pointercancel','scroll'].forEach(n=>document.addEventListener(n,fin,true));
   // le clic qui suit un appui long ne déplie pas la carte
@@ -2242,7 +2252,7 @@ $('#cfg-test').onclick=async e=>{
 };
 $('#cfg-show')&&($('#cfg-show').onclick=e=>{const f=[...document.querySelectorAll('#cfg-form input[id^="cfg-"]')].filter(i=>i.id!=='cfg-ghRepo');const vis=f.some(i=>i.type==='text');f.forEach(i=>i.type=vis?'password':'text');e.target.textContent=vis?'Afficher les clés':'Masquer les clés'});
 /* ---------- Version de l'appli et mise à jour (même site pour le web, l'iPhone et l'APK Android) ---------- */
-const DESK_VER='2026-12-07 w';
+const DESK_VER='2026-12-07 x';
 if('serviceWorker' in navigator&&location.protocol==='https:'){
   const hadCtl=!!navigator.serviceWorker.controller;let reloaded=false;
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadCtl&&!reloaded){reloaded=true;location.reload()}});
