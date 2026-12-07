@@ -115,6 +115,12 @@ export default {
         return Response.json({ envoyes: n, fcmConfigure: !!env.FCM_SA, erreurs: err }, { headers: CORS }); }
       catch (e) { return Response.json({ erreur: String(e) }, { status: 500, headers: CORS }); }
     }
+    // Horloge : /horloge-go lance tout de suite la mesure honnête (sans effet de bord), pour vérifier le droit Actions du jeton
+    if (url.pathname === "/horloge-go") {
+      try { const d = await fGhApi(env, "/actions/workflows/mesure.yml/dispatches", { method: "POST", body: JSON.stringify({ ref: "main" }) });
+        return Response.json({ statut: d.status, ok: d.status === 204, detail: d.status === 204 ? "lancé : le jeton a bien le droit Actions sur Le_Desk" : (await d.text()).slice(0, 300) }, { headers: CORS }); }
+      catch (e) { return Response.json({ erreur: String(e) }, { status: 500, headers: CORS }); }
+    }
     // Tableau de santé : /sante montre le contrôle sans écrire ; /sante-go l'écrit (et notifie les retards)
     if (url.pathname === "/sante" || url.pathname === "/sante-go") {
       try { NREQ = 0; const now = Date.now(); return Response.json(await sante(env, now, { ecrire: url.pathname === "/sante-go" }), { headers: CORS }); }
