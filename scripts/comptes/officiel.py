@@ -535,6 +535,8 @@ def lire_europe(lib):
             if R:
                 R.update({"json": a["json_url"], "lei": l, "rapport": (FX + a["report_url"]) if a.get("report_url") else None, "depose": (a.get("date_added") or "")[:10], "pays": a.get("country")})
                 return t, R, "lu"
+        if p:
+            return t, p, "garde"       # filings.xbrl.org n'a pas répondu : le compte annuel lu avant reste valable
         return t, None, "sans_rapport"
 
     from concurrent.futures import ThreadPoolExecutor
