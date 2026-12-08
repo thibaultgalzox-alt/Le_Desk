@@ -2512,7 +2512,7 @@ function scRegles(o, e, entree) {
 async function scAppel(env, S, role, sys, user, exclure, log) {
   const gem = iaListe(env.GEMINI_MODELES, IA_GEMINI).map(m => ["gemini", m]), grq = iaListe(env.GROQ_MODELES, IA_GROQ).map(m => ["groq", m]);
   // relecteurs : de bons modèles seulement (jamais un petit), autre famille de préférence ; liste réglable par SCEN_RELECTEURS (Groq)
-  const rel = iaListe(env.SCEN_RELECTEURS, ["openai/gpt-oss-120b", "llama-3.3-70b-versatile", "qwen/qwen3-32b"]).map(m => ["groq", m]);
+  const rel = iaListe(env.SCEN_RELECTEURS, ["openai/gpt-oss-120b", "qwen/qwen3.8-27b"]).map(m => ["groq", m]);
   const liste = (role === "ecrire" ? gem.concat(rel.slice(0, 2)) : (/^gemini/.test(exclure || "") ? rel.concat(gem) : gem.concat(rel))).filter(([f, m]) => m !== exclure && (f === "gemini" ? env.GEMINI_KEY : env.GROQ_KEY));
   for (const [f, m] of liste) {
     if (S.pause[m] && Date.now() < Date.parse(S.pause[m])) continue;
@@ -2533,7 +2533,7 @@ async function scAppel(env, S, role, sys, user, exclure, log) {
           r = await fetch("https://api.groq.com/openai/v1/chat/completions", {
             method: "POST", headers: { "Content-Type": "application/json", "Authorization": "Bearer " + env.GROQ_KEY },
             body: JSON.stringify({ model: m, temperature: 0.2, max_completion_tokens: 6000, response_format: { type: "json_object" },
-              ...(m.includes("gpt-oss") ? { reasoning_effort: "medium" } : m.includes("qwen3") ? { reasoning_effort: "none" } : {}),
+              ...(m.includes("gpt-oss") ? { reasoning_effort: "medium" } : m.includes("qwen") ? { reasoning_format: "hidden" } : {}),
               messages: [{ role: "system", content: sys }, { role: "user", content: user }] }) });
           if (r.ok) { const j = await r.json(); const t = (((j.choices || [])[0] || {}).message || {}).content || ""; if (t.trim()) return { modele: m, texte: t }; log.push(m + " : réponse vide"); continue; }
         }
