@@ -1306,6 +1306,8 @@ async function anAppel(env, P, f, m, sys, user, log) {
     if (jourEpuise) { const offP = fDecal(Date.now(), "Europe/Paris"), d = new Date(Date.now() + offP); d.setUTCHours(9, 10, 0, 0); let t = d.getTime() - offP; if (t <= Date.now()) t += 864e5; fin = t; }
     P.pause[f + ":" + m] = new Date(fin).toISOString();
   }
+  // crédit épuisé ou clé refusée (Cerebras à 0 $, par exemple) : modèle écarté 24 h, les suivants prennent le relais
+  if ([401, 402, 403].includes(r.status) || /credit|balance|billing|quota|insufficient/i.test(tout) && r.status !== 429) P.pause[f + ":" + m] = new Date(Date.now() + 864e5).toISOString();
   return null;
 }
 // Premier modèle disponible hors des familles exclues ; un modèle qui échoue n'est plus essayé pendant cette analyse.
