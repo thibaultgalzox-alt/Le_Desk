@@ -1049,7 +1049,11 @@ function jLies(E){const L=[],vu=new Set(),add=(t,r)=>{if(t&&!vu.has(t)&&jWl(t)){
 async function jLoad(force,past){if(!db)return;etqCharger();lienCharger();const L=[];for(let k=past?-7:0;k<=14;k++)L.push(jIso(k));
   await Promise.all(L.map(async d=>{if(!force&&d in jDocs&&d!==TODAY)return;try{const s=await db.doc('journal/'+d).get();jDocs[d]=s.exists?s.data():null}catch(e){if(!(d in jDocs))jDocs[d]=null}}));
   if(force||!jScnD||Date.now()-jScnA>6e5){try{const s2=await db.doc('scenarios/semaine').get();jScnD=s2.exists?s2.data():null;jScnA=Date.now()}catch(e){}}
-  jLd=Date.now();renderAgJ()}
+  jLd=Date.now();renderAgJ();jFocus()}
+/* Notification touchée : ?carte=… ouvre et déplie la carte de l'Agenda correspondante */
+function jFocus(){const q=new URLSearchParams(location.search).get('carte');if(!q)return;const n=q.toLowerCase().slice(0,40);
+  const el=[...document.querySelectorAll('.jev')].find(x=>(x.textContent||'').toLowerCase().includes(n));
+  if(el){el.scrollIntoView({block:'center'});if(el.getAttribute('aria-expanded')==='false')el.click();history.replaceState(null,'',location.pathname+location.hash)}}
 let jScnD=null,jScnA=0;
 function jScn(E){const S=jScnD;if(!S||!S.ev||!S.sc)return null;for(const x of [E].concat(E.groupe||[])){const g=S.ev[x.id];if(g&&S.sc[g])return S.sc[g]}return null}
 const jParis=q=>{const d=new Date(q);return{d:d.toLocaleDateString('fr-CA',{timeZone:'Europe/Paris'}),h:d.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit',timeZone:'Europe/Paris'})}};
@@ -1169,7 +1173,8 @@ function renderAgJ(){const box=$('#a-journal');if(!box)return;
   document.querySelectorAll('#agj-f button').forEach(b=>b.onclick=()=>{jFiltre=b.dataset.f;try{localStorage.setItem('desk-agj',jFiltre)}catch(e){}renderAgJ()});
   set(jVue==='ancien'?'ancien':'journal');
   /* le journal du jour est relu toutes les 2 min quand l'Agenda est à l'écran (le veilleur écrit toutes les 5 min) */
-  setInterval(()=>{if(document.visibilityState!=='visible'||location.hash!=='#agenda'||jVue!=='journal')return;if(Date.now()-jLd>12e4)jLoad(false,jPast)},5e3);
+  setInterval(()=>{if(document.visibilityState!=='visible'||location.hash!=='#agenda'||jVue!=='journal')return;if(Date.now()-jLd>3e4)jLoad(false,jPast)},5e3);
+  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&location.hash==='#agenda'&&jVue==='journal')jLoad(false,jPast)});
   addEventListener('hashchange',()=>{if(location.hash==='#agenda'&&Date.now()-jLd>6e4)jLoad(false,jPast)});
 })();
 
@@ -2340,7 +2345,7 @@ $('#cfg-test').onclick=async e=>{
 };
 $('#cfg-show')&&($('#cfg-show').onclick=e=>{const f=[...document.querySelectorAll('#cfg-form input[id^="cfg-"]')].filter(i=>i.id!=='cfg-ghRepo');const vis=f.some(i=>i.type==='text');f.forEach(i=>{i.type=vis?'password':'text';i._eye&&i._eye()});e.target.textContent=vis?'Afficher les clés':'Masquer les clés'});
 /* ---------- Version de l'appli et mise à jour (même site pour le web, l'iPhone et l'APK Android) ---------- */
-const DESK_VER='2026-12-09 a1';
+const DESK_VER='2026-12-09 a2';
 if('serviceWorker' in navigator&&location.protocol==='https:'){
   const hadCtl=!!navigator.serviceWorker.controller;let reloaded=false;
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadCtl&&!reloaded){reloaded=true;location.reload()}});

@@ -1263,6 +1263,7 @@ const AN_FORMAT = "Réponds uniquement par un objet JSON {\"texte\": \"...\"}. L
   "2) le contexte qui donne son sens au chiffre (tendance des publications précédentes, banque centrale, thème du moment fourni) ; " +
   "3) l'enchaînement concret vers les taux, la devise, les indices et les secteurs, puis les titres suivis vraiment concernés, au conditionnel ; " +
   "4) en une courte phrase, ce qui pourrait nuancer cette lecture (autre explication sérieuse, révision, prochaine publication qui tranchera). " +
+  "Pour une société (dépôt officiel, résultats, événement) : parle d'abord de ce que disent les dépêches et le cours fournis sur elle, puis de son secteur et des titres suivis du même secteur ; ne parle de taux, de dollar ou de banque centrale que si les données les relient directement à elle, et s'il n'y a ni attendu ni précédent, ne parle pas d'écart. " +
   "Le lecteur veut absorber une information fiable, pas des questions : tranche quand les données le permettent, nuance seulement quand c'est nécessaire. Pas de titre, pas de liste, pas d'intertitre.";
 const AN_REDAC = "Tu es l'analyste du Desk, l'outil d'un investisseur particulier débutant en progrès dont l'horizon va de 1 jour à 2 semaines. Une annonce de l'agenda économique vient d'être publiée (données JSON : l'annonce, l'attendu, le précédent, les scénarios préparés le matin, le contexte du marché, la watchlist, éventuellement la société et ses publications passées). " +
   "Prends du recul avant d'écrire : cherche la lecture la plus juste, vérifie qu'elle tient face à une autre explication, puis écris un texte clair et affirmé là où c'est solide. " + AN_FORMAT + " " + AN_REGLES +
@@ -1631,8 +1632,8 @@ async function notifier(env, e, r, quoi) {
     const court = t => { t = String(t || ""); if (t.length <= 230) return t; const k = t.slice(0, 230).lastIndexOf(". "); return k > 60 ? t.slice(0, k + 1) : t.slice(0, 227) + "…"; };
     const fleche = r.sens === "haut" ? "▲ " : r.sens === "bas" ? "▼ " : r.sens === "conforme" ? "= " : "";
     const msg = quoi === "analyse"
-      ? { title: "Analyse : " + e.nom, body: court(r.lecture), tag: "desk-" + (e.jour + e.nom).replace(/\W+/g, "").slice(0, 40), url: "./#agenda" }
-      : { title: fleche + e.nom, body: court(r.valeur) + (r.divergence ? " (sources en désaccord, à vérifier)" : ""), tag: "desk-" + (e.jour + e.nom).replace(/\W+/g, "").slice(0, 40), url: "./#agenda" };
+      ? { title: "Analyse : " + e.nom, body: court(r.lecture), tag: "desk-" + (e.jour + e.nom).replace(/\W+/g, "").slice(0, 40), url: "./?carte=" + encodeURIComponent(String(e.nom).slice(0, 80)) + "#agenda" }
+      : { title: fleche + e.nom, body: court(r.valeur) + (r.divergence ? " (sources en désaccord, à vérifier)" : ""), tag: "desk-" + (e.jour + e.nom).replace(/\W+/g, "").slice(0, 40), url: "./?carte=" + encodeURIComponent(String(e.nom).slice(0, 80)) + "#agenda" };
     await pousser(env, msg);
   } catch (x) {}
 }
