@@ -1,0 +1,33 @@
+name: Scanner
+# Scanner du Desk (scripts/scanner.py), sans IA ni secret : lit le dépôt privé de données par le relais du serveur Cloudflare
+# (jeton OIDC de ce workflow), écrit data/meta/scanner.json, data/meta/suivi.json et data/agenda/archive.json.
+# Lancé par l'horloge du serveur Cloudflare à 7h10 (Paris), du lundi au samedi, avant la mesure honnête de 7h30.
+# Un envoi sur une branche claude/ qui touche ces fichiers le lance en essai (calcule, n'écrit rien).
+on:
+  workflow_dispatch:
+    inputs:
+      mode: { description: 'normal ou essai', default: 'normal' }
+  push:
+    branches: ['claude/**']
+    paths: ['scripts/scanner.py', 'scripts/scanner_relais.py', '.github/workflows/scanner.yml']
+permissions:
+  contents: read
+  id-token: write     # jeton OIDC : le serveur Cloudflare vérifie qu'il vient bien de ce workflow avant de relayer
+concurrency:
+  group: scanner
+  cancel-in-progress: false
+jobs:
+  scanner:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: scripts
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Scanner et relais vers le dépôt de données
+        env:
+          MODE: ${{ github.event.inputs.mode || 'essai' }}
+        run: python3 scripts/scanner_relais.py "$MODE"

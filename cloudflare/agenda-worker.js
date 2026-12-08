@@ -2342,6 +2342,8 @@ const F_CRENEAUX = [   // heure de Paris ; jours : 1 = lundi … 6 = samedi
   { id: "veilleur-matin", wf: "journal.yml", nom: "Veilleur (calendriers du matin)", hm: "07:00", jours: [1, 2, 3, 4, 5], inputs: { mode: "matin" } },
   // étape 5 : comptes officiels de la Bibliothèque (SEC), relus chaque matin après la mise à jour nocturne d'EDGAR
   { id: "officiel", wf: "officiel.yml", nom: "Comptes officiels", hm: "06:40", jours: [2, 3, 4, 5, 6] },
+  // 8 déc. 2026 : le scanner tournait dans le miroir Claude (supprimé) ; il passe dans GitHub Actions, avant la mesure de 7h30
+  { id: "scanner", wf: "scanner.yml", nom: "Scanner", hm: "07:10", jours: [1, 2, 3, 4, 5, 6] },
   { id: "veilleur", wf: "journal.yml", nom: "Veilleur du journal", hm: "08:00", fin: "22:30", tous: 5, jours: [1, 2, 3, 4, 5], inputs: { mode: "veille" } },
 ];
 const F_FERIES_US = ["2026-12-25", "2027-01-01", "2027-01-18", "2027-02-15", "2027-03-26", "2027-05-31", "2027-06-18", "2027-07-05", "2027-09-06", "2027-11-25", "2027-12-24"];
@@ -2549,15 +2551,15 @@ async function fondations(env, now, chaud) {
 // avant de relayer la lecture ou l'écriture d'une courte liste de fichiers du dépôt de données. Le contenu passe tel quel.
 const R_JWKS = { cles: null, a: 0 };
 const R_LIRE = /^data\/(meta\/(libIndex|veilleur|veilleur_essai|officiel|officiel_essai|sauts)\.json|watchlist\/main\.json|briefs\/latest\.json|journal\/\d{4}-\d{2}-\d{2}\.json)$/;
-const R_ECRIRE = /^data\/(meta\/(veilleur|veilleur_essai|officiel|officiel_essai)\.json|journal\/\d{4}-\d{2}-\d{2}\.json)$/;
+const R_ECRIRE = /^data\/(meta\/(veilleur|veilleur_essai|officiel|officiel_essai|scanner|suivi)\.json|agenda\/archive\.json|journal\/\d{4}-\d{2}-\d{2}\.json)$/;
 const rB64 = s => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((s.length + 3) % 4)), c => c.charCodeAt(0));
-async function oidcOk(req) {
+async function oidcOk(req, ctx = {}) {
   const m = /^Bearer ([\w-]+)\.([\w-]+)\.([\w-]+)$/.exec(req.headers.get("Authorization") || "");
   if (!m) return "jeton absent ou illisible";
   const td = new TextDecoder(), H = JSON.parse(td.decode(rB64(m[1]))), P = JSON.parse(td.decode(rB64(m[2]))), t = Date.now() / 1000;
   if (P.iss !== "https://token.actions.githubusercontent.com" || P.aud !== "le-desk-veilleur") return "émetteur ou audience refusés";
   if (String(P.repository || "").toLowerCase() !== F_REPO_APPLI.toLowerCase()) return "dépôt refusé";
-  if (!/\/\.github\/workflows\/(journal|officiel)\.yml@refs\/heads\/(main|claude\/[\w.\-]+)$/.test(P.workflow_ref || "")) return "workflow refusé";
+  if (!/\/\.github\/workflows\/(journal|officiel|scanner)\.yml@refs\/heads\/(main|claude\/[\w.\-]+)$/.test(P.workflow_ref || "")) return "workflow refusé";
   if (!(P.exp > t && (P.nbf || 0) <= t + 60)) return "jeton expiré";
   if (!R_JWKS.cles || Date.now() - R_JWKS.a > 6 * 3600e3 || !R_JWKS.cles.some(k => k.kid === H.kid)) {
     const r = await fetch("https://token.actions.githubusercontent.com/.well-known/jwks");
@@ -2568,13 +2570,21 @@ async function oidcOk(req) {
   if (!jwk || H.alg !== "RS256") return "clé de signature inconnue";
   const cle = await crypto.subtle.importKey("jwk", { kty: jwk.kty, n: jwk.n, e: jwk.e, alg: "RS256", ext: true }, { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["verify"]);
   const ok = await crypto.subtle.verify("RSASSA-PKCS1-v1_5", cle, rB64(m[3]), new TextEncoder().encode(m[1] + "." + m[2]));
+  ctx.wf = (/workflows\/(\w+)\.yml@/.exec(P.workflow_ref) || [])[1];
   return ok ? true : "signature invalide";
 }
 async function relaisGh(req, env, url) {
   if (!env.GH_TOKEN) return Response.json({ erreur: "pas de jeton GitHub sur le serveur" }, { status: 503 });
-  const pourquoi = await oidcOk(req);
+  const ctx = {}, pourquoi = await oidcOk(req, ctx);
   if (pourquoi !== true) return Response.json({ erreur: pourquoi }, { status: 401 });
   const P = url.searchParams.get("p") || "";
+  // Le scanner lit des centaines de fiches et de graphiques : une seule archive du dépôt de données, pour scanner.yml seulement
+  if (P === "@archive" && req.method === "GET") {
+    if (ctx.wf !== "scanner") return Response.json({ erreur: "archive réservée au scanner" }, { status: 403 });
+    const r = await fetch(`https://api.github.com/repos/${env.GH_REPO || "thibaultgalzox-alt/le_desk_data"}/tarball/main`, {
+      headers: { Authorization: "Bearer " + env.GH_TOKEN, Accept: "application/vnd.github+json", "User-Agent": "le-desk-relais" } });
+    return new Response(r.body, { status: r.status, headers: { "Content-Type": "application/gzip", "Cache-Control": "no-store" } });
+  }
   const permis = req.method === "GET" ? R_LIRE.test(P) : req.method === "PUT" ? R_ECRIRE.test(P) : false;
   if (!permis) return Response.json({ erreur: "fichier ou méthode refusés" }, { status: 403 });
   const brut = req.headers.get("Accept") === "application/vnd.github.raw+json";
