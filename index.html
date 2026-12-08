@@ -1608,7 +1608,7 @@ function renderOCDet(F,N){const det=$('#oc-det');if(!ocSel){det.innerHTML='';ret
   const sub=F.filter(([t,f])=>ocKeys(f,ocDim).includes(ocSel));if(!sub.length){ocSel=null;det.innerHTML='';return}
   const mini=(d,titre)=>{const g=ocGroup(sub,d,fam).slice(0,6);if(!g.length)return'';const m=g[0].n;
     return'<div><h4>'+titre+'</h4><div class="oc-mini">'+g.map(x=>'<span>'+esc(ocLab(d,x.k))+'</span><b style="text-align:right">'+x.n+'</b><span class="oc-b"><i class="down" style="width:'+(x.r/m*100).toFixed(1)+'%"></i><i class="warn" style="width:'+((x.n-x.r)/m*100).toFixed(1)+'%"></i></span>').join('')+'</div></div>'};
-  const parts=[];if(ocDim!=='fam')parts.push(mini('fam','Chiffres en cause'));if(ocDim!=='duel')parts.push(mini('duel','Sources face à face'));parts.push(mini('ver','Verdict du départage'));
+  const parts=[];if(ocDim!=='fam')parts.push(mini('fam','Chiffres en cause'));if(ocDim!=='duel')parts.push(mini('duel','Sources face à face'));parts.push(mini('ver','Verdict des sources'));
   if(ocDim!=='b')parts.push(mini('b','Places'));if(ocDim!=='s')parts.push(mini('s','Secteurs'));if(ocDim!=='z')parts.push(mini('z','Zones'));
   const ord={rouge:0,orange:1,incomplet:2};const tk=sub.slice().sort((a,b)=>(ord[a[1].st]??3)-(ord[b[1].st]??3)||a[0].localeCompare(b[0]));
   det.innerHTML='<div class="note" style="margin-top:10px"><div class="row sp"><b>'+esc(ocLab(ocDim,ocSel))+' · '+sub.length+' fiche'+(sub.length>1?'s':'')+'</b><button class="ghost" data-ocv="'+esc(ocSel)+'" style="min-height:30px;padding:2px 10px">Fermer</button></div><div class="oc-sub">'+parts.join('')+'</div><h4 style="margin:12px 0 4px">Fiches concernées</h4><div>'+tk.map(([t,f])=>'<button class="chip" data-t="'+esc(t)+'" data-hist="1" title="'+esc(f.st)+'"><span class="dot" style="color:'+(f.st==='rouge'?'var(--down)':f.st==='orange'?'#f0a020':'var(--mute)')+'"></span>&nbsp;'+esc(t)+'</button>').join('')+'</div></div>'}
@@ -2067,8 +2067,8 @@ function svData(){
   const L=(libIdx&&libIdx.items)||{},E=(etfIdx&&etfIdx.items)||{},now=Date.now();const age=d=>d?Math.round((now-new Date(d))/864e5):null;
   const done=Object.keys(L).map(t=>({t,n:L[t].nom,typ:'action',d:L[t].asOf,v:L[t].verif||{}})).concat(Object.keys(E).map(t=>({t,n:E[t].nom,typ:'ETF',d:E[t].asOf,v:{}})));
   const redo=[];for(const x of done){const v=x.v,a=age(x.d);
-    if(v.statut==='rouge')redo.push(Object.assign({why:'Écarts entre sources ('+v.ok+' contrôles sur '+v.total+' concordants)'+(v.departage?' : départagé le '+v.departage+', chiffre clé encore contesté':' : à départager (lancer_departage.bat)'),lvl:2},x));
-    else if(v.statut==='incomplet')redo.push(Object.assign({why:'Vérification incomplète : moins de 2 chiffres comparés entre deux sources'+(v.departage?' (aucune autre source trouvée au départage)':'. À départager (lancer_departage.bat)'),lvl:1},x));
+    if(v.statut==='rouge')redo.push(Object.assign({why:'Écarts entre sources ('+v.ok+' contrôles sur '+v.total+' concordants)'+(v.officiel?' : relu dans les comptes officiels le '+v.officiel+', chiffre clé encore contesté':' : pas de compte officiel lisible pour trancher'),lvl:2},x));
+    else if(v.statut==='incomplet')redo.push(Object.assign({why:'Vérification incomplète : moins de 2 chiffres comparés entre deux sources'+(v.officiel?' (aucun compte officiel comparable)':' (pas de compte officiel lisible)'),lvl:1},x));
     else if(v.statut==='orange')redo.push(Object.assign({why:'À surveiller : '+(v.ecarts?v.ecarts+' écart'+(v.ecarts>1?'s':'')+' de plus de 1 %, ':'')+v.ok+' contrôles sur '+v.total+' dans la tolérance',lvl:1},x));
     else if(a!=null&&a>100)redo.push(Object.assign({why:'Fiche de plus de '+a+' jours : à actualiser',lvl:1},x))}
   redo.sort((a,b)=>b.lvl-a.lvl||a.t.localeCompare(b.t));
@@ -2263,7 +2263,7 @@ $('#cfg-test').onclick=async e=>{
 };
 $('#cfg-show')&&($('#cfg-show').onclick=e=>{const f=[...document.querySelectorAll('#cfg-form input[id^="cfg-"]')].filter(i=>i.id!=='cfg-ghRepo');const vis=f.some(i=>i.type==='text');f.forEach(i=>i.type=vis?'password':'text');e.target.textContent=vis?'Afficher les clés':'Masquer les clés'});
 /* ---------- Version de l'appli et mise à jour (même site pour le web, l'iPhone et l'APK Android) ---------- */
-const DESK_VER='2026-12-07 z4';
+const DESK_VER='2026-12-08 a';
 if('serviceWorker' in navigator&&location.protocol==='https:'){
   const hadCtl=!!navigator.serviceWorker.controller;let reloaded=false;
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadCtl&&!reloaded){reloaded=true;location.reload()}});
