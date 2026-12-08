@@ -2221,6 +2221,25 @@ function journaliser(ev) {
   F_JOURNAL.push(ev);
   return true;
 }
+// Étiquettes personnelles de tHIBS (data/etiquettes/agenda.json, posées dans l'appli) : le serveur les relit (au plus toutes les 10 min)
+// et pose e.etq sur les événements du journal dont le titre contient un mot clé, sans IA. Mots clés = champ m de l'étiquette
+// (m vide = jamais d'office), sinon son nom. Le choix fait à la main dans l'appli reste prioritaire. Même règle dans index.html (etqAu).
+const ETQ_P = { l: null, a: 0 };
+const etqSans = s => " " + String(s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, " ") + " ";
+async function etqListe(env) {
+  if (Date.now() - ETQ_P.a < 10 * 60e3) return ETQ_P.l;
+  ETQ_P.a = Date.now();
+  try { NREQ++; const { v } = await lireJson(env, "data/etiquettes/agenda.json"); ETQ_P.l = v && Array.isArray(v.liste) ? v.liste : null; } catch (x) {}
+  return ETQ_P.l;
+}
+function etqPoser(L, e) {
+  if (!L || !L.length || e.etq) return;
+  const t = etqSans(e.titre);
+  for (const l of L) {
+    const M = (Array.isArray(l.m) ? l.m : [l.n]).map(m => etqSans(m).trim()).filter(m => m.length >= 3);
+    if (M.some(m => t.includes(" " + m))) { e.etq = l.n; return; }
+  }
+}
 async function ecrireJournal(env, now) {
   if (!F_JOURNAL.length) return 0;
   const offP = fDecal(now, "Europe/Paris"), par = {};
@@ -2229,6 +2248,7 @@ async function ecrireJournal(env, now) {
   for (const [jour, evs] of Object.entries(par)) {
     const P = "data/journal/" + jour + ".json", { v, sha } = await lireJson(env, P), J = v || { jour, evenements: [] }, vus = new Set(J.evenements.map(e => e.id));
     for (const e of evs) if (!vus.has(e.id)) { e.vu = new Date(now).toISOString(); J.evenements.push(e); vus.add(e.id); n++; }
+    const L = await etqListe(env); J.evenements.forEach(e => etqPoser(L, e));   // aussi les lignes écrites par le veilleur
     J.evenements.sort((a, b) => a.quand < b.quand ? -1 : 1); J.maj = new Date(now).toISOString();
     NREQ += 2;
     await gh(env, P, { method: "PUT", body: JSON.stringify({ message: "Journal : " + jour + ", " + evs.length + " événement(s)", content: b64e(JSON.stringify(J, null, 1) + "\n"), sha }) });

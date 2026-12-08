@@ -174,10 +174,10 @@ label.f{display:flex;flex-direction:column;gap:4px;font-size:12.5px;color:var(--
 .jev>.evx{grid-column:1/-1;margin-top:-4px}.jev{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}.jetq{display:inline-block;font-size:11px;font-weight:600;padding:1px 7px;border-radius:999px;color:#fff;background:var(--c)}
 #etq-f{position:fixed;inset:0;z-index:90;background:rgba(0,0,0,.35);display:flex;align-items:flex-end;justify-content:center}#etq-f[hidden]{display:none}
 .etq-b{background:var(--card,#fff);color:inherit;width:100%;max-width:560px;border-radius:16px 16px 0 0;padding:14px 14px calc(14px + env(safe-area-inset-bottom));box-shadow:0 -4px 20px rgba(0,0,0,.2)}
-.etq-l{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.etq-i{display:inline-flex;align-items:center}.etq-l button[data-etq]{border:1.5px solid var(--c);color:var(--c);background:transparent;border-radius:999px 0 0 999px;padding:5px 10px;font:inherit;font-size:13px;font-weight:600}
+.etq-l{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.etq-i{display:inline-flex;align-items:center}.etq-i{position:relative}.etq-l button[data-etq]{position:relative;border:1.5px solid var(--c);color:var(--c);background:transparent;border-radius:999px;padding:5px 12px 5px 18px;font:inherit;font-size:13px;font-weight:600}.etq-l button[data-etq]::before{content:'';position:absolute;top:-2px;left:7px;width:7px;height:11px;background:var(--c);clip-path:polygon(0 0,100% 0,100% 100%,50% 72%,0 100%)}.etq-l button[data-etq][aria-pressed=true]::before{background:#fff}
 .etq-t{border:1.5px solid var(--c);color:var(--c);background:transparent;border-radius:999px;padding:5px 10px;font:inherit;font-size:13px;font-weight:600}.etq-t[aria-pressed=true]{background:var(--c);color:#fff}
-.etq-p{display:flex;flex-wrap:wrap;gap:10px;margin-top:10px}.etq-p button{width:28px;height:28px;border-radius:50%;border:0;padding:0;box-shadow:0 0 0 2px var(--card,#fff),0 0 0 3px transparent}.etq-p button[aria-checked=true]{box-shadow:0 0 0 2px var(--card,#fff),0 0 0 4px currentColor}
-.etq-l button[data-etq][aria-pressed=true]{background:var(--c);color:#fff}.etq-s{border:1.5px solid #ccc;border-left:0;background:transparent;border-radius:0 999px 999px 0;padding:5px 8px;font:inherit;font-size:13px;color:var(--mute)}
+.etq-p{display:flex;flex-wrap:wrap;gap:10px;margin-top:10px}.etq-p button{flex:0 0 28px;width:28px;height:28px;min-width:0;min-height:0;aspect-ratio:1;box-sizing:border-box;border-radius:50%;border:0;padding:0;box-shadow:0 0 0 2px var(--card,#fff),0 0 0 3px transparent}.etq-p button[aria-checked=true]{box-shadow:0 0 0 2px var(--card,#fff),0 0 0 4px currentColor}
+.etq-l button[data-etq][aria-pressed=true]{background:var(--c);color:#fff}.etq-s{position:absolute;top:-7px;right:-6px;width:18px;height:18px;min-width:0;min-height:0;aspect-ratio:1;box-sizing:border-box;border:1px solid #ccc;background:var(--card,#fff);border-radius:50%;padding:0;font:inherit;font-size:11px;line-height:16px;color:var(--mute);opacity:.6}
 .jplus{margin:8px 0 0;color:var(--mute)}.jplus>summary{list-style:none;cursor:pointer;font-size:12.5px;text-decoration:underline;display:inline}.jplus>summary::-webkit-details-marker{display:none}.jplus[open]>summary{display:block;margin-bottom:2px}
 .jtl{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .jty{display:inline-block;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:700;color:#fff;background:var(--c)}
@@ -1093,7 +1093,7 @@ function jCarte(E,b,sec,ctx){const ty=etqLab(E)||['Non classé (brief)','#8a8f93
   const plus='<details class="jplus"><summary>plus</summary>'+(b?jRes(b)[1]:'')+srcL+'</details>';
   const scen=!!hb,att=jAttendu(E,b);  /* une case sans contenu réel est masquée, jamais remplie d'un texte d'attente */
   const noScen=scen?'':'<p class="small muted" style="margin:6px 0 0">Scénarios pas encore écrits : le serveur les prépare peu à peu pour tout l\'agenda des 7 jours à venir, puis les fait relire avant de les afficher.</p>';
-  return`<div class="jev${ctx.td?' td':''}${imp>=3?' imp3':''}" data-jk="${esc(etqK(E))}" data-jty="${esc(E.type||'')}" ${ex||JTY_AIDE[E.type]?'role="button" tabindex="0" aria-expanded="false" data-ev':''}><div title="${esc(jQuand(E))}">${jT(E)}<div class="d">${[1,2,3].map(i=>'<span class="imp'+(i<=imp?' on':'')+'"></span>').join('')}</div></div><div style="min-width:0">`
+  return`<div class="jev${ctx.td?' td':''}${imp>=3?' imp3':''}" data-jk="${esc(etqK(E))}" data-jty="${esc(etqAu(E)?'p:'+etqAu(E):(E.type||''))}" ${ex||JTY_AIDE[E.type]?'role="button" tabindex="0" aria-expanded="false" data-ev':''}><div title="${esc(jQuand(E))}">${jT(E)}<div class="d">${[1,2,3].map(i=>'<span class="imp'+(i<=imp?' on':'')+'"></span>').join('')}</div></div><div style="min-width:0">`
    +`<div class="jtl"><span class="jty" style="--c:${ty[1]}">${esc(ty[0])}</span>${st}${jWl(jTk(E))?'<span class="jst">watchlist</span>':''}${etqChips(etqK(E))}</div><h3>${esc(E.titre)}</h3>`
    +(manque?'<div class="small warn" style="margin:2px 0 4px">⚠ '+esc(manque)+'</div>':'')
    +(att||sorti?`<dl class="j3">${att?`<div><dt>${E.type==='evenement_societe'||E.type==='conference'||E.type==='depot_reglementaire'||(E.type==='?'&&!(b&&b.consensus))?'Sujet':'Attendu'}${jFlAtt(E)}</dt><dd>${att}</dd></div>`:''}${sorti?'<div class="jso"><dt>'+(E.type==='depot_reglementaire'||sec?'Déposé':J_AG.slice(0,3).includes(E.type)?'Publié':'Ce qui en sort')+jFlPub(E,b)+'</dt><dd>'+sorti+'</dd></div>':''}</dl>`:'')
@@ -1139,13 +1139,17 @@ function renderAgJ(){const box=$('#a-journal');if(!box)return;
    Clé d'une carte = id du journal (stable d'un jour à l'autre) ; pour un événement connu du seul brief : date + titre. */
 /* Les étiquettes proposées d'abord sont les 6 types de l'Agenda : en choisir un reclasse la carte (etq.types[clé]), il remplace le type affiché.
    Les étiquettes personnelles s'ajoutent en plus, avec une couleur choisie dans la palette. */
-const ETQ_COUL=['#1d6fd8','#d6336c','#2f9e44','#e8590c','#7048e8','#0c8599','#e0a800','#868e96'];
+const ETQ_COUL=['#1d6fd8','#4c6ef5','#7048e8','#ae3ec9','#d6336c','#f06595','#c92a2a','#e8590c','#f08c00','#e0a800','#82c91e','#2f9e44','#20c997','#0c8599','#495057','#868e96'];
 const ETQ_VIEUX=['À suivre','Important pour moi','À comprendre'];
 function etqNet(x){x.types=x.types||{};x.liste=x.liste.filter(l=>!ETQ_VIEUX.includes(l.n)||Object.values(x.cartes).some(L=>L.includes(l.n)));return x}
 let etq=(()=>{try{const x=JSON.parse(localStorage.getItem('desk-etq')||'null');if(x&&x.liste&&x.cartes)return etqNet(x)}catch(e){}return{liste:[],cartes:{},types:{}}})(),etqLu=false,etqC=ETQ_COUL[0];
+/* étiquette personnelle posée d'office : celle du serveur (E.etq, mots clés de data/etiquettes/agenda.json) ou, à défaut, la même règle ici
+   mots clés d'une étiquette = son champ m s'il existe (m vide = jamais d'office), sinon son nom */
+const etqSans=s=>' '+String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,' ')+' ';
+function etqAu(E){if(E.etq&&etq.liste.some(l=>l.n===E.etq))return E.etq;const t=etqSans(E.titre);for(const l of etq.liste){const M=(Array.isArray(l.m)?l.m:[l.n]).map(m=>etqSans(m).trim()).filter(m=>m.length>=3);if(M.some(m=>t.includes(' '+m)))return l.n}return''}
 function etqTy(E){const t=etq.types[etqK(E)];return t&&JTY[t]?t:E.type}
 /* une seule étiquette par carte, prise dans un même ensemble : les 6 types puis les étiquettes créées (clé 'p:nom') */
-function etqLab(E){const t=etq.types[etqK(E)];if(t&&JTY[t])return JTY[t];if(t&&t.startsWith('p:')){const l=etq.liste.find(x=>x.n===t.slice(2));if(l)return[l.n,l.c]}return JTY[E.type]||null}
+function etqLab(E){const t=etq.types[etqK(E)];if(t&&JTY[t])return JTY[t];if(t&&t.startsWith('p:')){const l=etq.liste.find(x=>x.n===t.slice(2));if(l)return[l.n,l.c]}const a=etqAu(E);if(a){const l=etq.liste.find(x=>x.n===a);return[l.n,l.c]}return JTY[E.type]||null}
 function etqK(E){return E.id==='brief-seul'?'bs:'+String(E.quand||'').slice(0,10)+':'+(E.titre||''):String(E.id||'')}
 function etqCoul(n){const x=etq.liste.find(l=>l.n===n);return x?x.c:'#868e96'}
 function etqChips(k){return'';const L=(etq.cartes[k]||[]).filter(n=>etq.liste.some(l=>l.n===n));return L.map(n=>'<span class="jetq" style="--c:'+etqCoul(n)+'">'+esc(n)+'</span>').join('')}
@@ -2269,7 +2273,7 @@ $('#cfg-test').onclick=async e=>{
 };
 $('#cfg-show')&&($('#cfg-show').onclick=e=>{const f=[...document.querySelectorAll('#cfg-form input[id^="cfg-"]')].filter(i=>i.id!=='cfg-ghRepo');const vis=f.some(i=>i.type==='text');f.forEach(i=>i.type=vis?'password':'text');e.target.textContent=vis?'Afficher les clés':'Masquer les clés'});
 /* ---------- Version de l'appli et mise à jour (même site pour le web, l'iPhone et l'APK Android) ---------- */
-const DESK_VER='2026-12-08 f';
+const DESK_VER='2026-12-08 g';
 if('serviceWorker' in navigator&&location.protocol==='https:'){
   const hadCtl=!!navigator.serviceWorker.controller;let reloaded=false;
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadCtl&&!reloaded){reloaded=true;location.reload()}});
