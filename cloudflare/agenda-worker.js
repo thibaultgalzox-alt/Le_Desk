@@ -66,7 +66,8 @@ export default {
       if (st.k <= 1 && NREQ < 12 && gOk && V_FINI !== sea) { try { const v = await veille(env, Date.now()); if (v.etape === "fini" || /déjà fait/.test(v.saute || "")) V_FINI = seanceUS(Date.now()); } catch (x) {} }
       if (st.k <= 1 && NREQ < 12) { try { await alertes(env, Date.now()); } catch (x) {} }
       // Analyses écrites des annonces 1/3 et 2/3 (IA gratuites, relues) : une par minute au plus, dès que la minute le permet
-      if (NREQ < 20) { try { await analysesLibres(env, Date.now(), st); } catch (x) {} }
+      if (NREQ < 20) { let fait = null; try { fait = await analysesLibres(env, Date.now(), st); } catch (x) {}
+        if (!fait && NREQ < 16) { try { await journalAnalyses(env, Date.now()); } catch (x) {} } }
       // Scénarios de l'Agenda (IA gratuite, relue par un autre modèle) : un lot toutes les 12 minutes au plus, quand la minute est calme
       if (st.k <= 1 && NREQ < 10 && Date.now() - SC_A >= SC_PAS) { SC_A = Date.now(); try { await scenarios(env, Date.now()); } catch (x) {} }
       if (st.k <= 1 && NREQ < 22 && sea && G_FINI !== gCle) { try { const g = await graphiquesSoir(env, Date.now()); if (g.etape === "fini") G_FINI = gCle; } catch (x) {} }
@@ -100,6 +101,7 @@ export default {
       } catch (e) { return Response.json({ erreur: String(e) }, { status: 500, headers: CORS }); }
     }
     if (url.pathname === "/analyse-go" || url.pathname === "/analyse-annuler") { try { NREQ = 0; return Response.json(await analyseEssaiAffiche(env, url), { headers: CORS }); } catch (e) { return Response.json({ erreur: String(e) }, { status: 500, headers: CORS }); } }
+    if (url.pathname === "/journal-analyses-go") { try { NREQ = 0; const out = []; for (let k = 0; k < Math.min(3, Number(url.searchParams.get("n")) || 1); k++) { const x = await journalAnalyses(env, Date.now(), { jour: url.searchParams.get("jour") || undefined }); out.push(x); if (!x || x.rien) break; } return Response.json(out, { headers: CORS }); } catch (e) { return Response.json({ erreur: String(e) }, { status: 500, headers: CORS }); } }
     if (url.pathname === "/analyse-test") { try { NREQ = 0; return Response.json(await analyseTest(env, url), { headers: CORS }); } catch (e) { return Response.json({ erreur: String(e) }, { status: 500, headers: CORS }); } }
     if (url.pathname === "/cerebras-modeles" || url.pathname === "/mistral-modeles") { try { const F = AN_FOURN[url.pathname.slice(1, -8)]; const r = await fetch(F.url.replace("/chat/completions", "/models"), { headers: { Authorization: "Bearer " + env[F.cle] } }); const j = await r.json(); return Response.json(j.data ? j.data.map(m => m.id).sort() : j, { headers: CORS }); } catch (e) { return Response.json({ erreur: String(e) }, { status: 500, headers: CORS }); } }
     if (url.pathname === "/groq-modeles") { try { const r = await fetch("https://api.groq.com/openai/v1/models", { headers: { Authorization: "Bearer " + env.GROQ_KEY } }); const j = await r.json(); return Response.json((j.data || []).map(m => m.id).sort(), { headers: CORS }); } catch (e) { return Response.json({ erreur: String(e) }, { status: 500, headers: CORS }); } }
@@ -1489,6 +1491,70 @@ async function analyseTest(env, url) {
   try { const c = await anCompteur(env); P.pause = c.P.pause; } catch (x) {}
   const t0 = Date.now(), a = await analyseLibre(env, e, e.resultat, doc, P, imp);
   return { annonce: e.nom, importance: imp, secondes: Math.round((Date.now() - t0) / 1000), modelesDisponibles: anListe(env).map(x => x.join(":")), resultat: a };
+}
+
+// ---------- Analyses des cartes du journal (9 déc. 2026) ----------
+// Les cartes de l'Agenda qui viennent seulement du journal (chiffres macro du calendrier, dépôts 8-K et résultats de la watchlist)
+// n'avaient aucune analyse. Même règle : 3/3 Claude, 2/3 et 1/3 IA gratuites. Écrit dans le journal (champ analyse de l'événement).
+// Une par minute, quand la minute est calme. Rattrapage d'un jour passé : /journal-analyses-go?jour=AAAA-MM-JJ (2/3 et 1/3 seulement).
+const J_TYPES_SOC = ["depot_reglementaire", "resultats"];
+function jImpServeur(E, wl) {
+  const d = E.donnees || {};
+  if (E.type === "chiffre_macro" || E.type === "banque_centrale") return d.importance >= 1 ? 3 : d.importance === 0 ? 2 : 1;
+  const tk = (E.tickers || [])[0];
+  return tk && wl.has(tk) ? (E.type === "resultats" ? 3 : 2) : 1;
+}
+async function journalAnalyses(env, now, opts = {}) {
+  if (!env.GH_TOKEN) return null;
+  const offP = fDecal(now, "Europe/Paris"), jour = opts.jour || fYmd(now + offP), P_ = "data/journal/" + jour + ".json";
+  NREQ++;
+  const { v: J } = await lireJson(env, P_); if (!J) return { rien: "pas de journal " + jour };
+  const C = await scContexte(env, now), wl = new Set(C.watchlist.titres.map(w => w.t));
+  const brief = (await lire(env)).doc; NREQ++;
+  // cartes du brief déjà analysées (l'appli affiche alors leur analyse) : on ne double pas
+  const briefIA = (brief.semaine || []).filter(x => x.resultat && x.resultat.par === "ia").map(x => evAt(x, now)).filter(Boolean);
+  const cands = J.evenements.filter(E => {
+    if (E.analyse) return false;
+    const d = E.donnees || {}, t = Date.parse(E.quand), age = now - t;
+    if (!opts.jour && (age < 0 || age > 6 * 36e5)) return false;
+    if (E.type === "chiffre_macro" || E.type === "banque_centrale") { if (d.publie == null) return false; }
+    else if (J_TYPES_SOC.includes(E.type)) { if (!d.important || !wl.has((E.tickers || [])[0]) || (!opts.jour && age < 20 * 60e3)) return false; }
+    else return false;
+    if (briefIA.some(b => Math.abs(b - t) < 30 * 60e3) && (E.type === "chiffre_macro" || E.type === "banque_centrale")) return false;
+    const imp = jImpServeur(E, wl); if (opts.jour && imp >= 3) return false;   // rattrapage : jamais d'appel payant
+    return true;
+  }).sort((a, b) => jImpServeur(b, wl) - jImpServeur(a, wl));
+  if (!cands.length) return { rien: "aucune carte à analyser", jour };
+  const E = cands[0], d = E.donnees || {}, imp = jImpServeur(E, wl), tq = Date.parse(E.quand);
+  const hm = new Date(tq + offP).toISOString().slice(11, 16), u = d.unite ? (d.unite === "%" ? " %" : " " + d.unite) : "";
+  const f = x => x == null ? null : String(x).replace(".", ",") + u;
+  const pe = { nom: E.titre, zone: d.pays || ((E.tickers || [])[0] ? "Watchlist" : ""), jour: jour, heure: hm, importance: imp, consensus: f(d.attendu), precedent: f(d.precedent) };
+  let r;
+  if (d.publie != null) r = { valeur: f(d.publie) + (d.periode ? " (" + d.periode + ")" : ""), sens: d.attendu != null ? (d.publie > d.attendu ? "haut" : d.publie < d.attendu ? "bas" : "conforme") : null };
+  else {
+    const tk = E.tickers[0], news = await depeches(env, tk, tq, { mots: motsCles({ nom: E.titre }) }), px = await mouvement(tk, tq);
+    if (!news.length && !px) { await jPoser(env, P_, E.id, { vide: true, a: new Date().toISOString() }); return { rien: "aucune dépêche ni cours pour " + E.titre }; }
+    r = { valeur: E.titre + " : déposé à " + hm, sens: null, enCours: false, cours: px,
+      depeches: news.slice(0, 10).map(x => ({ titre: x.titre, resume: x.resume, heure: x.heure, source: x.source, surLEvenement: x.pertinent })) };
+  }
+  const a = await analyser(env, pe, r, brief, "annonce");
+  if (!a.texte) {
+    if (a.bloque || a.rejet) await jPoser(env, P_, E.id, { refus: String(a.rejet || a.bloque).slice(0, 200), a: new Date().toISOString() });
+    return { carte: E.titre, importance: imp, echec: a.rejet || a.bloque || a.erreur, log: a.log };
+  }
+  await jPoser(env, P_, E.id, { texte: a.texte, etiquette: a.etiquette, a: new Date().toISOString() });
+  if (imp >= 2) { try { await notifier(env, pe, Object.assign({}, r, { lecture: a.texte }), "analyse"); } catch (x) {} }
+  return { carte: E.titre, importance: imp, texte: a.texte, modeles: a.modeles, etiquette: a.etiquette };
+}
+// Écrit le champ analyse d'un événement du journal (relu juste avant, car le veilleur écrit aussi ce fichier)
+async function jPoser(env, P_, id, an) {
+  for (let k = 0; k < 3; k++) {
+    NREQ++; const { v: J, sha } = await lireJson(env, P_); const E = J && J.evenements.find(x => x.id === id); if (!E) return false;
+    E.analyse = an; NREQ++;
+    const w = await gh(env, P_, { method: "PUT", body: JSON.stringify({ message: "Journal : analyse " + String(E.titre || "").slice(0, 60), content: b64e(JSON.stringify(J, null, 1) + "\n"), sha }) });
+    if (w.ok) return true;
+  }
+  return false;
 }
 
 // ---------- Notifications sur le téléphone (Web Push, gratuit, sans Firebase) ----------

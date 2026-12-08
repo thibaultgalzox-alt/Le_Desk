@@ -1122,7 +1122,10 @@ function jCarte(E,b,sec,ctx){const ty=etqLab(E)||['Non classé (brief)','#8a8f93
   const sorti=jSorti(E,b,sec),manque=b?evManque(b):'',lien=safeUrl(E.lien),secl=sec&&safeUrl(sec.lien);
   const st=sorti?'':manque?'':passe&&!(E.donnees&&E.donnees.sansHeure)?'<span class="jst">passé</span>':'<span class="jst">à venir</span>';
   const S0=jScn(E),soc0=E.type==='evenement_societe'||E.type==='conference',hb=b&&(b.siPlusHaut||b.siPlusBas)?b:S0?{pourquoi:(b&&b.pourquoi)||S0.p,siPlusHaut:S0.h,siPlusBas:S0.b}:null,sP=R(b)&&R(b).sens||jSensP(E.donnees||{});
-  const ex=hb||b?`<p style="margin:6px 0 0">${esc((hb||b).pourquoi||'')}</p>${hb?`<div class="ifs"><div class="${sP==='haut'?'hit':''}">${soc0?'<b class="up">Si la réponse rassure</b>':'<b class="down">Si plus haut que prévu</b>'}${esc(hb.siPlusHaut||'')}</div><div class="${sP==='bas'?'hit':''}">${soc0?'<b class="down">Si elle déçoit</b>':'<b class="up">Si plus bas que prévu</b>'}${esc(hb.siPlusBas||'')}</div>${b?jRes(b)[0]:''}</div>${hb===b?'':'<p class="small muted" style="margin:4px 0 0">Scénarios préparés par le serveur (IA gratuite, relus par un second modèle).</p>'}`:(R(b)?`<div class="ifs">${jRes(b)[0]}</div>`:'')}`:'';
+  const ex0=hb||b?`<p style="margin:6px 0 0">${esc((hb||b).pourquoi||'')}</p>${hb?`<div class="ifs"><div class="${sP==='haut'?'hit':''}">${soc0?'<b class="up">Si la réponse rassure</b>':'<b class="down">Si plus haut que prévu</b>'}${esc(hb.siPlusHaut||'')}</div><div class="${sP==='bas'?'hit':''}">${soc0?'<b class="down">Si elle déçoit</b>':'<b class="up">Si plus bas que prévu</b>'}${esc(hb.siPlusBas||'')}</div>${b?jRes(b)[0]:''}</div>${hb===b?'':'<p class="small muted" style="margin:4px 0 0">Scénarios préparés par le serveur (IA gratuite, relus par un second modèle).</p>'}`:(R(b)?`<div class="ifs">${jRes(b)[0]}</div>`:'')}`:'';
+  /* analyse écrite par le serveur pour une carte du journal (si la carte du brief n'en a pas déjà une) */
+  const jAn=E.analyse&&E.analyse.texte&&!(R(b)&&R(b).par==='ia')?'<div class="res"><b>Analyse</b><p style="margin:6px 0 0">'+esc(E.analyse.texte)+'</p></div>':'';
+  const ex=ex0+(jAn?(ex0?'<div class="ifs" style="margin-top:6px">'+jAn+'</div>':'<div class="ifs">'+jAn+'</div>'):'');
   const srcL=`<p class="small" style="margin:6px 0 0">Source de l'événement : ${lien?'<a href="'+esc(lien)+'" target="_blank" rel="noopener">'+esc(E.source)+'</a>':esc(E.source)}${secl?' · <a href="'+esc(secl)+'" target="_blank" rel="noopener">dépôt SEC</a>':''}</p>`;
   const plus='<details class="jplus"><summary>plus</summary>'+(b?jRes(b)[1]:'')+srcL+'</details>';
   const scen=!!hb,att=jAttendu(E,b);  /* une case sans contenu réel est masquée, jamais remplie d'un texte d'attente */
@@ -2337,7 +2340,7 @@ $('#cfg-test').onclick=async e=>{
 };
 $('#cfg-show')&&($('#cfg-show').onclick=e=>{const f=[...document.querySelectorAll('#cfg-form input[id^="cfg-"]')].filter(i=>i.id!=='cfg-ghRepo');const vis=f.some(i=>i.type==='text');f.forEach(i=>{i.type=vis?'password':'text';i._eye&&i._eye()});e.target.textContent=vis?'Afficher les clés':'Masquer les clés'});
 /* ---------- Version de l'appli et mise à jour (même site pour le web, l'iPhone et l'APK Android) ---------- */
-const DESK_VER='2026-12-08 z16';
+const DESK_VER='2026-12-09 a1';
 if('serviceWorker' in navigator&&location.protocol==='https:'){
   const hadCtl=!!navigator.serviceWorker.controller;let reloaded=false;
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadCtl&&!reloaded){reloaded=true;location.reload()}});
