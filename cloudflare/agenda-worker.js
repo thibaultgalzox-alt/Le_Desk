@@ -2432,6 +2432,7 @@ async function scEvenement(env, gk, L, S, ctx) {
   const o = { type: e.type, quand: scParis(e.quand) + " (heure de Paris)", titre: e.type === "chiffre_macro" || e.type === "banque_centrale" ? scBase(e) : e.titre };
   for (const f of ["pays", "periode", "attendu", "precedent", "unite", "echelle", "importance", "moment", "trimestre", "bpaAttendu", "bpaAnPasse", "nbAnalystes", "nom"]) if (d[f] != null && d[f] !== "") o[f] = d[f];
   if (L.length > 1) o.variantes = L.map(x => { const y = x.donnees || {}; return { titre: x.titre, attendu: y.attendu ?? null, precedent: y.precedent ?? null, unite: y.unite || null }; });
+  if (S.echec[gk] && S.echec[gk].raison) o.aCorrigerDepuisLaVersionPrecedente = S.echec[gk].raison;   // la critique du relecteur ou de la règle refusée
   const hk = (d.pays || "") + "|" + (d.titreOriginal || ""), h = S.hist[hk];
   if (h && h.length) o.publicationsPrecedentes = h.map(x => ({ periode: x.per, publie: x.publie, attendu: x.attendu }));
   if (e.type === "chiffre_macro" || e.type === "banque_centrale") {
@@ -2474,7 +2475,8 @@ const SC_SYS = "Tu écris les scénarios de l'agenda économique d'une appli per
   "4) Français simple ; explique un terme technique entre parenthèses la première fois. Formules prudentes (« tend à », « pourrait »). Nombres à la française (virgule décimale), unités en toutes lettres (« 16,4 milliards d'euros », « 0,46 dollar par action »). " +
   "5) Aucun nom de média, d'agence, de site ou de source. Aucun tiret cadratin ni demi-cadratin. " +
   "6) Jamais de conseil ni de recommandation, et n'emploie pas ces mots : achat, acheter, vendre, vente, revente, opportunité, recommander, conseiller. " +
-  "7) N'invente aucun fait : ni date, ni déclaration, ni événement absent des données.";
+  "7) N'invente aucun fait : ni date, ni déclaration, ni événement absent des données. " +
+  "8) Si un événement porte aCorrigerDepuisLaVersionPrecedente, c'est le refus de ta version précédente : corrige exactement ce point.";
 const SC_RELECTURE = "Tu relis, avant publication, des scénarios d'agenda économique écrits par un autre modèle pour un investisseur débutant. " +
   "Pour chaque clé (e1, e2...) tu reçois les données de l'événement et le texte (pourquoi, haut, bas). Vérifie avec sévérité : " +
   "a) le sens économique de chaque effet est juste (ex. inflation plus haute : taux plus hauts ; chômage plus haut : taux plus bas ; stocks de pétrole plus hauts : pétrole plus bas ; " +
