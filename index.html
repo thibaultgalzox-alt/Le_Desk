@@ -1181,7 +1181,7 @@ function etqFeuille(k,titre,ty){
     f.addEventListener('pointerdown',e=>{const b=e.target.closest('button[data-etq]');if(!b||(e.pointerType==='mouse'&&e.button!==0))return;const x0=e.clientX,y0=e.clientY;
       tm=setTimeout(()=>{tm=null;bloq=true;try{navigator.vibrate&&navigator.vibrate(20)}catch(_){}const r=b.getBoundingClientRect(),g=b.cloneNode(true);g.className='etq-g';g.style.cssText+=';left:'+r.left+'px;top:'+r.top+'px;width:'+r.width+'px';
         const p=document.createElement('div');p.className='etq-pb';p.innerHTML='<svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v6M14 11v6"/></svg>';
-        document.body.append(p,g);b.style.opacity='.3';lp={b,g,p,n:b.dataset.etq,dx:x0-r.left,dy:y0-r.top}},450);
+        document.body.append(p,g);try{p.style.top=Math.max(8,f.querySelector('.etq-b').getBoundingClientRect().top-80)+'px'}catch(_){}b.style.opacity='.3';lp={b,g,p,n:b.dataset.etq,dx:x0-r.left,dy:y0-r.top}},450);
       const mv=ev=>{if(tm&&Math.hypot(ev.clientX-x0,ev.clientY-y0)>8){clearTimeout(tm);tm=null}},fi=()=>{clearTimeout(tm);tm=null;removeEventListener('pointermove',mv)};
       addEventListener('pointermove',mv);addEventListener('pointerup',fi,{once:true});addEventListener('pointercancel',fi,{once:true})});
     addEventListener('pointermove',e=>{if(!lp)return;e.preventDefault();lp.g.style.left=(e.clientX-lp.dx)+'px';lp.g.style.top=(e.clientY-lp.dy)+'px';lp.p.classList.toggle('on',sur(e.clientX,e.clientY))},{passive:false});
@@ -2305,7 +2305,7 @@ $('#cfg-test').onclick=async e=>{
 };
 $('#cfg-show')&&($('#cfg-show').onclick=e=>{const f=[...document.querySelectorAll('#cfg-form input[id^="cfg-"]')].filter(i=>i.id!=='cfg-ghRepo');const vis=f.some(i=>i.type==='text');f.forEach(i=>i.type=vis?'password':'text');e.target.textContent=vis?'Afficher les clés':'Masquer les clés'});
 /* ---------- Version de l'appli et mise à jour (même site pour le web, l'iPhone et l'APK Android) ---------- */
-const DESK_VER='2026-12-08 m';
+const DESK_VER='2026-12-08 n';
 if('serviceWorker' in navigator&&location.protocol==='https:'){
   const hadCtl=!!navigator.serviceWorker.controller;let reloaded=false;
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadCtl&&!reloaded){reloaded=true;location.reload()}});
