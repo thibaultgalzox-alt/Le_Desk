@@ -2040,7 +2040,11 @@ async function graphiquesSoir(env, now, opts = {}) {
     if (e) { E.echecs[t] = (E.echecs[t] || 0) + 1; log.push(t + " : " + e); continue; }
     while (h.D.length && h.D[h.D.length - 1][0] > jour) h.D.pop();   // séance suivante déjà ouverte : on s'arrête à la séance visée
     if (h.D.length < 30) { E.echecs[t] = 9; log.push(t + " : historique trop court"); continue; }
-    const fin = h.D[h.D.length - 1][0], prov = !nuit && fin === jour && !/\./.test(t);
+    const fin = h.D[h.D.length - 1][0];
+    // jamais de retour en arrière : si Yahoo renvoie une série plus courte que celle déjà stockée (constaté la nuit du 7 au 8 déc.,
+    // la séance du jour manquait après la clôture), on garde le graphique existant
+    if (I.items[t] && I.items[t].d && fin < I.items[t].d) { log.push(t + " : Yahoo s'arrête au " + fin + ", graphique du " + I.items[t].d + " gardé"); if (E.faits.includes(t)) E.passe2.push(t); else E.faits.push(t); continue; }
+    const prov = !nuit && fin === jour && !/\./.test(t);
     const { doc, idx } = gCalcul(t, h.D, h.W, h.dev, prov);
     fichiers["data/charts/" + t + ".json"] = doc; I.items[t] = idx; R.charts[t] = nyJour(now);
     if (E.faits.includes(t)) E.passe2.push(t); else E.faits.push(t);
