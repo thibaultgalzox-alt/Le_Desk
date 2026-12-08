@@ -2263,7 +2263,7 @@ $('#cfg-test').onclick=async e=>{
 };
 $('#cfg-show')&&($('#cfg-show').onclick=e=>{const f=[...document.querySelectorAll('#cfg-form input[id^="cfg-"]')].filter(i=>i.id!=='cfg-ghRepo');const vis=f.some(i=>i.type==='text');f.forEach(i=>i.type=vis?'password':'text');e.target.textContent=vis?'Afficher les clés':'Masquer les clés'});
 /* ---------- Version de l'appli et mise à jour (même site pour le web, l'iPhone et l'APK Android) ---------- */
-const DESK_VER='2026-12-08 a';
+const DESK_VER='2026-12-08 b';
 if('serviceWorker' in navigator&&location.protocol==='https:'){
   const hadCtl=!!navigator.serviceWorker.controller;let reloaded=false;
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadCtl&&!reloaded){reloaded=true;location.reload()}});
@@ -2978,8 +2978,9 @@ function seanceUS(grace){const n=nyParts();let d=n.d;if(n.m<16*60+grace)d=jPrec(
 /* dernier jour de semaine (heure de l'appareil) passé l'heure h */
 function jourOuvre(h){const e=new Date();if(e.getHours()+e.getMinutes()/60<h)e.setDate(e.getDate()-1);while(e.getDay()===0||e.getDay()===6)e.setDate(e.getDate()-1);return ymd(e)}
 function renderFrais(){const box=$('#frais');if(!box||!db)return;const L=[];
-  const chk=(nom,d,attendu,quoi)=>{if(d==null)return;d=String(d).slice(0,10);if(d<attendu)L.push('<b>'+nom+'</b> : '+(quoi||'dernière mise à jour')+' le '+esc(shortD(d))+', attendue le '+esc(shortD(attendu)))};
-  if(brief)chk('Brief du matin',brief.date,jourOuvre(9.5));
+  const FORCER=' <a href="https://claude.ai/code/project/chan_01DExGbBxPJbghF6aN42iZYV" target="_blank" rel="noopener" title="Ouvrir le projet Claude pour relancer le brief" style="font-size:11px;margin-left:4px;padding:1px 6px;border:1px solid currentColor;border-radius:8px;text-decoration:none;opacity:.8">Forcer</a>';
+  const chk=(nom,d,attendu,quoi,plus)=>{if(d==null)return;d=String(d).slice(0,10);if(d<attendu)L.push('<b>'+nom+'</b> : '+(quoi||'dernière mise à jour')+' le '+esc(shortD(d))+', attendue le '+esc(shortD(attendu))+(plus||''))};
+  if(brief)chk('Brief du matin',brief.date,jourOuvre(9.5),'',FORCER);else L.push('<b>Brief du matin</b> : pas de brief du jour'+FORCER);
   if(brief&&brief.date===TODAY)((brief.semaine)||[]).forEach(e=>{if(!evIsToday(e)||(e.importance||1)<2)return;const w=evManque(e);if(w)L.push('<b>Agenda</b> : '+esc(e.nom)+(e.heure?' ('+esc(e.heure)+')':'')+'. '+esc(w))});
   if(macro)chk('Macro en un coup d\'oeil',macro.asOf,jourOuvre(9.5));
   if(cIdx&&Object.keys(cIdx).length){const att=seanceUS(90),ts=allItems().filter(i=>(i.k==='stock'||i.k==='etf')&&!i.eu).map(i=>i.t);
