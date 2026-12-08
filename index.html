@@ -252,6 +252,15 @@ details.bx{background:var(--card);border:1px solid var(--line);border-radius:12p
 .prog{height:8px;background:var(--line);border-radius:4px;overflow:hidden;margin:8px 0 12px}.prog span{display:block;height:100%;background:var(--hot);width:0}
 #lb-tbl th[data-sort]{cursor:pointer}#lb-tbl tr[data-t]{cursor:pointer}#lb-tbl tr[data-t]:hover td{background:var(--soft)}
 #hchart,#pechart{height:300px;width:100%}
+.rg h2{margin-bottom:6px}.rg-h{font:700 12px var(--f-b);letter-spacing:.12em;text-transform:uppercase;color:var(--mute);margin:22px 4px 8px}
+.rg-card{background:var(--card);border:1px solid var(--line);border-radius:18px;overflow:hidden;max-width:720px}
+.rg-row{display:flex;align-items:center;gap:12px;padding:14px 16px;cursor:default}.rg-card>*+*,.rg-card details+details{border-top:1px solid var(--line)}.rg-card>[hidden]+*{border-top:0}
+.rg-tx{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}.rg-t{font:700 16px var(--f-d)}.rg-s{font-size:13px;color:var(--mute);line-height:1.35}.rg-st:empty{display:none}.rg-st{color:var(--ink);font-weight:600}
+.rg-btn{flex:none;font-size:13px;padding:6px 12px}
+.rg summary{list-style:none;cursor:pointer}.rg summary::-webkit-details-marker{display:none}.rg-chev{flex:none;font-size:22px;color:var(--mute);transition:transform .15s}details[open]>summary .rg-chev{transform:rotate(90deg)}
+.rg-in{display:grid;gap:12px;padding:4px 16px 16px}.rg-sub{font:700 12px var(--f-b);letter-spacing:.1em;text-transform:uppercase;color:var(--mute);margin:8px 0 0}
+.rg-k{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 8px;align-items:center}.rg-k>span{grid-column:1/-1}.rg-k>input{min-width:0}
+.rg-sw{appearance:none;-webkit-appearance:none;flex:none;width:50px;height:30px;border-radius:15px;background:var(--line);position:relative;cursor:pointer;margin:0;transition:background .15s;border:0}.rg-sw::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;transition:left .15s;box-shadow:0 1px 3px rgba(0,0,0,.25)}.rg-sw:checked{background:var(--up)}.rg-sw:checked::after{left:23px}.rg-sw:disabled{opacity:.5}
 .chrono{list-style:none;padding:0;margin:0}.chrono li{display:grid;grid-template-columns:64px minmax(0,1fr);gap:10px;padding:6px 0;border-top:1px solid var(--line)}.chrono li:first-child{border-top:0}.chrono b{font-family:var(--f-d)}
 .empty{border:1px dashed var(--line);border-radius:12px;padding:14px;color:var(--mute);font-size:14px}
 .rt-card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:7px 10px;margin:0 0 10px;font-size:13px}
@@ -500,33 +509,42 @@ main{overflow-x:clip}.sc-pile a,.sc-pile button,.sc-pile img{-webkit-user-drag:n
 </section>
 
 <!-- ============ REGLAGES ============ -->
-<section class="view band" id="v-reglages">
+<section class="view band rg" id="v-reglages">
   <h2>Réglages</h2>
-  <div class="card" id="maj-card" style="margin-bottom:12px"><div class="row sp" style="gap:8px;flex-wrap:wrap"><p class="small" style="margin:0" id="maj-ver"></p><button class="ghost small" id="maj-force" type="button">Forcer la mise à jour</button></div></div>
-  <p class="small" id="t-quota"></p>
-  <p class="muted">Le Desk tourne dans ton navigateur avec tes propres clés. Elles restent sur cet appareil et ne partent que vers le service concerné (GitHub, Twelve Data, Alpha Vantage, Finnhub, Anthropic). Sur un nouvel appareil, il faut les ressaisir.</p>
-  <div class="grid">
-    <div>
-      <form id="cfg-form" class="card" style="display:grid;gap:12px" autocomplete="off">
-        <h3>Données privées (GitHub)</h3>
-        <label class="f">Dépôt privé (propriétaire/nom)<input id="cfg-ghRepo" spellcheck="false"></label>
-        <label class="f">Jeton GitHub (accès « Contents » en lecture et écriture sur ce dépôt seulement)<input id="cfg-ghToken" type="password" spellcheck="false"></label>
-        <h3>Cours et données de marché</h3>
-        <label class="f">Clé Twelve Data (cours, 800 requêtes par jour)<input id="cfg-tdKey" type="password" spellcheck="false"></label>
-        <label class="f">Clé Alpha Vantage (agenda, consensus, news, 25 requêtes par jour)<input id="cfg-avKey" type="password" spellcheck="false"></label>
-        <label class="f">Clé Finnhub (cours en direct des actions US)<input id="cfg-fhKey" type="password" spellcheck="false"></label>
-        <h3>Claude</h3>
-        <p class="small" style="margin:0">Facultatif. Sans clé, chaque bouton Claude ouvre l'appli Claude avec la demande et tes données remplies : c'est ton abonnement qui répond. Avec une clé API (facturée à part), la réponse s'affiche dans le Desk.</p>
-        <label class="f">Clé API Anthropic (facultative)<input id="cfg-anKey" type="password" spellcheck="false"></label>
-        <div class="row"><label class="f">Modèle<select id="cfg-model"><option value="claude-opus-5-5">Claude Opus 5.5 (le plus fin)</option><option value="claude-sonnet-5-5">Claude Sonnet 5.5 (environ 2 fois moins cher)</option><option value="claude-haiku-5-5">Claude Haiku 5.5 (très bon marché, plus sommaire)</option></select></label>
-        <label class="f">Profondeur de réflexion<select id="cfg-effort"><option value="low">Rapide</option><option value="medium">Normale</option><option value="high">Approfondie</option></select></label></div>
-        <div class="row"><button>Enregistrer</button><button type="button" class="ghost" id="cfg-test">Tester les connexions</button><button type="button" class="ghost" id="cfg-wipe">Effacer les clés de cet appareil</button><button type="button" class="ghost" id="cfg-show">Afficher les clés</button></div>
-        <div id="cfg-out"></div>
-      </form>
-    </div>
-    <aside>
-      <div class="card"><h3>Mise en route (une fois)</h3>
-        <ol style="padding-left:1.2em;margin:0">
+  <p class="rg-h">Application</p>
+  <div class="rg-card">
+    <div class="rg-row"><div class="rg-tx"><b class="rg-t">Version</b><span class="rg-s" id="maj-ver"></span></div><button class="ghost rg-btn" id="maj-force" type="button">Forcer la mise à jour</button></div>
+    <div class="rg-row"><div class="rg-tx"><b class="rg-t">Quota Alpha Vantage</b><span class="rg-s" id="t-quota">Aucune requête aujourd'hui depuis cet appareil</span></div></div>
+  </div>
+  <p class="rg-h">Notifications</p>
+  <div class="rg-card">
+    <label class="rg-row" for="push-sw"><div class="rg-tx"><b class="rg-t">Notifications de l'Agenda</b><span class="rg-s">Dès qu'un chiffre tombe, puis quand son analyse est écrite. Sur Android, installe d'abord le Desk sur l'écran d'accueil.</span><span class="rg-s rg-st" id="push-out"></span></div><input type="checkbox" class="rg-sw" id="push-sw" role="switch"></label>
+    <button type="button" id="push-on" hidden></button><button type="button" id="push-off" hidden></button>
+  </div>
+  <p class="rg-h">Clés API</p>
+  <details class="rg-card" id="cfg-box">
+    <summary class="rg-row"><div class="rg-tx"><b class="rg-t">Clés API</b><span class="rg-s">GitHub, Twelve Data, Alpha Vantage, Finnhub, Claude. Propres à cet appareil.</span></div><span class="rg-chev" aria-hidden="true">›</span></summary>
+    <form id="cfg-form" class="rg-in" autocomplete="off">
+      <p class="rg-sub">Données privées (GitHub)</p>
+      <label class="f rg-k"><span>Dépôt privé (propriétaire/nom)</span><input id="cfg-ghRepo" spellcheck="false"></label>
+      <label class="f rg-k"><span>Jeton GitHub (accès « Contents » en lecture et écriture sur ce dépôt seulement)</span><input id="cfg-ghToken" type="password" spellcheck="false"></label>
+      <p class="rg-sub">Cours et données de marché</p>
+      <label class="f rg-k"><span>Clé Twelve Data (cours, 800 requêtes par jour)</span><input id="cfg-tdKey" type="password" spellcheck="false"></label>
+      <label class="f rg-k"><span>Clé Alpha Vantage (agenda, consensus, news, 25 requêtes par jour)</span><input id="cfg-avKey" type="password" spellcheck="false"></label>
+      <label class="f rg-k"><span>Clé Finnhub (cours en direct des actions US)</span><input id="cfg-fhKey" type="password" spellcheck="false"></label>
+      <p class="rg-sub">Claude</p>
+      <p class="small" style="margin:0">Facultatif. Sans clé, chaque bouton Claude ouvre l'appli Claude avec la demande et tes données remplies : c'est ton abonnement qui répond. Avec une clé API (facturée à part), la réponse s'affiche dans le Desk.</p>
+      <label class="f rg-k"><span>Clé API Anthropic (facultative)</span><input id="cfg-anKey" type="password" spellcheck="false"></label>
+      <label class="f">Modèle<select id="cfg-model"><option value="claude-opus-5-5">Claude Opus 5.5 (le plus fin)</option><option value="claude-sonnet-5-5">Claude Sonnet 5.5 (environ 2 fois moins cher)</option><option value="claude-haiku-5-5">Claude Haiku 5.5 (très bon marché, plus sommaire)</option></select></label>
+      <label class="f">Profondeur de réflexion<select id="cfg-effort"><option value="low">Rapide</option><option value="medium">Normale</option><option value="high">Approfondie</option></select></label>
+      <div class="row" style="flex-wrap:wrap;gap:8px"><button>Enregistrer</button><button type="button" class="ghost" id="cfg-test">Tester les connexions</button><button type="button" class="ghost" id="cfg-show">Afficher les clés</button><button type="button" class="ghost" id="cfg-wipe">Effacer les clés de cet appareil</button></div>
+      <div id="cfg-out"></div>
+    </form>
+  </details>
+  <p class="rg-h">Aide</p>
+  <div class="rg-card">
+    <details><summary class="rg-row"><div class="rg-tx"><b class="rg-t">Mise en route</b><span class="rg-s">Où obtenir chaque clé, une seule fois</span></div><span class="rg-chev" aria-hidden="true">›</span></summary>
+      <div class="rg-in"><ol style="padding-left:1.2em;margin:0">
           <li><b>Dépôt privé</b> : sur <a href="https://github.com/new" target="_blank" rel="noopener">github.com/new</a>, nom <span class="mono">le_desk_data</span>, visibilité <b>Private</b>.</li>
           <li><b>Jeton GitHub</b> : <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">nouveau jeton « fine-grained »</a>, accès au seul dépôt <span class="mono">le_desk_data</span>, permission <b>Contents : Read and write</b>, expiration 1 an.</li>
           <li><b>Twelve Data</b> : <a href="https://twelvedata.com/register" target="_blank" rel="noopener">compte gratuit</a>, clé dans le tableau de bord.</li>
@@ -534,15 +552,11 @@ main{overflow-x:clip}.sc-pile a,.sc-pile button,.sc-pile img{-webkit-user-drag:n
           <li><b>Finnhub</b> : <a href="https://finnhub.io/register" target="_blank" rel="noopener">compte gratuit</a>, clé sur le tableau de bord.</li>
           <li><b>Claude</b> (facultatif) : sans clé, ton abonnement est utilisé via l'appli Claude. Pour des réponses dans le Desk : <a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener">clé API</a> facturée à part, avec une limite de dépense mensuelle (Limits).</li>
         </ol>
-        <p class="small">Installer sur Android : dans Chrome, menu ⋮ puis « Installer l'application » (ou « Ajouter à l'écran d'accueil »).</p>
-      </div>
-      <div class="card"><h3>Notifications de l'Agenda</h3>
-        <p class="small" style="margin-top:0">Une notification sur ce téléphone dès qu'un chiffre de l'Agenda tombe, puis une deuxième quand l'analyse est écrite. Gratuit. Sur Android, installe d'abord le Desk sur l'écran d'accueil (voir plus haut).</p>
-        <div class="row"><button type="button" id="push-on">Activer sur cet appareil</button><button type="button" class="ghost" id="push-off">Couper</button></div>
-        <p class="small" id="push-out"></p>
-      </div>
-      <div class="card"><h3>Sécurité</h3><p class="small">Les clés sont stockées dans le navigateur de cet appareil, en clair. N'installe pas le Desk sur un appareil partagé, garde un verrouillage d'écran, et révoque un jeton ou une clé dès qu'un appareil est perdu. Le jeton GitHub ne donne accès qu'au dépôt de données.</p></div>
-    </aside>
+        <p class="small" style="margin-bottom:0">Installer sur Android : dans Chrome, menu ⋮ puis « Installer l'application » (ou « Ajouter à l'écran d'accueil »).</p></div>
+    </details>
+    <details><summary class="rg-row"><div class="rg-tx"><b class="rg-t">Sécurité</b><span class="rg-s">Où sont gardées tes clés</span></div><span class="rg-chev" aria-hidden="true">›</span></summary>
+      <div class="rg-in"><p class="small" style="margin:0">Les clés sont stockées dans le navigateur de cet appareil, en clair. N'installe pas le Desk sur un appareil partagé, garde un verrouillage d'écran, et révoque un jeton ou une clé dès qu'un appareil est perdu. Le jeton GitHub ne donne accès qu'au dépôt de données.</p></div>
+    </details>
   </div>
 </section>
 </main>
@@ -693,7 +707,7 @@ let wlErr=null,wl=null,brief=null,soir=null,macro=null,cal=null,pf=null,journal=
 const charts={},fonds={};let cIdx=null;
 let quota=0;try{const q=JSON.parse(localStorage.getItem('desk-quota')||'{}');if(q.d===TODAY)quota=q.n}catch(e){}
 const bumpQuota=()=>{quota++;try{localStorage.setItem('desk-quota',JSON.stringify({d:TODAY,n:quota}))}catch(e){};showQuota()};
-const showQuota=()=>{$('#t-quota').textContent='Alpha Vantage depuis cet appareil : '+quota+' requête'+(quota>1?'s':'')+' sur 25 aujourd\'hui'};
+const showQuota=()=>{$('#t-quota').textContent=quota+' requête'+(quota>1?'s':'')+' sur 25 aujourd\'hui, depuis cet appareil'};
 
 /* ---------- markdown light + Claude ---------- */
 function md(t){
@@ -2289,7 +2303,7 @@ function fhStart(){
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')fhStart();else if(fh){fh.onclose=null;fh.close();fh=null}});
 /* ---------- REGLAGES ---------- */
 const CFGK=['ghRepo','ghToken','tdKey','avKey','fhKey','anKey','model','effort'];
-document.querySelectorAll('#cfg-form input[type=password]').forEach(el=>{const t=document.createElement('button');t.type='button';t.textContent='👁';t.title='Afficher ou masquer';t.style.cssText='margin-left:6px;padding:2px 8px';t.onclick=()=>{el.type=el.type==='password'?'text':'password'};el.insertAdjacentElement('afterend',t)});
+document.querySelectorAll('#cfg-form input[type=password]').forEach(el=>{const t=document.createElement('button');t.type='button';t.textContent='👁';t.title='Afficher ou masquer';t.className='ghost rg-btn';t.onclick=()=>{el.type=el.type==='password'?'text':'password'};el.insertAdjacentElement('afterend',t)});
 function fillCfg(){const c=DESK_CFG.get();CFGK.forEach(k=>{const el=$('#cfg-'+k);if(el)el.value=c[k]||''})}
 $('#cfg-form').onsubmit=e=>{e.preventDefault();const c=DESK_CFG.get();CFGK.forEach(k=>{c[k]=$('#cfg-'+k).value.trim()});DESK_CFG.set(c);$('#cfg-out').innerHTML='<p class="up">Enregistré. Recharge la page pour tout charger avec les nouvelles clés.</p><button type="button" onclick="location.hash=\'jour\';location.reload()">Recharger</button>'};
 $('#cfg-wipe').onclick=()=>{try{localStorage.removeItem('desk-cfg')}catch(e){}fillCfg();$('#cfg-out').innerHTML='<p class="warn">Clés effacées de cet appareil.</p>'};
@@ -2306,7 +2320,7 @@ $('#cfg-test').onclick=async e=>{
 };
 $('#cfg-show')&&($('#cfg-show').onclick=e=>{const f=[...document.querySelectorAll('#cfg-form input[id^="cfg-"]')].filter(i=>i.id!=='cfg-ghRepo');const vis=f.some(i=>i.type==='text');f.forEach(i=>i.type=vis?'password':'text');e.target.textContent=vis?'Afficher les clés':'Masquer les clés'});
 /* ---------- Version de l'appli et mise à jour (même site pour le web, l'iPhone et l'APK Android) ---------- */
-const DESK_VER='2026-12-08 z2';
+const DESK_VER='2026-12-08 z3';
 if('serviceWorker' in navigator&&location.protocol==='https:'){
   const hadCtl=!!navigator.serviceWorker.controller;let reloaded=false;
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadCtl&&!reloaded){reloaded=true;location.reload()}});
@@ -2316,10 +2330,10 @@ if('serviceWorker' in navigator&&location.protocol==='https:'){
     setInterval(chk,30*60*1000);
   }).catch(()=>{});
 }
-async function majInfo(){const el=$('#maj-ver');if(!el)return;el.textContent='Version de l\'appli : '+DESK_VER+' · recherche de la dernière en ligne…';
+async function majInfo(){const el=$('#maj-ver');if(!el)return;el.textContent=DESK_VER+' · recherche de la dernière en ligne…';
   try{const r=await fetch('version.txt?'+Date.now(),{cache:'no-store'});const v=r.ok?(await r.text()).trim():'';
-    el.innerHTML='Version de l\'appli : <b>'+esc(DESK_VER)+'</b>'+(v?(v===DESK_VER?' · à jour':' · <span class="warn">dernière en ligne : '+esc(v)+', touche « Forcer la mise à jour »</span>'):'')}
-  catch(e){el.textContent='Version de l\'appli : '+DESK_VER+' (hors ligne)'}}
+    el.innerHTML='<b>'+esc(DESK_VER)+'</b>'+(v?(v===DESK_VER?' · à jour':' · <span class="warn">dernière en ligne : '+esc(v)+', touche « Forcer la mise à jour »</span>'):'')}
+  catch(e){el.textContent=DESK_VER+' (hors ligne)'}}
 $('#maj-force')&&($('#maj-force').onclick=async e=>{e.target.disabled=true;e.target.textContent='Mise à jour…';
   try{if('serviceWorker' in navigator){const rs=await navigator.serviceWorker.getRegistrations();await Promise.all(rs.map(r=>r.unregister()))}
     if(window.caches){const ks=await caches.keys();await Promise.all(ks.map(k=>caches.delete(k)))}}catch(x){}
@@ -2370,6 +2384,9 @@ async function pushEnregistrer(test){
 }
 $('#push-on')&&($('#push-on').onclick=e=>{e.target.disabled=true;pushEnregistrer(true).catch(x=>{$('#push-out').textContent='Échec : '+(x.message||x)}).finally(()=>{e.target.disabled=false})});
 $('#push-off')&&($('#push-off').onclick=async()=>{try{if(NATIF){if(PN)await Promise.resolve(PN.unregister()).catch(()=>{});const d=await db.doc('meta/push').get();const v=(d.exists&&d.data())||{};if(v.abonnes&&v.abonnes[pushId()]){delete v.abonnes[pushId()];await db.doc('meta/push').set(v)}try{localStorage.removeItem('desk-push-ok')}catch(e){}$('#push-out').textContent='Notifications coupées sur cet appareil.';return}const reg=await navigator.serviceWorker.ready;const sub=await reg.pushManager.getSubscription();if(sub)await sub.unsubscribe();const d=await db.doc('meta/push').get();const v=(d.exists&&d.data())||{};if(v.abonnes&&v.abonnes[pushId()]){delete v.abonnes[pushId()];await db.doc('meta/push').set(v)}try{localStorage.removeItem('desk-push-ok')}catch(e){}$('#push-out').textContent='Notifications coupées sur cet appareil.'}catch(x){$('#push-out').textContent='Échec : '+(x.message||x)}});
+/* interrupteur des notifications : pilote les boutons cachés push-on / push-off */
+(()=>{const sw=$('#push-sw');if(!sw)return;const etat=()=>{try{return!!localStorage.getItem('desk-push-ok')&&(NATIF||('Notification' in window&&Notification.permission==='granted'))}catch(e){return false}};sw.checked=etat();
+  sw.onchange=()=>{sw.disabled=true;if(!sw.checked){$('#push-off').click();setTimeout(()=>{sw.disabled=false},1500);return}const b=$('#push-on');b.click();let n=0;const t=setInterval(()=>{if(!b.disabled||++n>60){clearInterval(t);setTimeout(()=>{sw.checked=etat();sw.disabled=false},400)}},500)}})();
 // une fois par jour, l'appareil abonné revérifie son abonnement (il peut changer sans prévenir)
 setTimeout(()=>{try{const ok=+localStorage.getItem('desk-push-ok')||0;if(ok&&Date.now()-ok>864e5&&(NATIF||('Notification' in window&&Notification.permission==='granted')))pushEnregistrer(false).then(r=>{if(r)localStorage.setItem('desk-push-ok',String(Date.now()))}).catch(()=>{})}catch(e){}},8000);
 if($('#push-out')&&(NATIF||('Notification' in window&&Notification.permission==='granted'))){try{if(localStorage.getItem('desk-push-ok'))$('#push-out').textContent='Activées sur cet appareil.'}catch(e){}}
