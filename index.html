@@ -261,6 +261,7 @@ details.bx{background:var(--card);border:1px solid var(--line);border-radius:12p
 .rg-in{display:grid;gap:12px;padding:4px 16px 16px}.rg-sub{font:700 12px var(--f-b);letter-spacing:.1em;text-transform:uppercase;color:var(--mute);margin:8px 0 0}
 .rg-k{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 8px;align-items:center}.rg-k>span{grid-column:1/-1}.rg-k>input{min-width:0}
 .rg-sw{appearance:none;-webkit-appearance:none;flex:none;width:50px;height:30px;border-radius:15px;background:var(--line);position:relative;cursor:pointer;margin:0;transition:background .15s;border:0}.rg-sw::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;transition:left .15s;box-shadow:0 1px 3px rgba(0,0,0,.25)}.rg-sw:checked{background:var(--up)}.rg-sw:checked::after{left:23px}.rg-sw:disabled{opacity:.5}
+.rg-pw{position:relative;display:block;grid-column:1/-1}.rg-pw>input{width:100%;box-sizing:border-box;padding-right:44px}.rg-eye{position:absolute;right:4px;top:50%;transform:translateY(-50%);width:36px;height:36px;padding:0;display:grid;place-items:center;background:none;border:0;box-shadow:none;color:var(--mute);cursor:pointer;border-radius:50%}.rg-eye:hover,.rg-eye:focus-visible{color:var(--ink);background:var(--soft)}
 .chrono{list-style:none;padding:0;margin:0}.chrono li{display:grid;grid-template-columns:64px minmax(0,1fr);gap:10px;padding:6px 0;border-top:1px solid var(--line)}.chrono li:first-child{border-top:0}.chrono b{font-family:var(--f-d)}
 .empty{border:1px dashed var(--line);border-radius:12px;padding:14px;color:var(--mute);font-size:14px}
 .rt-card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:7px 10px;margin:0 0 10px;font-size:13px}
@@ -2303,7 +2304,7 @@ function fhStart(){
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')fhStart();else if(fh){fh.onclose=null;fh.close();fh=null}});
 /* ---------- REGLAGES ---------- */
 const CFGK=['ghRepo','ghToken','tdKey','avKey','fhKey','anKey','model','effort'];
-document.querySelectorAll('#cfg-form input[type=password]').forEach(el=>{const t=document.createElement('button');t.type='button';t.textContent='👁';t.title='Afficher ou masquer';t.className='ghost rg-btn';t.onclick=()=>{el.type=el.type==='password'?'text':'password'};el.insertAdjacentElement('afterend',t)});
+const EYE_ON='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>',EYE_OFF='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7c2 0 3.7.7 5.1 1.6M22 12s-3.5 7-10 7c-2 0-3.7-.7-5.1-1.6"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/><path d="M3 3l18 18"/></svg>';document.querySelectorAll('#cfg-form input[type=password]').forEach(el=>{const w=document.createElement('span');w.className='rg-pw';el.insertAdjacentElement('beforebegin',w);w.appendChild(el);const t=document.createElement('button');t.type='button';t.className='rg-eye';t.title='Afficher ou masquer';t.setAttribute('aria-label','Afficher ou masquer');t.innerHTML=EYE_ON;const maj=()=>{t.innerHTML=el.type==='password'?EYE_ON:EYE_OFF};el._eye=maj;t.onclick=()=>{el.type=el.type==='password'?'text':'password';maj()};w.appendChild(t)});
 function fillCfg(){const c=DESK_CFG.get();CFGK.forEach(k=>{const el=$('#cfg-'+k);if(el)el.value=c[k]||''})}
 $('#cfg-form').onsubmit=e=>{e.preventDefault();const c=DESK_CFG.get();CFGK.forEach(k=>{c[k]=$('#cfg-'+k).value.trim()});DESK_CFG.set(c);$('#cfg-out').innerHTML='<p class="up">Enregistré. Recharge la page pour tout charger avec les nouvelles clés.</p><button type="button" onclick="location.hash=\'jour\';location.reload()">Recharger</button>'};
 $('#cfg-wipe').onclick=()=>{try{localStorage.removeItem('desk-cfg')}catch(e){}fillCfg();$('#cfg-out').innerHTML='<p class="warn">Clés effacées de cet appareil.</p>'};
@@ -2318,9 +2319,9 @@ $('#cfg-test').onclick=async e=>{
   await run('Claude',async()=>{if(!c.anKey)return'mode abonnement : les demandes s\'ouvrent dans l\'appli Claude';const r=await sample('Réponds seulement : OK',{});return'répond ('+c.model+') : '+r.text.slice(0,40)});
   b.disabled=false;
 };
-$('#cfg-show')&&($('#cfg-show').onclick=e=>{const f=[...document.querySelectorAll('#cfg-form input[id^="cfg-"]')].filter(i=>i.id!=='cfg-ghRepo');const vis=f.some(i=>i.type==='text');f.forEach(i=>i.type=vis?'password':'text');e.target.textContent=vis?'Afficher les clés':'Masquer les clés'});
+$('#cfg-show')&&($('#cfg-show').onclick=e=>{const f=[...document.querySelectorAll('#cfg-form input[id^="cfg-"]')].filter(i=>i.id!=='cfg-ghRepo');const vis=f.some(i=>i.type==='text');f.forEach(i=>{i.type=vis?'password':'text';i._eye&&i._eye()});e.target.textContent=vis?'Afficher les clés':'Masquer les clés'});
 /* ---------- Version de l'appli et mise à jour (même site pour le web, l'iPhone et l'APK Android) ---------- */
-const DESK_VER='2026-12-08 z3';
+const DESK_VER='2026-12-08 z4';
 if('serviceWorker' in navigator&&location.protocol==='https:'){
   const hadCtl=!!navigator.serviceWorker.controller;let reloaded=false;
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadCtl&&!reloaded){reloaded=true;location.reload()}});
