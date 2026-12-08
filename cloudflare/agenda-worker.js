@@ -1254,26 +1254,26 @@ const AN_REGLES = "Règles de raisonnement. 1) Distingue toujours une cause (un 
   "5) Ne décris aucune réaction de marché, sauf une variation de cours fournie, et sans en déduire de cause certaine. " +
   "Règles de texte. N'écris AUCUN chiffre absent des données fournies (dans le doute, pas de chiffre) ; nombres à la française (virgule décimale). Français simple, phrases complètes, explique un terme technique entre parenthèses. " +
   "Aucun nom de média, d'agence, de site ou de source. Aucun tiret cadratin ni demi-cadratin. Jamais de conseil ni d'objectif de cours, et n'emploie pas ces mots : achat, acheter, vendre, vente, revente, opportunité, recommander, conseiller (seul le nom officiel d'un indicateur, comme « ventes au détail », est permis). N'invente aucun fait, aucune date, aucune déclaration, et ne cite aucune société ni aucun titre absent des données (la watchlist fournie est la seule liste permise).";
-const AN_FORMAT = "Réponds uniquement par un objet JSON : {\"faits\": \"1 à 2 phrases : ce qui est publié, comparé à l'attendu et au précédent, et si l'écart est grand, petit ou nul\", " +
-  "\"these\": \"2 à 3 phrases : la lecture la plus probable, avec l'enchaînement de cause à effet étape par étape jusqu'aux secteurs et titres suivis vraiment concernés\", " +
-  "\"contre\": \"1 à 2 phrases : la meilleure objection à cette thèse (une autre explication sérieuse, pas un homme de paille)\", " +
-  "\"confirmerait\": \"1 phrase : ce qui, dans les jours ou semaines qui viennent, confirmerait la thèse\", \"invaliderait\": \"1 phrase : ce qui l'invaliderait\", " +
-  "\"soupcon\": \"1 phrase si le contexte ou les scénarios du matin contenaient une crainte ou une attente : dis si l'annonce la confirme, l'affaiblit ou ne permet pas de trancher ; sinon chaîne vide\", " +
-  "\"confiance\": \"faible\" ou \"moyenne\" ou \"forte\", \"pourquoiConfiance\": \"1 phrase\"}.";
+const AN_FORMAT = "Réponds uniquement par un objet JSON {\"texte\": \"...\"}. Le texte : un seul paragraphe de 4 à 6 phrases, 900 caractères au plus, qui fait comprendre vite au lecteur l'information et ses conséquences. Dans cet ordre : " +
+  "1) ce qui est publié, comparé à l'attendu et au précédent, et si l'écart est grand, petit ou nul (s'il est petit, dis que l'annonce change peu de choses) ; " +
+  "2) le contexte qui donne son sens au chiffre (tendance des publications précédentes, banque centrale, thème du moment fourni) ; " +
+  "3) l'enchaînement concret vers les taux, la devise, les indices et les secteurs, puis les titres suivis vraiment concernés, au conditionnel ; " +
+  "4) en une courte phrase, ce qui pourrait nuancer cette lecture (autre explication sérieuse, révision, prochaine publication qui tranchera). " +
+  "Le lecteur veut absorber une information fiable, pas des questions : tranche quand les données le permettent, nuance seulement quand c'est nécessaire. Pas de titre, pas de liste, pas d'intertitre.";
 const AN_REDAC = "Tu es l'analyste du Desk, l'outil d'un investisseur particulier débutant en progrès dont l'horizon va de 1 jour à 2 semaines. Une annonce de l'agenda économique vient d'être publiée (données JSON : l'annonce, l'attendu, le précédent, les scénarios préparés le matin, le contexte du marché, la watchlist, éventuellement la société et ses publications passées). " +
-  "Prends du recul : propose une thèse, conteste-la toi-même, dis ce qui la confirmerait ou l'invaliderait, et donne un niveau de confiance honnête. " + AN_FORMAT + " " + AN_REGLES +
+  "Prends du recul avant d'écrire : cherche la lecture la plus juste, vérifie qu'elle tient face à une autre explication, puis écris un texte clair et affirmé là où c'est solide. " + AN_FORMAT + " " + AN_REGLES +
   " Si les données contiennent aCorriger, c'est le refus de ta version précédente : corrige exactement ce point.";
 const AN_CONTRA = "Tu es le contradicteur. Un autre modèle a écrit l'analyse d'une annonce économique (champ analyse) à partir des données fournies (champ donnees). Ton rôle : en trouver les failles, sans complaisance et sans chicaner sur le style. " +
   "Cherche : un lien de cause affirmé sans mécanisme, un raccourci, une erreur de sens économique (ex. inflation plus haute : taux plus hauts ; chômage plus haut : taux plus bas ; taux directeur plus haut : devise plus forte), " +
-  "une explication plus simple oubliée, une contre-thèse trop faible, une confiance disproportionnée, un chiffre ou un fait absent des données, un scénario du matin mal lu, un titre de la watchlist rattaché à tort. " +
-  "Dis aussi ce qui est solide. Réponds uniquement par un objet JSON {\"objections\": [{\"champ\": \"these|contre|confirmerait|invaliderait|soupcon|confiance|faits\", \"critique\": \"...\", \"gravite\": \"forte|faible\"}], \"solide\": \"...\", \"autreThese\": \"une thèse concurrente sérieuse, ou chaîne vide\", \"confianceJuste\": \"faible|moyenne|forte\"}.";
+  "une explication plus simple oubliée, un contexte important absent, une affirmation trop sûre ou au contraire une nuance inutile qui noie l'information, un chiffre ou un fait absent des données, un scénario du matin mal lu, un titre de la watchlist rattaché à tort. " +
+  "Dis aussi ce qui est solide. Réponds uniquement par un objet JSON {\"objections\": [{\"critique\": \"...\", \"gravite\": \"forte|faible\"}], \"solide\": \"...\", \"autreThese\": \"une thèse concurrente sérieuse, ou chaîne vide\", \"confianceJuste\": \"faible|moyenne|forte\"}.";
 const AN_SYNTH = "Tu reçois les données d'une annonce économique (donnees), une première analyse (analyse) et les objections d'un contradicteur d'un autre modèle (objections). " +
-  "Écris la version finale. Garde ce qui est solide, intègre les objections fondées (une autre thèse sérieuse va dans contre, une confiance trop forte est baissée), écarte celles qui ne le sont pas, sans mentionner le débat ni les modèles. " +
-  "Le lecteur doit voir une pensée qui doute là où il faut et tranche là où les données le permettent. " + AN_FORMAT + " " + AN_REGLES +
+  "Écris la version finale. Garde ce qui est solide, corrige ce que les objections fondées montrent (erreur, raccourci, contexte oublié, affirmation trop sûre), écarte les objections qui ne le sont pas, sans mentionner le débat, les objections ni les modèles. " +
+  "Le texte final doit se lire comme une analyse sûre d'elle là où les données le permettent, prudente seulement là où c'est nécessaire. " + AN_FORMAT + " " + AN_REGLES +
   " Si les données contiennent aCorriger, c'est le refus de ta version précédente par le relecteur : corrige exactement ce point.";
 const AN_RELIRE = "Tu relis, avant publication, l'analyse d'une annonce économique écrite par un autre modèle pour un investisseur débutant (champ analyse), à partir des données fournies (champ donnees). Vérifie avec sévérité : " +
   "a) le sens économique de chaque enchaînement est juste ; b) tout chiffre cité figure dans les données ; c) aucun fait, date ou déclaration n'est inventé ; " +
-  "d) aucun lien de cause n'est affirmé sans mécanisme nommé, aucune corrélation n'est présentée comme une cause ; e) la contre-thèse est une vraie objection et la confiance est cohérente avec la taille de l'écart et le contexte ; " +
+  "d) aucun lien de cause n'est affirmé sans mécanisme nommé, aucune corrélation n'est présentée comme une cause ; e) le texte fait comprendre l'information et ses conséquences sans noyer le lecteur de questions, et sa prudence est proportionnée à la taille de l'écart ; " +
   "f) aucun titre de la watchlist n'est rattaché à tort ; g) aucun conseil d'achat ou de vente, aucune source citée, français clair. Une imprécision de style n'est pas une erreur ; un raccourci ou un effet douteux en est une. " +
   "Réponds uniquement par un objet JSON {\"ok\": true} ou {\"ok\": false, \"raison\": \"le point précis à corriger\"}.";
 
@@ -1323,7 +1323,7 @@ async function anEssayer(env, P, excl, sys, user, log, rates) {
 const AN_NOMS = /ventes? (au d[ée]tail|de d[ée]tail|de maisons|de logements|de logements neufs|de maisons neuves|de logements anciens|de voitures|d'automobiles|en gros)/giu;
 function anRegles(o, donnees) {
   const src = JSON.stringify(donnees).replace(/\s/g, ""), out = {};
-  const L = { faits: [30, 450], these: [60, 600], contre: [40, 450], confirmerait: [25, 350], invaliderait: [25, 350], soupcon: [0, 350], pourquoiConfiance: [20, 300] };
+  const L = { texte: [200, 1100] };
   for (const [k, [mi, ma]] of Object.entries(L)) {
     const t = String(o[k] || "").replace(/\s*[—–]\s*/g, ", ").replace(/(\d)\.(\d)/g, "$1,$2").replace(/\s+/g, " ").trim();
     if (t.length < mi) return { erreur: k + " trop court ou absent" };
@@ -1340,12 +1340,9 @@ function anRegles(o, donnees) {
     }
     if (t) out[k] = t;
   }
-  const c = String(o.confiance || "").toLowerCase().trim();
-  if (!["faible", "moyenne", "forte"].includes(c)) return { erreur: "confiance absente ou mal écrite" };
-  out.confiance = c;
   return { o: out };
 }
-const anTexte = a => [a.faits, a.these, "Contre-thèse : " + a.contre, "Ce qui confirmerait : " + a.confirmerait, "Ce qui invaliderait : " + a.invaliderait, a.soupcon || "", "Confiance " + a.confiance + " : " + a.pourquoiConfiance].filter(Boolean).join(" ");
+
 // Données pour les IA gratuites : celles de Claude, plus le contexte du marché et la fiche de la société (surprises passées, croissance)
 async function anDonnees(env, e, r, doc) {
   const { donnees } = await prepAnalyse(env, e, r, doc);
@@ -1402,7 +1399,7 @@ async function analyseLibre(env, e, r, doc, P, imp) {
     const v = await anEssayer(env, P, [a.fam], AN_RELIRE, JSON.stringify({ donnees, analyse: a.o }), log, rates);
     if (!v) return { rejet: "aucun relecteur d'une autre famille disponible", log, modeles, brouillon: a.o };
     modeles.push("relecture " + v.k);
-    if (v.o.ok === true) return { analyse: Object.assign({}, a.o, { mode }), texte: anTexte(a.o), modeles, log, etiquette: mode === "débat" ? "débat de deux IA gratuites, relu" : "analyse IA gratuite, relue par un autre modèle" };
+    if (v.o.ok === true) return { texte: a.o.texte, mode, modeles, log, etiquette: mode === "débat" ? "débat de deux IA gratuites, relu" : "analyse IA gratuite, relue par un autre modèle" };
     const raison = String(v.o.raison || "refus sans raison").slice(0, 300); log.push("relecteur : " + raison);
     if (k === 1) return { rejet: "relecture : " + raison, log, modeles, brouillon: a.o };
     const s = await rediger(AN_SYNTH, { analyse: a.o, objections: { objections: [{ champ: "relecture", critique: raison, gravite: "forte" }] } }, [], "relecteur : " + raison);
@@ -1432,7 +1429,7 @@ async function analyseGratuite(env, e, r, doc, imp) {
   const a = await analyseLibre(env, e, r, doc, P, imp);
   P.dernier = { annonce: e.nom, importance: imp, a: new Date().toISOString(), ok: !!a.texte, rejet: a.rejet || null, modeles: a.modeles || [], journal: (a.log || []).slice(-8) };
   if (a.rejet) { P.refus = (P.refus || []).slice(-7); P.refus.push({ annonce: e.nom, a: P.dernier.a, rejet: a.rejet, brouillon: a.brouillon || null }); }
-  if (a.texte) { P.cles[cle] = 9; P.ok = (P.ok || []).slice(-4); P.ok.push({ annonce: e.nom, a: P.dernier.a, modeles: a.modeles, analyse: a.analyse }); }
+  if (a.texte) { P.cles[cle] = 9; P.ok = (P.ok || []).slice(-4); P.ok.push({ annonce: e.nom, a: P.dernier.a, modeles: a.modeles, texte: a.texte }); }
   await anEcrire(env, P, sha);
   return a;
 }
@@ -1450,7 +1447,7 @@ async function analysesLibres(env, now, st) {
   const r = e.resultat;
   const a = await analyseGratuite(env, e, r, doc, Math.min(e.importance || 1, 2));
   if (a.texte) {
-    const r2 = { valeur: r.valeur, sens: r.sens, source: String(r.source || "").replace(/ ; (analyse|débat) .*$/, "") + " ; " + a.etiquette, lecture: a.texte, analyse: a.analyse };
+    const r2 = { valeur: r.valeur, sens: r.sens, source: String(r.source || "").replace(/ ; (analyse|débat) .*$/, "") + " ; " + a.etiquette, lecture: a.texte };
     NREQ += 2;
     if (await ecrireRes(env, e, r2, Date.now(), "ia")) { e.resultat = Object.assign({}, r2, { par: "ia" }); await notifier(env, e, r2, "analyse"); }
   }
