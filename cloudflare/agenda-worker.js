@@ -97,6 +97,7 @@ export default {
         return Response.json({ maintenant: new Date(now).toISOString(), evenements: out }, { headers: CORS });
       } catch (e) { return Response.json({ erreur: String(e) }, { status: 500, headers: CORS }); }
     }
+    if (url.pathname === "/groq-modeles") { try { const r = await fetch("https://api.groq.com/openai/v1/models", { headers: { Authorization: "Bearer " + env.GROQ_KEY } }); const j = await r.json(); return Response.json((j.data || []).map(m => m.id).sort(), { headers: CORS }); } catch (e) { return Response.json({ erreur: String(e) }, { status: 500, headers: CORS }); } }
     if (url.pathname === "/scenarios-test" || url.pathname === "/scenarios-go") {
       try { NREQ = 0; return Response.json(await scenarios(env, Date.now(), { force: true, ecrire: url.pathname === "/scenarios-go" }), { headers: CORS }); }
       catch (e) { return Response.json({ erreur: String(e) }, { status: 500, headers: CORS }); }
