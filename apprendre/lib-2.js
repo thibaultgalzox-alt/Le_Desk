@@ -9,7 +9,7 @@ APPL.F.push(
  v:['consensus','surprise','guidance','marches'],
  q:[["Qu'est-ce qu'un earnings call ?",["La conférence téléphonique de la direction avec les analystes après les résultats","Un appel de marge","Une alerte de la SEC"],"La direction y commente les chiffres et répond aux questions : c'est souvent là que le ton change."],
     ["Pourquoi le cours peut-il s'inverser pendant la conférence ?",["Les commentaires sur la suite comptent plus que le trimestre passé","Le cours est figé jusqu'au lendemain","Le communiqué est corrigé"],"Le futur pèse plus que le passé dans le prix."],
-    ["Aux États-Unis, le rapport trimestriel officiel s'appelle...",["10-Q","20-F","8-K"],"10-Q pour les trimestres, 10-K pour l'année, 8-K pour un événement important."]]},
+    ["Aux États-Unis, les sociétés cotées déposent chaque trimestre un rapport officiel auprès de la SEC. Comment s'appelle-t-il ?",["10-Q","20-F","8-K"],"10-Q pour les trimestres, 10-K pour l'année, 8-K pour un événement important."]]},
 
 {id:'consensus',p:'publi',n:1,t:'Consensus',
  s:"La moyenne des estimations des analystes qui suivent le titre pour un trimestre ou une année.",
@@ -18,8 +18,8 @@ APPL.F.push(
  e:"Micron, trimestre clos fin novembre 2026 : 30 analystes, moyenne 38,29 $, fourchette de 35,85 $ à 40,47 $.",
  v:['surprise','revisions','whisper'],
  q:[["Pourquoi un bon chiffre peut-il ne pas faire monter le titre ?",["Il était déjà attendu, donc déjà dans le prix","Les bons chiffres font toujours monter","La Bourse ignore les chiffres"],"Le prix reflète les attentes : seul l'écart avec elles est une information nouvelle."],
-    ["Le consensus est...",["La moyenne des estimations des analystes","La prévision de la direction","Le chiffre publié"],"Ne pas confondre avec la guidance, qui vient de la société."],
-    ["Une fourchette d'estimations très large signale...",["Une forte incertitude, donc des réactions potentiellement fortes","Un titre sans risque","Une erreur des analystes"],"Plus les analystes divergent, plus la surprise possible est grande."]]},
+    ["On parle souvent du « consensus » avant une publication de résultats. De quoi s'agit-il ?",["La moyenne des estimations des analystes","La prévision de la direction","Le chiffre publié"],"Ne pas confondre avec la guidance, qui vient de la société."],
+    ["Avant une publication, les estimations des analystes pour le BPA vont de 1 $ à 3 $. Que signale une fourchette aussi large ?",["Une forte incertitude, donc des réactions potentiellement fortes","Un titre sans risque","Une erreur des analystes"],"Plus les analystes divergent, plus la surprise possible est grande."]]},
 
 {id:'surprise',p:'publi',n:1,t:'Surprise',
  s:"(BPA publié moins BPA attendu) divisé par BPA attendu, en %.",
@@ -27,9 +27,9 @@ APPL.F.push(
  m:"Le marché paie la différence, pas le niveau.",
  e:"Broadcom : (3,03 - 2,83) / 2,83 = +7,1 %. Sur 8 trimestres, Broadcom a battu à chaque fois.",
  v:['consensus','pead','bonchiffre'],
- q:[["BPA publié 2,20 $, attendu 2,00 $. Surprise ?",["+10 %","+20 %","+0,20 %"],"(2,20 - 2,00) / 2,00 = 0,10."],
+ q:[["Les analystes attendaient un BPA de 2,00 $, et la société publie 2,20 $. Quelle est la surprise, en % ?",["+10 %","+20 %","+0,20 %"],"(2,20 - 2,00) / 2,00 = 0,10."],
     ["Quelle part des sociétés du S&P 500 bat le consensus BPA en moyenne ?",["Environ 3 sur 4","Environ 1 sur 2","Environ 1 sur 4"],"Les directions guident prudemment pour pouvoir battre. Un simple « beat » est la norme, pas un exploit."],
-    ["Un beat de 1 % pour une valeur de croissance très valorisée est souvent lu comme...",["Décevant","Exceptionnel","Neutre en toutes circonstances"],"Le marché attendait plus que le consensus officiel."]]},
+    ["Une valeur de croissance très chère bat le consensus de seulement 1 %. Comment le marché lit-il souvent ce petit dépassement ?",["Décevant","Exceptionnel","Neutre en toutes circonstances"],"Le marché attendait plus que le consensus officiel."]]},
 
 {id:'guidance',p:'publi',n:1,t:'Guidance',
  s:"Les prévisions que la direction donne pour le trimestre ou l'année qui vient (chiffre d'affaires, marge, BPA).",
@@ -58,8 +58,8 @@ APPL.F.push(
  e:"Quand un titre a pris +40 % avant ses résultats, un beat de 3 % ne suffit pas : il fallait un beat ET une guidance au-dessus.",
  v:['whisper','guidance','surprise'],
  q:[["Laquelle n'explique PAS une baisse après un beat ?",["Un dividende inchangé","Une guidance décevante","Un titre déjà très monté avant"],"Les deux autres sont les causes classiques, avec le whisper number."],
-    ["« Acheter la rumeur, vendre la nouvelle » signifie...",["Le prix monte sur l'attente et baisse quand l'événement arrive","Il faut acheter les rumeurs","Les nouvelles sont fausses"],"L'événement attendu est déjà dans le prix ; certains prennent leurs bénéfices."],
-    ["Titre +40 % en un mois avant ses résultats. Pour monter encore, il faut généralement...",["Un chiffre et une guidance nettement au-dessus des attentes","Un chiffre conforme","Une publication en retard"],"Les attentes implicites ont monté avec le cours."]]},
+    ["Le dicton boursier « acheter la rumeur, vendre la nouvelle » décrit quel comportement des prix ?",["Le prix monte sur l'attente et baisse quand l'événement arrive","Il faut acheter les rumeurs","Les nouvelles sont fausses"],"L'événement attendu est déjà dans le prix ; certains prennent leurs bénéfices."],
+    ["Un titre a pris 40 % en un mois juste avant ses résultats. Que lui faut-il généralement pour monter encore après la publication ?",["Un chiffre et une guidance nettement au-dessus des attentes","Un chiffre conforme","Une publication en retard"],"Les attentes implicites ont monté avec le cours."]]},
 
 {id:'whisper',p:'publi',n:3,t:'Attentes implicites et mouvement attendu',
  s:"Le whisper number est l'attente officieuse des investisseurs. Le mouvement attendu (expected move) se déduit du prix des options : il donne l'amplitude de la variation que le marché anticipe autour de la publication.",
@@ -67,9 +67,9 @@ APPL.F.push(
  m:"Les options affichent le prix de la surprise avant qu'elle arrive.",
  e:"Action à 100 $, straddle à l'argent pour l'échéance qui suit les résultats : 8 $. Mouvement attendu environ ±8 %. Un mouvement de 3 % est « petit » pour ce titre.",
  v:['straddle','iv','consensus'],
- q:[["Action à 50 $, straddle à 4 $. Mouvement attendu environ ?",["±8 %","±4 %","±50 %"],"4 / 50 = 0,08."],
-    ["Mouvement attendu 10 %, mouvement réel 4 %. Que dire ?",["La publication a surpris moins que ce que les options anticipaient","Les options étaient trop bon marché","Le titre va forcément remonter"],"Les acheteurs d'options ont payé plus que le mouvement obtenu."],
-    ["Le whisper number est...",["L'attente officieuse, souvent plus haute que le consensus","Un chiffre secret de la SEC","La guidance de la direction"],"Quand il dépasse le consensus, battre le consensus ne suffit pas."]]},
+ q:[["Une action cote 50 $ et un straddle (un call plus un put à la monnaie) sur la publication coûte 4 $. Quel mouvement le marché attend-il environ ?",["±8 %","±4 %","±50 %"],"4 / 50 = 0,08."],
+    ["Les options anticipaient un mouvement de 10 % sur les résultats, et le titre ne bouge finalement que de 4 %. Que peut-on en dire ?",["La publication a surpris moins que ce que les options anticipaient","Les options étaient trop bon marché","Le titre va forcément remonter"],"Les acheteurs d'options ont payé plus que le mouvement obtenu."],
+    ["Avant les résultats, on entend parler du « whisper number ». Qu'est-ce que c'est ?",["L'attente officieuse, souvent plus haute que le consensus","Un chiffre secret de la SEC","La guidance de la direction"],"Quand il dépasse le consensus, battre le consensus ne suffit pas."]]},
 
 {id:'pead',p:'publi',n:3,t:'Dérive après publication (PEAD)',
  s:"La dérive post-annonce : après une forte surprise de résultats, le cours a tendance à continuer dans le sens de la surprise pendant plusieurs semaines.",
@@ -89,9 +89,9 @@ APPL.F.push(
  m:"La balançoire : quand les taux montent, les prix des obligations descendent.",
  e:"Obligation à 10 ans, coupon 3 %, nominal 100. Les taux à 10 ans passent à 4 % : son prix tombe vers 92, pour qu'un acheteur obtienne environ 4 % par an en tenant compte du gain de 8 au remboursement.",
  v:['duration','courbe','taux10'],
- q:[["Les taux du marché baissent. Le prix d'une obligation existante à taux fixe...",["Monte","Baisse","Ne bouge pas"],"Son coupon devient plus attractif que celui des nouvelles émissions."],
-    ["Coupon 5 % sur un nominal de 1 000 €. Intérêt annuel ?",["50 €","5 €","500 €"],"5 % de 1 000 = 50 €."],
-    ["Obligation achetée 95, remboursée 100 dans un an, coupon 3. Rendement approximatif ?",["Environ 8,4 %","3 %","5 %"],"Gain total 3 + 5 = 8 pour 95 investis : 8 / 95 ≈ 8,4 %."]]},
+ q:[["Tu détiens une obligation à taux fixe et les taux du marché baissent. Que devient le prix de ton obligation ?",["Monte","Baisse","Ne bouge pas"],"Son coupon devient plus attractif que celui des nouvelles émissions."],
+    ["Une obligation a un nominal de 1 000 € et un coupon de 5 %. Combien rapporte-t-elle d'intérêts par an ?",["50 €","5 €","500 €"],"5 % de 1 000 = 50 €."],
+    ["Tu payes une obligation 95 ; elle sera remboursée 100 dans un an et verse un coupon de 3. Quel est son rendement approximatif ?",["Environ 8,4 %","3 %","5 %"],"Gain total 3 + 5 = 8 pour 95 investis : 8 / 95 ≈ 8,4 %."]]},
 
 {id:'duration',p:'taux',n:2,t:'Duration et sensibilité aux taux',
  s:"La duration mesure la sensibilité du prix d'une obligation aux taux. Approximation : variation du prix ≈ - duration × variation des taux.",
@@ -112,7 +112,7 @@ APPL.F.push(
  v:['courbe','duration','tauxreel'],
  q:[["Le 10 ans US monte fortement. Quelles actions souffrent généralement le plus ?",["Celles de croissance aux bénéfices lointains","Les banques","Les compagnies pétrolières"],"Leur valeur actuelle dépend le plus du taux d'actualisation."],
     ["Pourquoi le 10 ans US baisse-t-il souvent dans une panique boursière ?",["Les investisseurs achètent des obligations d'État, ce qui fait monter leur prix","La Fed l'interdit","Les banques vendent leurs obligations"],"Fuite vers la qualité : prix en hausse, donc rendement en baisse."],
-    ["Le 10 ans US sert surtout de...",["Taux sans risque de référence pour actualiser","Taux du livret A","Taux de change"],"Il entre dans le coût du capital de presque toutes les valorisations."]]},
+    ["Le taux de l'emprunt d'État américain à 10 ans est suivi par tous les marchés. À quoi sert-il surtout ?",["Taux sans risque de référence pour actualiser","Taux du livret A","Taux de change"],"Il entre dans le coût du capital de presque toutes les valorisations."]]},
 
 {id:'courbe',p:'taux',n:2,t:'Courbe des taux',
  s:"La différence entre taux longs (10 ans) et taux courts (2 ans).",
@@ -121,8 +121,8 @@ APPL.F.push(
  e:"Un 2 ans à 4,5 % et un 10 ans à 4,0 % donnent un écart « 2s10s » de -0,5 point : courbe inversée.",
  x:"L'inversion a précédé les récessions américaines depuis les années 1970 avec un délai très variable (6 à 24 mois), et l'inversion de 2022 à 2024 n'a pas été suivie d'une récession immédiate. C'est un signal, pas une horloge.",
  v:['taux10','fed','recession'],
- q:[["2 ans 3,8 %, 10 ans 4,3 %. Écart 2s10s ?",["+0,5 point","-0,5 point","8,1 points"],"4,3 - 3,8 = +0,5 : courbe normale (pentue)."],
-    ["Une courbe inversée anticipe généralement...",["Des baisses de taux futures, souvent liées à un ralentissement","Une forte inflation durable","Une hausse des actions certaine"],"Les taux longs intègrent les taux courts futurs attendus."],
+ q:[["L'emprunt d'État à 2 ans rapporte 3,8 % et celui à 10 ans 4,3 %. Quel est l'écart 2s10s (10 ans moins 2 ans) ?",["+0,5 point","-0,5 point","8,1 points"],"4,3 - 3,8 = +0,5 : courbe normale (pentue)."],
+    ["La courbe des taux s'inverse : les taux courts dépassent les taux longs. Qu'anticipe généralement cette inversion ?",["Des baisses de taux futures, souvent liées à un ralentissement","Une forte inflation durable","Une hausse des actions certaine"],"Les taux longs intègrent les taux courts futurs attendus."],
     ["L'inversion de la courbe donne-t-elle la date de la récession ?",["Non, le délai historique varie beaucoup","Oui, 6 mois exactement","Oui, le lendemain"],"Signal avancé, mais délai de quelques mois à deux ans, et parfois faux signal."]]},
 
 {id:'tauxreel',p:'taux',n:2,t:'Taux réel et anticipations d\'inflation',
@@ -131,8 +131,8 @@ APPL.F.push(
  m:"Le taux nominal est l'étiquette ; le taux réel est le prix après inflation.",
  e:"10 ans nominal 4,4 %, TIPS 10 ans 2,0 % : point mort d'inflation 2,4 %. Le marché anticipe environ 2,4 % d'inflation par an sur 10 ans.",
  v:['inflation','or','taux10'],
- q:[["Nominal 5 %, inflation attendue 3 %. Taux réel approximatif ?",["2 %","8 %","1,67 %"],"5 - 3 = 2 %."],
-    ["Le point mort d'inflation (breakeven) se calcule comme...",["Taux nominal - taux réel des obligations indexées","Taux réel + inflation passée","Taux directeur - 2 %"],"C'est l'inflation qui égalise les deux placements."],
+ q:[["Une obligation rapporte 5 % et l'inflation attendue est de 3 %. Quel est, à peu près, le taux réel ?",["2 %","8 %","1,67 %"],"5 - 3 = 2 %."],
+    ["Le point mort d'inflation (breakeven) mesure l'inflation que le marché anticipe. Comment le calcule-t-on ?",["Taux nominal - taux réel des obligations indexées","Taux réel + inflation passée","Taux directeur - 2 %"],"C'est l'inflation qui égalise les deux placements."],
     ["Pourquoi l'or baisse-t-il souvent quand les taux réels montent ?",["L'or ne rapporte rien : le coût d'opportunité de le détenir augmente","Les mines ferment","L'or est indexé sur les taux"],"Un placement sans risque qui rapporte 2 % de plus que l'inflation concurrence l'or."]]},
 
 {id:'credit',p:'taux',n:2,t:'Spread de crédit et notation',
@@ -142,8 +142,8 @@ APPL.F.push(
  e:"Obligation d'entreprise BB à 5 ans : 7,2 %. État américain à 5 ans : 4,1 %. Spread 310 points de base (3,1 points).",
  v:['obligation','dettenette','recession'],
  q:[["Entreprise 6,0 %, État 4,2 % même échéance. Spread ?",["180 points de base","42 points de base","10,2 %"],"6,0 - 4,2 = 1,8 point = 180 pb (1 point = 100 pb)."],
-    ["La catégorie « investment grade » s'arrête à...",["BBB-","AA","B"],"En dessous de BBB-, on parle de haut rendement (high yield, ou spéculatif)."],
-    ["Des spreads de crédit qui s'écartent brutalement signalent souvent...",["Une inquiétude sur les défauts et l'économie","Une hausse des bénéfices","Une baisse du dollar"],"Le crédit réagit souvent avant les actions aux tensions financières."]]},
+    ["Les agences notent la dette des entreprises. À quelle note s'arrête la catégorie « investment grade » (bonne qualité) ?",["BBB-","AA","B"],"En dessous de BBB-, on parle de haut rendement (high yield, ou spéculatif)."],
+    ["Les spreads de crédit, c'est-à-dire le supplément de taux que paient les entreprises par rapport à l'État, s'écartent brutalement. Que signale souvent ce mouvement ?",["Une inquiétude sur les défauts et l'économie","Une hausse des bénéfices","Une baisse du dollar"],"Le crédit réagit souvent avant les actions aux tensions financières."]]},
 
 {id:'pb_base',p:'taux',n:1,t:'Points de base',
  s:"Un point de base (pb, bp en anglais) vaut 0,01 point de pourcentage. 100 pb = 1 point.",
@@ -151,8 +151,8 @@ APPL.F.push(
  m:"100 points de base dans un point.",
  e:"Le 10 ans passe de 4,12 % à 4,31 % : +19 pb. Une Bourse dirait « +4,6 % de rendement » : c'est trompeur, d'où l'usage des points de base.",
  v:['fed','credit'],
- q:[["Un taux passe de 3,50 % à 3,75 %. Variation ?",["+25 pb","+0,25 pb","+7 pb"],"0,25 point = 25 points de base."],
-    ["150 points de base, c'est...",["1,5 point de pourcentage","15 points","0,15 point"],"1 pb = 0,01 point."],
+ q:[["Un taux d'intérêt passe de 3,50 % à 3,75 %. De combien a-t-il varié, en points de base (pb) ?",["+25 pb","+0,25 pb","+7 pb"],"0,25 point = 25 points de base."],
+    ["Un commentateur annonce une hausse de taux de 150 points de base. Cela fait combien en points de pourcentage ?",["1,5 point de pourcentage","15 points","0,15 point"],"1 pb = 0,01 point."],
     ["Pourquoi éviter de dire « le taux a monté de 10 % » ?",["Ambigu : 10 % relatifs ou 10 points ?","C'est interdit","Les taux ne montent jamais de 10 %"],"Les points de base suppriment l'ambiguïté."]]},
 
 {id:'spreads_ue',p:'taux',n:3,t:'Écart OAT Bund et risque souverain',
@@ -161,8 +161,8 @@ APPL.F.push(
  m:"Le spread OAT Bund est la fièvre budgétaire française.",
  e:"OAT 10 ans 3,45 %, Bund 10 ans 2,65 % : spread de 80 pb. S'il passe à 100 pb après une crise politique, les banques françaises sont souvent sous pression.",
  v:['credit','bce','pb_base'],
- q:[["OAT 3,30 %, Bund 2,60 %. Spread ?",["70 pb","5,9 %","0,7 pb"],"3,30 - 2,60 = 0,70 point = 70 pb."],
-    ["Un spread OAT Bund qui s'écarte signale...",["Plus de risque perçu sur la dette française","Une baisse des taux allemands uniquement","Une hausse de l'euro"],"Les investisseurs exigent plus pour prêter à la France qu'à l'Allemagne."],
+ q:[["L'emprunt d'État français à 10 ans (OAT) rapporte 3,30 %, et l'allemand (Bund) 2,60 %. Quel est l'écart entre les deux ?",["70 pb","5,9 %","0,7 pb"],"3,30 - 2,60 = 0,70 point = 70 pb."],
+    ["L'écart de taux entre l'OAT française et le Bund allemand s'élargit. Que signale ce mouvement ?",["Plus de risque perçu sur la dette française","Une baisse des taux allemands uniquement","Une hausse de l'euro"],"Les investisseurs exigent plus pour prêter à la France qu'à l'Allemagne."],
     ["Quelles actions françaises sont souvent touchées en premier ?",["Les banques, grosses détentrices de dette d'État","Le luxe","Les éditeurs de jeux vidéo"],"Leur bilan contient beaucoup d'OAT : leur valeur baisse avec le prix de ces titres."]]},
 
 /* ================= MACRO ================= */
@@ -195,7 +195,7 @@ APPL.F.push(
  v:['nfp','recession'],
  q:[["Pourquoi regarder la moyenne sur 4 semaines ?",["Pour lisser le bruit d'une semaine isolée","Parce que le chiffre est mensuel","Pour l'ajuster à l'inflation"],"Jours fériés et événements météo font bouger le chiffre d'une semaine."],
     ["Quand sont-elles publiées ?",["Le jeudi à 14h30 Paris","Le lundi à 9h","Le vendredi à 22h"],"Le DOL publie chaque jeudi à 8h30 heure de New York."],
-    ["Une hausse durable des inscriptions annonce plutôt...",["Un ralentissement du marché du travail","Une hausse de l'inflation","Une baisse du chômage"],"Plus de licenciements, avant que le NFP ne le confirme."]]},
+    ["Aux États-Unis, les inscriptions hebdomadaires au chômage montent durablement pendant plusieurs semaines. Qu'annoncent-elles plutôt ?",["Un ralentissement du marché du travail","Une hausse de l'inflation","Une baisse du chômage"],"Plus de licenciements, avant que le NFP ne le confirme."]]},
 
 {id:'pib',p:'macro',n:1,t:'PIB et croissance',
  s:"Le PIB (produit intérieur brut) mesure la valeur de tout ce qui est produit dans un pays. Aux États-Unis, il est publié en rythme annualisé ; en zone euro, en variation trimestrielle.",
@@ -205,7 +205,7 @@ APPL.F.push(
  v:['pmi','recession'],
  q:[["+0,5 % sur un trimestre correspond environ à quel rythme annualisé ?",["+2 %","+0,5 %","+6 %"],"(1,005)^4 - 1 ≈ 2,0 %."],
     ["Pourquoi le PIB réagit-il moins que les PMI sur les marchés ?",["Il décrit un trimestre déjà connu en partie","Il n'est jamais publié","Il est trop volatil"],"C'est un indicateur tardif ; les enquêtes donnent une information plus fraîche."],
-    ["Le PIB américain est annoncé...",["En rythme annualisé","En variation hebdomadaire","En niveau absolu uniquement"],"Ne pas comparer tel quel avec le chiffre trimestriel européen."]]},
+    ["Le PIB américain est publié avec une méthode différente de celle de l'Europe. Sous quelle forme est-il annoncé ?",["En rythme annualisé","En variation hebdomadaire","En niveau absolu uniquement"],"Ne pas comparer tel quel avec le chiffre trimestriel européen."]]},
 
 {id:'pmi',p:'macro',n:2,t:'PMI et ISM',
  s:"Les indices des directeurs d'achat (PMI, et ISM aux États-Unis) sont des enquêtes mensuelles auprès des entreprises. Au-dessus de 50, l'activité progresse ; en dessous, elle se contracte.",
@@ -213,7 +213,7 @@ APPL.F.push(
  m:"50 est la ligne de flottaison.",
  e:"ISM manufacturier à 48,5 avec nouvelles commandes à 52 : l'activité se contracte encore mais la demande repart.",
  v:['pib','inflation'],
- q:[["Un PMI à 47 signifie...",["Contraction de l'activité","Croissance de 47 %","Inflation de 4,7 %"],"Sous 50, plus d'entreprises voient l'activité baisser que monter."],
+ q:[["L'indice PMI interroge les directeurs d'achats ; 50 sépare croissance et contraction. Que signifie un PMI à 47 ?",["Contraction de l'activité","Croissance de 47 %","Inflation de 4,7 %"],"Sous 50, plus d'entreprises voient l'activité baisser que monter."],
     ["Quel sous-indice annonce l'inflation ?",["Prix payés","Emploi","Délais de livraison"],"Les coûts des entreprises finissent souvent dans les prix de vente."],
     ["Pourquoi les PMI sont-ils suivis de près ?",["Ce sont les indicateurs les plus précoces du mois","Ils fixent les taux","Ils sont obligatoires"],"Publiés tôt, ils donnent la première image du mois."]]},
 
@@ -244,7 +244,7 @@ APPL.F.push(
  e:"Bilan de la Fed passé d'environ 4 200 Md$ début 2020 à près de 9 000 Md$ en 2022, puis réduit par le QT.",
  v:['fed','taux10'],
  q:[["Effet attendu du QE sur les taux longs ?",["Baisse","Hausse","Aucun"],"La banque centrale achète des obligations, leur prix monte, leur rendement baisse."],
-    ["Le QT consiste à...",["Réduire le bilan de la banque centrale","Baisser les taux directeurs","Acheter des actions"],"La banque centrale ne réinvestit plus les obligations qui arrivent à échéance."],
+    ["Une banque centrale annonce du QT (resserrement quantitatif). En quoi cela consiste-t-il ?",["Réduire le bilan de la banque centrale","Baisser les taux directeurs","Acheter des actions"],"La banque centrale ne réinvestit plus les obligations qui arrivent à échéance."],
     ["Pourquoi le QE soutient-il les actions ?",["Les investisseurs vendeurs d'obligations cherchent d'autres actifs, plus risqués","La Fed achète des actions","Il baisse les impôts"],"C'est l'effet de rééquilibrage des portefeuilles."]]},
 
 {id:'recession',p:'macro',n:2,t:'Cycle économique et récession',
@@ -254,7 +254,7 @@ APPL.F.push(
  e:"En 2008-2009, le S&P 500 a touché son plus bas en mars 2009, alors que la récession américaine s'est terminée en juin 2009 selon le NBER.",
  v:['courbe','credit','secteurs'],
  q:[["Quels secteurs résistent généralement mieux en récession ?",["Santé, consommation de base, services publics","Semi-conducteurs, matériaux","Luxe, automobile"],"La demande pour les médicaments ou l'électricité varie peu."],
-    ["Le point bas de la Bourse arrive généralement...",["Avant la fin de la récession","Bien après la reprise","Exactement au début de la récession"],"Le marché anticipe la reprise."],
+    ["Historiquement, lors d'une récession, à quel moment le point bas de la Bourse arrive-t-il généralement ?",["Avant la fin de la récession","Bien après la reprise","Exactement au début de la récession"],"Le marché anticipe la reprise."],
     ["Qui date officiellement les récessions américaines ?",["Le NBER","La Fed","La SEC"],"Le National Bureau of Economic Research, souvent avec plusieurs mois de retard."]]},
 
 /* ================= INDICES ET ETF ================= */
@@ -264,8 +264,8 @@ APPL.F.push(
  m:"Un indice pondéré par la capitalisation, c'est un vote où chaque société a autant de voix que sa taille.",
  e:"Si une société pèse 7 % du S&P 500 et monte de 10 %, elle apporte à elle seule environ +0,7 % à l'indice.",
  v:['ponderation','etf','rendtotal'],
- q:[["Une société pèse 5 % de l'indice et baisse de 8 %. Contribution ?",["-0,4 %","-8 %","-5 %"],"0,05 × -8 % = -0,4 %."],
-    ["Le CAC 40 est pondéré par...",["La capitalisation flottante","Le prix de l'action","Le chiffre d'affaires"],"Comme le S&P 500, avec un plafond de poids par société."],
+ q:[["Une société pèse 5 % d'un indice boursier et son cours baisse de 8 % sur la journée. Quelle est sa contribution à la variation de l'indice ?",["-0,4 %","-8 %","-5 %"],"0,05 × -8 % = -0,4 %."],
+    ["Le CAC 40 ne donne pas le même poids à toutes ses sociétés. Sur quoi repose la pondération de chaque titre ?",["La capitalisation flottante","Le prix de l'action","Le chiffre d'affaires"],"Comme le S&P 500, avec un plafond de poids par société."],
     ["Quel indice est pondéré par le prix des actions ?",["Le Dow Jones","Le S&P 500","Le Nasdaq 100"],"Une action à 500 $ y pèse plus qu'une à 50 $, quelle que soit la taille des sociétés."]]},
 
 {id:'ponderation',p:'indices',n:2,t:'Concentration et indice équipondéré',
@@ -274,8 +274,8 @@ APPL.F.push(
  m:"Le classique compte les euros, l'équipondéré compte les sociétés.",
  e:"Sur une année, S&P 500 +22 %, S&P 500 équipondéré +9 % : l'essentiel de la hausse vient des plus grosses capitalisations.",
  v:['indice','largeur'],
- q:[["S&P 500 +15 %, équipondéré +2 %. Que dire ?",["La hausse est concentrée sur quelques géants","Toutes les actions montent","L'indice est faux"],"La moyenne des sociétés a peu monté : les poids lourds tirent l'indice."],
-    ["Un indice équipondéré, au rééquilibrage...",["Vend ce qui a monté et achète ce qui a baissé","Achète ce qui a monté","Ne fait rien"],"Il ramène chaque ligne au même poids."],
+ q:[["Sur une année, le S&P 500 classique monte de 15 %, mais sa version équipondérée (toutes les sociétés au même poids) seulement de 2 %. Que dire de cette hausse ?",["La hausse est concentrée sur quelques géants","Toutes les actions montent","L'indice est faux"],"La moyenne des sociétés a peu monté : les poids lourds tirent l'indice."],
+    ["Un indice équipondéré remet régulièrement toutes ses lignes au même poids. Que fait-il à chaque rééquilibrage ?",["Vend ce qui a monté et achète ce qui a baissé","Achète ce qui a monté","Ne fait rien"],"Il ramène chaque ligne au même poids."],
     ["Pourquoi une hausse large est-elle jugée plus saine ?",["Elle ne dépend pas de quelques titres","Elle dure toujours plus longtemps","Elle est garantie"],"Si les quelques meneurs flanchent, une hausse étroite n'a plus de soutien."]]},
 
 {id:'largeur',p:'indices',n:3,t:'Largeur du marché',
@@ -285,7 +285,7 @@ APPL.F.push(
  e:"Nasdaq 100 à un plus haut, mais seulement 45 % de ses titres au-dessus de leur moyenne 200 jours contre 80 % trois mois plus tôt : divergence de largeur.",
  v:['ponderation','mm'],
  q:[["Indice au plus haut, part des titres au-dessus de la 200 jours en baisse. Comment s'appelle ce cas ?",["Une divergence de largeur","Une capitulation","Un gap"],"Le prix et la participation ne racontent plus la même histoire."],
-    ["La ligne avance-déclin cumule...",["Le nombre de titres en hausse moins ceux en baisse","Les volumes","Les dividendes"],"Elle mesure la participation au mouvement."],
+    ["La ligne avance-déclin sert à mesurer la largeur d'un marché. Que cumule-t-elle jour après jour ?",["Le nombre de titres en hausse moins ceux en baisse","Les volumes","Les dividendes"],"Elle mesure la participation au mouvement."],
     ["Une divergence de largeur dit-elle quand le marché va baisser ?",["Non, elle signale une fragilité, pas une date","Oui, le lendemain","Oui, après 200 jours"],"Ces divergences peuvent durer des mois."]]},
 
 {id:'etf',p:'indices',n:1,t:'ETF et frais',
@@ -296,8 +296,8 @@ APPL.F.push(
  x:"Un ETF qui réplique un indice étroit ou à effet de levier ne se comporte pas comme un placement de long terme diversifié.",
  v:['indice','levier_etf','fisc_pea'],
  q:[["Que mesure le TER d'un ETF ?",["Les frais annuels prélevés sur le fonds","Le rendement du dividende","L'écart avec le cours"],"Total expense ratio : frais de gestion et de fonctionnement annuels."],
-    ["Selon les rapports SPIVA, sur 15 ans, la plupart des fonds actions actifs...",["Font moins bien que leur indice","Battent leur indice","Font exactement comme l'indice"],"Une large majorité sous-performe après frais, sur la plupart des marchés."],
-    ["1 point de frais en plus par an sur 30 ans à 7 % coûte environ...",["Un quart du capital final","1 % du capital final","Rien de significatif"],"76 123 € contre 57 435 € : environ -25 %."]]},
+    ["Les rapports SPIVA comparent les fonds gérés activement à leur indice de référence. Que montrent-ils, sur 15 ans, pour la plupart des fonds actions actifs ?",["Font moins bien que leur indice","Battent leur indice","Font exactement comme l'indice"],"Une large majorité sous-performe après frais, sur la plupart des marchés."],
+    ["Un placement rapporte 7 % par an pendant 30 ans. Combien coûte, à la fin, 1 point de frais annuels en plus ?",["Un quart du capital final","1 % du capital final","Rien de significatif"],"76 123 € contre 57 435 € : environ -25 %."]]},
 
 {id:'levier_etf',p:'indices',n:3,t:'ETF à effet de levier',
  s:"Un ETF levier 2x ou 3x vise 2 ou 3 fois la variation d'un indice sur une seule journée. Il se réinitialise chaque jour.",
@@ -305,7 +305,7 @@ APPL.F.push(
  m:"Le levier quotidien se paie en zigzag.",
  e:"Indice : +10 % puis -9,09 %, retour à 100. ETF 2x : +20 % puis -18,18 %, soit 120 × 0,818 = 98,2. L'indice est revenu à zéro, l'ETF a perdu 1,8 %.",
  v:['etf','volatilite','levier'],
- q:[["Indice +5 % puis -4,76 % (retour à 100). Un ETF 3x finit vers...",["98,6","100","115"],"+15 % puis -14,29 % : 115 × 0,857 = 98,6."],
+ q:[["Un indice monte de 5 % un jour, puis baisse de 4,76 % le lendemain : il revient exactement à 100. Où finit un ETF qui fait chaque jour 3 fois la variation de l'indice, parti de 100 ?",["98,6","100","115"],"+15 % puis -14,29 % : 115 × 0,857 = 98,6."],
     ["Sur quel horizon un ETF levier vise-t-il son multiple ?",["Une journée","Un an","Toute la durée de détention"],"Le levier est remis à niveau chaque jour."],
     ["Dans quel marché l'érosion d'un ETF levier est-elle la plus forte ?",["Un marché sans tendance qui oscille fortement","Un marché en hausse régulière","Un marché fermé"],"Chaque aller-retour coûte davantage à cause du réajustement quotidien."]]},
 
@@ -316,7 +316,7 @@ APPL.F.push(
  e:"Un éditeur de logiciel baisse de 4 % un jour où l'ETF logiciel IGV baisse de 3,5 % : l'essentiel du mouvement est sectoriel, pas spécifique.",
  v:['recession','beta','indice'],
  q:[["Combien de secteurs dans la classification GICS ?",["11","5","40"],"Onze secteurs, divisés ensuite en groupes, industries et sous-industries."],
-    ["Un titre baisse de 3 %, son secteur de 2,8 %. Le mouvement est surtout...",["Sectoriel","Spécifique à la société","Lié au dividende"],"La part propre au titre n'est que d'environ 0,2 point."],
+    ["Une action baisse de 3 % sur la journée, et l'ensemble de son secteur de 2,8 %. Le mouvement de l'action est-il propre à la société ?",["Sectoriel","Spécifique à la société","Lié au dividende"],"La part propre au titre n'est que d'environ 0,2 point."],
     ["Quel secteur est classiquement défensif ?",["Services publics","Semi-conducteurs","Consommation discrétionnaire"],"La demande d'électricité ou d'eau est peu sensible au cycle."]]},
 
 /* ================= DEVISES ET MATIERES PREMIERES ================= */
@@ -326,9 +326,9 @@ APPL.F.push(
  m:"Deux paris en un : l'action, et la devise.",
  e:"Une action qui fait +10 % en dollars, avec un EUR/USD qui passe de 1,05 à 1,10, ne rapporte qu'environ +5 % en euros.",
  v:['couverture','bce','dxy'],
- q:[["EUR/USD passe de 1,10 à 1,20. Pour un investisseur en euros détenant des actions US...",["Le dollar a baissé : perte de change","Gain de change","Aucun effet"],"Il faut plus de dollars pour un euro : chaque dollar vaut moins d'euros."],
+ q:[["Tu investis en euros dans des actions américaines. L'EUR/USD passe de 1,10 à 1,20. Quel effet a ce mouvement sur ta performance ?",["Le dollar a baissé : perte de change","Gain de change","Aucun effet"],"Il faut plus de dollars pour un euro : chaque dollar vaut moins d'euros."],
     ["Action +8 % en dollars, dollar -8 % contre euro. Résultat en euros environ ?",["Environ 0 %","+16 %","+8 %"],"1,08 × 0,92 ≈ 0,994 : quasiment plat."],
-    ["Lire EUR/USD = 1,08 signifie...",["1 euro vaut 1,08 dollar","1 dollar vaut 1,08 euro","Le taux d'intérêt est de 1,08 %"],"La première devise est celle qu'on achète, la seconde celle qui sert à payer."]]},
+    ["Le cours EUR/USD affiche 1,08. Comment lire ce chiffre ?",["1 euro vaut 1,08 dollar","1 dollar vaut 1,08 euro","Le taux d'intérêt est de 1,08 %"],"La première devise est celle qu'on achète, la seconde celle qui sert à payer."]]},
 
 {id:'couverture',p:'fx',n:2,t:'Couverture de change',
  s:"Une part ou un ETF « couvert » (hedged) neutralise en grande partie l'effet de change, via des contrats à terme renouvelés chaque mois.",
@@ -338,7 +338,7 @@ APPL.F.push(
  v:['eurusd','carry'],
  q:[["Taux dollar 5 %, taux euro 3 %. Coût annuel approximatif pour couvrir des actifs en dollars ?",["Environ 2 %","Environ 8 %","Gratuit"],"Le coût de couverture reflète l'écart de taux entre les deux devises."],
     ["Quand la couverture de change est-elle utile ?",["Quand on veut éliminer l'effet de change sur un horizon donné","Toujours, elle est gratuite","Jamais"],"Elle remplace un risque de change par un coût connu à l'avance."],
-    ["Un ETF « EUR hedged » sur le S&P 500 réplique...",["La performance de l'indice en grande partie sans effet du dollar","Le CAC 40","Le taux de change seul"],"Le fonds couvre l'exposition au dollar."]]},
+    ["Un ETF sur le S&P 500 porte la mention « EUR hedged » (couvert en euros). Qu'est-ce qu'il réplique ?",["La performance de l'indice en grande partie sans effet du dollar","Le CAC 40","Le taux de change seul"],"Le fonds couvre l'exposition au dollar."]]},
 
 {id:'dxy',p:'fx',n:2,t:'Indice dollar et dollar valeur refuge',
  s:"Le DXY mesure le dollar face à un panier de 6 devises (l'euro y pèse environ 58 %). Le dollar a tendance à monter dans les crises mondiales.",
@@ -347,7 +347,7 @@ APPL.F.push(
  e:"Mars 2020 : le DXY est passé d'environ 95 à près de 103 en dix jours, pendant que les actions s'effondraient.",
  v:['eurusd','taux10'],
  q:[["Quelle devise pèse le plus dans le DXY ?",["L'euro","Le yen","La livre"],"Environ 58 %, ce qui rend le DXY proche de l'inverse de l'EUR/USD."],
-    ["Dans une crise mondiale, le dollar...",["A tendance à monter","A tendance à s'effondrer","Ne bouge pas"],"C'est la devise de réserve et de financement mondiale."],
+    ["Pendant une crise financière mondiale, que fait le plus souvent le dollar face aux autres devises ?",["A tendance à monter","A tendance à s'effondrer","Ne bouge pas"],"C'est la devise de réserve et de financement mondiale."],
     ["Pourquoi un dollar fort pèse-t-il sur les pays émergents ?",["Beaucoup de leurs dettes sont en dollars","Ils n'exportent rien","Ils n'ont pas de banque centrale"],"Rembourser en dollars coûte plus cher en monnaie locale."]]},
 
 {id:'carry',p:'fx',n:3,t:'Carry trade',
@@ -358,7 +358,7 @@ APPL.F.push(
  v:['couverture','volatilite'],
  q:[["Écart de taux 4 % par an, devise empruntée +12 % en un mois. Résultat ?",["Perte, environ trois ans de gains effacés","Gain de 16 %","Aucun effet"],"Le mouvement de change dépasse largement le portage accumulé."],
     ["Pourquoi les débouclages de carry sont-ils brutaux ?",["Beaucoup d'acteurs sortent en même temps","Les banques centrales l'interdisent","Les taux deviennent négatifs"],"Positions identiques et souvent à crédit : tout le monde vend ensemble."],
-    ["Le carry trade rapporte surtout dans un marché...",["Calme, à faible volatilité","Paniqué","Fermé"],"La volatilité du change menace directement le gain de portage."]]},
+    ["Le carry trade consiste à emprunter dans une devise à taux bas pour placer dans une devise à taux élevé. Dans quel marché rapporte-t-il surtout ?",["Calme, à faible volatilité","Paniqué","Fermé"],"La volatilité du change menace directement le gain de portage."]]},
 
 {id:'petrole',p:'fx',n:2,t:'Pétrole : Brent et WTI',
  s:"Deux références : le Brent (mer du Nord, référence mondiale) et le WTI (États-Unis). Les cours se forment sur des contrats à terme. L'OPEP+ pèse sur l'offre par ses quotas.",
@@ -367,7 +367,7 @@ APPL.F.push(
  e:"Baril de 75 $ à 95 $ en un mois après une perturbation de l'offre : l'inflation globale attendue monte, les compagnies aériennes baissent, les pétrolières montent.",
  v:['inflation','contango'],
  q:[["Quelle est la référence mondiale du pétrole ?",["Le Brent","Le WTI","Le Dubaï"],"Le Brent sert de référence à environ deux tiers du pétrole échangé dans le monde."],
-    ["Une hausse brutale du pétrole par manque d'offre agit plutôt comme...",["Un frein à la croissance","Un soutien à la consommation","Une baisse d'inflation"],"Elle prélève du pouvoir d'achat aux ménages et des marges aux entreprises."],
+    ["Le prix du pétrole flambe brutalement parce que l'offre manque (coupure de production). Comment ce choc agit-il plutôt sur l'économie ?",["Un frein à la croissance","Un soutien à la consommation","Une baisse d'inflation"],"Elle prélève du pouvoir d'achat aux ménages et des marges aux entreprises."],
     ["Quel secteur profite d'un baril en hausse ?",["Producteurs de pétrole","Compagnies aériennes","Chimie"],"Leurs revenus montent avec le prix vendu."]]},
 
 {id:'contango',p:'fx',n:3,t:'Contrats à terme, contango et backwardation',
@@ -376,9 +376,9 @@ APPL.F.push(
  m:"En contango, chaque renouvellement coûte ; en backwardation, il rapporte.",
  e:"Contrat proche 70 $, suivant 72 $ : renouveler coûte environ 2,9 % par mois. Sur un an à structure stable, l'ETF peut perdre plus de 25 % alors que le cours au comptant est inchangé.",
  v:['petrole','etf'],
- q:[["Contrat proche 50 $, suivant 52 $. Situation ?",["Contango","Backwardation","Équilibre"],"Le lointain est plus cher que le proche."],
+ q:[["Sur le pétrole, le contrat à terme le plus proche cote 50 $ et le suivant 52 $. Comment s'appelle cette situation ?",["Contango","Backwardation","Équilibre"],"Le lointain est plus cher que le proche."],
     ["Pourquoi un ETF pétrole peut-il baisser alors que le baril est stable ?",["Le coût de renouvellement des contrats en contango","Les frais de stockage de l'ETF","Le dividende"],"Il revend moins cher et rachète plus cher chaque mois."],
-    ["En backwardation, le renouvellement des contrats...",["Rapporte","Coûte","Est impossible"],"On revend le proche plus cher et rachète le suivant moins cher."]]},
+    ["Le marché d'une matière première est en backwardation : les contrats lointains sont moins chers que les proches. Que fait alors le renouvellement des contrats pour un fonds ?",["Rapporte","Coûte","Est impossible"],"On revend le proche plus cher et rachète le suivant moins cher."]]},
 
 {id:'or',p:'fx',n:2,t:'Or',
  s:"L'or ne verse ni coupon ni dividende. Il est détenu comme réserve de valeur, protection contre les crises, et par les banques centrales dans leurs réserves.",

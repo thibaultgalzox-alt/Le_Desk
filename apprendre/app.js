@@ -48,28 +48,28 @@ window.apNotionQuiz=function(t){const f=byT[t];if(!f)return[];const R=seedRand(T
 const rnd=(R,a,b,s)=>{s=s||1;return+(a+Math.floor(R()*(Math.round((b-a)/s)+1))*s).toFixed(4)};
 const EXOS=[
  R=>{const p=rnd(R,20,300),e=rnd(R,1,12,0.5);return{f:'per',q:`Une action cote ${nf(p)} $ et son BPA attendu sur 12 mois est de ${nf(e)} $. Quel est son PER forward ?`,a:p/e,d:1,u:'',w:[e/p*100,p*e/10],x:`PER = cours / BPA = ${nf(p)} / ${nf(e)} = ${nf(p/e,1)}.`}},
- R=>{const p=rnd(R,15,150),dv=rnd(R,0.5,6,0.1);return{f:'dividende',q:`Cours ${nf(p)} €, dividende annuel ${nf(dv)} €. Rendement du dividende ?`,a:dv/p*100,d:2,u:' %',w:[p/dv,dv/p*10],x:`Rendement = dividende / cours = ${nf(dv)} / ${nf(p)} = ${nf(dv/p*100,2)} %.`}},
- R=>{const ca=rnd(R,200,5000,10),m=rnd(R,5,45),ro=Math.round(ca*m/100);return{f:'margebrute',q:`Chiffre d'affaires ${nf(ca)} M€, résultat opérationnel ${nf(ro)} M€. Marge opérationnelle ?`,a:ro/ca*100,d:1,u:' %',w:[ca/ro,ro/ca*1000/10*1.5],x:`Marge = ${nf(ro)} / ${nf(ca)} = ${nf(ro/ca*100,1)} %.`}},
- R=>{const cap=rnd(R,20,400,5),dn=rnd(R,-10,60,5),eb=rnd(R,2,30);return{f:'ev',q:`Capitalisation ${nf(cap)} Md$, dette nette ${nf(dn)} Md$, EBITDA ${nf(eb)} Md$. EV/EBITDA ?`,a:(cap+dn)/eb,d:1,u:'',w:[cap/eb,(cap-dn)/eb],x:`EV = ${nf(cap)} + ${nf(dn)} = ${nf(cap+dn)} Md$ ; EV/EBITDA = ${nf(cap+dn)} / ${nf(eb)} = ${nf((cap+dn)/eb,1)}.${dn<0?' Une dette nette négative (trésorerie nette) réduit l\'EV.':''}`}},
- R=>{const at=rnd(R,0.5,6,0.05),pu=+(at*(1+rnd(R,-15,25)/100)).toFixed(2);return{f:'surprise',q:`BPA attendu ${nf(at)} $, BPA publié ${nf(pu)} $. Surprise en % ?`,a:(pu-at)/at*100,d:1,u:' %',w:[(pu-at)/pu*100,(pu-at)*100],x:`(${nf(pu)} - ${nf(at)}) / ${nf(at)} = ${nf((pu-at)/at*100,1)} %. On divise par l'attendu, pas par le publié.`}},
+ R=>{const p=rnd(R,15,150),dv=rnd(R,0.5,6,0.1);return{f:'dividende',q:`Une action cote ${nf(p)} € et verse un dividende de ${nf(dv)} € par an. Quel est son rendement du dividende ?`,a:dv/p*100,d:2,u:' %',w:[p/dv,dv/p*10],x:`Rendement = dividende / cours = ${nf(dv)} / ${nf(p)} = ${nf(dv/p*100,2)} %.`}},
+ R=>{const ca=rnd(R,200,5000,10),m=rnd(R,5,45),ro=Math.round(ca*m/100);return{f:'margebrute',q:`Une entreprise réalise ${nf(ca)} M€ de chiffre d'affaires et ${nf(ro)} M€ de résultat opérationnel. Quelle est sa marge opérationnelle ?`,a:ro/ca*100,d:1,u:' %',w:[ca/ro,ro/ca*1000/10*1.5],x:`Marge = ${nf(ro)} / ${nf(ca)} = ${nf(ro/ca*100,1)} %.`}},
+ R=>{const cap=rnd(R,20,400,5),dn=rnd(R,-10,60,5),eb=rnd(R,2,30);return{f:'ev',q:`Une société vaut ${nf(cap)} Md$ en Bourse, a ${nf(dn)} Md$ de dette nette et un EBITDA de ${nf(eb)} Md$. Quel est son multiple EV/EBITDA ?`,a:(cap+dn)/eb,d:1,u:'',w:[cap/eb,(cap-dn)/eb],x:`EV = ${nf(cap)} + ${nf(dn)} = ${nf(cap+dn)} Md$ ; EV/EBITDA = ${nf(cap+dn)} / ${nf(eb)} = ${nf((cap+dn)/eb,1)}.${dn<0?' Une dette nette négative (trésorerie nette) réduit l\'EV.':''}`}},
+ R=>{const at=rnd(R,0.5,6,0.05),pu=+(at*(1+rnd(R,-15,25)/100)).toFixed(2);return{f:'surprise',q:`Les analystes attendaient un BPA de ${nf(at)} $ et la société publie ${nf(pu)} $. Quelle est la surprise, en % ?`,a:(pu-at)/at*100,d:1,u:' %',w:[(pu-at)/pu*100,(pu-at)*100],x:`(${nf(pu)} - ${nf(at)}) / ${nf(at)} = ${nf((pu-at)/at*100,1)} %. On divise par l'attendu, pas par le publié.`}},
  R=>{const L=rnd(R,10,70,5);return{f:'drawdown',q:`Un portefeuille perd ${L} %. Quelle hausse faut-il ensuite pour revenir au point de départ ?`,a:L/(100-L)*100,d:1,u:' %',w:[L,L*1.5],x:`Il reste ${100-L} sur 100. Pour revenir à 100 : 100 / ${100-L} - 1 = ${nf(L/(100-L)*100,1)} %.`}},
- R=>{const c=rnd(R,1000,20000,1000),r=rnd(R,3,10),n=rnd(R,5,30,5);const a=c*Math.pow(1+r/100,n);return{f:'rendtotal',q:`${nf(c)} € placés à ${r} % par an, intérêts réinvestis, pendant ${n} ans. Capital final ?`,a,d:0,u:' €',w:[c*(1+r*n/100),c*Math.pow(1+r/100,n-5)],x:`${nf(c)} × 1,${String(r).padStart(2,'0')}^${n} = ${nf(a,0)} €. Sans réinvestir les intérêts, on n'aurait que ${nf(c*(1+r*n/100),0)} €.`}},
- R=>{const D=rnd(R,2,18),dy=rnd(R,0.25,1.5,0.25)*(R()<0.6?1:-1);return{f:'duration',q:`Une obligation a une duration de ${D}. Les taux ${dy>0?'montent':'baissent'} de ${nf(Math.abs(dy))} point. Variation approximative de son prix ?`,a:-D*dy,d:2,u:' %',w:[D*dy,-dy],x:`Variation ≈ - duration × variation des taux = - ${D} × ${nf(dy)} = ${nf(-D*dy,2)} %. Prix et taux bougent en sens inverse.`}},
- R=>{const K=rnd(R,80,140,5),pr=rnd(R,1,10,0.5),S=rnd(R,60,170,5);const a=(Math.max(S-K,0)-pr)*100;return{f:'call',q:`Tu achètes 1 contrat de call (100 actions), prix d'exercice ${K} $, prime ${nf(pr)} $. À l'échéance, l'action vaut ${S} $. Résultat du contrat ?`,a,d:0,u:' $',w:[(S-K)*100,Math.max(S-K,0)*100,(Math.max(S-K,0)-pr)],x:`Valeur à l'échéance : max(${S} - ${K}, 0) = ${Math.max(S-K,0)} $ par action. Moins la prime ${nf(pr)} $, fois 100 actions : ${nf(a,0)} $.${S<=K?' Le call expire sans valeur : la perte est la prime.':''}`}},
- R=>{const K=rnd(R,60,120,5),pr=rnd(R,1,8,0.5),S=rnd(R,40,140,5);const a=(Math.max(K-S,0)-pr)*100;return{f:'put',q:`1 contrat de put (100 actions), prix d'exercice ${K} $, prime ${nf(pr)} $. À l'échéance, l'action vaut ${S} $. Résultat du contrat ?`,a,d:0,u:' $',w:[(K-S)*100,Math.max(K-S,0)*100,(S-K-pr)*100],x:`Valeur : max(${K} - ${S}, 0) = ${Math.max(K-S,0)} $ par action, moins ${nf(pr)} $ de prime, fois 100 : ${nf(a,0)} $.`}},
- R=>{const c=rnd(R,5000,50000,1000),rk=rnd(R,0.5,2,0.5),e=rnd(R,20,200),sd=rnd(R,1,Math.max(2,Math.round(e*0.12)));const a=Math.floor(c*rk/100/sd);return{f:'taille',q:`Capital ${nf(c)} €, risque accepté ${nf(rk)} % par idée. Entrée à ${e} €, stop à ${e-sd} €. Combien d'actions au maximum ?`,a,d:0,u:' actions',w:[Math.floor(c*rk/100/e),Math.floor(c/e),Math.floor(c*rk/sd)],x:`Risque en euros : ${nf(c)} × ${nf(rk)} % = ${nf(c*rk/100)} €. Risque par action : ${sd} €. ${nf(c*rk/100)} / ${sd} = ${a} actions (arrondi en dessous).`}},
- R=>{const p=rnd(R,30,70,5),g=rnd(R,1,6,0.5),l=rnd(R,1,4,0.5);const a=p/100*g-(1-p/100)*l;return{f:'esperance',q:`Une méthode gagne ${p} % du temps en moyenne ${nf(g)} %, et perd le reste du temps en moyenne ${nf(l)} %. Espérance par trade (avant frais) ?`,a,d:2,u:' %',w:[p/100*g,p/100*g-l,g-l],x:`${p} % × ${nf(g)} - ${100-p} % × ${nf(l)} = ${nf(p/100*g,3)} - ${nf((1-p/100)*l,3)} = ${nf(a,2)} %.`}},
- R=>{const pu=rnd(R,-15,25),e0=rnd(R,1.02,1.18,0.01),e1=+(e0+rnd(R,-0.08,0.08,0.01)).toFixed(2);const a=((1+pu/100)*e0/e1-1)*100;return{f:'eurusd',q:`Une action américaine fait ${pu>0?'+':''}${pu} % en dollars. Pendant ce temps, l'EUR/USD passe de ${nf(e0)} à ${nf(e1)}. Performance en euros ?`,a,d:1,u:' %',w:[pu,pu+(e1/e0-1)*100],x:`En euros : (1 ${pu>=0?'+':'-'} ${Math.abs(pu)} %) × ${nf(e0)} / ${nf(e1)} - 1 = ${nf(a,1)} %. ${e1>e0?'L\'euro monte, donc chaque dollar vaut moins d\'euros : perte de change.':e1<e0?'L\'euro baisse, donc chaque dollar vaut plus d\'euros : gain de change.':'Change inchangé.'}`}},
- R=>{const g=rnd(R,500,20000,100);return{f:'fisc_cto',q:`Plus-value de ${nf(g)} € réalisée en 2026 sur un compte-titres, au prélèvement forfaitaire unique. Impôt total ?`,a:g*0.314,d:0,u:' €',w:[g*0.3,g*0.128,g*0.186],x:`31,4 % (12,8 % d'impôt sur le revenu + 18,6 % de prélèvements sociaux) × ${nf(g)} = ${nf(g*0.314,0)} €.`}},
- R=>{const V=rnd(R,10000,90000,5000),W=V+rnd(R,5000,60000,5000),X=rnd(R,2000,Math.min(30000,W),1000);const gain=X*(W-V)/W;return{f:'fisc_pea_tax',q:`PEA de plus de 5 ans : ${nf(V)} € versés, valeur ${nf(W)} €. Tu retires ${nf(X)} €. Prélèvements sociaux dus (18,6 %) ?`,a:gain*0.186,d:0,u:' €',w:[X*0.186,(W-V)*0.186,gain*0.314],x:`Part de gain dans le plan : (${nf(W)} - ${nf(V)}) / ${nf(W)} = ${nf((W-V)/W*100,1)} %. Gain contenu dans le retrait : ${nf(gain,0)} €. × 18,6 % = ${nf(gain*0.186,0)} €. Pas d'impôt sur le revenu après 5 ans.`}},
- R=>{const b=rnd(R,0.4,2,0.1),m=rnd(R,-8,8);if(!m)return null;return{f:'beta',q:`Un titre a un bêta de ${nf(b)}. Le marché fait ${m>0?'+':''}${m} %. Mouvement attendu du titre dû au seul marché ?`,a:b*m,d:1,u:' %',w:[m,m/b],x:`${nf(b)} × ${m} = ${nf(b*m,1)} %. Ce qui dépasse ce chiffre est propre au titre.`}},
- R=>{const mid=rnd(R,2,200,0.5),s=rnd(R,0.01,0.6,0.01)*mid/100;const bid=+(mid-s/2).toFixed(2),ask=+(mid+s/2).toFixed(2);if(ask<=bid)return null;const a=(ask-bid)/((ask+bid)/2)*100;return{f:'spread',q:`Meilleur acheteur ${nf(bid)} €, meilleur vendeur ${nf(ask)} €. Spread en % du prix milieu ?`,a,d:2,u:' %',w:[(ask-bid)*100,(ask-bid)/ask*1000],x:`(${nf(ask)} - ${nf(bid)}) / ${nf((ask+bid)/2,3)} = ${nf(a,2)} %. C'est le coût d'un aller-retour immédiat, avant frais.`}},
- R=>{const e=rnd(R,20,200),r=rnd(R,1,Math.max(2,Math.round(e*0.08))),k=rnd(R,-1,4,0.5);const x=e+k*r;return{f:'rr',q:`Entrée ${e} €, stop ${e-r} €, sortie à ${nf(x)} €. Résultat en multiple de R ?`,a:k,d:1,u:' R',w:[(x-e)/e*100,k*2,(x-e)],x:`R = ${e} - ${e-r} = ${r} €. Résultat : (${nf(x)} - ${e}) / ${r} = ${nf(k,1)} R.`}},
- R=>{const lv=rnd(R,2,10),dr=rnd(R,3,20);const a=-Math.min(100,lv*dr);return{f:'levier',q:`Position avec un levier de ${lv}. Le titre baisse de ${dr} %. Perte sur ton capital ?`,a,d:0,u:' %',w:[-dr,-dr/lv,-lv*dr/2],x:`${lv} × ${dr} % = ${lv*dr} %${lv*dr>=100?' : tout le capital est perdu (et au-delà sans appel de marge).':'.'}`}},
- R=>{const K=rnd(R,20,200,5),pr=rnd(R,0.5,12,0.5),call=R()<0.5;return{f:call?'call':'put',q:`${call?'Call':'Put'} acheté, prix d'exercice ${K} $, prime ${nf(pr)} $. Point mort à l'échéance ?`,a:call?K+pr:K-pr,d:2,u:' $',w:[call?K-pr:K+pr,K,call?K+pr*100:K-pr/2],x:`${call?'Call : prix d\'exercice + prime':'Put : prix d\'exercice - prime'} = ${nf(call?K+pr:K-pr)} $.`}},
- R=>{const rn=rnd(R,5,80),cp=rnd(R,50,600,10);return{f:'roe',q:`Résultat net ${rn} M€, capitaux propres ${cp} M€. ROE ?`,a:rn/cp*100,d:1,u:' %',w:[cp/rn,rn/cp*50],x:`${rn} / ${cp} = ${nf(rn/cp*100,1)} %.`}},
- R=>{const fcf=rnd(R,1,20,0.5),cap=rnd(R,20,600,10);return{f:'fcfyield',q:`Free cash flow ${nf(fcf)} Md$, capitalisation ${cap} Md$. FCF yield ?`,a:fcf/cap*100,d:2,u:' %',w:[cap/fcf,fcf/cap*10],x:`${nf(fcf)} / ${cap} = ${nf(fcf/cap*100,2)} %.`}},
- R=>{const sr=rnd(R,2,5,0.5),b=rnd(R,0.6,1.8,0.1),pr=rnd(R,4,6,0.5);const a=sr+b*pr;return{f:'wacc',q:`Taux sans risque ${nf(sr)} %, bêta ${nf(b)}, prime de risque du marché ${nf(pr)} %. Coût des fonds propres (MEDAF) ?`,a,d:1,u:' %',w:[sr+pr,b*(sr+pr),sr*b+pr],x:`${nf(sr)} + ${nf(b)} × ${nf(pr)} = ${nf(a,1)} %.`}}
+ R=>{const c=rnd(R,1000,20000,1000),r=rnd(R,3,10),n=rnd(R,5,30,5);const a=c*Math.pow(1+r/100,n);return{f:'rendtotal',q:`Tu places ${nf(c)} € à ${r} % par an pendant ${n} ans, en réinvestissant les intérêts. Quel capital obtiens-tu à la fin ?`,a,d:0,u:' €',w:[c*(1+r*n/100),c*Math.pow(1+r/100,n-5)],x:`${nf(c)} × 1,${String(r).padStart(2,'0')}^${n} = ${nf(a,0)} €. Sans réinvestir les intérêts, on n'aurait que ${nf(c*(1+r*n/100),0)} €.`}},
+ R=>{const D=rnd(R,2,18),dy=rnd(R,0.25,1.5,0.25)*(R()<0.6?1:-1);return{f:'duration',q:`Une obligation a une duration de ${D}. Les taux du marché ${dy>0?'montent':'baissent'} de ${nf(Math.abs(dy))} point. De combien varie, à peu près, son prix ?`,a:-D*dy,d:2,u:' %',w:[D*dy,-dy],x:`Variation ≈ - duration × variation des taux = - ${D} × ${nf(dy)} = ${nf(-D*dy,2)} %. Prix et taux bougent en sens inverse.`}},
+ R=>{const K=rnd(R,80,140,5),pr=rnd(R,1,10,0.5),S=rnd(R,60,170,5);const a=(Math.max(S-K,0)-pr)*100;return{f:'call',q:`Tu prends 1 contrat de call (100 actions) de prix d'exercice ${K} $, payé ${nf(pr)} $ de prime par action. À l'échéance, l'action vaut ${S} $. Quel est le résultat du contrat ?`,a,d:0,u:' $',w:[(S-K)*100,Math.max(S-K,0)*100,(Math.max(S-K,0)-pr)],x:`Valeur à l'échéance : max(${S} - ${K}, 0) = ${Math.max(S-K,0)} $ par action. Moins la prime ${nf(pr)} $, fois 100 actions : ${nf(a,0)} $.${S<=K?' Le call expire sans valeur : la perte est la prime.':''}`}},
+ R=>{const K=rnd(R,60,120,5),pr=rnd(R,1,8,0.5),S=rnd(R,40,140,5);const a=(Math.max(K-S,0)-pr)*100;return{f:'put',q:`Tu prends 1 contrat de put (100 actions) de prix d'exercice ${K} $, payé ${nf(pr)} $ de prime par action. À l'échéance, l'action vaut ${S} $. Quel est le résultat du contrat ?`,a,d:0,u:' $',w:[(K-S)*100,Math.max(K-S,0)*100,(S-K-pr)*100],x:`Valeur : max(${K} - ${S}, 0) = ${Math.max(K-S,0)} $ par action, moins ${nf(pr)} $ de prime, fois 100 : ${nf(a,0)} $.`}},
+ R=>{const c=rnd(R,5000,50000,1000),rk=rnd(R,0.5,2,0.5),e=rnd(R,20,200),sd=rnd(R,1,Math.max(2,Math.round(e*0.12)));const a=Math.floor(c*rk/100/sd);return{f:'taille',q:`Tu as ${nf(c)} € et acceptes de perdre ${nf(rk)} % du capital par idée. Tu entres à ${e} € avec un stop à ${e-sd} €. Combien d'actions peux-tu prendre au maximum ?`,a,d:0,u:' actions',w:[Math.floor(c*rk/100/e),Math.floor(c/e),Math.floor(c*rk/sd)],x:`Risque en euros : ${nf(c)} × ${nf(rk)} % = ${nf(c*rk/100)} €. Risque par action : ${sd} €. ${nf(c*rk/100)} / ${sd} = ${a} actions (arrondi en dessous).`}},
+ R=>{const p=rnd(R,30,70,5),g=rnd(R,1,6,0.5),l=rnd(R,1,4,0.5);const a=p/100*g-(1-p/100)*l;return{f:'esperance',q:`Une méthode gagne ${p} % du temps en moyenne ${nf(g)} %, et perd le reste du temps en moyenne ${nf(l)} %. Quelle est son espérance par trade, avant frais ?`,a,d:2,u:' %',w:[p/100*g,p/100*g-l,g-l],x:`${p} % × ${nf(g)} - ${100-p} % × ${nf(l)} = ${nf(p/100*g,3)} - ${nf((1-p/100)*l,3)} = ${nf(a,2)} %.`}},
+ R=>{const pu=rnd(R,-15,25),e0=rnd(R,1.02,1.18,0.01),e1=+(e0+rnd(R,-0.08,0.08,0.01)).toFixed(2);const a=((1+pu/100)*e0/e1-1)*100;return{f:'eurusd',q:`Une action américaine fait ${pu>0?'+':''}${pu} % en dollars. Pendant ce temps, l'EUR/USD passe de ${nf(e0)} à ${nf(e1)}. Quelle est ta performance en euros ?`,a,d:1,u:' %',w:[pu,pu+(e1/e0-1)*100],x:`En euros : (1 ${pu>=0?'+':'-'} ${Math.abs(pu)} %) × ${nf(e0)} / ${nf(e1)} - 1 = ${nf(a,1)} %. ${e1>e0?'L\'euro monte, donc chaque dollar vaut moins d\'euros : perte de change.':e1<e0?'L\'euro baisse, donc chaque dollar vaut plus d\'euros : gain de change.':'Change inchangé.'}`}},
+ R=>{const g=rnd(R,500,20000,100);return{f:'fisc_cto',q:`Tu réalises ${nf(g)} € de plus-value en 2026 sur un compte-titres, imposée à la flat tax. Combien paies-tu au total ?`,a:g*0.314,d:0,u:' €',w:[g*0.3,g*0.128,g*0.186],x:`31,4 % (12,8 % d'impôt sur le revenu + 18,6 % de prélèvements sociaux) × ${nf(g)} = ${nf(g*0.314,0)} €.`}},
+ R=>{const V=rnd(R,10000,90000,5000),W=V+rnd(R,5000,60000,5000),X=rnd(R,2000,Math.min(30000,W),1000);const gain=X*(W-V)/W;return{f:'fisc_pea_tax',q:`Ton PEA a plus de 5 ans : tu y as versé ${nf(V)} € et il vaut ${nf(W)} €. Tu retires ${nf(X)} €. Combien de prélèvements sociaux (18,6 %) dois-tu sur ce retrait ?`,a:gain*0.186,d:0,u:' €',w:[X*0.186,(W-V)*0.186,gain*0.314],x:`Part de gain dans le plan : (${nf(W)} - ${nf(V)}) / ${nf(W)} = ${nf((W-V)/W*100,1)} %. Gain contenu dans le retrait : ${nf(gain,0)} €. × 18,6 % = ${nf(gain*0.186,0)} €. Pas d'impôt sur le revenu après 5 ans.`}},
+ R=>{const b=rnd(R,0.4,2,0.1),m=rnd(R,-8,8);if(!m)return null;return{f:'beta',q:`Un titre a un bêta de ${nf(b)}. Le marché fait ${m>0?'+':''}${m} %. Quel mouvement du titre est attendu du seul fait du marché ?`,a:b*m,d:1,u:' %',w:[m,m/b],x:`${nf(b)} × ${m} = ${nf(b*m,1)} %. Ce qui dépasse ce chiffre est propre au titre.`}},
+ R=>{const mid=rnd(R,2,200,0.5),s=rnd(R,0.01,0.6,0.01)*mid/100;const bid=+(mid-s/2).toFixed(2),ask=+(mid+s/2).toFixed(2);if(ask<=bid)return null;const a=(ask-bid)/((ask+bid)/2)*100;return{f:'spread',q:`Dans le carnet d'ordres, le meilleur acheteur propose ${nf(bid)} € et le meilleur vendeur ${nf(ask)} €. Que représente l'écart (spread) en % du prix milieu ?`,a,d:2,u:' %',w:[(ask-bid)*100,(ask-bid)/ask*1000],x:`(${nf(ask)} - ${nf(bid)}) / ${nf((ask+bid)/2,3)} = ${nf(a,2)} %. C'est le coût d'un aller-retour immédiat, avant frais.`}},
+ R=>{const e=rnd(R,20,200),r=rnd(R,1,Math.max(2,Math.round(e*0.08))),k=rnd(R,-1,4,0.5);const x=e+k*r;return{f:'rr',q:`Tu entres à ${e} € avec un stop à ${e-r} € (ce risque vaut 1R), puis tu sors à ${nf(x)} €. Quel est ton résultat en multiple de R ?`,a:k,d:1,u:' R',w:[(x-e)/e*100,k*2,(x-e)],x:`R = ${e} - ${e-r} = ${r} €. Résultat : (${nf(x)} - ${e}) / ${r} = ${nf(k,1)} R.`}},
+ R=>{const lv=rnd(R,2,10),dr=rnd(R,3,20);const a=-Math.min(100,lv*dr);return{f:'levier',q:`Tu prends une position avec un levier de ${lv}, et le titre baisse de ${dr} %. Combien perds-tu sur ton capital ?`,a,d:0,u:' %',w:[-dr,-dr/lv,-lv*dr/2],x:`${lv} × ${dr} % = ${lv*dr} %${lv*dr>=100?' : tout le capital est perdu (et au-delà sans appel de marge).':'.'}`}},
+ R=>{const K=rnd(R,20,200,5),pr=rnd(R,0.5,12,0.5),call=R()<0.5;return{f:call?'call':'put',q:`Tu prends un ${call?'call':'put'} de prix d'exercice ${K} $ en payant ${nf(pr)} $ de prime. À l'échéance, à quel cours de l'action rentres-tu dans tes frais ?`,a:call?K+pr:K-pr,d:2,u:' $',w:[call?K-pr:K+pr,K,call?K+pr*100:K-pr/2],x:`${call?'Call : prix d\'exercice + prime':'Put : prix d\'exercice - prime'} = ${nf(call?K+pr:K-pr)} $.`}},
+ R=>{const rn=rnd(R,5,80),cp=rnd(R,50,600,10);return{f:'roe',q:`Une entreprise dégage ${rn} M€ de résultat net avec ${cp} M€ de capitaux propres. Quel est son ROE ?`,a:rn/cp*100,d:1,u:' %',w:[cp/rn,rn/cp*50],x:`${rn} / ${cp} = ${nf(rn/cp*100,1)} %.`}},
+ R=>{const fcf=rnd(R,1,20,0.5),cap=rnd(R,20,600,10);return{f:'fcfyield',q:`Une société génère ${nf(fcf)} Md$ de free cash flow par an et vaut ${cap} Md$ en Bourse. Quel est son rendement du free cash flow (FCF yield) ?`,a:fcf/cap*100,d:2,u:' %',w:[cap/fcf,fcf/cap*10],x:`${nf(fcf)} / ${cap} = ${nf(fcf/cap*100,2)} %.`}},
+ R=>{const sr=rnd(R,2,5,0.5),b=rnd(R,0.6,1.8,0.1),pr=rnd(R,4,6,0.5);const a=sr+b*pr;return{f:'wacc',q:`Taux sans risque ${nf(sr)} %, bêta du titre ${nf(b)}, prime de risque du marché ${nf(pr)} %. Selon le MEDAF, quel est le coût des fonds propres ?`,a,d:1,u:' %',w:[sr+pr,b*(sr+pr),sr*b+pr],x:`${nf(sr)} + ${nf(b)} × ${nf(pr)} = ${nf(a,1)} %.`}}
 ];
 function exoItem(R,want){for(let t=0;t<30;t++){const g=EXOS[want!=null?want:Math.floor(R()*EXOS.length)];const e=g(R);if(!e||!isFinite(e.a))continue;
     const f2=v=>nf(+v.toFixed(e.d),e.d)+e.u,good=f2(e.a);const seen=new Set([good]),ch=[good];
@@ -150,62 +150,51 @@ body.ap-open{overflow:hidden}
 .ap-score{text-align:center;padding:18px 0 6px}.ap-score b{display:block;font:800 52px/1 var(--f-d)}.ap-score span{color:var(--mute)}
 .ap-err{border-top:1px solid var(--line);padding:10px 0}.ap-err p{margin:2px 0}
 .qx{margin:6px 0 0;padding:8px 10px;border-radius:10px;background:var(--soft);font-size:13.5px}
-/* habillage coloré (8 déc. 2026), dans l'esprit de l'Agenda et de la Watchlist */
-#v-apprendre .ap-h{position:relative;overflow:hidden;background:linear-gradient(120deg,#06222e 0%,#0c3a4d 55%,#1864ab 100%);color:#dff1f7;border-radius:18px;padding:16px 16px 14px;margin:0 0 10px}
-#v-apprendre .ap-h:after{content:"";position:absolute;right:-40px;top:-60px;width:190px;height:190px;border-radius:50%;background:radial-gradient(circle,rgba(255,46,126,.45),transparent 70%);pointer-events:none}
-#v-apprendre .ap-h h2{margin:0;color:inherit;position:relative;z-index:1}#v-apprendre .ap-h .muted{color:#9cc3d1;position:relative;z-index:1}
-.ap-stat{--sc:#2f7de1;position:relative;overflow:hidden;background:color-mix(in srgb,var(--sc) 9%,var(--card));border-color:color-mix(in srgb,var(--sc) 35%,var(--line));padding-left:15px}
-.ap-stat:before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--sc)}
-.ap-stat:nth-child(1){--sc:#f7931e}.ap-stat:nth-child(2){--sc:#7a4bd1}.ap-stat:nth-child(3){--sc:#0b7a4b}.ap-stat:nth-child(4){--sc:#2f7de1}
-.ap-stat b{color:color-mix(in srgb,var(--sc) 78%,var(--ink))}.ap-stat .ap-bar i{background:var(--sc)}
-#v-apprendre #ap-notion{background:linear-gradient(160deg,color-mix(in srgb,#7a4bd1 10%,var(--card)),var(--card) 65%);border-color:color-mix(in srgb,#7a4bd1 35%,var(--line))}
-.ap-go button,.ap-go button.hot{--gc:#5c7cfa;background:linear-gradient(135deg,var(--gc),color-mix(in srgb,var(--gc) 62%,#06222e));color:#fff;border:0;box-shadow:0 3px 0 color-mix(in srgb,var(--gc) 50%,#000);transition:transform .1s,box-shadow .1s}
-.ap-go button span,.ap-go button.hot span{color:rgba(255,255,255,.85);opacity:1}
-.ap-go button.hot{--gc:#ff2e7e}.ap-go button:nth-child(2){--gc:#0e8a8a}.ap-go button:nth-child(3){--gc:#f7931e}
-.ap-go button:active{transform:translateY(3px);box-shadow:none}
-.ap-pc{background:linear-gradient(160deg,color-mix(in srgb,var(--pc) 16%,var(--card)) 0%,var(--card) 72%);border-color:color-mix(in srgb,var(--pc) 40%,var(--line));box-shadow:0 2px 0 color-mix(in srgb,var(--pc) 35%,transparent)}
-.ap-pc h4{color:color-mix(in srgb,var(--pc) 70%,var(--ink))}
-.ap-node{border-left:4px solid var(--pc)}.ap-node.ok{background:color-mix(in srgb,var(--pc) 8%,var(--card))}
-.ap-f h2{color:color-mix(in srgb,var(--pc) 65%,var(--ink))}
-.ap-ex{background:color-mix(in srgb,#2f7de1 8%,var(--card));border-color:color-mix(in srgb,#2f7de1 35%,var(--line))}
-.ap-trap{background:color-mix(in srgb,var(--warn) 10%,var(--card));border-radius:0 12px 12px 0;padding:10px 12px}
-.ap-xp.good{background:color-mix(in srgb,var(--up) 10%,var(--card))}.ap-xp.bad{background:color-mix(in srgb,var(--down) 9%,var(--card))}
-.ap-score b{background:linear-gradient(90deg,#ff2e7e,#f7931e);-webkit-background-clip:text;background-clip:text;color:transparent}
-/* QCM illimité */
-.qcm{--tc:#2f7de1;position:relative;margin:0 0 16px;border-radius:18px;padding:2px;max-width:720px;background:linear-gradient(135deg,var(--tc),#ff2e7e 60%,#f7931e);box-shadow:0 4px 0 color-mix(in srgb,var(--tc) 45%,#000)}
+/* Apprendre, retouches sobres (8 déc. 2026) : couleurs du thème, sans dégradé */
+.ap-trap{background:var(--soft);border-radius:0 12px 12px 0;padding:10px 12px}
+.ap-xp.good{background:color-mix(in srgb,var(--up) 8%,var(--card))}.ap-xp.bad{background:color-mix(in srgb,var(--down) 7%,var(--card))}
+/* QCM illimité : carte blanche à bord fin comme l'Agenda, bleu nuit, une seule couleur d'accent (--hot) */
+.qcm{position:relative;max-width:720px;margin:0 0 16px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px 10px;overflow:hidden;transition:border-color .3s,box-shadow .3s}
 .qcm:empty{display:none}
-.qcm-in{position:relative;overflow:hidden;background:var(--card);border-radius:16px;padding:10px 12px 10px}
-.qcm-hd{display:flex;align-items:center;gap:8px;margin-bottom:6px;min-width:0}
-.qcm-hd b{font:800 13px var(--f-d);letter-spacing:.06em;text-transform:uppercase;white-space:nowrap;background:linear-gradient(90deg,var(--tc),#ff2e7e);-webkit-background-clip:text;background-clip:text;color:transparent}
-.qcm-tag{font:700 10.5px var(--f-b);letter-spacing:.04em;text-transform:uppercase;padding:2px 8px;border-radius:999px;background:var(--pc);color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;max-width:42%}
-.qcm-combo{margin-left:auto;flex:none;font:800 12.5px var(--f-d);padding:3px 10px;border-radius:999px;background:var(--tc);color:#fff;white-space:nowrap;transition:background .3s}
+.qcm.feu{border-color:var(--hot);box-shadow:0 0 0 1px var(--hot)}
+.qcm-pips{position:absolute;left:0;right:0;top:0;display:grid;grid-template-columns:repeat(5,1fr);gap:3px;height:4px}
+.qcm-pips i{background:var(--soft);transition:background .25s}.qcm-pips i.on{background:var(--ink)}.qcm.feu .qcm-pips i{background:var(--hot)}
+.qcm-hd{display:flex;align-items:center;gap:8px;margin:2px 0 8px;min-width:0}
+.qcm-hd b{font:800 15px var(--f-d);white-space:nowrap}
+.qcm-tag{display:inline-flex;align-items:center;gap:5px;font-size:12px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.qcm-tag:before{content:"";flex:none;width:8px;height:8px;border-radius:50%;background:var(--pc)}
+.qcm-combo{margin-left:auto;flex:none;font:700 12.5px var(--f-b);padding:3px 10px;border-radius:999px;border:1px solid var(--line);color:var(--mute);white-space:nowrap;transition:background .25s,color .25s,border-color .25s}
+.qcm-combo.on{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+.qcm.feu .qcm-combo{background:var(--hot);border-color:var(--hot);color:#fff}
 .qcm-combo.bump{animation:qBump .45s cubic-bezier(.3,1.8,.5,1)}
-@keyframes qBump{0%{transform:scale(1)}45%{transform:scale(1.35)}100%{transform:scale(1)}}
-.qcm-body.out{animation:qOut .22s ease-in forwards}.qcm-body.in{animation:qIn .34s cubic-bezier(.2,1.3,.4,1)}
-@keyframes qOut{to{transform:translateX(115%) rotate(4deg);opacity:0}}
-@keyframes qIn{from{transform:translateX(-115%) rotate(-4deg);opacity:0}to{transform:none;opacity:1}}
-.qcm-q{font:700 15.5px/1.35 var(--f-b);margin:0 0 8px}
-.qcm-ch{display:grid;gap:6px}.qcm-ch.c3{grid-template-columns:repeat(3,minmax(0,1fr))}.qcm-ch.c4{grid-template-columns:repeat(2,minmax(0,1fr))}
-.qcm-ch button{position:relative;width:100%;min-height:40px;padding:8px 11px;border-radius:12px;font:600 14px/1.25 var(--f-b);text-align:left;justify-content:flex-start;background:var(--soft);color:var(--ink);border:1.5px solid var(--line);box-shadow:0 2px 0 var(--line);white-space:normal;transition:transform .08s}
-.qcm-ch.c3 button,.qcm-ch.c4 button{justify-content:center;text-align:center}
-.qcm-ch button:active{transform:translateY(2px);box-shadow:none}
+@keyframes qBump{0%{transform:scale(1)}45%{transform:scale(1.3)}100%{transform:scale(1)}}
+.qcm-vp{position:relative;overflow:hidden;transition:height .38s cubic-bezier(.2,.8,.2,1)}
+.qcm-track{display:flex;align-items:flex-start;width:100%;transition:transform .38s cubic-bezier(.2,.8,.2,1)}
+.qcm-track>.qcm-body{flex:0 0 100%;min-width:0}
+.qcm-q{font:600 15.5px/1.42 var(--f-b);margin:0 0 10px}
+.qcm-ch{display:grid;gap:6px}
+.qcm-ch button{display:flex;align-items:center;gap:10px;width:100%;min-height:42px;padding:7px 12px 7px 8px;border-radius:12px;font:500 14.5px/1.3 var(--f-b);text-align:left;justify-content:flex-start;background:var(--card);color:var(--ink);border:1px solid var(--line);white-space:normal;transition:transform .08s,background .2s,border-color .2s}
+.qcm-ch button i{flex:none;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;background:var(--soft);font:700 12px var(--f-b);font-style:normal;color:var(--mute)}
+.qcm-ch button:active{transform:scale(.98)}
 .qcm-ch button:disabled{cursor:default}
-.qcm-ch button.win{background:#16c172;border-color:#0b7a4b;color:#fff;box-shadow:0 2px 0 #0b7a4b;opacity:1;animation:qPop .42s cubic-bezier(.3,1.8,.5,1)}
+.qcm-ch button.win{background:var(--up);border-color:var(--up);color:#fff;opacity:1;animation:qPop .42s cubic-bezier(.3,1.8,.5,1)}
+.qcm-ch button.win i,.qcm-ch button.lose i{background:rgba(255,255,255,.22);color:#fff}
 .qcm-ch button.lose{background:var(--down);border-color:var(--down);color:#fff;opacity:1;animation:qShake .4s}
-.qcm-ch button.dim{opacity:.45}
-@keyframes qPop{0%{transform:scale(1)}40%{transform:scale(1.07)}100%{transform:scale(1)}}
+.qcm-ch button.dim{opacity:.4}
+@keyframes qPop{0%{transform:scale(1)}40%{transform:scale(1.04)}100%{transform:scale(1)}}
 @keyframes qShake{20%,60%{transform:translateX(-6px)}40%,80%{transform:translateX(6px)}}
-.qcm.flash{animation:qFlash .6s}
-@keyframes qFlash{0%{filter:brightness(1.5) saturate(1.4)}100%{filter:none}}
-.qcm-xp{position:absolute;left:50%;top:38%;font:900 26px var(--f-d);color:#16c172;-webkit-text-stroke:1px #0b7a4b;pointer-events:none;white-space:nowrap;z-index:3;animation:qXp .95s ease-out forwards}
-@keyframes qXp{0%{opacity:0;transform:translate(-50%,10px) scale(.6)}25%{opacity:1;transform:translate(-50%,-6px) scale(1.15)}100%{opacity:0;transform:translate(-50%,-48px) scale(1)}}
-.qcm-p{position:absolute;width:9px;height:9px;margin:-4px 0 0 -4px;border-radius:2px;pointer-events:none;z-index:2;animation:qP .7s cubic-bezier(.1,.7,.3,1) forwards}
-@keyframes qP{to{transform:translate(var(--dx),var(--dy)) rotate(var(--r));opacity:0}}
-.qcm-x{margin:8px 0 0;font-size:13px;line-height:1.4;padding:7px 10px;border-radius:10px;background:color-mix(in srgb,var(--down) 9%,var(--card));border:1px solid color-mix(in srgb,var(--down) 40%,var(--line))}
-.qcm-x b{color:var(--down)}
+.qcm-xp{position:absolute;left:50%;top:42%;font:800 24px var(--f-d);color:var(--up);pointer-events:none;white-space:nowrap;z-index:3;animation:qXp 1s ease-out forwards}
+.qcm.feu .qcm-xp{color:var(--hot)}
+@keyframes qXp{0%{opacity:0;transform:translate(-50%,10px) scale(.6)}25%{opacity:1;transform:translate(-50%,-6px) scale(1.12)}100%{opacity:0;transform:translate(-50%,-46px) scale(1)}}
+.qcm-p{position:absolute;width:7px;height:7px;margin:-3px 0 0 -3px;border-radius:50%;pointer-events:none;z-index:2;animation:qP .7s cubic-bezier(.1,.7,.3,1) forwards}
+@keyframes qP{to{transform:translate(var(--dx),var(--dy)) scale(.4);opacity:0}}
+.qcm-x{position:relative;overflow:hidden;margin:8px 0 0;font-size:13.5px;line-height:1.45;padding:8px 10px 10px;border-radius:10px;background:var(--soft);border:1px solid var(--line);cursor:pointer}
+.qcm-x b{color:var(--up)}.qcm-x.bad b{color:var(--down)}
+.qcm-x .t{position:absolute;left:0;bottom:0;height:3px;width:100%;background:var(--up);transform-origin:left;animation:qT var(--qt,3s) linear forwards}
+@keyframes qT{from{transform:scaleX(0)}to{transform:scaleX(1)}}
 .qcm-next{margin-top:8px;width:100%;min-height:40px;justify-content:center;background:var(--ink);color:var(--bg);border:0;border-radius:12px;font:700 14px var(--f-b)}
-.qcm-ft{display:flex;justify-content:space-between;gap:8px;font-size:11.5px;color:var(--mute);margin-top:7px}
-@media (prefers-reduced-motion:reduce){.qcm-body.in,.qcm-body.out,.qcm-p,.qcm-xp{animation-duration:.01s}}
+.qcm-ft{display:flex;justify-content:space-between;gap:8px;font-size:11.5px;color:var(--mute);margin-top:8px}
+@media (prefers-reduced-motion:reduce){.qcm-track,.qcm-vp{transition:none}.qcm-p,.qcm-xp{animation-duration:.01s}}
 `;
 function injectCss(){if(document.getElementById('ap-css'))return;const s=document.createElement('style');s.id='ap-css';s.textContent=css;document.head.appendChild(s)}
 
@@ -222,7 +211,7 @@ function apRender(){injectCss();const root=document.getElementById('ap-main');if
   $('#ap-go').innerHTML='<button type="button" data-apgo="rev"'+(D.length?' class="hot"':'')+'><b>Réviser'+(D.length?' ('+D.length+')':'')+'</b><span>'+(D.length?'à revoir aujourd\'hui':'rien à revoir, reviens demain')+'</span></button>'
     +'<button type="button" data-apgo="exos"><b>Exercices chiffrés</b><span>5 calculs, jamais les mêmes</span></button>'
     +'<button type="button" data-apgo="defi"><b>Défi</b><span>10 questions mélangées</span></button>';
-  drawSearch();if(!document.querySelector('#ap-qcm .qcm-in'))qcDraw(false);
+  drawSearch();if(!document.querySelector('#ap-qcm .qcm-vp'))qcDraw();
   $('#ap-parcours').innerHTML=P.map(p=>{const fs=F.filter(f=>f.p===p.id),done=fs.filter(f=>carte(f)).length,acq=fs.filter(f=>{const c=carte(f);return c&&c.b>=4}).length;
     const lv=[1,2,3].map(n=>'<i class="'+((learn.exam[p.id+':'+n]||0)>=75?'on':'')+'" title="'+NIV[n]+'"></i>').join('');
     return'<button type="button" class="ap-pc" style="--pc:'+p.c+'" data-app="'+p.id+'"><h4>'+esc(p.t)+'<span class="ap-lv">'+lv+'</span></h4><p>'+esc(p.d)+'</p><div class="ap-bar"><i style="width:'+Math.round(100*done/fs.length)+'%;background:'+p.c+'"></i></div><div class="ap-meta"><span>'+done+' / '+fs.length+' fiches</span><span>'+(acq?acq+' acquise'+(acq>1?'s':''):'')+'</span></div></button>'}).join('');
@@ -442,10 +431,9 @@ window.aiOpen=aiOpen;
 
 /* ---------- QCM illimité (sous les blocs d'info) ----------
    Banque : les questions rédigées des fiches (414) et les calculs chiffrés générés à l'infini (EXOS). Aucun appel serveur, aucune IA.
-   Tirage : 1 calcul sur 5 ; sinon 2 fois sur 3 une fiche déjà travaillée (s'il y en a), sinon n'importe quelle fiche. */
-let QC=null,qcBusy=false,qcRecent=[];
-const TIERS=[[0,'','#2f7de1'],[3,'Rare','#7a4bd1'],[5,'Épique','#ff2e7e'],[10,'Légendaire','#f7931e'],[20,'Mythique','#c92a2a']];
-function tier(n){let t=TIERS[0];for(const x of TIERS)if(n>=x[0])t=x;return t}
+   Tirage : 1 calcul sur 5 ; sinon 2 fois sur 3 une fiche déjà travaillée (s'il y en a), sinon n'importe quelle fiche.
+   Série : 5 bonnes réponses d'affilée allument l'accent (carte « en feu ») et ajoutent 5 XP par réponse. */
+let QC=null,qcBusy=false,qcRecent=[],qcT=0;
 function qcState(){const s=st();s.qcm=s.qcm||{best:0,n:0,ok:0};return s.qcm}
 function qcPick(){const R=Math.random;let it=null;
   for(let k=0;k<20;k++){
@@ -453,38 +441,44 @@ function qcPick(){const R=Math.random;let it=null;
     else{const vus=F.filter(f=>carte(f)),pool=(vus.length&&R()<0.67)?vus:F,f=pool[Math.floor(R()*pool.length)];it=qItem(f,Math.floor(R()*f.q.length),R)}
     if(!it||qcRecent.includes(it.q))continue;break}
   if(it)qcRecent=[it.q].concat(qcRecent).slice(0,30);return it}
-function qcCombo(){const t=tier(QC.combo);return'Série '+QC.combo+(t[1]?' · '+t[1]:'')}
-function qcDraw(anim){const box=document.getElementById('ap-qcm');if(!box)return;injectCss();
+function qcComboTxt(){const n=QC.combo;return n>=5?'Série '+n+' · en feu':'Série '+n}
+function qcHead(){const box=document.getElementById('ap-qcm');if(!box)return;const n=QC.combo,q=qcState();
+  box.classList.toggle('feu',n>=5);const pips=box.querySelectorAll('.qcm-pips i');pips.forEach((p,k)=>p.classList.toggle('on',n>=5||k<n%5));
+  const cb=box.querySelector('.qcm-combo');if(cb){cb.textContent=qcComboTxt();cb.classList.toggle('on',n>0)}
+  const it=QC.it,p=it&&it.f?pc(it.f.p):null,tg=box.querySelector('.qcm-tag');if(tg){tg.textContent=it?(it.kind==='x'?'Calcul · ':'')+(p?p.t:''):'';tg.style.setProperty('--pc',p?p.c:'var(--mute)')}
+  const ft=box.querySelector('.qcm-ft');if(ft)ft.innerHTML='<span>Record : '+q.best+' d\'affilée</span><span>'+q.ok+' justes sur '+q.n+'</span>'}
+function qcBody(it){return'<div class="qcm-body"><p class="qcm-q">'+esc(it.q)+'</p><div class="qcm-ch">'+it.ch.map((c,m)=>'<button type="button" data-qcm="'+m+'"><i>'+'ABCD'[m]+'</i><span>'+esc(c)+'</span></button>').join('')+'</div></div>'}
+function qcDraw(){const box=document.getElementById('ap-qcm');if(!box)return;injectCss();
   if(!QC)QC={combo:0,it:qcPick()};if(!QC.it)QC.it=qcPick();if(!QC.it)return;
-  const q=qcState(),it=QC.it,p=it.f?pc(it.f.p):null,short=it.ch.every(c=>c.length<=18);
-  box.style.setProperty('--tc',tier(QC.combo)[2]);
-  box.innerHTML='<div class="qcm-in"><div class="qcm-hd"><b>QCM illimité</b>'+(p?'<span class="qcm-tag" style="--pc:'+p.c+'">'+esc(it.kind==='x'?'Calcul':p.t)+'</span>':'')+'<span class="qcm-combo">'+qcCombo()+'</span></div>'
-   +'<div class="qcm-body'+(anim?' in':'')+'"><p class="qcm-q">'+esc(it.q)+'</p><div class="qcm-ch'+(short?' c'+it.ch.length:'')+'">'+it.ch.map((c,m)=>'<button type="button" data-qcm="'+m+'">'+esc(c)+'</button>').join('')+'</div></div>'
-   +'<div class="qcm-ft"><span>Record : '+q.best+' d\'affilée</span><span>'+q.ok+' justes sur '+q.n+'</span></div></div>'}
-function qcBurst(host,btn,c){const r=host.getBoundingClientRect(),b=btn.getBoundingClientRect(),x=b.left+b.width/2-r.left,y=b.top+b.height/2-r.top,cols=[c,'#16c172','#ff2e7e','#f7931e','#ffd43b','#2f7de1'],N=QC.combo>=5?24:16;
-  for(let k=0;k<N;k++){const s=document.createElement('i'),a=Math.PI*2*k/N+Math.random()*.4,d=40+Math.random()*(QC.combo>=5?90:60);s.className='qcm-p';
-    s.style.cssText='left:'+x+'px;top:'+y+'px;background:'+cols[k%cols.length]+';--dx:'+Math.round(Math.cos(a)*d)+'px;--dy:'+Math.round(Math.sin(a)*d)+'px;--r:'+Math.round(Math.random()*540)+'deg'+(k%3?'':';border-radius:50%');host.appendChild(s);setTimeout(()=>s.remove(),760)}}
-function qcAnswer(m,btn){if(qcBusy||!QC||!QC.it)return;const box=document.getElementById('ap-qcm'),host=box&&box.querySelector('.qcm-in');if(!host)return;qcBusy=true;
-  const it=QC.it,ok=m===it.ok,q=qcState();q.n++;
+  box.innerHTML='<div class="qcm-pips">'+'<i></i>'.repeat(5)+'</div><div class="qcm-hd"><b>QCM</b><span class="qcm-tag"></span><span class="qcm-combo"></span></div><div class="qcm-vp">'+qcBody(QC.it)+'</div><div class="qcm-ft"></div>';qcHead()}
+function qcBurst(box,btn){const r=box.getBoundingClientRect(),b=btn.getBoundingClientRect(),x=b.left+b.width/2-r.left,y=b.top+b.height/2-r.top,feu=QC.combo>=5,cols=feu?['#ff2e7e','var(--ink)','#ff2e7e','var(--up)']:['var(--up)','var(--ink)','var(--up)','#ff2e7e'],N=feu?22:14;
+  for(let k=0;k<N;k++){const s=document.createElement('i'),a=Math.PI*2*k/N+Math.random()*.4,d=36+Math.random()*(feu?80:50);s.className='qcm-p';
+    s.style.cssText='left:'+x+'px;top:'+y+'px;background:'+cols[k%cols.length]+';--dx:'+Math.round(Math.cos(a)*d)+'px;--dy:'+Math.round(Math.sin(a)*d)+'px';box.appendChild(s);setTimeout(()=>s.remove(),760)}}
+function qcAnswer(m,btn){if(qcBusy||!QC||!QC.it)return;const box=document.getElementById('ap-qcm');if(!box)return;qcBusy=true;
+  const it=QC.it,ok=m===it.ok,q=qcState(),body=box.querySelector('.qcm-vp .qcm-body');q.n++;
   if(it.kind==='q')record(it.f,it.qi,it.ch[m],ok);else addXp(ok?10:2);
-  box.querySelectorAll('[data-qcm]').forEach((b,k)=>{b.disabled=true;b.classList.add(k===it.ok?'win':k===m?'lose':'dim')});
-  const cb=box.querySelector('.qcm-combo');
+  body.querySelectorAll('[data-qcm]').forEach((b,k)=>{b.disabled=true;b.classList.add(k===it.ok?'win':k===m?'lose':'dim');if(k===it.ok)b.querySelector('i').textContent='✓';else if(k===m)b.querySelector('i').textContent='✕'});
   if(ok){q.ok++;QC.combo++;const bonus=QC.combo>=5?5:0;if(bonus)addXp(bonus);const rec=QC.combo>q.best;if(rec)q.best=QC.combo;
-    const t=tier(QC.combo);box.style.setProperty('--tc',t[2]);cb.textContent=qcCombo();cb.classList.remove('bump');void cb.offsetWidth;cb.classList.add('bump');
-    qcBurst(host,btn,t[2]);const fl=document.createElement('span');fl.className='qcm-xp';fl.textContent='+'+(10+bonus)+' XP'+(rec&&QC.combo>=3?' · record !':'');host.appendChild(fl);
-    box.classList.remove('flash');void box.offsetWidth;box.classList.add('flash');
+    qcHead();const cb=box.querySelector('.qcm-combo');cb.classList.remove('bump');void cb.offsetWidth;cb.classList.add('bump');
+    qcBurst(box,btn);const fl=document.createElement('span');fl.className='qcm-xp';fl.textContent='+'+(10+bonus)+' XP'+(rec&&QC.combo>=3?' · record':'');box.appendChild(fl);setTimeout(()=>fl.remove(),1000);
     try{navigator.vibrate&&navigator.vibrate(QC.combo>=5?[15,40,25]:18)}catch(e){}
-    learnSave();window.apRefresh();setTimeout(qcNext,900)}
-  else{const lost=QC.combo;QC.combo=0;box.style.setProperty('--tc',TIERS[0][2]);cb.textContent='Série 0'+(lost>=3?' · perdue à '+lost:'');
-    box.querySelector('.qcm-body').insertAdjacentHTML('beforeend','<p class="qcm-x"><b>Réponse : '+esc(it.ch[it.ok])+'.</b> '+esc(it.x||'')+'</p><button type="button" class="qcm-next" data-qcmnext>Question suivante ›</button>');
-    try{navigator.vibrate&&navigator.vibrate([40,30,40])}catch(e){}
-    learnSave();window.apRefresh();qcBusy=false}}
-function qcNext(){qcBusy=true;const box=document.getElementById('ap-qcm'),b=box&&box.querySelector('.qcm-body');QC.it=qcPick();
-  if(!b){qcDraw(true);qcBusy=false;return}
-  b.classList.add('out');setTimeout(()=>{qcDraw(true);qcBusy=false},220)}
+    const dur=it.x?Math.min(5,2.2+it.x.length/60):1.2;
+    body.insertAdjacentHTML('beforeend','<p class="qcm-x" data-qcmnext style="--qt:'+dur+'s"><b>Juste.</b> '+esc(it.x||'')+'<span class="t"></span></p>');
+    clearTimeout(qcT);qcT=setTimeout(qcNext,dur*1000)}
+  else{const lost=QC.combo;QC.combo=0;qcHead();if(lost>=3)box.querySelector('.qcm-combo').textContent='Série perdue à '+lost;
+    body.insertAdjacentHTML('beforeend','<p class="qcm-x bad"><b>Réponse : '+esc(it.ch[it.ok])+'.</b> '+esc(it.x||'')+'</p><button type="button" class="qcm-next" data-qcmnext>Question suivante ›</button>');
+    try{navigator.vibrate&&navigator.vibrate([40,30,40])}catch(e){}}
+  learnSave();window.apRefresh()}
+/* la nouvelle question arrive par la gauche et pousse l'ancienne vers la droite */
+function qcNext(){clearTimeout(qcT);const box=document.getElementById('ap-qcm'),vp=box&&box.querySelector('.qcm-vp'),old=vp&&vp.querySelector('.qcm-body');
+  QC.it=qcPick();if(!old){qcDraw();qcBusy=false;return}qcBusy=true;
+  const h0=vp.offsetHeight,tr=document.createElement('div');tr.className='qcm-track';tr.innerHTML=qcBody(QC.it);const nw=tr.firstChild;
+  old.replaceWith(tr);tr.appendChild(old);tr.style.transition='none';tr.style.transform='translateX(-100%)';vp.style.height=h0+'px';qcHead();
+  void tr.offsetWidth;tr.style.transition='';tr.style.transform='translateX(0)';vp.style.height=nw.offsetHeight+'px';
+  setTimeout(()=>{tr.replaceWith(nw);vp.style.height='';qcBusy=false},400)}
 document.addEventListener('click',e=>{const T=e.target;if(!T.closest)return;let x;
   if(x=T.closest('[data-qcm]')){qcAnswer(+x.dataset.qcm,x);return}
-  if(x=T.closest('[data-qcmnext]')){qcNext();return}});
+  if(x=T.closest('[data-qcmnext]')){if(QC&&!document.querySelector('#ap-qcm .qcm-track'))qcNext();return}});
 let rT=0;window.apRefresh=function(){clearTimeout(rT);rT=setTimeout(()=>{if(document.getElementById('ap-main')&&!stack.length)apRender()},60)};
 window.apRender=apRender;
 window.apInit=function(c){({learn,learnSave,LEIT,addDays,TODAY,esc,$,rtMark,seedRand,isWeekday,srvUrl,md}=c);st();if(document.body)dock();else addEventListener('DOMContentLoaded',dock)};

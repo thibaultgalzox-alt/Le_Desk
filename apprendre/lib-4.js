@@ -8,8 +8,8 @@ APPL.F.push(
  m:"Le marché n'est pas parfait, mais il est rapide, nombreux et bien équipé.",
  e:"Une annonce de résultats est intégrée dans le prix en quelques secondes à quelques minutes sur Apple. Sur une petite valeur suivie par deux analystes, l'ajustement peut prendre des jours.",
  v:['alpha','anomalies','couts'],
- q:[["La forme semi-forte de l'efficience dit que...",["L'information publique est déjà dans les prix","Les cours passés prédisent l'avenir","Les initiés ne gagnent jamais"],"Lire un communiqué déjà public ne suffit pas à battre le marché."],
-    ["Le paradoxe de Grossman et Stiglitz dit que...",["Un marché parfaitement efficient ne rémunérerait pas la recherche, donc ne pourrait pas exister","Les marchés sont toujours inefficients","L'information est gratuite"],"Il faut un peu d'inefficience pour payer ceux qui rendent le marché efficient."],
+ q:[["L'hypothèse d'efficience des marchés existe en trois formes. Que dit la forme semi-forte ?",["L'information publique est déjà dans les prix","Les cours passés prédisent l'avenir","Les initiés ne gagnent jamais"],"Lire un communiqué déjà public ne suffit pas à battre le marché."],
+    ["Grossman et Stiglitz ont formulé un paradoxe célèbre sur l'efficience des marchés. Que dit-il ?",["Un marché parfaitement efficient ne rémunérerait pas la recherche, donc ne pourrait pas exister","Les marchés sont toujours inefficients","L'information est gratuite"],"Il faut un peu d'inefficience pour payer ceux qui rendent le marché efficient."],
     ["Où les inefficiences sont-elles le plus probables ?",["Petites valeurs peu suivies, situations complexes, horizons inconfortables","Les 10 plus grosses capitalisations mondiales","Les obligations d'État américaines"],"Moins de concurrence pour traiter l'information."]]},
 
 {id:'alpha',p:'edge',n:1,t:'Alpha et bêta',
@@ -18,7 +18,7 @@ APPL.F.push(
  m:"Le bêta se loue pour presque rien (un ETF), l'alpha est rare et cher.",
  e:"Portefeuille +24 %, marché +15 %, bêta 1,4 : rendement attendu du seul bêta environ 1,4 × 15 = 21 % (en négligeant le taux sans risque). Alpha environ +3 points, avant de vérifier si c'est de la chance.",
  v:['beta','sharpe','facteurs'],
- q:[["Portefeuille +12 %, marché +10 %, bêta 1,3. Alpha approximatif ?",["-1 point","+2 points","+12 points"],"Attendu par le bêta : 13 %. 12 - 13 = -1."],
+ q:[["Ton portefeuille a un bêta de 1,3. Il fait +12 % sur l'année pendant que le marché fait +10 %. Quel est ton alpha approximatif ?",["-1 point","+2 points","+12 points"],"Attendu par le bêta : 13 %. 12 - 13 = -1."],
     ["Pourquoi un portefeuille à bêta élevé bat-il souvent l'indice en marché haussier ?",["Il prend plus de risque de marché, pas forcément du talent","Il a de l'alpha","Il paie moins de frais"],"L'amplificateur fonctionne aussi à la baisse."],
     ["Quel est le moyen le moins cher d'obtenir du bêta ?",["Un ETF indiciel","Un fonds actif","Un CFD"],"Quelques centièmes de pour cent de frais par an."]]},
 
@@ -28,7 +28,7 @@ APPL.F.push(
  m:"Une anomalie publiée est un secret partagé : il en reste une partie, pas tout.",
  e:"Une stratégie qui rapportait 8 % par an de plus que le marché dans l'article d'origine peut, une fois publiée et après coûts, n'en rapporter que 2 ou 3.",
  v:['momentum','facteurs','reversion','pead'],
- q:[["Selon McLean et Pontiff (2016), après publication, le rendement des anomalies...",["Baisse d'environ 58 % en moyenne","Double","Reste identique"],"Les investisseurs les exploitent, et certaines étaient du hasard."],
+ q:[["McLean et Pontiff (2016) ont étudié les anomalies boursières après leur publication dans des revues académiques. Que devient leur rendement ?",["Baisse d'environ 58 % en moyenne","Double","Reste identique"],"Les investisseurs les exploitent, et certaines étaient du hasard."],
     ["Pourquoi les anomalies inconfortables survivent-elles mieux ?",["Peu de gens acceptent de les supporter longtemps","Elles sont secrètes","Elles sont interdites aux fonds"],"Longues périodes de sous-performance, risque de carrière pour les gérants."],
     ["Laquelle est une anomalie documentée ?",["Le momentum à 3 à 12 mois","Acheter quand le RSI touche 50","Le lundi noir"],"Jegadeesh et Titman (1993), confirmé sur de nombreux marchés."]]},
 
@@ -41,7 +41,7 @@ APPL.F.push(
  v:['reversion','tendance','force_rel'],
  q:[["Sur quelle période classe-t-on le momentum classique ?",["12 mois en excluant le dernier mois","Les 5 dernières séances","10 ans"],"Le dernier mois est exclu à cause de l'effet de réversion."],
     ["Principal risque du momentum ?",["Des krachs brutaux lors des retournements de marché","Aucun risque","Des frais nuls"],"Les perdants rebondissent violemment quand le marché repart."],
-    ["L'explication comportementale principale du momentum est...",["La sous-réaction aux nouvelles","La surréaction aux dividendes","L'inflation"],"L'information est intégrée progressivement."]]},
+    ["Le momentum (ce qui a monté continue de monter) est bien documenté. Quelle est sa principale explication comportementale ?",["La sous-réaction aux nouvelles","La surréaction aux dividendes","L'inflation"],"L'information est intégrée progressivement."]]},
 
 {id:'reversion',p:'edge',n:2,t:'Réversion de court terme',
  s:"Sur une semaine à un mois, les titres qui ont le plus baissé ont tendance à rebondir un peu, et ceux qui ont le plus monté à reculer (Jegadeesh 1990, Lehmann 1990).",
@@ -60,9 +60,9 @@ APPL.F.push(
  m:"Avant de croire à ton génie, vérifie quel facteur tu portes sans le savoir.",
  e:"Un portefeuille de petites valeurs bon marché a battu le S&P 500 de 3 points par an sur 10 ans : une bonne partie peut venir des facteurs taille et valeur, accessibles par ETF factoriels.",
  v:['alpha','anomalies','croissance_value'],
- q:[["Le facteur « valeur » achète...",["Des titres bon marché sur leurs fondamentaux","Les plus fortes hausses","Les plus grosses capitalisations"],"Par exemple faible cours / valeur comptable ou faible PER."],
+ q:[["Le facteur « valeur » est l'un des grands facteurs de rendement étudiés. Sur quels titres parie-t-il ?",["Des titres bon marché sur leurs fondamentaux","Les plus fortes hausses","Les plus grosses capitalisations"],"Par exemple faible cours / valeur comptable ou faible PER."],
     ["Pourquoi vérifier ses expositions aux facteurs ?",["Une surperformance peut venir d'un facteur, pas du talent","Pour payer moins d'impôts","Par obligation"],"Un ETF factoriel aurait obtenu le même résultat pour moins cher."],
-    ["Le facteur valeur entre 2007 et 2020...",["A connu une longue panne","A battu le marché chaque année","N'existait pas"],"Treize ans difficiles, qui montrent l'inconfort de ces stratégies."]]},
+    ["Comment le facteur « valeur » s'est-il comporté entre 2007 et 2020 ?",["A connu une longue panne","A battu le marché chaque année","N'existait pas"],"Treize ans difficiles, qui montrent l'inconfort de ces stratégies."]]},
 
 {id:'croissance_value',p:'edge',n:2,t:'Croissance contre valeur et taux',
  s:"Les valeurs de croissance (tech, biotech) sont valorisées sur des bénéfices lointains ; les valeurs « value » (banques, énergie, industrie) sur des bénéfices actuels. Leur performance relative dépend beaucoup des taux.",
@@ -91,8 +91,8 @@ APPL.F.push(
  e:"Tester 100 réglages de moyennes mobiles sur 5 ans de données : statistiquement, quelques-uns auront l'air remarquables même si aucun ne marche. Le meilleur, appliqué l'année suivante, retombe souvent vers la moyenne.",
  v:['survivant','esperance','anomalies'],
  q:[["Pourquoi garder une période hors échantillon ?",["Pour vérifier la règle sur des données qui n'ont pas servi à la régler","Pour payer moins de frais","Pour avoir plus de données"],"Si la règle ne marche que sur les données d'ajustement, c'est du bruit."],
-    ["Tester 200 variantes et garder la meilleure, c'est...",["Un risque majeur de surapprentissage","La meilleure méthode","Sans conséquence"],"Le hasard produit toujours quelques gagnants apparents."],
-    ["Le suivi en temps réel des signaux du scanner sert de...",["Test hors échantillon","Backtest sur le passé","Calcul fiscal"],"Les signaux sont notés avant de connaître la suite."]]},
+    ["Tu testes 200 variantes d'une stratégie sur le passé et tu gardes celle qui a le mieux marché. Quel est le danger ?",["Un risque majeur de surapprentissage","La meilleure méthode","Sans conséquence"],"Le hasard produit toujours quelques gagnants apparents."],
+    ["Le scanner du Desk enregistre ses signaux en temps réel, sans les modifier après coup. À quoi sert ce suivi ?",["Test hors échantillon","Backtest sur le passé","Calcul fiscal"],"Les signaux sont notés avant de connaître la suite."]]},
 
 {id:'survivant',p:'edge',n:3,t:'Biais du survivant',
  s:"Le biais du survivant consiste à n'étudier que ce qui existe encore aujourd'hui, en oubliant les sociétés disparues (faillites, rachats, radiations) et les fonds fermés.",
@@ -101,7 +101,7 @@ APPL.F.push(
  e:"Tester « acheter les titres du Nasdaq 100 actuel il y a 15 ans » revient à choisir les gagnants avec la connaissance d'aujourd'hui. Les sociétés sorties de l'indice entre-temps manquent à l'appel.",
  v:['backtest','etf'],
  q:[["Pourquoi un backtest sur les membres actuels d'un indice est-il biaisé ?",["Il ignore les sociétés disparues ou sorties de l'indice","Il inclut trop de dividendes","Il est trop court"],"Il sélectionne a posteriori les gagnants."],
-    ["La performance moyenne des fonds encore ouverts est flattée parce que...",["Les fonds fermés étaient souvent les moins bons","Les fonds ouverts paient moins de frais","C'est une obligation légale"],"Les échecs disparaissent des statistiques."],
+    ["On calcule la performance moyenne des fonds encore ouverts aujourd'hui. Pourquoi ce chiffre est-il flatté ?",["Les fonds fermés étaient souvent les moins bons","Les fonds ouverts paient moins de frais","C'est une obligation légale"],"Les échecs disparaissent des statistiques."],
     ["Quelle donnée corrige ce biais ?",["Un historique incluant les titres radiés","Le cours du jour","Le consensus"],"On parle de base de données sans biais du survivant."]]},
 
 {id:'sharpe',p:'edge',n:2,t:'Ratio de Sharpe',
@@ -110,8 +110,8 @@ APPL.F.push(
  m:"Le Sharpe demande : combien gagnes-tu pour chaque unité de nervosité ?",
  e:"Stratégie : 14 %, volatilité 20 %, sans risque 4 % : Sharpe 0,5. Autre : 10 %, volatilité 8 % : Sharpe 0,75, meilleure par unité de risque.",
  v:['volatilite','alpha','drawdown'],
- q:[["Rendement 11 %, sans risque 3 %, volatilité 16 %. Sharpe ?",["0,5","0,69","8"],"(11 - 3) / 16 = 0,5."],
-    ["Un Sharpe durablement supérieur à 1 est...",["Rare","La norme","Impossible"],"Les résultats publiés au-dessus de 1 méritent une vérification sérieuse."],
+ q:[["Une stratégie rapporte 11 % par an, le taux sans risque est de 3 % et sa volatilité de 16 %. Quel est son ratio de Sharpe ?",["0,5","0,69","8"],"(11 - 3) / 16 = 0,5."],
+    ["Un gérant affiche un ratio de Sharpe supérieur à 1, année après année. Comment juger un tel chiffre ?",["Rare","La norme","Impossible"],"Les résultats publiés au-dessus de 1 méritent une vérification sérieuse."],
     ["Limite du Sharpe ?",["Il traite hausses et baisses pareil et ignore les queues épaisses","Il ignore le rendement","Il ne marche qu'en euros"],"Une stratégie qui vend des options peut afficher un beau Sharpe jusqu'au krach."]]},
 
 /* ================= PSYCHOLOGIE ================= */
@@ -123,7 +123,7 @@ APPL.F.push(
  x:"Le remède : noter dans le journal ce qui invaliderait ton idée, avant d'acheter.",
  v:['journal_dec','exces'],
  q:[["Meilleur antidote au biais de confirmation ?",["Écrire avant d'agir ce qui invaliderait l'idée","Lire plus d'articles favorables","Suivre un forum de passionnés du titre"],"On fixe le critère de sortie avant d'être émotionnellement engagé."],
-    ["Le biais de confirmation pousse à...",["Surpondérer les informations qui vont dans ton sens","Vendre trop tôt","Oublier ses mots de passe"],"On cherche la validation plutôt que la vérité."],
+    ["Le biais de confirmation est l'un des pièges les plus courants. À quoi pousse-t-il ?",["Surpondérer les informations qui vont dans ton sens","Vendre trop tôt","Oublier ses mots de passe"],"On cherche la validation plutôt que la vérité."],
     ["À quoi servent les thèses baissières des fiches du Desk ?",["À confronter son idée aux meilleurs arguments contraires","À donner un signal de vente","À calculer l'impôt"],"Elles obligent à regarder l'autre côté."]]},
 
 {id:'ancrage',p:'psy',n:1,t:'Ancrage',
@@ -133,7 +133,7 @@ APPL.F.push(
  e:"Un titre acheté 50 $, à 30 $ aujourd'hui : la décision doit dépendre des perspectives, pas des 50 $.",
  v:['disposition','confirmation'],
  q:[["Question à se poser face à une position perdante ?",["L'achèterais-je aujourd'hui à ce prix avec ce que je sais ?","Quand reviendra-t-elle à mon prix ?","Combien ai-je perdu ?"],"Le passé de ta position n'influence pas l'avenir du titre."],
-    ["« Il a fait 200 $ l'an dernier, à 120 $ il est forcément pas cher » est un exemple de...",["Ancrage","Momentum","Diversification"],"Le plus haut passé n'est pas une mesure de valeur."],
+    ["« Il valait 200 $ l'an dernier, à 120 $ il est forcément pas cher. » De quel biais ce raisonnement est-il un exemple ?",["Ancrage","Momentum","Diversification"],"Le plus haut passé n'est pas une mesure de valeur."],
     ["Le marché tient-il compte de ton prix d'achat ?",["Non","Oui","Seulement sur un PEA"],"Les autres intervenants l'ignorent totalement."]]},
 
 {id:'recence',p:'psy',n:1,t:'Biais de récence et FOMO',
@@ -142,7 +142,7 @@ APPL.F.push(
  m:"Le meilleur moment pour regarder un titre est quand personne n'en parle.",
  e:"Le quantique en 2025 : des hausses de plusieurs centaines de pour cent, suivies de chutes de plus de 50 %.",
  v:['mimetisme','momentum'],
- q:[["Le FOMO pousse surtout à...",["Acheter après une forte hausse, dans la précipitation","Vendre en bas","Diversifier"],"La peur de rater l'emporte sur l'analyse."],
+ q:[["Le FOMO, la peur de rater le mouvement, est un biais fréquent en Bourse. À quoi pousse-t-il surtout ?",["Acheter après une forte hausse, dans la précipitation","Vendre en bas","Diversifier"],"La peur de rater l'emporte sur l'analyse."],
     ["Pourquoi un titre très médiatisé après +60 % peut-il être plus risqué ?",["Beaucoup de bonnes nouvelles sont déjà dans le prix","Il ne peut plus bouger","Les frais augmentent"],"Les attentes sont hautes : la moindre déception coûte cher."],
     ["Comment se protéger du FOMO ?",["Règles d'entrée écrites à l'avance et taille de position limitée","Acheter tout de suite","Suivre plus de réseaux sociaux"],"Le plan décide, pas l'émotion du moment."]]},
 
@@ -153,7 +153,7 @@ APPL.F.push(
  e:"Deux titres achetés 100 € : A à 120 €, B à 80 €. Besoin de cash : la tentation est de vendre A (gain réalisé, plaisir) et garder B (pour ne pas réaliser la perte), sans regarder lequel a les meilleures perspectives.",
  v:['ancrage','stop','fisc_mv'],
  q:[["Qu'est-ce que l'effet de disposition ?",["Vendre trop vite les gagnants et garder trop longtemps les perdants","Acheter les titres à dividende","Répartir son portefeuille"],"Documenté par Shefrin et Statman (1985) puis Odean (1998)."],
-    ["Selon Kahneman et Tversky, une perte pèse environ...",["Deux fois plus qu'un gain équivalent","Autant qu'un gain","Dix fois moins"],"C'est l'aversion aux pertes."],
+    ["Kahneman et Tversky ont mesuré l'aversion à la perte. Selon eux, combien pèse une perte par rapport à un gain du même montant ?",["Deux fois plus qu'un gain équivalent","Autant qu'un gain","Dix fois moins"],"C'est l'aversion aux pertes."],
     ["Qu'a montré Odean (1998) sur les titres vendus et conservés ?",["Les gagnants vendus ont ensuite fait mieux que les perdants conservés","Les perdants ont toujours rebondi","Aucune différence"],"Les particuliers vendaient précisément les mauvais titres."]]},
 
 {id:'exces',p:'psy',n:2,t:'Excès de confiance',
@@ -163,7 +163,7 @@ APPL.F.push(
  e:"Trois gains d'affilée de +8 %, +12 %, +6 % pendant que le Nasdaq faisait +15 % : rien ne prouve un talent. Doubler la taille des positions à ce moment est le schéma classique avant une grosse perte.",
  v:['alpha','couts','journal_dec'],
  q:[["Quelle conséquence de l'excès de confiance est la plus documentée ?",["Échanger trop souvent","Trop diversifier","Garder trop de liquidités"],"Plus de transactions, plus de coûts, rendement net plus bas."],
-    ["Trois gains d'affilée dans un marché qui monte fortement prouvent...",["Pas grand-chose : le marché explique peut-être tout","Un talent certain","Qu'il faut doubler les positions"],"Il faut comparer au marché et à un nombre suffisant de décisions."],
+    ["Tu enchaînes trois trades gagnants d'affilée dans un marché qui monte fortement. Que prouvent ces gains ?",["Pas grand-chose : le marché explique peut-être tout","Un talent certain","Qu'il faut doubler les positions"],"Il faut comparer au marché et à un nombre suffisant de décisions."],
     ["Bon réflexe contre l'excès de confiance ?",["Mesurer chaque idée contre l'indice dans un journal","Augmenter le levier","Ne jamais noter ses erreurs"],"Les chiffres remplacent l'impression."]]},
 
 {id:'mimetisme',p:'psy',n:2,t:'Mimétisme et narration',
@@ -174,7 +174,7 @@ APPL.F.push(
  v:['recence','per'],
  q:[["Pourquoi une technologie qui réussit peut-elle être un mauvais investissement ?",["Le prix payé intégrait déjà trop d'espoir","La technologie n'a aucune valeur","Les actions technologiques ne versent rien"],"Le rendement dépend du prix d'entrée autant que de la réussite."],
     ["Combien de temps le Nasdaq a-t-il mis à revoir son plus haut de mars 2000 ?",["Environ 15 ans","6 mois","2 ans"],"Il ne l'a dépassé qu'en 2015."],
-    ["Le mimétisme pousse à...",["Acheter ce que tout le monde achète, souvent tard","Acheter ce que personne ne regarde","Vendre au plus haut"],"Le groupe arrive rarement en premier."]]},
+    ["Le mimétisme est un biais de groupe très présent en Bourse. À quoi pousse-t-il ?",["Acheter ce que tout le monde achète, souvent tard","Acheter ce que personne ne regarde","Vendre au plus haut"],"Le groupe arrive rarement en premier."]]},
 
 {id:'sunk',p:'psy',n:3,t:'Coûts irrécupérables et compte mental',
  s:"Le biais des coûts irrécupérables : continuer parce qu'on a déjà beaucoup investi. Le compte mental : traiter l'argent différemment selon son origine (« c'est de l'argent gagné en Bourse, je peux le risquer »).",
@@ -182,7 +182,7 @@ APPL.F.push(
  m:"L'argent ne sait pas d'où il vient.",
  e:"Position achetée 10 000 €, valant 6 000 €. Rajouter 4 000 € pour baisser le prix de revient double l'exposition à une idée qui a déjà échoué, sans nouvelle raison.",
  v:['ancrage','disposition'],
- q:[["« J'ai trop investi pour abandonner » illustre...",["Les coûts irrécupérables","Le momentum","L'effet de levier"],"Le passé est déjà perdu, seule compte la décision suivante."],
+ q:[["« J'ai déjà trop investi dans ce titre pour abandonner maintenant. » Quel biais ce raisonnement illustre-t-il ?",["Les coûts irrécupérables","Le momentum","L'effet de levier"],"Le passé est déjà perdu, seule compte la décision suivante."],
     ["Les gains de Bourse sont-ils de « l'argent du casino » qu'on peut risquer plus ?",["Non, un euro reste un euro","Oui","Seulement sur un PEA"],"C'est le compte mental : il pousse à prendre plus de risque après des gains."],
     ["Quand renforcer une position perdante peut-il avoir du sens ?",["Si on l'achèterait aujourd'hui avec un capital neuf, pour de bonnes raisons","Toujours, pour baisser son prix de revient","Jamais"],"La décision doit être la même qu'un achat neuf."]]},
 
@@ -226,7 +226,7 @@ APPL.F.push(
  v:['fisc_pea','fisc_mv','fisc_div'],
  q:[["Taux global de la flat tax sur les revenus du capital de 2026 ?",["31,4 %","30 %","12,8 %"],"12,8 % d'impôt sur le revenu + 18,6 % de prélèvements sociaux."],
     ["Plus-value de 5 000 € sur un CTO en 2026, au PFU. Impôt total ?",["1 570 €","1 500 €","640 €"],"5 000 × 31,4 % = 1 570 €."],
-    ["L'option pour le barème progressif s'applique...",["À tous les revenus financiers de l'année","Titre par titre","Seulement aux plus-values"],"C'est une option globale et annuelle."]]},
+    ["Au lieu de la flat tax, tu peux opter pour le barème progressif de l'impôt sur le revenu. À quels revenus s'applique cette option ?",["À tous les revenus financiers de l'année","Titre par titre","Seulement aux plus-values"],"C'est une option globale et annuelle."]]},
 
 {id:'fisc_mv',p:'fisc',n:2,t:'Moins-values et calendrier fiscal',
  s:"Sur un compte-titres, les moins-values réalisées s'imputent sur les plus-values de la même année, puis l'excédent est reportable sur les plus-values des 10 années suivantes. Elles ne s'imputent pas sur les dividendes ni sur le salaire.",
@@ -244,7 +244,7 @@ APPL.F.push(
  m:"L'acompte est une avance au fisc, pas une taxe en plus.",
  e:"Dividende français brut de 500 € sur un CTO : 64 € d'acompte et 93 € de prélèvements sociaux, 343 € versés. Les 64 € viennent en déduction de l'impôt calculé l'année suivante.",
  v:['fisc_div_etr','fisc_cto','dividende'],
- q:[["L'acompte de 12,8 % sur les dividendes est...",["Une avance déduite de l'impôt final","Un impôt en plus","Remboursé chaque mois"],"Il est imputé sur l'impôt sur le revenu dû l'année suivante."],
+ q:[["Sur un compte-titres, quand tu touches un dividende, un acompte de 12,8 % est prélevé. Qu'est-ce que cet acompte ?",["Une avance déduite de l'impôt final","Un impôt en plus","Remboursé chaque mois"],"Il est imputé sur l'impôt sur le revenu dû l'année suivante."],
     ["Date limite pour demander la dispense d'acompte pour l'année suivante ?",["30 novembre","31 décembre","1er janvier"],"La demande se fait auprès de l'établissement qui verse les revenus."],
     ["Seuil de revenu fiscal de référence pour une personne seule (dividendes) ?",["50 000 €","25 000 €","100 000 €"],"75 000 € pour un couple soumis à imposition commune."]]},
 
@@ -255,7 +255,7 @@ APPL.F.push(
  e:"Dividende américain brut de 100 $ sur un CTO, W-8BEN rempli : 15 $ retenus aux États-Unis, crédit d'impôt de 15 $ qui couvre les 12,8 $ d'impôt sur le revenu français, prélèvements sociaux de 18,60 $. Net environ 66,40 $.",
  v:['fisc_div','fisc_cto','eurusd'],
  q:[["Retenue américaine avec un W-8BEN valide pour un résident français ?",["15 %","30 %","0 %"],"Sans formulaire, 30 %."],
-    ["Le crédit d'impôt américain s'impute sur...",["L'impôt sur le revenu français, pas sur les prélèvements sociaux","Les prélèvements sociaux","Rien du tout"],"Il évite la double imposition sur la partie impôt sur le revenu."],
+    ["Sur un dividende américain, une retenue est prélevée aux États-Unis et donne droit à un crédit d'impôt en France. Sur quoi ce crédit s'impute-t-il ?",["L'impôt sur le revenu français, pas sur les prélèvements sociaux","Les prélèvements sociaux","Rien du tout"],"Il évite la double imposition sur la partie impôt sur le revenu."],
     ["Coût fiscal approximatif d'un dividende américain au PFU en 2026 ?",["Environ 33,6 %","15 %","45 %"],"15 % américains (qui couvrent les 12,8 % français) + 18,6 % de prélèvements sociaux."]]},
 
 {id:'fisc_ttf',p:'fisc',n:2,t:'Taxe sur les transactions financières',
@@ -286,8 +286,8 @@ APPL.F.push(
  e:"Sur ta capture du 21 novembre 2026, le VIX est à 35,90 (+26 %).",
  x:"Le VIX ne s'achète pas directement : les ETF « VIX » détiennent des contrats à terme et perdent beaucoup sur la durée à cause du contango.",
  v:['iv','volatilite','contango'],
- q:[["Un VIX à 12 signale plutôt...",["Un marché calme","Une panique","Une hausse des taux"],"Sous 15, la protection est bon marché : peu de peur."],
-    ["Le VIX se calcule à partir de...",["Prix des options sur le S&P 500","Volumes du Nasdaq","Taux de la Fed"],"C'est une volatilité implicite à 30 jours."],
+ q:[["Le VIX, surnommé « indice de la peur », est à 12. Que signale ce niveau ?",["Un marché calme","Une panique","Une hausse des taux"],"Sous 15, la protection est bon marché : peu de peur."],
+    ["Le VIX mesure la volatilité attendue sur 30 jours. À partir de quoi est-il calculé ?",["Prix des options sur le S&P 500","Volumes du Nasdaq","Taux de la Fed"],"C'est une volatilité implicite à 30 jours."],
     ["Un VIX à 20 correspond à quel mouvement quotidien typique du S&P 500 ?",["Environ 1,25 %","Environ 20 %","Environ 0,1 %"],"20 / √252 ≈ 1,26 %."]]},
 {id:'payout',p:'bases',n:2,t:'Taux de distribution (payout)',
  s:"Le taux de distribution est la part du bénéfice versée en dividendes : dividende par action / BPA.",
@@ -295,7 +295,7 @@ APPL.F.push(
  m:"On ne distribue durablement que ce qu'on gagne.",
  e:"BPA 5 €, dividende 2 € : payout 40 %. BPA qui tombe à 2,20 € avec un dividende maintenu : payout 91 %, alerte.",
  v:['dividende','fcf'],
- q:[["BPA 4 €, dividende 3 €. Payout ?",["75 %","133 %","25 %"],"3 / 4 = 0,75."],
-    ["Un payout de 120 % signifie...",["Le dividende dépasse le bénéfice","Le dividende est très sûr","Le BPA est négatif"],"Il est financé par autre chose que le bénéfice de l'année."],
+ q:[["Une société gagne 4 € par action (BPA) et verse 3 € de dividende. Quel est son taux de distribution (payout) ?",["75 %","133 %","25 %"],"3 / 4 = 0,75."],
+    ["Le taux de distribution (payout) d'une société atteint 120 %. Qu'est-ce que cela veut dire ?",["Le dividende dépasse le bénéfice","Le dividende est très sûr","Le BPA est négatif"],"Il est financé par autre chose que le bénéfice de l'année."],
     ["Pourquoi vérifier aussi la couverture par le free cash flow ?",["Le dividende se paie en cash, pas en bénéfice comptable","Le FCF est toujours plus élevé","Par obligation légale"],"Un bénéfice qui ne devient pas du cash ne paie pas de dividende."]]}
 );

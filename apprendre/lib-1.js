@@ -46,7 +46,7 @@ APPL.F.push(
  v:['action','ev','split'],
  q:[["Une action cote 40 € et il y a 250 millions d'actions. Capitalisation ?",["10 Md€","1 Md€","40 Md€"],"40 × 250 millions = 10 000 millions, soit 10 Md€."],
     ["Une action à 900 $ est-elle plus chère qu'une action à 30 $ ?",["Impossible à dire sans les bénéfices et le nombre d'actions","Oui, forcément","Non, les petits cours sont toujours plus chers"],"Le prix d'une action seule ne dit rien de sa cherté. Il faut le rapporter aux bénéfices (PER) ou à la valeur de l'entreprise."],
-    ["Après un split de 4 pour 1, la capitalisation...",["Ne change pas","Est multipliée par 4","Est divisée par 4"],"Le cours est divisé par 4, le nombre d'actions multiplié par 4 : le produit reste identique."]]},
+    ["Une société découpe chaque action en 4 (split de 4 pour 1). Que devient sa capitalisation boursière juste après ?",["Ne change pas","Est multipliée par 4","Est divisée par 4"],"Le cours est divisé par 4, le nombre d'actions multiplié par 4 : le produit reste identique."]]},
 
 {id:'split',p:'bases',n:2,t:'Division d\'action (split) et rachat d\'actions',
  s:"Un split découpe chaque action en plusieurs sans rien changer à la valeur. Un rachat d'actions (buyback) est l'entreprise qui rachète ses propres actions en Bourse et les annule, ce qui réduit le nombre d'actions.",
@@ -55,7 +55,7 @@ APPL.F.push(
  e:"Bénéfice 10 Md$, 1 milliard d'actions : BPA 10 $. L'entreprise rachète et annule 5 % de ses actions : 950 millions d'actions, BPA 10,53 $, soit +5,3 % sans un dollar de bénéfice en plus.",
  x:"Un rachat payé avec de la dette ou à un prix très élevé peut détruire de la valeur. Et les rachats compensent souvent les actions distribuées aux salariés : regarde l'évolution réelle du nombre d'actions.",
  v:['bpa','capi','dividende'],
- q:[["Bénéfice inchangé, nombre d'actions en baisse de 10 %. Le BPA...",["Monte d'environ 11 %","Ne change pas","Baisse de 10 %"],"BPA = bénéfice / actions. 1 / 0,9 = 1,111 : +11,1 %."],
+ q:[["Le bénéfice net reste le même, mais la société a racheté et annulé 10 % de ses actions. Que devient le bénéfice par action (BPA) ?",["Monte d'environ 11 %","Ne change pas","Baisse de 10 %"],"BPA = bénéfice / actions. 1 / 0,9 = 1,111 : +11,1 %."],
     ["Un split de 10 pour 1 crée-t-il de la valeur ?",["Non, il découpe la même valeur en plus de parts","Oui, l'action devient 10 fois plus rentable","Oui, il double le dividende"],"Rien ne change dans l'entreprise. Seul le cours unitaire baisse."],
     ["Pourquoi vérifier le nombre d'actions sur plusieurs années malgré des rachats annoncés ?",["Les actions données aux salariés peuvent annuler l'effet des rachats","Les rachats sont illégaux en Europe","Le nombre d'actions ne bouge jamais"],"Beaucoup de sociétés tech rachètent surtout pour compenser les actions gratuites des salariés (rémunération en actions)."]]},
 
@@ -66,9 +66,9 @@ APPL.F.push(
  e:"Action à 80 €, dividende annuel 3,20 € : rendement 4 %. Le jour du détachement, le cours ouvre vers 76,80 € toutes choses égales par ailleurs.",
  x:"Un rendement très élevé (8 % ou plus) signale souvent un marché qui doute que le dividende soit maintenu : le cours a baissé parce que le risque de coupe est élevé.",
  v:['payout','rendtotal','fisc_div_etr'],
- q:[["Cours 50 €, dividende annuel 1,50 €. Rendement ?",["3 %","1,5 %","33 %"],"1,50 / 50 = 0,03, soit 3 %."],
+ q:[["Une action cote 50 € et verse un dividende de 1,50 € par an. Quel est son rendement du dividende ?",["3 %","1,5 %","33 %"],"1,50 / 50 = 0,03, soit 3 %."],
     ["Que fait le cours le jour du détachement du dividende ?",["Il baisse d'environ le montant du dividende","Il monte du montant du dividende","Il ne bouge pas"],"L'entreprise vaut moins après avoir versé le cash. Le cours s'ajuste à l'ouverture."],
-    ["Un rendement de 11 % sur une grande entreprise signale souvent...",["Un doute du marché sur le maintien du dividende","Une affaire certaine","Une erreur de calcul du courtier"],"Un rendement très élevé vient souvent d'un cours qui a chuté, parce que le marché anticipe une baisse du dividende."]]},
+    ["Une grande entreprise affiche un rendement du dividende de 11 %, bien au-dessus de ses concurrents. Que signale souvent un chiffre aussi élevé ?",["Un doute du marché sur le maintien du dividende","Une affaire certaine","Une erreur de calcul du courtier"],"Un rendement très élevé vient souvent d'un cours qui a chuté, parce que le marché anticipe une baisse du dividende."]]},
 
 {id:'rendtotal',p:'bases',n:1,t:'Rendement total et intérêts composés',
  s:"Le rendement total additionne la variation du cours et les dividendes réinvestis. Les intérêts composés, c'est le fait que les gains produisent eux-mêmes des gains.",
@@ -78,7 +78,7 @@ APPL.F.push(
  x:"Une perte se rattrape plus difficilement qu'elle ne se fait : après -50 %, il faut +100 % pour revenir au point de départ.",
  v:['drawdown','dividende','inflation'],
  q:[["À 6 % par an, en combien de temps environ un capital double-t-il ?",["12 ans","6 ans","20 ans"],"Règle de 72 : 72 / 6 = 12 ans."],
-    ["Un titre fait -50 %. Quelle hausse faut-il pour revenir au départ ?",["+100 %","+50 %","+75 %"],"100 devient 50 ; pour revenir à 100, il faut doubler, soit +100 %."],
+    ["Un titre perd 50 % de sa valeur. Quelle hausse lui faut-il ensuite pour revenir à son prix de départ ?",["+100 %","+50 %","+75 %"],"100 devient 50 ; pour revenir à 100, il faut doubler, soit +100 %."],
     ["Pourquoi comparer des indices « dividendes réinvestis » plutôt que des indices de prix ?",["L'indice de prix oublie une partie du rendement réel","L'indice de prix est toujours plus haut","Les dividendes ne comptent pas en Bourse"],"Un indice de prix ignore les dividendes. Le CAC 40 GR (dividendes réinvestis) fait nettement mieux que le CAC 40 sur 20 ans."]]},
 
 {id:'ordres',p:'bases',n:1,t:'Ordres de Bourse',
@@ -99,8 +99,8 @@ APPL.F.push(
  e:"Bid 9,90 €, ask 10,10 € : spread 0,20 €, soit 2 % du prix milieu (10 €). Un aller-retour immédiat coûte 2 % avant même les frais du courtier.",
  x:"La liquidité disparaît quand on en a le plus besoin : dans une panique, les spreads s'écartent fortement.",
  v:['ordres','couts','smallcap'],
- q:[["Bid 49,95 $, ask 50,05 $. Spread en % du prix milieu ?",["0,2 %","0,1 %","2 %"],"0,10 / 50 = 0,002, soit 0,2 %."],
-    ["Quand tu achètes au marché, tu paies...",["Le prix du meilleur vendeur (ask)","Le prix du meilleur acheteur (bid)","La moyenne des deux"],"Tu dois traiter avec le vendeur le moins cher, donc à l'ask."],
+ q:[["Dans le carnet d'ordres, le meilleur acheteur propose 49,95 $ (bid) et le meilleur vendeur 50,05 $ (ask). Que représente l'écart (spread) en % du prix milieu ?",["0,2 %","0,1 %","2 %"],"0,10 / 50 = 0,002, soit 0,2 %."],
+    ["Tu passes un ordre au marché pour acquérir une action. À quel prix es-tu servi en premier ?",["Le prix du meilleur vendeur (ask)","Le prix du meilleur acheteur (bid)","La moyenne des deux"],"Tu dois traiter avec le vendeur le moins cher, donc à l'ask."],
     ["Pourquoi le spread compte-t-il plus pour un horizon de 2 jours que de 5 ans ?",["Le coût est payé à chaque aller-retour, donc bien plus souvent","Il est plus élevé le matin","Il est remboursé après 5 ans"],"Avec 50 allers-retours par an, un spread de 0,3 % coûte environ 15 % par an."]]},
 
 {id:'marches',p:'bases',n:1,t:'Séances, pré-Bourse et après-Bourse',
@@ -112,7 +112,7 @@ APPL.F.push(
  v:['gap','publication'],
  q:[["À quelle heure (Paris) ouvre Wall Street la plupart de l'année ?",["15h30","9h00","14h00"],"9h30 à New York correspond à 15h30 à Paris, sauf pendant les semaines de décalage des changements d'heure."],
     ["Pourquoi se méfier d'un +8 % en après-Bourse ?",["Peu de volume : le prix peut changer beaucoup à l'ouverture","Il est annulé le lendemain","Il ne compte pas dans le cours officiel"],"Le cours hors séance est réel mais formé par peu d'ordres. La vraie confrontation a lieu à l'ouverture."],
-    ["Quand le décalage d'heure d'été entre Europe et États-Unis existe, Wall Street ouvre à...",["14h30 à Paris","16h30 à Paris","15h00 à Paris"],"Les États-Unis changent d'heure plus tôt au printemps et plus tard à l'automne : l'écart passe à 5 heures."]]},
+    ["Au printemps et à l'automne, l'Europe et les États-Unis ne changent pas d'heure le même jour. Pendant ces quelques semaines, à quelle heure de Paris ouvre Wall Street ?",["14h30 à Paris","16h30 à Paris","15h00 à Paris"],"Les États-Unis changent d'heure plus tôt au printemps et plus tard à l'automne : l'écart passe à 5 heures."]]},
 
 {id:'smallcap',p:'bases',n:2,t:'Petites, moyennes et grandes capitalisations',
  s:"On classe souvent les sociétés par taille : grandes (large caps, plus de 10 Md$), moyennes (mid caps, environ 2 à 10 Md$), petites (small caps, environ 300 M$ à 2 Md$), et micro caps en dessous. Les seuils varient selon les fournisseurs d'indices.",
@@ -123,7 +123,7 @@ APPL.F.push(
  v:['spread','facteurs','capi'],
  q:[["Pourquoi les petites capitalisations peuvent-elles offrir plus d'inefficiences ?",["Moins d'analystes les suivent","Elles publient plus souvent","Elles sont interdites aux fonds"],"Moins de regards professionnels, donc des informations parfois moins vite intégrées dans le prix."],
     ["Quel coût pèse plus sur une small cap ?",["Le spread et l'impact de marché","Le dividende","Le split"],"Faible liquidité, spreads larges : chaque aller-retour coûte plus cher."],
-    ["Une société de 1,2 Md$ de capitalisation est généralement classée...",["Small cap","Large cap","Mega cap"],"Entre environ 300 M$ et 2 Md$, on parle de petite capitalisation."]]},
+    ["Une société vaut 1,2 milliard de dollars en Bourse. Dans quelle catégorie de taille la classe-t-on généralement ?",["Small cap","Large cap","Mega cap"],"Entre environ 300 M$ et 2 Md$, on parle de petite capitalisation."]]},
 
 /* ================= COMPTE DE RESULTAT ================= */
 {id:'cr',p:'resultat',n:1,t:'Lire un compte de résultat',
@@ -132,8 +132,8 @@ APPL.F.push(
  m:"Un entonnoir : les ventes entrent en haut, le bénéfice sort en bas.",
  e:"CA 1 000. Coût des ventes 400 : marge brute 600 (60 %). R&D 150, ventes et administration 200 : résultat opérationnel 250 (25 %). Intérêts 20, impôt 46 : résultat net 184 (18,4 %).",
  v:['ca','margebrute','resnet'],
- q:[["Le compte de résultat mesure...",["La rentabilité sur une période","Le patrimoine à une date","Le cash encaissé"],"Le bilan est une photo à une date, le tableau des flux suit le cash ; le compte de résultat mesure le bénéfice d'une période."],
-    ["CA 500, coût des ventes 200, charges d'exploitation 180. Résultat opérationnel ?",["120","300","320"],"500 - 200 = 300 de marge brute, puis 300 - 180 = 120."],
+ q:[["Le compte de résultat est l'un des trois grands états financiers. Que mesure-t-il ?",["La rentabilité sur une période","Le patrimoine à une date","Le cash encaissé"],"Le bilan est une photo à une date, le tableau des flux suit le cash ; le compte de résultat mesure le bénéfice d'une période."],
+    ["Une entreprise réalise 500 de chiffre d'affaires, avec 200 de coût des ventes et 180 de charges d'exploitation. Quel est son résultat opérationnel ?",["120","300","320"],"500 - 200 = 300 de marge brute, puis 300 - 180 = 120."],
     ["Dans quel ordre lit-on les étages ?",["CA, marge brute, résultat opérationnel, résultat net","Résultat net, CA, marge brute","Marge brute, CA, impôt"],"On part des ventes et on retire les coûts, étage par étage."]]},
 
 {id:'ca',p:'resultat',n:1,t:'Chiffre d\'affaires et croissance',
@@ -154,8 +154,8 @@ APPL.F.push(
  e:"CA 10 Md$, marge brute 7 Md$ (70 %), résultat opérationnel 4 Md$ (40 %).",
  x:"Comparer les marges entre secteurs n'a pas de sens : un fondeur (TSM) et un éditeur de logiciel n'ont pas la même structure de coûts.",
  v:['cr','levier_op','roic'],
- q:[["CA 200, marge brute 90. Taux de marge brute ?",["45 %","90 %","55 %"],"90 / 200 = 0,45."],
-    ["Une marge brute très élevée signale surtout...",["Un fort pouvoir de fixer les prix","Une entreprise endettée","Un faible chiffre d'affaires"],"Les clients acceptent de payer bien au-dessus du coût de fabrication."],
+ q:[["Une entreprise fait 200 de chiffre d'affaires et 90 de marge brute. Quel est son taux de marge brute ?",["45 %","90 %","55 %"],"90 / 200 = 0,45."],
+    ["Une entreprise garde 80 % de son chiffre d'affaires après le coût de fabrication (marge brute de 80 %). Que signale surtout une marge brute aussi élevée ?",["Un fort pouvoir de fixer les prix","Une entreprise endettée","Un faible chiffre d'affaires"],"Les clients acceptent de payer bien au-dessus du coût de fabrication."],
     ["Peut-on comparer la marge d'un supermarché à celle d'un éditeur de logiciel ?",["Non, les structures de coûts sont différentes","Oui, c'est le meilleur comparatif","Oui, si les deux sont cotés"],"Un distributeur vit avec 2 à 5 % de marge nette, un éditeur peut dépasser 25 %. On compare dans un même secteur."]]},
 
 {id:'levier_op',p:'resultat',n:2,t:'Levier opérationnel',
@@ -165,8 +165,8 @@ APPL.F.push(
  e:"CA 100, coûts fixes 60, coûts variables 20 % du CA : résultat 20. CA +20 % à 120 : coûts 60 + 24 = 84, résultat 36, soit +80 % pour +20 % de ventes.",
  x:"Le levier joue dans les deux sens : -20 % de CA dans le même exemple ramène le résultat à 4, soit -80 %.",
  v:['margebrute','recession'],
- q:[["Coûts fixes 50, coûts variables 30 % du CA, CA 100. Résultat ?",["20","50","70"],"100 - 50 - 30 = 20."],
-    ["Même entreprise, CA passe à 120. Résultat ?",["34","24","40"],"120 - 50 - 36 = 34, soit +70 % pour +20 % de ventes."],
+ q:[["Une entreprise a 50 de coûts fixes, des coûts variables égaux à 30 % du chiffre d'affaires, et réalise 100 de chiffre d'affaires. Quel est son résultat ?",["20","50","70"],"100 - 50 - 30 = 20."],
+    ["Même entreprise (50 de coûts fixes, coûts variables à 30 % du CA) : son chiffre d'affaires passe de 100 à 120. Quel est son nouveau résultat ?",["34","24","40"],"120 - 50 - 36 = 34, soit +70 % pour +20 % de ventes."],
     ["Quel secteur a typiquement un fort levier opérationnel ?",["Les semi-conducteurs","La distribution alimentaire","Le conseil facturé à l'heure"],"Usines coûteuses et R&D lourde : des coûts surtout fixes."]]},
 
 {id:'ebitda',p:'resultat',n:2,t:'EBITDA, EBIT et résultat ajusté',
@@ -176,9 +176,9 @@ APPL.F.push(
  e:"EBIT 300, amortissements 120 : EBITDA 420. Rémunération en actions 80 retirée du résultat ajusté : un BPA ajusté peut être 25 % au-dessus du BPA comptable (GAAP).",
  x:"Une société qui ne communique que sur l'EBITDA ajusté et dont l'écart avec le résultat comptable grandit chaque année mérite une lecture attentive.",
  v:['bpa','ev','sbc'],
- q:[["EBIT 50, amortissements 30. EBITDA ?",["80","20","50"],"EBITDA = EBIT + amortissements."],
+ q:[["Une entreprise affiche un résultat opérationnel (EBIT) de 50 et 30 d'amortissements. Quel est son EBITDA ?",["80","20","50"],"EBITDA = EBIT + amortissements."],
     ["Quelle est la principale limite de l'EBITDA ?",["Il ignore le coût de remplacement des équipements","Il compte deux fois les impôts","Il est imposé par la loi"],"Les investissements nécessaires pour maintenir l'outil ne sont pas déduits."],
-    ["Retirer la rémunération en actions du résultat ajusté...",["Embellit le résultat alors que c'est un vrai coût pour l'actionnaire","Est imposé par les normes comptables","N'a aucun effet"],"Les actions données aux salariés diluent les actionnaires existants : c'est une charge réelle."]]},
+    ["Une société retire la rémunération versée en actions à ses salariés pour calculer un « résultat ajusté ». Quel est l'effet de ce choix ?",["Embellit le résultat alors que c'est un vrai coût pour l'actionnaire","Est imposé par les normes comptables","N'a aucun effet"],"Les actions données aux salariés diluent les actionnaires existants : c'est une charge réelle."]]},
 
 {id:'sbc',p:'resultat',n:3,t:'Rémunération en actions et dilution',
  s:"Beaucoup d'entreprises tech paient une partie des salaires en actions (stock-based compensation, SBC). Les nouvelles actions créées diluent les actionnaires existants.",
@@ -187,7 +187,7 @@ APPL.F.push(
  e:"FCF publié 2 Md$, SBC 1,2 Md$ : FCF après SBC 0,8 Md$. Valorisé à 40 fois le FCF publié (80 Md$), le titre vaut en réalité 100 fois le FCF après SBC.",
  x:"Les rachats d'actions qui servent seulement à éponger la SBC ne rendent rien aux actionnaires.",
  v:['ebitda','fcf','split'],
- q:[["FCF 5 Md$, SBC 2 Md$. FCF après SBC ?",["3 Md$","7 Md$","5 Md$"],"On retire le coût en actions : 5 - 2 = 3 Md$."],
+ q:[["Une société dégage 5 Md$ de free cash flow, mais verse 2 Md$ de rémunération en actions (SBC) à ses salariés. Quel est son free cash flow une fois la SBC déduite ?",["3 Md$","7 Md$","5 Md$"],"On retire le coût en actions : 5 - 2 = 3 Md$."],
     ["Pourquoi la SBC gonfle-t-elle le free cash flow ?",["Elle ne sort pas de la trésorerie","Elle est remboursée par l'État","Elle est comptée comme un revenu"],"Aucun cash ne sort : on paie avec des actions. Le coût passe par la dilution."],
     ["Quel chiffre suivre pour mesurer la dilution ?",["Le nombre d'actions diluées dans le temps","Le cours de l'action","Le dividende"],"S'il monte d'année en année, les actionnaires existants voient leur part rétrécir."]]},
 
@@ -197,8 +197,8 @@ APPL.F.push(
  m:"Le résultat net est la photo finale ; vérifie qu'aucun figurant exceptionnel ne s'est glissé dedans.",
  e:"Résultat opérationnel 800, intérêts 50, plus-value de cession 300, impôt 21 % : résultat net 830. Sans la cession : environ 593, soit environ 29 % de moins.",
  v:['cr','bpa','ebitda'],
- q:[["Un résultat net qui double grâce à la vente d'une filiale signale...",["Un effet ponctuel, pas forcément une amélioration de l'activité","Une croissance durable","Une baisse des impôts"],"La plus-value ne se répète pas : on regarde le résultat récurrent."],
-    ["Résultat avant impôt 1 000, taux d'impôt 25 %. Résultat net ?",["750","250","1 250"],"1 000 × (1 - 0,25) = 750."],
+ q:[["Le résultat net d'une entreprise double cette année, uniquement grâce à la cession d'une filiale. Que signale ce bond ?",["Un effet ponctuel, pas forcément une amélioration de l'activité","Une croissance durable","Une baisse des impôts"],"La plus-value ne se répète pas : on regarde le résultat récurrent."],
+    ["Une entreprise dégage 1 000 de résultat avant impôt et paie un impôt de 25 %. Quel est son résultat net ?",["750","250","1 250"],"1 000 × (1 - 0,25) = 750."],
     ["Pourquoi surveiller le taux d'impôt effectif ?",["Un taux anormalement bas peut remonter et réduire le bénéfice futur","Il est toujours fixe","Il ne concerne que les banques"],"Crédits d'impôt temporaires ou réformes peuvent faire varier fortement le résultat net."]]},
 
 {id:'bpa',p:'resultat',n:1,t:'BPA (EPS)',
@@ -208,8 +208,8 @@ APPL.F.push(
  e:"Broadcom, trimestre clos fin juillet 2026 : BPA publié 3,03 $ contre 2,83 $ attendus.",
  v:['per','consensus','split'],
  q:[["Bénéfice net 6 Md$, 2 milliards d'actions. BPA ?",["3 $","12 $","0,33 $"],"6 / 2 = 3 $ par action."],
-    ["Le consensus des analystes porte le plus souvent sur...",["Le BPA ajusté","Le BPA comptable (GAAP)","Le chiffre d'affaires seul"],"Les directions mettent en avant l'ajusté et les analystes s'alignent dessus."],
-    ["Bénéfice stable, nombre d'actions en baisse. Le BPA...",["Monte","Baisse","Ne change pas"],"Moins de parts pour le même gâteau : chaque part grossit."]]},
+    ["Quand on dit qu'une société a « battu le consensus », sur quel chiffre porte le plus souvent la comparaison ?",["Le BPA ajusté","Le BPA comptable (GAAP)","Le chiffre d'affaires seul"],"Les directions mettent en avant l'ajusté et les analystes s'alignent dessus."],
+    ["Le bénéfice net d'une entreprise reste stable, mais son nombre d'actions baisse grâce à des rachats. Que fait le bénéfice par action (BPA) ?",["Monte","Baisse","Ne change pas"],"Moins de parts pour le même gâteau : chaque part grossit."]]},
 
 /* ================= BILAN ================= */
 {id:'bilan_base',p:'bilan',n:1,t:'Lire un bilan',
@@ -218,8 +218,8 @@ APPL.F.push(
  m:"Ta maison (actif) = ton crédit (dette) + ton apport (capitaux propres).",
  e:"Actif total 500 : cash 80, stocks 70, clients 50, usines 300. Dettes 220, fournisseurs 60. Capitaux propres : 500 - 280 = 220.",
  v:['dettenette','bfr','fondspropres'],
- q:[["Actif 900, dettes totales 600. Capitaux propres ?",["300","1 500","600"],"Capitaux propres = actif - dettes."],
-    ["Le bilan est...",["Une photo à une date","Le film d'une année","La liste des clients"],"Contrairement au compte de résultat, il donne la situation à une date précise (clôture)."],
+ q:[["Au bilan, une entreprise possède 900 d'actifs et doit 600 au total. Combien valent ses capitaux propres ?",["300","1 500","600"],"Capitaux propres = actif - dettes."],
+    ["Le compte de résultat couvre une période (un trimestre, une année). Et le bilan, que montre-t-il ?",["Une photo à une date","Le film d'une année","La liste des clients"],"Contrairement au compte de résultat, il donne la situation à une date précise (clôture)."],
     ["Laquelle est une ligne de l'actif ?",["Les créances clients","Les dettes fournisseurs","Les capitaux propres"],"Une créance client est de l'argent qu'on va recevoir : c'est un actif."]]},
 
 {id:'dettenette',p:'bilan',n:1,t:'Dette nette et levier financier',
@@ -229,8 +229,8 @@ APPL.F.push(
  e:"Dettes 12 Md€, cash 4 Md€ : dette nette 8 Md€. EBITDA 3,2 Md€ : levier 2,5 fois.",
  x:"Regarde l'échéancier : une dette modérée qui arrive à échéance en bloc l'an prochain, en période de taux hauts, peut poser plus de problèmes qu'une dette plus lourde mais étalée.",
  v:['bilan_base','ev','credit'],
- q:[["Dettes 10, trésorerie 3, EBITDA 2. Levier dette nette / EBITDA ?",["3,5 fois","5 fois","1,5 fois"],"Dette nette 7, divisée par 2 : 3,5."],
-    ["Une dette nette négative signifie...",["Plus de cash que de dettes","Une faillite","Des capitaux propres négatifs"],"On parle alors de trésorerie nette."],
+ q:[["Une entreprise a 10 de dettes, 3 de trésorerie et un EBITDA de 2. Quel est son levier, mesuré par dette nette sur EBITDA ?",["3,5 fois","5 fois","1,5 fois"],"Dette nette 7, divisée par 2 : 3,5."],
+    ["Une entreprise affiche une dette nette négative. Qu'est-ce que cela veut dire ?",["Plus de cash que de dettes","Une faillite","Des capitaux propres négatifs"],"On parle alors de trésorerie nette."],
     ["Pourquoi l'échéancier de la dette compte-t-il ?",["Une grosse échéance proche doit être refinancée, parfois à un taux bien plus élevé","Il ne compte pas","Il fixe le dividende"],"Refinancer à 7 % une dette émise à 2 % peut faire fondre le bénéfice."]]},
 
 {id:'bfr',p:'bilan',n:2,t:'Besoin en fonds de roulement (BFR)',
@@ -240,9 +240,9 @@ APPL.F.push(
  e:"Stocks 120, clients 90, fournisseurs 70 : BFR 140. L'année suivante, stocks 180 et clients 130 pour des ventes stables : BFR 240, soit 100 de cash absorbé alors que le bénéfice est inchangé.",
  x:"Des stocks qui montent bien plus vite que les ventes annoncent souvent des baisses de prix ou des dépréciations à venir.",
  v:['bilan_base','cfo','fcf'],
- q:[["Stocks 50, clients 40, fournisseurs 30. BFR ?",["60","120","20"],"50 + 40 - 30 = 60."],
+ q:[["Une entreprise a 50 de stocks, 40 de créances clients et 30 de dettes fournisseurs. Quel est son besoin en fonds de roulement (BFR) ?",["60","120","20"],"50 + 40 - 30 = 60."],
     ["Les stocks montent de 40 % avec des ventes stables. Mauvais signe ?",["Souvent oui : demande plus faible que prévu","Non, c'est toujours positif","Ça n'a aucun lien avec le cash"],"Des produits qui ne s'écoulent pas immobilisent du cash et risquent d'être soldés."],
-    ["Un BFR négatif veut dire...",["Les clients paient avant que l'entreprise paie ses fournisseurs","L'entreprise est en faillite","Les stocks sont nuls"],"Le cycle d'exploitation génère du cash au lieu d'en consommer."]]},
+    ["Le besoin en fonds de roulement (BFR) d'une entreprise est négatif, comme souvent dans la grande distribution. Que veut dire ce signe négatif ?",["Les clients paient avant que l'entreprise paie ses fournisseurs","L'entreprise est en faillite","Les stocks sont nuls"],"Le cycle d'exploitation génère du cash au lieu d'en consommer."]]},
 
 {id:'fondspropres',p:'bilan',n:2,t:'Capitaux propres, valeur comptable et goodwill',
  s:"Les capitaux propres (fonds propres) sont la valeur comptable de l'entreprise pour ses actionnaires. Le goodwill (écart d'acquisition) est la part du prix payé pour un rachat au-dessus de la valeur comptable de la cible.",
@@ -250,8 +250,8 @@ APPL.F.push(
  m:"Le goodwill, c'est le prix de l'espoir payé lors d'un rachat.",
  e:"Rachat d'une société à 10 Md$ dont les actifs nets valent 3 Md$ : 7 Md$ de goodwill. Trois ans plus tard, dépréciation de 4 Md$ : le résultat net plonge, sans sortie de cash cette année-là.",
  v:['pb','roe','bilan_base'],
- q:[["Prix payé 5 Md$, actifs nets de la cible 2 Md$. Goodwill ?",["3 Md$","7 Md$","2 Md$"],"5 - 2 = 3 Md$."],
-    ["Une dépréciation de goodwill signifie...",["Que l'acquisition vaut moins que le prix payé","Une rentrée de cash","Une hausse de capital"],"C'est une perte comptable qui reconnaît l'erreur de prix, sans décaissement immédiat."],
+ q:[["Une entreprise rachète une cible pour 5 Md$, alors que les actifs nets de cette cible valent 2 Md$. Quel goodwill inscrit-elle à son bilan ?",["3 Md$","7 Md$","2 Md$"],"5 - 2 = 3 Md$."],
+    ["Une entreprise annonce une dépréciation de goodwill sur une acquisition passée. Que signifie cette annonce ?",["Que l'acquisition vaut moins que le prix payé","Une rentrée de cash","Une hausse de capital"],"C'est une perte comptable qui reconnaît l'erreur de prix, sans décaissement immédiat."],
     ["Pour quel secteur le ratio cours / valeur comptable est-il le plus pertinent ?",["Les banques","Le logiciel","Les biotech"],"Leur actif est surtout financier et mesuré proche de sa valeur."]]},
 
 {id:'liquidite_ratios',p:'bilan',n:2,t:'Liquidité et solvabilité',
@@ -260,8 +260,8 @@ APPL.F.push(
  m:"Pas de cash, pas de lendemain.",
  e:"EBIT 600, intérêts 150 : couverture 4 fois. Si l'EBIT baisse de moitié à 300 : couverture 2 fois, la zone où les prêteurs deviennent nerveux.",
  v:['dettenette','credit','bfr'],
- q:[["EBIT 90, intérêts 30. Couverture des intérêts ?",["3 fois","0,33 fois","60"],"90 / 30 = 3."],
-    ["Actifs courants 200, passifs courants 250. Ratio de liquidité courante ?",["0,8","1,25","50"],"200 / 250 = 0,8 : moins d'actifs à court terme que de dettes à court terme."],
+ q:[["Une entreprise dégage 90 de résultat opérationnel (EBIT) et paie 30 d'intérêts sur sa dette. Combien de fois ses intérêts sont-ils couverts ?",["3 fois","0,33 fois","60"],"90 / 30 = 3."],
+    ["Une entreprise a 200 d'actifs courants (cash, stocks, créances) et 250 de dettes à moins d'un an. Quel est son ratio de liquidité courante ?",["0,8","1,25","50"],"200 / 250 = 0,8 : moins d'actifs à court terme que de dettes à court terme."],
     ["Pourquoi ces ratios comptent-ils surtout avant une récession ?",["Ils disent qui pourra payer ses dettes si l'activité baisse","Ils prévoient les taux","Ils fixent le dividende"],"Un bilan fragile transforme une baisse d'activité en crise de survie."]]},
 
 /* ================= FLUX ================= */
@@ -271,9 +271,9 @@ APPL.F.push(
  m:"Le bénéfice est une opinion, le cash est un fait.",
  e:"Résultat net 100, amortissements +40, SBC +15, hausse du BFR -25 : flux d'exploitation 130. Investissements -60 : free cash flow 70.",
  v:['fcf','bfr','capex'],
- q:[["Résultat net 50, amortissements 20, hausse du BFR 10. Flux d'exploitation ?",["60","80","40"],"50 + 20 - 10 = 60."],
+ q:[["Une entreprise affiche 50 de résultat net, 20 d'amortissements, et son BFR augmente de 10. Quel est son flux de trésorerie d'exploitation ?",["60","80","40"],"50 + 20 - 10 = 60."],
     ["Un dividende apparaît dans quel bloc ?",["Financement","Exploitation","Investissement"],"C'est un flux vers les actionnaires, comme les rachats d'actions et la dette."],
-    ["Un flux d'exploitation durablement inférieur au résultat net doit...",["Pousser à vérifier la qualité du bénéfice","Rassurer","Être ignoré"],"Le bénéfice ne se transforme pas en cash : clients qui paient mal, stocks qui gonflent, comptabilité agressive."]]},
+    ["Année après année, le flux de trésorerie d'exploitation d'une société reste bien inférieur à son résultat net. Que faut-il en tirer ?",["Pousser à vérifier la qualité du bénéfice","Rassurer","Être ignoré"],"Le bénéfice ne se transforme pas en cash : clients qui paient mal, stocks qui gonflent, comptabilité agressive."]]},
 
 {id:'fcf',p:'flux',n:1,t:'Free cash flow',
  s:"La trésorerie générée par l'activité moins les investissements (usines, serveurs).",
@@ -282,7 +282,7 @@ APPL.F.push(
  e:"Un hyperscaler qui investit massivement dans les data centers peut afficher un gros bénéfice et un free cash flow en baisse.",
  x:"Un free cash flow négatif n'est pas toujours mauvais : il peut refléter un investissement qui rapportera plus tard.",
  v:['cfo','capex','fcfyield'],
- q:[["Flux d'exploitation 900, investissements 350. Free cash flow ?",["550","1 250","350"],"900 - 350 = 550."],
+ q:[["Une entreprise génère 900 de flux de trésorerie d'exploitation et investit 350 (capex). Quel est son free cash flow ?",["550","1 250","350"],"900 - 350 = 550."],
     ["Pourquoi le FCF est-il plus difficile à maquiller que le bénéfice ?",["C'est du cash réellement entré et sorti","Il est audité deux fois","Il n'inclut pas les impôts"],"Les choix comptables (amortissements, provisions) n'affectent pas le cash."],
     ["Un FCF négatif est-il toujours mauvais ?",["Non, il peut venir d'investissements qui rapporteront plus tard","Oui, toujours","Oui, l'entreprise est en faillite"],"Il faut regarder pourquoi : investissement de croissance ou activité qui brûle du cash."]]},
 
@@ -293,8 +293,8 @@ APPL.F.push(
  e:"Capex 2026 : 40 Md$ contre 25 Md$ en 2025, amortissements 18 Md$. Environ 18 Md$ de maintenance, 22 Md$ de croissance : le FCF baisse fortement cette année, la question est ce que rapporteront ces 22 Md$.",
  v:['fcf','roic','cfo'],
  q:[["Quel capex réduit le FCF sans augmenter la capacité de production ?",["Le capex de maintenance","Le capex de croissance","Aucun capex ne réduit le FCF"],"Il sert à préserver l'outil existant."],
-    ["Une bonne approximation du capex de maintenance est souvent...",["Les amortissements","Le dividende","Le chiffre d'affaires"],"Les amortissements mesurent l'usure annuelle des actifs."],
-    ["Un capex qui double est un bon signe si...",["Le rendement attendu de ces investissements est élevé","Le cours monte le jour même","Le dividende baisse"],"Investir n'a de valeur que si le retour dépasse le coût du capital."]]},
+    ["On cherche à estimer le capex de maintenance, c'est-à-dire ce qu'il faut dépenser juste pour garder l'outil en état. Quel chiffre en donne souvent une bonne approximation ?",["Les amortissements","Le dividende","Le chiffre d'affaires"],"Les amortissements mesurent l'usure annuelle des actifs."],
+    ["Une entreprise annonce qu'elle double ses investissements (capex) cette année. Dans quel cas est-ce un bon signe ?",["Le rendement attendu de ces investissements est élevé","Le cours monte le jour même","Le dividende baisse"],"Investir n'a de valeur que si le retour dépasse le coût du capital."]]},
 
 {id:'qualite',p:'flux',n:3,t:'Qualité des bénéfices et accruals',
  s:"Les accruals (écritures de régularisation) sont la part du bénéfice qui ne correspond pas à du cash encaissé. Un bénéfice de qualité se transforme en cash ; un bénéfice gonflé par des accruals élevés est fragile.",
@@ -302,9 +302,9 @@ APPL.F.push(
  m:"Un bénéfice qui ne devient jamais du cash est une promesse, pas un gain.",
  e:"Deux sociétés avec 100 de résultat net. A : flux d'exploitation 120. B : flux d'exploitation 40, créances clients +55. B a des accruals élevés : ses ventes sont peut-être poussées par des délais de paiement généreux.",
  v:['cfo','bfr','anomalies'],
- q:[["Résultat net 100, flux d'exploitation 30. Que conclure ?",["La qualité du bénéfice est à vérifier","Le bénéfice est excellent","L'entreprise ne paie pas d'impôts"],"70 % du bénéfice n'est pas devenu du cash."],
+ q:[["Une entreprise annonce 100 de résultat net, mais seulement 30 de flux de trésorerie d'exploitation. Que faut-il en conclure ?",["La qualité du bénéfice est à vérifier","Le bénéfice est excellent","L'entreprise ne paie pas d'impôts"],"70 % du bénéfice n'est pas devenu du cash."],
     ["Qu'a montré Sloan (1996) ?",["Les entreprises à forts accruals sous-performent ensuite en moyenne","Le cash ne compte pas","Les dividendes prédisent les résultats"],"Le marché surestime la persistance des bénéfices peu adossés à du cash."],
-    ["Des créances clients qui montent bien plus vite que les ventes peuvent signaler...",["Des ventes poussées par des facilités de paiement","Une hausse des prix","Une baisse des impôts"],"L'entreprise vend, mais n'est pas payée : signal classique de qualité faible."]]},
+    ["Les créances clients d'une entreprise (ce que ses clients lui doivent encore) montent bien plus vite que ses ventes. Que peut signaler cet écart ?",["Des ventes poussées par des facilités de paiement","Une hausse des prix","Une baisse des impôts"],"L'entreprise vend, mais n'est pas payée : signal classique de qualité faible."]]},
 
 /* ================= VALORISATION ================= */
 {id:'per',p:'valo',n:1,t:'PER (P/E)',
@@ -314,8 +314,8 @@ APPL.F.push(
  e:"Un titre à 120 $ avec un BPA attendu de 4 $ a un PER forward de 30.",
  x:"Un PER bas n'est pas « pas cher » s'il reflète des bénéfices au sommet d'un cycle (acier, semis en haut de cycle).",
  v:['peg','bpa','rendbenef'],
- q:[["Cours 60 €, BPA 3 €. PER ?",["20","180","0,05"],"60 / 3 = 20."],
-    ["Un PER élevé signifie surtout...",["Le marché attend une forte croissance des bénéfices","L'entreprise est en perte","Le dividende est élevé"],"On paie cher les bénéfices actuels parce qu'on parie qu'ils vont beaucoup grossir."],
+ q:[["Une action cote 60 € et la société gagne 3 € par action (BPA). Quel est son PER ?",["20","180","0,05"],"60 / 3 = 20."],
+    ["Une action cote 50 fois ses bénéfices annuels (PER de 50). Que traduit surtout un PER aussi élevé ?",["Le marché attend une forte croissance des bénéfices","L'entreprise est en perte","Le dividende est élevé"],"On paie cher les bénéfices actuels parce qu'on parie qu'ils vont beaucoup grossir."],
     ["Pourquoi un PER de 6 sur un fabricant de puces mémoire peut-il être trompeur ?",["Les bénéfices sont peut-être au sommet du cycle","Les puces ne sont pas rentables","Le PER ne s'applique pas à la tech"],"Les bénéfices cycliques retombent : le PER bas en haut de cycle est un piège classique."]]},
 
 {id:'rendbenef',p:'valo',n:2,t:'Rendement des bénéfices et prime de risque',
@@ -324,9 +324,9 @@ APPL.F.push(
  m:"Inverser le PER, c'est le comparer à un livret.",
  e:"PER 20 : rendement 5 %. Taux 10 ans 4 % : écart de 1 point. En 2010, avec un PER de 14 (7,1 %) et un 10 ans à 3 %, l'écart était de 4 points : les actions offraient bien plus de marge.",
  v:['per','taux10','dcf'],
- q:[["PER 25. Rendement des bénéfices ?",["4 %","25 %","2,5 %"],"1 / 25 = 0,04."],
-    ["Si les taux sans risque montent, à croissance égale, un PER élevé devient...",["Plus difficile à justifier","Plus facile à justifier","Sans rapport"],"L'alternative sans risque devient plus attractive."],
-    ["Rendement des bénéfices 4,5 %, 10 ans à 4,5 %. Que dit l'écart nul ?",["L'action ne paie aucune prime pour son risque sans croissance future","L'action est sans risque","Le 10 ans est risqué"],"Toute la justification repose sur la croissance attendue."]]},
+ q:[["Une action a un PER de 25. Quel est son rendement des bénéfices (l'inverse du PER) ?",["4 %","25 %","2,5 %"],"1 / 25 = 0,04."],
+    ["À croissance égale, les taux sans risque (les emprunts d'État) montent. Que devient un PER élevé ?",["Plus difficile à justifier","Plus facile à justifier","Sans rapport"],"L'alternative sans risque devient plus attractive."],
+    ["Une action a un rendement des bénéfices de 4,5 %, et l'emprunt d'État à 10 ans rapporte aussi 4,5 %. Que dit cet écart nul ?",["L'action ne paie aucune prime pour son risque sans croissance future","L'action est sans risque","Le 10 ans est risqué"],"Toute la justification repose sur la croissance attendue."]]},
 
 {id:'peg',p:'valo',n:2,t:'PEG et croissance',
  s:"PEG = PER / taux de croissance annuel attendu du BPA (en points). Un PEG proche de 1 est souvent présenté comme un prix « raisonnable » pour la croissance.",
@@ -335,9 +335,9 @@ APPL.F.push(
  e:"PER 30, croissance attendue du BPA 20 % par an : PEG 1,5. PER 18, croissance 6 % : PEG 3.",
  x:"Les prévisions de croissance à 3 à 5 ans des analystes sont historiquement trop optimistes en moyenne.",
  v:['per','consensus'],
- q:[["PER 24, croissance attendue 12 %. PEG ?",["2","0,5","288"],"24 / 12 = 2."],
+ q:[["Une action a un PER de 24 et une croissance attendue des bénéfices de 12 % par an. Quel est son PEG ?",["2","0,5","288"],"24 / 12 = 2."],
     ["Quelle est la principale faiblesse du PEG ?",["Il dépend d'une prévision de croissance souvent trop optimiste","Il ignore le cours","Il ne marche qu'en Europe"],"Le dénominateur est une prévision, et les prévisions longues sont fragiles."],
-    ["PER 40 et croissance 40 %, contre PER 15 et croissance 3 %. Lequel a le PEG le plus bas ?",["Le premier (PEG 1 contre 5)","Le second","Égalité"],"40/40 = 1 ; 15/3 = 5."]]},
+    ["Société A : PER 40 et croissance de 40 % par an. Société B : PER 15 et croissance de 3 % par an. Laquelle a le PEG le plus bas ?",["Le premier (PEG 1 contre 5)","Le second","Égalité"],"40/40 = 1 ; 15/3 = 5."]]},
 
 {id:'ev',p:'valo',n:2,t:'EV/EBITDA et EV/Ventes',
  s:"EV (valeur d'entreprise) = capitalisation + dette nette. On la divise par l'EBITDA (bénéfice avant intérêts, impôts et amortissements) ou par le chiffre d'affaires.",
@@ -346,7 +346,7 @@ APPL.F.push(
  e:"Capitalisation 100 Md$, dette nette 10 Md$, EBITDA 5 Md$ : EV/EBITDA = 110 / 5 = 22.",
  x:"Un EV/Ventes de 50 n'est pas « cher » ou « pas cher » en soi : il dit quelle croissance le marché exige.",
  v:['dettenette','ebitda','per'],
- q:[["Capitalisation 40, dette nette 10, EBITDA 5. EV/EBITDA ?",["10","8","50"],"EV = 50 ; 50 / 5 = 10."],
+ q:[["Une société vaut 40 en Bourse, a une dette nette de 10 et un EBITDA de 5. Quel est son multiple EV/EBITDA ?",["10","8","50"],"EV = 50 ; 50 / 5 = 10."],
     ["Pourquoi l'EV est-il utile pour comparer deux sociétés ?",["Il intègre la dette, que le PER ignore","Il ignore la dette","Il ne dépend pas du cours"],"Racheter une entreprise, c'est aussi reprendre ses dettes."],
     ["Quel multiple utiliser pour une société sans bénéfice ?",["EV/Ventes","PER","Rendement du dividende"],"Sans bénéfice, le PER n'existe pas : on rapporte la valeur au chiffre d'affaires."]]},
 
@@ -356,8 +356,8 @@ APPL.F.push(
  m:"P/B juste ≈ ROE / rendement exigé.",
  e:"Banque A : ROE 12 %, coût des fonds propres 10 % : P/B théorique proche de 1,2 (hors croissance). Banque B : ROE 6 % : P/B théorique 0,6.",
  v:['roe','fondspropres'],
- q:[["Capitalisation 30 Md€, capitaux propres 50 Md€. P/B ?",["0,6","1,67","20"],"30 / 50 = 0,6."],
-    ["Une banque à P/B 0,5 signifie souvent...",["Le marché doute de la valeur des actifs ou de la rentabilité","La banque est sans risque","Le dividende est nul"],"Le marché refuse de payer l'actif net comptable : il anticipe des pertes ou un ROE faible."],
+ q:[["Une banque vaut 30 Md€ en Bourse, et ses capitaux propres comptables s'élèvent à 50 Md€. Quel est son ratio cours / valeur comptable (P/B) ?",["0,6","1,67","20"],"30 / 50 = 0,6."],
+    ["Une banque cote à la moitié de sa valeur comptable (P/B de 0,5). Que signifie souvent cette décote ?",["Le marché doute de la valeur des actifs ou de la rentabilité","La banque est sans risque","Le dividende est nul"],"Le marché refuse de payer l'actif net comptable : il anticipe des pertes ou un ROE faible."],
     ["Avec quel ratio lire le P/B ?",["Le ROE","Le RSI","Le VIX"],"Plus le ROE dépasse le coût des fonds propres, plus un P/B élevé est justifié."]]},
 
 {id:'roe',p:'valo',n:2,t:'ROE et décomposition DuPont',
@@ -367,8 +367,8 @@ APPL.F.push(
  e:"Marge nette 5 %, rotation 2, levier 2 : ROE 20 %. Même ROE avec marge 2 %, rotation 1, levier 10 : beaucoup plus risqué.",
  x:"Des rachats d'actions massifs financés par dette réduisent les capitaux propres et gonflent mécaniquement le ROE.",
  v:['roic','pb','dettenette'],
- q:[["Résultat net 30, capitaux propres 200. ROE ?",["15 %","6,7 %","30 %"],"30 / 200 = 0,15."],
-    ["Marge 10 %, rotation 1,5, levier 2. ROE ?",["30 %","13,5 %","3 %"],"0,10 × 1,5 × 2 = 0,30."],
+ q:[["Une entreprise dégage 30 de résultat net avec 200 de capitaux propres. Quel est son ROE (rentabilité des capitaux propres) ?",["15 %","6,7 %","30 %"],"30 / 200 = 0,15."],
+    ["Décomposition DuPont : une entreprise a une marge nette de 10 %, une rotation de l'actif de 1,5 et un levier de 2. Quel est son ROE ?",["30 %","13,5 %","3 %"],"0,10 × 1,5 × 2 = 0,30."],
     ["Quelle source de ROE ajoute le plus de risque ?",["Le levier (la dette)","La marge","La rotation"],"La dette amplifie les pertes autant que les gains."]]},
 
 {id:'roic',p:'valo',n:3,t:'ROIC et création de valeur',
@@ -377,9 +377,9 @@ APPL.F.push(
  m:"Croître ne suffit pas : il faut que chaque euro réinvesti rapporte plus qu'il ne coûte.",
  e:"Résultat opérationnel 200, impôt 25 % : 150. Capital investi 1 000 : ROIC 15 %. WACC 9 % : 6 points de création de valeur par an sur le capital investi.",
  v:['wacc','roe','capex'],
- q:[["Résultat opérationnel après impôt 80, capital investi 1 000. ROIC ?",["8 %","12,5 %","80 %"],"80 / 1 000 = 0,08."],
-    ["ROIC 7 %, coût du capital 9 %. Que fait la croissance ?",["Elle détruit de la valeur","Elle crée de la valeur","Rien"],"Chaque euro investi rapporte moins qu'il ne coûte."],
-    ["Le ROIC diffère du ROE parce qu'il...",["Inclut le capital apporté par les prêteurs","Ignore les impôts","Ne concerne que les banques"],"Il mesure la rentabilité de tout le capital, indépendamment du financement."]]},
+ q:[["Une entreprise dégage 80 de résultat opérationnel après impôt avec 1 000 de capital investi. Quel est son ROIC ?",["8 %","12,5 %","80 %"],"80 / 1 000 = 0,08."],
+    ["Une entreprise rapporte 7 % sur son capital investi (ROIC), alors que ce capital lui coûte 9 %. Que fait la croissance pour cette entreprise ?",["Elle détruit de la valeur","Elle crée de la valeur","Rien"],"Chaque euro investi rapporte moins qu'il ne coûte."],
+    ["Le ROE rapporte le bénéfice aux seuls capitaux propres. En quoi le ROIC est-il différent ?",["Inclut le capital apporté par les prêteurs","Ignore les impôts","Ne concerne que les banques"],"Il mesure la rentabilité de tout le capital, indépendamment du financement."]]},
 
 {id:'wacc',p:'valo',n:3,t:'Coût du capital (WACC)',
  s:"Le coût moyen pondéré du capital : moyenne du coût des fonds propres (rendement exigé par les actionnaires) et du coût de la dette après impôt, pondérée par leur poids.",
@@ -388,9 +388,9 @@ APPL.F.push(
  e:"Taux sans risque 4 %, bêta 1,2, prime de risque 5 % : coût des fonds propres 10 %. Dette à 6 % avant impôt, 4,5 % après impôt de 25 %. 80 % de fonds propres, 20 % de dette : WACC = 0,8 × 10 + 0,2 × 4,5 = 8,9 %.",
  x:"La prime de risque du marché n'est pas observable : selon les études, on trouve de 3 à 6 %. Un DCF hérite de cette incertitude.",
  v:['dcf','beta','roic'],
- q:[["Sans risque 3 %, bêta 1,5, prime 5 %. Coût des fonds propres (MEDAF) ?",["10,5 %","8 %","7,5 %"],"3 + 1,5 × 5 = 10,5 %."],
+ q:[["Taux sans risque 3 %, bêta du titre 1,5, prime de risque du marché 5 %. Selon le MEDAF, quel est le coût des fonds propres ?",["10,5 %","8 %","7,5 %"],"3 + 1,5 × 5 = 10,5 %."],
     ["Pourquoi le coût de la dette est-il pris après impôt ?",["Les intérêts sont déductibles du bénéfice imposable","La dette n'est pas imposée","Par convention sans raison"],"Payer 100 d'intérêts réduit l'impôt : le coût réel est plus bas."],
-    ["Si le WACC monte d'un point, la valeur d'une société dont les profits sont lointains...",["Baisse fortement","Monte","Ne change pas"],"Les flux lointains sont les plus sensibles au taux d'actualisation."]]},
+    ["Le coût du capital (WACC) monte d'un point. Que devient la valeur d'une société dont l'essentiel des profits est attendu dans de nombreuses années ?",["Baisse fortement","Monte","Ne change pas"],"Les flux lointains sont les plus sensibles au taux d'actualisation."]]},
 
 {id:'dcf',p:'valo',n:3,t:'Actualisation et DCF',
  s:"Le DCF (discounted cash flow) estime la valeur d'une entreprise comme la somme de ses free cash flows futurs ramenés à aujourd'hui. Un flux reçu dans n années vaut flux / (1 + taux)^n aujourd'hui.",
@@ -409,9 +409,9 @@ APPL.F.push(
  m:"Combien la machine crache de cash par an pour 100 € de prix payé.",
  e:"Capitalisation 200 Md$, FCF 9 Md$ : FCF yield 4,5 %. Avec la SBC de 3 Md$ retirée : 3 %.",
  v:['fcf','sbc','rendbenef'],
- q:[["FCF 4 Md€, capitalisation 80 Md€. FCF yield ?",["5 %","20 %","4 %"],"4 / 80 = 0,05."],
+ q:[["Une société génère 4 Md€ de free cash flow par an et vaut 80 Md€ en Bourse. Quel est son rendement du free cash flow (FCF yield) ?",["5 %","20 %","4 %"],"4 / 80 = 0,05."],
     ["Pourquoi le FCF yield peut-il être plus fiable que le PER ?",["Le cash est moins sensible aux choix comptables","Il inclut le cours de demain","Il est publié chaque jour"],"Amortissements, provisions et éléments exceptionnels ne touchent pas le cash."],
-    ["Un FCF yield de 1 % sur un titre de croissance signifie...",["Le prix repose surtout sur le FCF futur attendu","Le titre est en faillite","Le dividende est de 1 %"],"Le cash actuel justifie peu le prix : tout est dans la croissance attendue."]]},
+    ["Un titre de croissance n'offre qu'un rendement du free cash flow de 1 %. Que signifie ce chiffre très bas ?",["Le prix repose surtout sur le FCF futur attendu","Le titre est en faillite","Le dividende est de 1 %"],"Le cash actuel justifie peu le prix : tout est dans la croissance attendue."]]},
 
 {id:'multiples_secteur',p:'valo',n:2,t:'Comparer des multiples entre sociétés',
  s:"Valoriser par comparables : placer le PER, l'EV/EBITDA ou l'EV/Ventes d'une société face à ses concurrents et à son propre historique.",
@@ -420,7 +420,7 @@ APPL.F.push(
  e:"Logiciel A : EV/Ventes 12, croissance 30 %, marge opérationnelle 25 %. Logiciel B : EV/Ventes 5, croissance 8 %, marge 10 %. B n'est pas « moins cher » : il vaut moins par unité de vente parce qu'il croît et rapporte moins.",
  x:"La moyenne historique d'un multiple a été établie avec d'autres taux d'intérêt. Comparer un PER actuel à sa moyenne des années de taux à zéro peut tromper.",
  v:['per','ev','peg'],
- q:[["Un PER de 15 contre 25 pour les concurrents signifie...",["Il faut d'abord chercher pourquoi : croissance, marge ou risque","Le titre est forcément une affaire","Le titre va monter"],"L'écart reflète souvent une vraie différence. La décote n'est une opportunité que si elle est injustifiée."],
+ q:[["Une société cote 15 fois ses bénéfices, alors que ses concurrents cotent 25 fois. Comment lire cet écart ?",["Il faut d'abord chercher pourquoi : croissance, marge ou risque","Le titre est forcément une affaire","Le titre va monter"],"L'écart reflète souvent une vraie différence. La décote n'est une opportunité que si elle est injustifiée."],
     ["Pourquoi comparer à l'historique avec prudence ?",["Les taux d'intérêt de l'époque étaient différents","Les comptes changent chaque jour","L'historique est secret"],"Un PER moyen des années de taux nuls n'est pas une référence directe dans un monde à 4 % de taux."],
     ["Quel est le bon groupe de comparaison pour un éditeur de logiciel de cybersécurité ?",["D'autres éditeurs de logiciels de croissance et rentabilité proches","Des banques","Toutes les sociétés du CAC 40"],"Même modèle économique, mêmes moteurs de valeur."]]}
 );
