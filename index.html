@@ -162,6 +162,7 @@ label.f{display:flex;flex-direction:column;gap:4px;font-size:12.5px;color:var(--
 .ifs div{background:var(--soft);border-radius:10px;padding:8px 10px;font-size:13.5px}
 .ifs b{display:block;font-size:12.5px}
 .ifs div.hit{outline:2px solid var(--hot)}
+.an{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px}.an>div{border-radius:10px;padding:7px 10px;color:#06222e;font-size:.92em;line-height:1.35}.an>div>b{display:block;font-size:.74em;text-transform:uppercase;letter-spacing:.05em;margin-bottom:2px}.an .w{grid-column:1/-1}.an-f{background:#e6eef1}.an-t{background:#cfe8ff}.an-c{background:#ffd6e5}.an-o{background:#d3f5e3}.an-x{background:#ffe3c2}.an-s{background:#eadcff}.an-k{display:flex;align-items:center;gap:8px;background:#e6eef1}.an-k i{font-style:normal;font-weight:800;border-radius:999px;padding:2px 10px;flex:none}.an-k .faible{background:#ffb454}.an-k .moyenne{background:#9cc3d1}.an-k .forte{background:#4fd69a}
 .ifs .res{grid-column:1/-1;background:#f3dfae;color:#3a2a10}.ifs .res .small{color:inherit;opacity:.8}
 @media(max-width:600px){.ifs{grid-template-columns:1fr}.ev{grid-template-columns:58px minmax(0,1fr)}.ev .t{font-size:18px}}
 
@@ -873,6 +874,11 @@ function renderAttention(){
   $('#att-box').innerHTML=items.length?`<h3 style="margin:0 0 8px">Attention</h3>`+items.map(a=>`<div class="att"><b>${esc(a.titre)}</b><div>${esc(a.texte)}</div>${a.tickers&&a.tickers.length?'<div style="margin-top:4px">'+a.tickers.map(t=>`<button class="chip" data-t="${esc(t)}">${esc(t)}</button>`).join('')+'</div>':''}</div>`).join(''):'';
 }
 const R=e=>e&&e.resultat&&e.resultat.valeur?e.resultat:null;
+/* Analyse structurée des IA gratuites (annonces 1/3 et 2/3) : thèse, contre-thèse, ce qui confirmerait ou invaliderait, confiance. Sinon le texte (Claude pour le 3/3). */
+function lecHtml(r,cl){const a=r&&r.analyse;if(!a||!a.these)return r&&r.lecture?'<p class="'+(cl||'')+'" style="margin:6px 0 0">'+esc(r.lecture)+'</p>':'';
+  const b=(c,t,x,w)=>x?'<div class="'+c+(w?' w':'')+'"><b>'+t+'</b>'+esc(x)+'</div>':'';
+  return'<div class="an">'+b('an-f','■ Les faits',a.faits,1)+b('an-t','◆ Thèse',a.these,1)+b('an-c','⚑ Contre-thèse',a.contre,1)+b('an-o','✓ Confirmerait',a.confirmerait)+b('an-x','✗ Invaliderait',a.invaliderait)+b('an-s','? Le soupçon du matin',a.soupcon,1)
+    +'<div class="an-k w"><i class="'+esc(a.confiance)+'">Confiance '+esc(a.confiance)+'</i><span>'+esc(a.pourquoiConfiance||'')+'</span></div></div>'}
 /* Heure d'un événement de l'agenda (champs jour « Mer 2 déc » et heure « 14:30 », heure de Paris) en millisecondes */
 const MOIS_FR={jan:0,'fév':1,fev:1,mar:2,avr:3,mai:4,juin:5,juil:6,'aoû':7,aou:7,sep:8,oct:9,nov:10,'déc':11,dec:11};
 function evAt(e){const m=String(e.jour||'').toLowerCase().match(/(\d{1,2})\s+([a-zéû]+)/);const hs=String(e.heure||'');const h=hs.match(/(\d{1,2})[:h](\d{2})/)||(/apr[eè]s/i.test(hs)?[0,'22','05']:/avant/i.test(hs)?[0,'12','30']:null);if(!m||!h)return null;
@@ -903,11 +909,11 @@ const hUtc=h=>{const m=String(h||'').match(/^(\d{2}):(\d{2}) UTC$/);if(!m)return
 function jRes(e){const r=R(e);if(!r)return['',''];
   const dp=r.depeches&&r.depeches.length?'<p class="small" style="margin:6px 0 2px"><b>Dépêches</b></p><ul class="small" style="margin:0 0 0 16px;padding:0">'+r.depeches.map(x=>'<li>'+(x.ev?'<b>':'')+esc(x.titre)+(x.ev?'</b>':'')+' <span style="opacity:.7">('+esc(x.source||'')+', '+esc(hUtc(x.heure))+')</span></li>').join('')+'</ul>':'';
   const tete=r.suivi?'<b>'+(r.provisoire?'En cours':'Bilan')+'</b>':'<b>Analyse</b>'+(r.sens?'<span class="small"> · '+esc(SENS[r.sens]||r.sens)+'</span>':'');
-  return['<div class="res">'+tete+'<p style="margin:6px 0 0">'+esc(r.lecture||'')+'</p>'+(r.reaction?'<p class="small" style="margin:4px 0 0">Réaction du marché : '+esc(r.reaction)+'</p>':'')+'</div>',
+  return['<div class="res">'+tete+lecHtml(r)+(r.reaction?'<p class="small" style="margin:4px 0 0">Réaction du marché : '+esc(r.reaction)+'</p>':'')+'</div>',
     dp+'<p class="small" style="margin:6px 0 0">'+resPied(r)+'</p>']}
 function resBox(e){const r=R(e);if(!r)return'';const dp=r.depeches&&r.depeches.length?'<ul class="small" style="margin:6px 0 0 16px;padding:0">'+r.depeches.map(x=>'<li>'+(x.ev?'<b>':'')+esc(x.titre)+(x.ev?'</b>':'')+' <span style="opacity:.7">('+esc(x.source||'')+', '+esc(hUtc(x.heure))+')</span></li>').join('')+'</ul>':'';
-  if(r.suivi)return`<div class="res"><b>${r.provisoire?'En cours':'Bilan'} : ${esc(r.valeur)}</b><p style="margin:6px 0 0">${esc(r.lecture||'')}</p>${dp}<p class="small muted" style="margin:6px 0 0">${resPied(r)}</p></div>`;
-  return`<div class="res"><b>Résultat : ${esc(r.valeur)}</b>${r.sens?'<span class="small"> · '+esc(SENS[r.sens]||r.sens)+'</span>':''}<p style="margin:6px 0 0">${esc(r.lecture||'')}</p>${r.reaction?'<p class="small" style="margin:4px 0 0">Réaction du marché : '+esc(r.reaction)+'</p>':''}<p class="small muted" style="margin:6px 0 0">${resPied(r)}</p></div>`}
+  if(r.suivi)return`<div class="res"><b>${r.provisoire?'En cours':'Bilan'} : ${esc(r.valeur)}</b>${lecHtml(r)}${dp}<p class="small muted" style="margin:6px 0 0">${resPied(r)}</p></div>`;
+  return`<div class="res"><b>Résultat : ${esc(r.valeur)}</b>${r.sens?'<span class="small"> · '+esc(SENS[r.sens]||r.sens)+'</span>':''}${lecHtml(r)}${r.reaction?'<p class="small" style="margin:4px 0 0">Réaction du marché : '+esc(r.reaction)+'</p>':''}<p class="small muted" style="margin:6px 0 0">${resPied(r)}</p></div>`}
 // Jours passés de l'Agenda : masqués par défaut, « Voir les 30 derniers jours » les déplie (archive data/agenda/archive.json écrite par scripts/scanner.py, plus le brief et le calendrier en mémoire)
 let agArc=null,agArcLd=false;const agPast={macro:false,res:false};
 const isoAdd=n=>{const d=new Date(TODAY+'T12:00:00');d.setDate(d.getDate()+n);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
@@ -2331,7 +2337,7 @@ $('#cfg-test').onclick=async e=>{
 };
 $('#cfg-show')&&($('#cfg-show').onclick=e=>{const f=[...document.querySelectorAll('#cfg-form input[id^="cfg-"]')].filter(i=>i.id!=='cfg-ghRepo');const vis=f.some(i=>i.type==='text');f.forEach(i=>{i.type=vis?'password':'text';i._eye&&i._eye()});e.target.textContent=vis?'Afficher les clés':'Masquer les clés'});
 /* ---------- Version de l'appli et mise à jour (même site pour le web, l'iPhone et l'APK Android) ---------- */
-const DESK_VER='2026-12-08 z15';
+const DESK_VER='2026-12-08 z16';
 if('serviceWorker' in navigator&&location.protocol==='https:'){
   const hadCtl=!!navigator.serviceWorker.controller;let reloaded=false;
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadCtl&&!reloaded){reloaded=true;location.reload()}});
@@ -2990,7 +2996,7 @@ function evToday(){const ev=(brief&&brief.semaine)||[];const now=Date.now();cons
   return{td:td.sort((a,b)=>(b.importance||0)-(a.importance||0)||(evAt(a)-evAt(b))),next:ev.filter(e=>{const a=evAt(e);return a&&a>now&&(e.importance||0)>=2}).sort((a,b)=>evAt(a)-evAt(b))[0]}}
 function evCard(e){const r=R(e);const lab=(e.heure?esc(e.heure)+' · ':'')+esc(e.zone||'');
   return'<h3>'+esc(e.nom)+'</h3><p class="small">'+lab+(e.consensus?' · attendu '+esc(e.consensus):'')+(e.precedent?' · précédent '+esc(e.precedent):'')+'</p>'
-    +(r?'<p><b>Publié : '+esc(r.valeur)+'</b>'+(r.sens?' · '+esc(SENS[r.sens]||r.sens):'')+'</p>'+(r.lecture?'<p class="small">'+esc(r.lecture)+'</p>':''):'<p class="small">'+esc(e.pourquoi||'')+'</p>')
+    +(r?'<p><b>Publié : '+esc(r.valeur)+'</b>'+(r.sens?' · '+esc(SENS[r.sens]||r.sens):'')+'</p>'+lecHtml(r,'small'):'<p class="small">'+esc(e.pourquoi||'')+'</p>')
     +(!r&&(e.siPlusHaut||e.siPlusBas)?'<details class="fc-more" data-agd><summary class="small">Si c\'est plus haut, si c\'est plus bas</summary>'+(e.siPlusHaut?'<p class="small"><b>Plus haut.</b> '+esc(e.siPlusHaut)+'</p>':'')+(e.siPlusBas?'<p class="small"><b>Plus bas.</b> '+esc(e.siPlusBas)+'</p>':'')+'</details>':'')}
 function renderFeed(){const box=$('#feed');if(!box||!feedPret)return;
   if(box.contains(document.activeElement)&&document.activeElement.tagName!=='BODY'||box.querySelector('details[open]'))return void(feedT=setTimeout(renderFeed,20000));

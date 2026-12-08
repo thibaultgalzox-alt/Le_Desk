@@ -65,6 +65,8 @@ export default {
       const gOk = String(G_FINI).startsWith(sea + ":") || nmn >= 16 * 60 + 45;
       if (st.k <= 1 && NREQ < 12 && gOk && V_FINI !== sea) { try { const v = await veille(env, Date.now()); if (v.etape === "fini" || /déjà fait/.test(v.saute || "")) V_FINI = seanceUS(Date.now()); } catch (x) {} }
       if (st.k <= 1 && NREQ < 12) { try { await alertes(env, Date.now()); } catch (x) {} }
+      // Analyses écrites des annonces 1/3 et 2/3 (IA gratuites, relues) : une par minute au plus, dès que la minute le permet
+      if (NREQ < 20) { try { await analysesLibres(env, Date.now(), st); } catch (x) {} }
       // Scénarios de l'Agenda (IA gratuite, relue par un autre modèle) : un lot toutes les 12 minutes au plus, quand la minute est calme
       if (st.k <= 1 && NREQ < 10 && Date.now() - SC_A >= SC_PAS) { SC_A = Date.now(); try { await scenarios(env, Date.now()); } catch (x) {} }
       if (st.k <= 1 && NREQ < 22 && sea && G_FINI !== gCle) { try { const g = await graphiquesSoir(env, Date.now()); if (g.etape === "fini") G_FINI = gCle; } catch (x) {} }
@@ -97,6 +99,8 @@ export default {
         return Response.json({ maintenant: new Date(now).toISOString(), evenements: out }, { headers: CORS });
       } catch (e) { return Response.json({ erreur: String(e) }, { status: 500, headers: CORS }); }
     }
+    if (url.pathname === "/analyse-test") { try { NREQ = 0; return Response.json(await analyseTest(env, url), { headers: CORS }); } catch (e) { return Response.json({ erreur: String(e) }, { status: 500, headers: CORS }); } }
+    if (url.pathname === "/cerebras-modeles" || url.pathname === "/mistral-modeles") { try { const F = AN_FOURN[url.pathname.slice(1, -8)]; const r = await fetch(F.url.replace("/chat/completions", "/models"), { headers: { Authorization: "Bearer " + env[F.cle] } }); const j = await r.json(); return Response.json(j.data ? j.data.map(m => m.id).sort() : j, { headers: CORS }); } catch (e) { return Response.json({ erreur: String(e) }, { status: 500, headers: CORS }); } }
     if (url.pathname === "/groq-modeles") { try { const r = await fetch("https://api.groq.com/openai/v1/models", { headers: { Authorization: "Bearer " + env.GROQ_KEY } }); const j = await r.json(); return Response.json((j.data || []).map(m => m.id).sort(), { headers: CORS }); } catch (e) { return Response.json({ erreur: String(e) }, { status: 500, headers: CORS }); } }
     if (url.pathname === "/scenarios-test" || url.pathname === "/scenarios-go") {
       try { NREQ = 0; return Response.json(await scenarios(env, Date.now(), { force: true, ecrire: url.pathname === "/scenarios-go" }), { headers: CORS }); }
@@ -282,16 +286,17 @@ async function tour(env, now, ecrire, essaiClaude = false, st = { k: 0 }) {
       if (r && ecrire) {
         NREQ += 2;
         if (await ecrireRes(env, e, r, now)) {
-          e.resultat = { valeur: r.valeur };
+          e.resultat = Object.assign({}, r, { par: "serveur", chiffreA: new Date(now).toISOString() });   // complet : la passe des IA gratuites le reprend
           await notifier(env, e, r, "chiffre");
         }
-        if (env.ANTHROPIC_KEY && !r.divergence && NREQ < 42) {
+        // 3/3 : analyse Claude (payante, plafonnée) ; 1/3 et 2/3 : IA gratuites, dans la passe analysesLibres() après le tour
+        if (env.ANTHROPIC_KEY && !r.divergence && NREQ < 42 && (e.importance || 1) >= 3) {
           NREQ += 6;
           const a = await analyseSure(env, e, r, doc, "annonce");
           diag.claude = a;
           if (a.texte) {
             const r2 = Object.assign({}, r, { lecture: a.texte, source: r.source + " ; analyse Claude" });
-            if (await ecrireRes(env, e, r2, Date.now(), "ia")) await notifier(env, e, r2, "analyse");
+            if (await ecrireRes(env, e, r2, Date.now(), "ia")) { e.resultat = Object.assign({}, r2, { par: "ia" }); await notifier(env, e, r2, "analyse"); }
           }
         }
       } else if (r && essaiClaude && env.ANTHROPIC_KEY && !diag.claudeEssai) {
@@ -912,17 +917,20 @@ async function evenement(env, e, doc, now, ecrire) {
     ? (pert.length ? "En cours. Dépêches sur l'événement : " + pert.slice(0, 3).map(x => x.titre).join(" ; ") : "En cours. Aucune dépêche ne cite encore l'événement lui-même ; dernières sur le titre : " + news.slice(0, 3).map(x => x.titre).join(" ; "))
     : "Aucune dépêche trouvée (Finnhub, Yahoo, Nasdaq, Google et Bing Actualités) dans les " + Math.round(fin / 60) + " heures qui ont suivi le début.";
   let par = prec && prec.par === "ia" ? "ia" : "serveur", nouvelle = false;
-  if (veut && env.ANTHROPIC_KEY && NREQ < 36) {
+  let etq = "analyse Claude", anS = null;
+  if (veut && NREQ < 36) {
     NREQ += 6;
     const eA = suite ? Object.assign({}, e, { nom: e.nom + " (mise à jour)" }) : e;
-    const a = await analyseSure(env, eA, { valeur, sens: null, source: srcTxt, enCours: !final, depeches: (pert.length ? pert.concat(news.filter(x => !x.pertinent).slice(0, 3)) : news).slice(0, 10).map(x => ({ titre: x.titre, resume: x.resume, heure: x.heure, source: x.source, surLEvenement: x.pertinent })), cours: px }, doc, "annonce");
+    const a = await analyser(env, eA, { valeur, sens: null, source: srcTxt, enCours: !final, depeches: (pert.length ? pert.concat(news.filter(x => !x.pertinent).slice(0, 3)) : news).slice(0, 10).map(x => ({ titre: x.titre, resume: x.resume, heure: x.heure, source: x.source, surLEvenement: x.pertinent })), cours: px }, doc, "annonce");
     d.claude = a;
     s.analyses = suite ? 2 : 1;   // réussie ou non : jamais de nouvel essai pour la même étape
-    if (a.texte) { lecture = a.texte; par = "ia"; nouvelle = true; s.nPert = pert.length; }
+    if (a.texte) { lecture = a.texte; par = "ia"; nouvelle = true; s.nPert = pert.length; etq = a.etiquette || etq; anS = a.analyse || null; }
   }
   if (!(nouvelle || final || !prec || news.length !== s.nDep || (veut && !nouvelle))) return Object.assign(d, { rien: "pas de nouvelle dépêche" });
   s.nDep = news.length;
-  const r = { valeur, sens: null, lecture, source: srcTxt + (par === "ia" ? " ; analyse Claude" : ""), provisoire: !final, suivi: s, vide: !news.length,
+  if (!anS && prec && prec.analyse && par === "ia") anS = prec.analyse;
+  if (prec && prec.par === "ia" && !nouvelle) etq = (String(prec.source || "").match(/ ; (analyse [^;]*|débat [^;]*)$/) || [, etq])[1];
+  const r = { valeur, sens: null, lecture, analyse: anS || undefined, source: srcTxt + (par === "ia" ? " ; " + etq : ""), provisoire: !final, suivi: s, vide: !news.length,
     depeches: news.slice(0, 6).map(x => ({ titre: x.titre, source: x.source, heure: x.heure, ev: x.pertinent || undefined })) };
   NREQ += 2;
   if (await ecrireRes(env, e, r, now, par)) {
@@ -1027,11 +1035,11 @@ async function depot(env, e, doc, now, ecrire) {
       : "Le rapport n'est pas déposé à temps. " + (news.length ? "Dernières dépêches : " + news.slice(0, 3).map(x => x.titre).join(" ; ") : "") };
   Object.assign(d, { depeches: news.length, cours: px, extrait: extrait ? extrait.length : 0 });
   let par = "serveur";
-  if (env.ANTHROPIC_KEY && NREQ < 42) {
+  if (NREQ < 34) {
     NREQ += 6;
-    const a = await analyseSure(env, e, Object.assign({}, r, { depot: { statut, extraitDuRapport: extrait, lien: rap ? (rap.doc ? "https://www.sec.gov/Archives/edgar/data/" + cik + "/" + rap.num.replace(/-/g, "") + "/" + rap.doc : rap.url) : null }, depeches: news, cours: px }), doc, "annonce");
+    const a = await analyser(env, e, Object.assign({}, r, { depot: { statut, extraitDuRapport: extrait, lien: rap ? (rap.doc ? "https://www.sec.gov/Archives/edgar/data/" + cik + "/" + rap.num.replace(/-/g, "") + "/" + rap.doc : rap.url) : null }, depeches: news, cours: px }), doc, "annonce");
     d.claude = a;
-    if (a.texte) { r.lecture = a.texte; r.source += " ; analyse Claude"; par = "ia"; }
+    if (a.texte) { r.lecture = a.texte; r.source += " ; " + (a.etiquette || "analyse Claude"); par = "ia"; if (a.analyse) r.analyse = a.analyse; }
   }
   NREQ += 2;
   if (await ecrireRes(env, e, r, now, par)) { e.resultat = { valeur }; d.trouve = r; await notifier(env, e, r, par === "ia" ? "analyse" : "chiffre"); }
@@ -1066,6 +1074,7 @@ async function ecrireRes(env, e, r, now, par = "serveur") {
     if (r.vide) c.resultat.vide = true;
     if (r.suivi) c.resultat.suivi = r.suivi;
     if (r.depeches && r.suivi) c.resultat.depeches = r.depeches;
+    if (r.analyse) c.resultat.analyse = r.analyse;   // analyse structurée des IA gratuites (thèse, contre-thèse, confiance)
     const w = await gh(env, PATH, { method: "PUT", body: JSON.stringify({ message: "Agenda : résultat " + e.nom, content: b64e(JSON.stringify(doc, null, 2) + "\n"), sha }) });
     if (w.ok) return true;
     if (w.status !== 409 && w.status !== 422) throw new Error("GitHub écriture " + w.status);
@@ -1144,6 +1153,11 @@ async function analyseSure(env, e, r, doc, genre) {
   return a;
 }
 async function appelClaude(env, e, r, doc) {
+  const { sys, donnees } = await prepAnalyse(env, e, r, doc);
+  return envoiClaude(env, sys, donnees);
+}
+// Consigne et données d'une analyse (servent à Claude pour le 3/3 et aux IA gratuites pour le 1/3 et le 2/3)
+async function prepAnalyse(env, e, r, doc) {
   let tickers = [];
   try { const w = await gh(env, "data/watchlist/main.json"); if (w.ok) { const j = JSON.parse(b64d((await w.json()).content)); tickers = (j.sections || []).flatMap(s => (s.items || []).map(i => i.t)).slice(0, 120); } } catch (x) {}
   const ctx = [].concat((doc && (doc.titre || doc.contexte)) || []).map(x => typeof x === "string" ? x : JSON.stringify(x)).join(" ").slice(0, 600);
@@ -1174,6 +1188,9 @@ async function appelClaude(env, e, r, doc) {
     donnees = Object.assign(donnees, { publie: r.depot.statut, extraitDuRapport: r.depot.extraitDuRapport, depeches: r.depeches,
       coursDeLaSeance: r.cours ? { variationPct: r.cours.var, veille: r.cours.avant, dernier: r.cours.dernier, devise: r.cours.devise } : null });
   }
+  return { sys, donnees, cas: r.depot ? "depot" : r.depeches ? "evenement" : "chiffre" };
+}
+async function envoiClaude(env, sys, donnees) {
   let res, j;
   try {
     res = await fetch("https://api.anthropic.com/v1/messages", {
@@ -1208,6 +1225,246 @@ function controle(t, donnees) {
   const nombres = (t.match(/\d+(?:[.,]\d+)?\s?%|\d+[.,]\d+/g) || []).map(x => x.replace(/\s/g, "").replace("%", ""));
   for (const n of nombres) { const a = n.replace(",", "."), b = n.replace(".", ","); if (!source.includes(a) && !source.includes(b)) return "chiffre absent des données : " + n; }
   return null;
+}
+
+// ---------- Analyses écrites 1/3 et 2/3 : IA gratuites qui débattent, puis relecture (8 déc. 2026) ----------
+// Importance 3/3 : Claude (payant, plafonné, ci-dessus). 1/3 : un rédacteur, puis un relecteur d'une AUTRE famille de modèles.
+// 2/3 : un rédacteur, un contradicteur d'une autre famille qui cherche les failles, une synthèse, puis un relecteur d'une autre famille.
+// Format imposé : faits, thèse, contre-thèse, ce qui confirmerait, ce qui invaliderait, soupçon du matin, niveau de confiance.
+// Règles serveur (mots interdits, aucune source, tout chiffre présent dans les données) ; refusé = rien d'affiché (la lecture du serveur reste).
+// Fournisseurs gratuits : Gemini, Groq, Cerebras (CEREBRAS_KEY), Mistral (MISTRAL_KEY). Sans clé, le fournisseur est ignoré.
+// Ordre réglable sans toucher au code : AN_MODELES = « fournisseur:modèle,… ». Plafond AN_MAX_JOUR (40). Compteur data/meta/analyses.json.
+// Essai sans écriture : /analyse-test (dernière annonce publiée) ou /analyse-test?nom=…&imp=2
+const AN_FOURN = {
+  groq: { url: "https://api.groq.com/openai/v1/chat/completions", cle: "GROQ_KEY" },
+  cerebras: { url: "https://api.cerebras.ai/v1/chat/completions", cle: "CEREBRAS_KEY" },
+  mistral: { url: "https://api.mistral.ai/v1/chat/completions", cle: "MISTRAL_KEY" },
+};
+const AN_DEF = "cerebras:gpt-oss-120b,groq:openai/gpt-oss-120b,mistral:mistral-large-latest,cerebras:qwen-3-235b-a22b-instruct-2507,gemini:gemini-flash-latest,groq:qwen/qwen3.8-27b,mistral:mistral-medium-latest";
+const AN_CPT = "data/meta/analyses.json";
+const anFamille = m => /gemini/i.test(m) ? "gemini" : /gpt-oss/i.test(m) ? "gpt-oss" : /qwen/i.test(m) ? "qwen" : /mistral|magistral/i.test(m) ? "mistral" : /llama/i.test(m) ? "llama" : /glm|zai/i.test(m) ? "glm" : m;
+function anListe(env) {
+  return String(env.AN_MODELES || AN_DEF).split(",").map(x => x.trim()).filter(Boolean).map(x => { const i = x.indexOf(":"); return [x.slice(0, i), x.slice(i + 1)]; })
+    .filter(([f]) => f === "gemini" ? env.GEMINI_KEY : AN_FOURN[f] && env[AN_FOURN[f].cle]);
+}
+const AN_REGLES = "Règles de raisonnement. 1) Distingue toujours une cause (un mécanisme économique nommé et direct : taux, dollar, demande, marges, stocks, coûts de financement), " +
+  "une corrélation (deux choses qui vont souvent ensemble sans lien prouvé) et une coïncidence ; n'écris « parce que », « entraîne » ou « provoque » que si tu nommes le mécanisme, sinon écris « va souvent avec » ou abstiens-toi. " +
+  "2) Un seul chiffre ne fait pas une tendance ; un écart faible avec l'attendu change peu de choses, dis-le franchement. 3) Cherche l'explication la plus simple avant la plus spectaculaire (effet de base, saison, révision du mois précédent, élément déjà attendu). " +
+  "4) Confiance « forte » seulement si l'écart est net ET va dans le même sens que les publications précédentes ou le contexte fourni ; « faible » si l'écart est petit, isolé ou contredit. " +
+  "5) Ne décris aucune réaction de marché, sauf une variation de cours fournie, et sans en déduire de cause certaine. " +
+  "Règles de texte. N'écris AUCUN chiffre absent des données fournies (dans le doute, pas de chiffre) ; nombres à la française (virgule décimale). Français simple, phrases complètes, explique un terme technique entre parenthèses. " +
+  "Aucun nom de média, d'agence, de site ou de source. Aucun tiret cadratin ni demi-cadratin. Jamais de conseil ni d'objectif de cours, et n'emploie pas ces mots : achat, acheter, vendre, vente, revente, opportunité, recommander, conseiller (seul le nom officiel d'un indicateur, comme « ventes au détail », est permis). N'invente aucun fait, aucune date, aucune déclaration.";
+const AN_FORMAT = "Réponds uniquement par un objet JSON : {\"faits\": \"1 à 2 phrases : ce qui est publié, comparé à l'attendu et au précédent, et si l'écart est grand, petit ou nul\", " +
+  "\"these\": \"2 à 3 phrases : la lecture la plus probable, avec l'enchaînement de cause à effet étape par étape jusqu'aux secteurs et titres suivis vraiment concernés\", " +
+  "\"contre\": \"1 à 2 phrases : la meilleure objection à cette thèse (une autre explication sérieuse, pas un homme de paille)\", " +
+  "\"confirmerait\": \"1 phrase : ce qui, dans les jours ou semaines qui viennent, confirmerait la thèse\", \"invaliderait\": \"1 phrase : ce qui l'invaliderait\", " +
+  "\"soupcon\": \"1 phrase si le contexte ou les scénarios du matin contenaient une crainte ou une attente : dis si l'annonce la confirme, l'affaiblit ou ne permet pas de trancher ; sinon chaîne vide\", " +
+  "\"confiance\": \"faible\" ou \"moyenne\" ou \"forte\", \"pourquoiConfiance\": \"1 phrase\"}.";
+const AN_REDAC = "Tu es l'analyste du Desk, l'outil d'un investisseur particulier débutant en progrès dont l'horizon va de 1 jour à 2 semaines. Une annonce de l'agenda économique vient d'être publiée (données JSON : l'annonce, l'attendu, le précédent, les scénarios préparés le matin, le contexte du marché, la watchlist, éventuellement la société et ses publications passées). " +
+  "Prends du recul : propose une thèse, conteste-la toi-même, dis ce qui la confirmerait ou l'invaliderait, et donne un niveau de confiance honnête. " + AN_FORMAT + " " + AN_REGLES +
+  " Si les données contiennent aCorriger, c'est le refus de ta version précédente : corrige exactement ce point.";
+const AN_CONTRA = "Tu es le contradicteur. Un autre modèle a écrit l'analyse d'une annonce économique (champ analyse) à partir des données fournies (champ donnees). Ton rôle : en trouver les failles, sans complaisance et sans chicaner sur le style. " +
+  "Cherche : un lien de cause affirmé sans mécanisme, un raccourci, une erreur de sens économique (ex. inflation plus haute : taux plus hauts ; chômage plus haut : taux plus bas ; taux directeur plus haut : devise plus forte), " +
+  "une explication plus simple oubliée, une contre-thèse trop faible, une confiance disproportionnée, un chiffre ou un fait absent des données, un scénario du matin mal lu, un titre de la watchlist rattaché à tort. " +
+  "Dis aussi ce qui est solide. Réponds uniquement par un objet JSON {\"objections\": [{\"champ\": \"these|contre|confirmerait|invaliderait|soupcon|confiance|faits\", \"critique\": \"...\", \"gravite\": \"forte|faible\"}], \"solide\": \"...\", \"autreThese\": \"une thèse concurrente sérieuse, ou chaîne vide\", \"confianceJuste\": \"faible|moyenne|forte\"}.";
+const AN_SYNTH = "Tu reçois les données d'une annonce économique (donnees), une première analyse (analyse) et les objections d'un contradicteur d'un autre modèle (objections). " +
+  "Écris la version finale. Garde ce qui est solide, intègre les objections fondées (une autre thèse sérieuse va dans contre, une confiance trop forte est baissée), écarte celles qui ne le sont pas, sans mentionner le débat ni les modèles. " +
+  "Le lecteur doit voir une pensée qui doute là où il faut et tranche là où les données le permettent. " + AN_FORMAT + " " + AN_REGLES +
+  " Si les données contiennent aCorriger, c'est le refus de ta version précédente par le relecteur : corrige exactement ce point.";
+const AN_RELIRE = "Tu relis, avant publication, l'analyse d'une annonce économique écrite par un autre modèle pour un investisseur débutant (champ analyse), à partir des données fournies (champ donnees). Vérifie avec sévérité : " +
+  "a) le sens économique de chaque enchaînement est juste ; b) tout chiffre cité figure dans les données ; c) aucun fait, date ou déclaration n'est inventé ; " +
+  "d) aucun lien de cause n'est affirmé sans mécanisme nommé, aucune corrélation n'est présentée comme une cause ; e) la contre-thèse est une vraie objection et la confiance est cohérente avec la taille de l'écart et le contexte ; " +
+  "f) aucun titre de la watchlist n'est rattaché à tort ; g) aucun conseil d'achat ou de vente, aucune source citée, français clair. Une imprécision de style n'est pas une erreur ; un raccourci ou un effet douteux en est une. " +
+  "Réponds uniquement par un objet JSON {\"ok\": true} ou {\"ok\": false, \"raison\": \"le point précis à corriger\"}.";
+
+// Un appel à un modèle gratuit (JSON attendu). 429 : le modèle est mis en pause (jusqu'au lendemain 9h10 à Paris si quota du jour).
+async function anAppel(env, P, f, m, sys, user, log) {
+  if (NREQ > 46) { log.push("budget de requêtes de la minute atteint"); return null; }
+  NREQ++;
+  let r;
+  try {
+    if (f === "gemini") {
+      r = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(m) + ":generateContent", {
+        method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": env.GEMINI_KEY },
+        body: JSON.stringify({ systemInstruction: { parts: [{ text: sys }] }, contents: [{ role: "user", parts: [{ text: user }] }],
+          generationConfig: { temperature: 0.3, maxOutputTokens: 8000, responseMimeType: "application/json" } }) });
+      if (r.ok) { const j = await r.json(); const t = ((((j.candidates || [])[0] || {}).content || {}).parts || []).filter(p => !p.thought).map(p => p.text || "").join(""); if (t.trim()) return t; log.push(m + " : réponse vide"); return null; }
+    } else {
+      const F = AN_FOURN[f];
+      r = await fetch(F.url, { method: "POST", headers: { "Content-Type": "application/json", "Authorization": "Bearer " + env[F.cle] },
+        body: JSON.stringify(Object.assign({ model: m, temperature: 0.3, response_format: { type: "json_object" }, messages: [{ role: "system", content: sys }, { role: "user", content: user }] },
+          f === "mistral" ? { max_tokens: 3000 } : { max_completion_tokens: 6000 },
+          /gpt-oss/.test(m) ? { reasoning_effort: "medium" } : f === "groq" && /qwen/.test(m) ? { reasoning_format: "hidden" } : {})) });
+      if (r.ok) { const j = await r.json(); const t = (((j.choices || [])[0] || {}).message || {}).content || ""; if (String(t).trim()) return String(t); log.push(m + " : réponse vide"); return null; }
+    }
+  } catch (x) { log.push(f + ":" + m + " : " + String(x).slice(0, 120)); return null; }
+  const tout = await r.text().catch(() => "");
+  log.push(f + ":" + m + " : " + r.status + " " + tout.slice(0, 140));
+  if (r.status === 429) {
+    const jourEpuise = /per ?day|PerDay|requests per day|RPD|TPD|daily/i.test(tout), ra = Number(r.headers.get("retry-after")) || 0;
+    let fin = Date.now() + Math.max(120, Math.min(ra, 3600)) * 1000;
+    if (jourEpuise) { const offP = fDecal(Date.now(), "Europe/Paris"), d = new Date(Date.now() + offP); d.setUTCHours(9, 10, 0, 0); let t = d.getTime() - offP; if (t <= Date.now()) t += 864e5; fin = t; }
+    P.pause[f + ":" + m] = new Date(fin).toISOString();
+  }
+  return null;
+}
+// Premier modèle disponible hors des familles exclues ; un modèle qui échoue n'est plus essayé pendant cette analyse.
+async function anEssayer(env, P, excl, sys, user, log, rates) {
+  for (const [f, m] of anListe(env)) {
+    const k = f + ":" + m, fam = anFamille(m);
+    if (excl.includes(fam) || rates.has(k) || (P.pause[k] && Date.now() < Date.parse(P.pause[k]))) continue;
+    const t = await anAppel(env, P, f, m, sys, user, log);
+    if (t) { try { return { k, fam, o: scJson(t) }; } catch (x) { log.push(k + " : JSON illisible"); } }
+    rates.add(k);
+  }
+  return null;
+}
+// Règles serveur sur l'analyse structurée
+const AN_NOMS = /ventes? (au d[ée]tail|de d[ée]tail|de maisons|de logements|de logements neufs|de maisons neuves|de logements anciens|de voitures|d'automobiles|en gros)/giu;
+function anRegles(o, donnees) {
+  const src = JSON.stringify(donnees).replace(/\s/g, ""), out = {};
+  const L = { faits: [30, 450], these: [60, 600], contre: [40, 450], confirmerait: [25, 350], invaliderait: [25, 350], soupcon: [0, 350], pourquoiConfiance: [20, 300] };
+  for (const [k, [mi, ma]] of Object.entries(L)) {
+    const t = String(o[k] || "").replace(/\s*[—–]\s*/g, ", ").replace(/(\d)\.(\d)/g, "$1,$2").replace(/\s+/g, " ").trim();
+    if (t.length < mi) return { erreur: k + " trop court ou absent" };
+    if (t.length > ma) return { erreur: k + " trop long (" + t.length + " caractères, " + ma + " au plus)" };
+    const tm = t.replace(AN_NOMS, "");   // le nom officiel d'un indicateur (« ventes au détail ») reste permis
+    if (SC_INTERDIT.test(tm)) return { erreur: k + " : mot interdit (" + (tm.match(SC_INTERDIT) || [])[0].trim() + ")" };
+    if (SC_SOURCE.test(t)) return { erreur: k + " : source citée" };
+    for (const n of t.match(/\d+(?:[.,]\d+)?\s?%?/g) || []) {
+      const x = scNum(n).replace("%", ""); if (/^\d$/.test(x)) continue;
+      const a = x.replace(",", "."), b = x.replace(".", ",");
+      if (!src.includes(a) && !src.includes(b)) return { erreur: k + " : chiffre absent des données (" + n.trim() + ")" };
+    }
+    if (t) out[k] = t;
+  }
+  const c = String(o.confiance || "").toLowerCase().trim();
+  if (!["faible", "moyenne", "forte"].includes(c)) return { erreur: "confiance absente ou mal écrite" };
+  out.confiance = c;
+  return { o: out };
+}
+const anTexte = a => [a.faits, a.these, "Contre-thèse : " + a.contre, "Ce qui confirmerait : " + a.confirmerait, "Ce qui invaliderait : " + a.invaliderait, a.soupcon || "", "Confiance " + a.confiance + " : " + a.pourquoiConfiance].filter(Boolean).join(" ");
+// Données pour les IA gratuites : celles de Claude, plus le contexte du marché et la fiche de la société (surprises passées, croissance)
+async function anDonnees(env, e, r, doc) {
+  const { donnees } = await prepAnalyse(env, e, r, doc);
+  const d = Object.assign({ importance: e.importance || 1 }, donnees);
+  try {
+    const C = await scContexte(env, Date.now());
+    if (C.marche) d.marche = { resume: C.marche.resume, banquesCentrales: C.marche.banquesCentrales, indicateurs: (C.marche.indicateurs || []).map(i => ({ nom: i.nom, dernieres: (i.dernieres || []).slice(-2) })) };
+    const sect = {}; for (const w of C.watchlist.titres) (sect[w.secteur || "autre"] = sect[w.secteur || "autre"] || []).push(w.t);
+    d.watchlistParSecteur = sect; delete d.watchlist;
+    const tk = ((e.nom || "").match(/^\s*([A-Z][A-Z0-9]{0,5}(?:[.-][A-Z]{1,2})?)\b/) || [])[1];
+    if (tk && C.watchlist.titres.some(w => w.t === tk) && NREQ < 40) {
+      const f = await scLire(env, "data/lib/" + tk + ".json", 6 * 36e5);
+      if (f) { const R = f.radar || {}, c = f.cons || {}, xi = C.sec && C.sec[tk];
+        d.societe = { ticker: tk, nom: f.nom, secteur: xi && xi.secteur, per: xi && xi.per, variationSur12MoisPct: xi && xi.p12,
+          surprisesPassees: (c.hist || []).slice(-4).map(x => ({ date: x.d, bpaAttendu: x.e, bpaPublie: x.r, surprisePct: x.sp })),
+          croissanceCaSurUnAnParTrimestrePct: (R.caYoyQ || []).slice(-4) }; }
+    }
+  } catch (x) {}
+  let s = JSON.stringify(d);
+  if (s.length > 9000 && d.marche) { delete d.marche.indicateurs; s = JSON.stringify(d); }
+  return d;
+}
+// Analyse gratuite d'une annonce (1/3 ou 2/3). Ne fait que calculer : l'écriture est faite par l'appelant.
+async function analyseLibre(env, e, r, doc, P, imp) {
+  const log = [], rates = new Set(), donnees = await anDonnees(env, e, r, doc), modeles = [];
+  const D = JSON.stringify(donnees);
+  const rediger = async (sys, extra, excl, err = null) => {
+    // 2 essais : la 2e fois, la règle serveur refusée est renvoyée au rédacteur (err : critique du relecteur, s'il y en a une)
+    let x = null;
+    for (let k = 0; k < 2; k++) {
+      const u = JSON.stringify(Object.assign({ donnees }, extra, err ? { aCorriger: err } : {}));
+      const w = await anEssayer(env, P, excl, sys, u, log, rates); if (!w) return { err: err || "aucun modèle disponible" };
+      const g = anRegles(w.o, donnees); if (g.o) { x = { o: g.o, k: w.k, fam: w.fam }; break; }
+      err = g.erreur; log.push(w.k + " refusé par les règles : " + err);
+    }
+    return x || { err };
+  };
+  // 1) première analyse
+  let a = await rediger(AN_REDAC, {}, []);
+  if (!a.o) return { rejet: "rédaction : " + a.err, log };
+  modeles.push("rédaction " + a.k);
+  // 2) 2/3 : contradicteur d'une autre famille, puis synthèse par une famille autre que celle du contradicteur
+  let mode = "simple";
+  if (imp >= 2) {
+    const c = await anEssayer(env, P, [a.fam], AN_CONTRA, JSON.stringify({ donnees, analyse: a.o }), log, rates);
+    if (c && Array.isArray(c.o.objections)) {
+      modeles.push("contradiction " + c.k);
+      const s = await rediger(AN_SYNTH, { analyse: a.o, objections: c.o }, [c.fam]);
+      if (s.o) { a = s; mode = "débat"; modeles.push("synthèse " + s.k); } else log.push("synthèse impossible, 1re analyse gardée : " + s.err);
+    } else log.push("pas de contradicteur disponible : relecture simple");
+  }
+  // 3) relecture par une autre famille que l'auteur final ; un refus = une seule réécriture avec la critique, puis nouvelle relecture
+  for (let k = 0; k < 2; k++) {
+    const v = await anEssayer(env, P, [a.fam], AN_RELIRE, JSON.stringify({ donnees, analyse: a.o }), log, rates);
+    if (!v) return { rejet: "aucun relecteur d'une autre famille disponible", log, modeles, brouillon: a.o };
+    modeles.push("relecture " + v.k);
+    if (v.o.ok === true) return { analyse: Object.assign({}, a.o, { mode }), texte: anTexte(a.o), modeles, log, etiquette: mode === "débat" ? "débat de deux IA gratuites, relu" : "analyse IA gratuite, relue par un autre modèle" };
+    const raison = String(v.o.raison || "refus sans raison").slice(0, 300); log.push("relecteur : " + raison);
+    if (k === 1) return { rejet: "relecture : " + raison, log, modeles, brouillon: a.o };
+    const s = await rediger(AN_SYNTH, { analyse: a.o, objections: { objections: [{ champ: "relecture", critique: raison, gravite: "forte" }] } }, [], "relecteur : " + raison);
+    if (!s.o) return { rejet: "réécriture : " + s.err, log, modeles, brouillon: a.o };
+    a = s; modeles.push("réécriture " + s.k);
+  }
+}
+// Compteur et verrou (une analyse gratuite par annonce, 2 essais au plus)
+async function anCompteur(env) { const { v, sha } = await lireJson(env, AN_CPT); const P = v || {}; const j = parisJour(Date.now());
+  if (P.jour !== j) { P.jour = j; P.n = 0; P.cles = {}; } P.pause = P.pause || {}; P.cles = P.cles || {}; return { P, sha }; }
+async function anEcrire(env, P, sha) { NREQ++; const w = await gh(env, AN_CPT, { method: "PUT", body: JSON.stringify({ message: "Compteur analyses gratuites", content: b64e(JSON.stringify(P, null, 1) + "\n"), sha }) }); return w.ok ? (await w.json()).content.sha : null; }
+// Aiguillage : 3/3 Claude, sinon IA gratuites. Si Claude est bloqué (plafond, clé absente, crédit), débat gratuit à la place.
+async function analyser(env, e, r, doc, genre) {
+  const imp = e.importance || 1;
+  if (imp >= 3 && env.ANTHROPIC_KEY) { const a = await analyseSure(env, e, r, doc, genre); if (a.texte || a.rejet) return Object.assign(a, { etiquette: "analyse Claude" }); }
+  return analyseGratuite(env, e, r, doc, Math.min(imp, 2));
+}
+async function analyseGratuite(env, e, r, doc, imp) {
+  if (!env.GH_TOKEN || !anListe(env).length) return { bloque: "aucune IA gratuite configurée" };
+  const cle = (e.jour + " " + e.heure + " " + e.nom).slice(0, 160);
+  NREQ++;
+  let { P, sha } = await anCompteur(env);
+  if ((P.cles[cle] || 0) >= 2) return { bloque: "2 essais déjà faits pour cette annonce" };
+  if (P.n >= (Number(env.AN_MAX_JOUR) || 40)) return { bloque: "plafond du jour atteint" };
+  P.cles[cle] = (P.cles[cle] || 0) + 1; P.n++;
+  sha = await anEcrire(env, P, sha); if (!sha) return { bloque: "réservation refusée (un autre tour s'en occupe)" };
+  const a = await analyseLibre(env, e, r, doc, P, imp);
+  P.dernier = { annonce: e.nom, importance: imp, a: new Date().toISOString(), ok: !!a.texte, rejet: a.rejet || null, modeles: a.modeles || [], journal: (a.log || []).slice(-8) };
+  if (a.rejet) { P.refus = (P.refus || []).slice(-7); P.refus.push({ annonce: e.nom, a: P.dernier.a, rejet: a.rejet, brouillon: a.brouillon || null }); }
+  if (a.texte) { P.cles[cle] = 9; P.ok = (P.ok || []).slice(-4); P.ok.push({ annonce: e.nom, a: P.dernier.a, modeles: a.modeles, analyse: a.analyse }); }
+  await anEcrire(env, P, sha);
+  return a;
+}
+// Passe d'après tour : reprend une annonce chiffrée 1/3 ou 2/3 (ou 3/3 sans analyse Claude) publiée il y a moins de 3 h
+async function analysesLibres(env, now, st) {
+  const doc = st.doc; if (!doc || !env.GH_TOKEN || !anListe(env).length) return null;
+  const C = (doc.semaine || []).filter(x => { const r = x.resultat; if (!r || !r.valeur || r.provisoire || r.suivi || r.vide || r.par !== "serveur") return false;
+    if (estSansChiffre(x) || estDepot(x) || /à vérifier/.test(r.source || "")) return false;
+    const t = Date.parse(r.chiffreA || r.majA || 0); return t && now - t < 3 * 36e5 && now - t > 0; });
+  if (!C.length) return null;
+  NREQ++;
+  const { P } = await anCompteur(env);
+  const e = C.find(x => (P.cles[(x.jour + " " + x.heure + " " + x.nom).slice(0, 160)] || 0) < 2);
+  if (!e) return null;
+  const r = e.resultat;
+  const a = await analyseGratuite(env, e, r, doc, Math.min(e.importance || 1, 2));
+  if (a.texte) {
+    const r2 = { valeur: r.valeur, sens: r.sens, source: String(r.source || "").replace(/ ; (analyse|débat) .*$/, "") + " ; " + a.etiquette, lecture: a.texte, analyse: a.analyse };
+    NREQ += 2;
+    if (await ecrireRes(env, e, r2, Date.now(), "ia")) { e.resultat = Object.assign({}, r2, { par: "ia" }); await notifier(env, e, r2, "analyse"); }
+  }
+  return a;
+}
+// Essai sans écriture : /analyse-test (dernière annonce publiée) ou ?nom=extrait&imp=1|2
+async function analyseTest(env, url) {
+  const { doc } = await lire(env);
+  const q = (url.searchParams.get("nom") || "").toLowerCase();
+  const L = (doc.semaine || []).filter(x => x.resultat && x.resultat.valeur && (!q || (x.nom || "").toLowerCase().includes(q)));
+  const e = L[L.length - 1]; if (!e) return { rien: "aucune annonce publiée" + (q ? " pour « " + q + " »" : "") };
+  const imp = Math.max(1, Math.min(2, Number(url.searchParams.get("imp")) || e.importance || 1));
+  const P = { pause: {} };
+  try { const c = await anCompteur(env); P.pause = c.P.pause; } catch (x) {}
+  const t0 = Date.now(), a = await analyseLibre(env, e, e.resultat, doc, P, imp);
+  return { annonce: e.nom, importance: imp, secondes: Math.round((Date.now() - t0) / 1000), modelesDisponibles: anListe(env).map(x => x.join(":")), resultat: a };
 }
 
 // ---------- Notifications sur le téléphone (Web Push, gratuit, sans Firebase) ----------
@@ -2533,7 +2790,7 @@ function scJson(t) {
   if (i < 0 || j < i) throw new Error("pas de JSON");
   return JSON.parse(s.slice(i, j + 1));
 }
-const SC_INTERDIT = /(^|[^\p{L}])(achats?|achet\p{L}*|vend\p{L}*|ventes?|revente|revend\p{L}*|invendus|opportunit\p{L}*|recommand\p{L}*|conseill\p{L}*|all[ée]ger (sa|ses|la|une) (position|ligne)|renforcer (sa|ses|la|une) (position|ligne)|point d'entr[ée]e|objectif de cours)(?![\p{L}])/iu;
+const SC_INTERDIT = /(^|[^\p{L}])(achats?|achet\p{L}*|vend(?!redi)\p{L}*|ventes?|revente|revend\p{L}*|invendus|opportunit\p{L}*|recommand\p{L}*|conseill\p{L}*|all[ée]ger (sa|ses|la|une) (position|ligne)|renforcer (sa|ses|la|une) (position|ligne)|point d'entr[ée]e|objectif de cours)(?![\p{L}])/iu;
 const SC_SOURCE = /reuters|bloomberg|wall street journal|\bwsj\b|cnbc|financial times|les [ée]chos|boursorama|tradingview|investing\.com|marketwatch|yahoo|selon (les )?(m[ée]dias|presse|analystes de)|\[\d+\]|https?:/i;
 function scRegles(o, e, entree) {
   const src = JSON.stringify(entree).replace(/\s/g, "");
