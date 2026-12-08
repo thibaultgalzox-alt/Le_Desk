@@ -262,6 +262,7 @@ details.bx{background:var(--card);border:1px solid var(--line);border-radius:12p
 .rg-k{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 8px;align-items:center}.rg-k>span{grid-column:1/-1}.rg-k>input{min-width:0}
 .rg-sw{appearance:none;-webkit-appearance:none;flex:none;width:50px;height:30px;border-radius:15px;background:var(--line);position:relative;cursor:pointer;margin:0;transition:background .15s;border:0}.rg-sw::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;transition:left .15s;box-shadow:0 1px 3px rgba(0,0,0,.25)}.rg-sw:checked{background:var(--up)}.rg-sw:checked::after{left:23px}.rg-sw:disabled{opacity:.5}
 .rg-pw{position:relative;display:block;grid-column:1/-1}.rg-pw>input{width:100%;box-sizing:border-box;padding-right:44px}.rg-eye{position:absolute;right:4px;top:50%;transform:translateY(-50%);width:36px;height:36px;padding:0;display:grid;place-items:center;background:none;border:0;box-shadow:none;color:var(--mute);cursor:pointer;border-radius:50%}.rg-eye:hover,.rg-eye:focus-visible{color:var(--ink);background:var(--soft)}
+.rg-vis{overflow:visible}.rg-vis>.rg-row:first-child{border-radius:17px 17px 0 0}#maj-row{position:relative}.rg-alerte{display:none;position:absolute;top:-11px;left:-9px;line-height:0;filter:drop-shadow(0 1px 2px rgba(0,0,0,.3))}#maj-row.rg-old{background:#8c1240;color:#fff}#maj-row.rg-old .rg-alerte{display:block}#maj-row.rg-old .rg-s,#maj-row.rg-old .warn{color:#ffd6e4}#maj-row.rg-old .rg-btn{background:#fff;color:#8c1240;border-color:#fff}
 .chrono{list-style:none;padding:0;margin:0}.chrono li{display:grid;grid-template-columns:64px minmax(0,1fr);gap:10px;padding:6px 0;border-top:1px solid var(--line)}.chrono li:first-child{border-top:0}.chrono b{font-family:var(--f-d)}
 .empty{border:1px dashed var(--line);border-radius:12px;padding:14px;color:var(--mute);font-size:14px}
 .rt-card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:7px 10px;margin:0 0 10px;font-size:13px}
@@ -513,8 +514,8 @@ main{overflow-x:clip}.sc-pile a,.sc-pile button,.sc-pile img{-webkit-user-drag:n
 <section class="view band rg" id="v-reglages">
   <h2>Réglages</h2>
   <p class="rg-h">Application</p>
-  <div class="rg-card">
-    <div class="rg-row"><div class="rg-tx"><b class="rg-t">Version</b><span class="rg-s" id="maj-ver"></span></div><button class="ghost rg-btn" id="maj-force" type="button">Forcer la mise à jour</button></div>
+  <div class="rg-card rg-vis">
+    <div class="rg-row" id="maj-row"><span class="rg-alerte" aria-hidden="true"><svg viewBox="0 0 24 24" width="26" height="26"><path d="M12 2.5L23 21.5H1z" fill="#e0103f" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/><path d="M12 9.5v5.5" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/><circle cx="12" cy="18.2" r="1.4" fill="#fff"/></svg></span><div class="rg-tx"><b class="rg-t">Version</b><span class="rg-s" id="maj-ver"></span></div><button class="ghost rg-btn" id="maj-force" type="button">Forcer la mise à jour</button></div>
     <div class="rg-row"><div class="rg-tx"><b class="rg-t">Quota Alpha Vantage</b><span class="rg-s" id="t-quota">Aucune requête aujourd'hui depuis cet appareil</span></div></div>
   </div>
   <p class="rg-h">Notifications</p>
@@ -2321,7 +2322,7 @@ $('#cfg-test').onclick=async e=>{
 };
 $('#cfg-show')&&($('#cfg-show').onclick=e=>{const f=[...document.querySelectorAll('#cfg-form input[id^="cfg-"]')].filter(i=>i.id!=='cfg-ghRepo');const vis=f.some(i=>i.type==='text');f.forEach(i=>{i.type=vis?'password':'text';i._eye&&i._eye()});e.target.textContent=vis?'Afficher les clés':'Masquer les clés'});
 /* ---------- Version de l'appli et mise à jour (même site pour le web, l'iPhone et l'APK Android) ---------- */
-const DESK_VER='2026-12-08 z4';
+const DESK_VER='2026-12-08 z5';
 if('serviceWorker' in navigator&&location.protocol==='https:'){
   const hadCtl=!!navigator.serviceWorker.controller;let reloaded=false;
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadCtl&&!reloaded){reloaded=true;location.reload()}});
@@ -2333,7 +2334,7 @@ if('serviceWorker' in navigator&&location.protocol==='https:'){
 }
 async function majInfo(){const el=$('#maj-ver');if(!el)return;el.textContent=DESK_VER+' · recherche de la dernière en ligne…';
   try{const r=await fetch('version.txt?'+Date.now(),{cache:'no-store'});const v=r.ok?(await r.text()).trim():'';
-    el.innerHTML='<b>'+esc(DESK_VER)+'</b>'+(v?(v===DESK_VER?' · à jour':' · <span class="warn">dernière en ligne : '+esc(v)+', touche « Forcer la mise à jour »</span>'):'')}
+    const row=$('#maj-row');if(row)row.classList.toggle('rg-old',!!v&&v!==DESK_VER);el.innerHTML='<b>'+esc(DESK_VER)+'</b>'+(v?(v===DESK_VER?' · à jour':' · <span class="warn">dernière en ligne : '+esc(v)+', touche « Forcer la mise à jour »</span>'):'')}
   catch(e){el.textContent=DESK_VER+' (hors ligne)'}}
 $('#maj-force')&&($('#maj-force').onclick=async e=>{e.target.disabled=true;e.target.textContent='Mise à jour…';
   try{if('serviceWorker' in navigator){const rs=await navigator.serviceWorker.getRegistrations();await Promise.all(rs.map(r=>r.unregister()))}
