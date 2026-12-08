@@ -2240,6 +2240,26 @@ function etqPoser(L, e) {
     if (M.some(m => t.includes(" " + m))) { e.etq = l.n; return; }
   }
 }
+// Titres liés (8 déc. 2026) : table fixe data/meta/liens.json (générée par scripts/liens.py, liens établis seulement :
+// concurrent direct, client ou fournisseur majeur, sensibilité macro de manuel). Pose e.lies = [[ticker, raison]], sans IA.
+// L'appli n'en garde que les titres de la watchlist ; même règle dans index.html (lienDe) en secours.
+const LIENS_P = { v: null, a: 0 };
+async function liensTable(env) {
+  if (Date.now() - LIENS_P.a < 30 * 60e3) return LIENS_P.v;
+  LIENS_P.a = Date.now();
+  try { NREQ++; const { v } = await lireJson(env, "data/meta/liens.json"); LIENS_P.v = v && v.societes ? v : null; } catch (x) {}
+  return LIENS_P.v;
+}
+function lienDe(T, e) {
+  const d = e.donnees || {}, out = [], vu = new Set(e.tickers || []), add = (t, r) => { if (!vu.has(t)) { vu.add(t); out.push([t, r]); } };
+  if ((T.types || []).includes(e.type)) for (const s of e.tickers || []) for (const [t, r] of T.societes[s] || []) add(t, r);
+  if (e.type === "chiffre_macro" || e.type === "banque_centrale") {
+    const D = [d, ...(e.groupe || []).map(x => x.donnees || {})];
+    for (const R of T.macro || []) if (D.some(x => x.pays === R.pays && (x.importance || 0) >= R.imp && new RegExp(R.re).test(x.titreOriginal || ""))) for (const [t, r] of R.lies) add(t, r);
+  }
+  return out;
+}
+function liensPoser(T, e) { if (!T) return; const L = lienDe(T, e); if (L.length) e.lies = L; else delete e.lies; }
 async function ecrireJournal(env, now) {
   if (!F_JOURNAL.length) return 0;
   const offP = fDecal(now, "Europe/Paris"), par = {};
@@ -2249,6 +2269,7 @@ async function ecrireJournal(env, now) {
     const P = "data/journal/" + jour + ".json", { v, sha } = await lireJson(env, P), J = v || { jour, evenements: [] }, vus = new Set(J.evenements.map(e => e.id));
     for (const e of evs) if (!vus.has(e.id)) { e.vu = new Date(now).toISOString(); J.evenements.push(e); vus.add(e.id); n++; }
     const L = await etqListe(env); J.evenements.forEach(e => etqPoser(L, e));   // aussi les lignes écrites par le veilleur
+    const T = await liensTable(env); J.evenements.forEach(e => liensPoser(T, e));
     J.evenements.sort((a, b) => a.quand < b.quand ? -1 : 1); J.maj = new Date(now).toISOString();
     NREQ += 2;
     await gh(env, P, { method: "PUT", body: JSON.stringify({ message: "Journal : " + jour + ", " + evs.length + " événement(s)", content: b64e(JSON.stringify(J, null, 1) + "\n"), sha }) });
