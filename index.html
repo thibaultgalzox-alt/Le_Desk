@@ -150,7 +150,7 @@ label.f{display:flex;flex-direction:column;gap:4px;font-size:12.5px;color:var(--
 #a-macro .ev{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin:0 0 10px;grid-template-columns:70px minmax(0,1fr)}
 #a-macro .ev{position:relative}#a-macro .ev.td{border:2px solid var(--hot)}#a-macro .ev.imp3::before{content:'';position:absolute;top:-7px;left:-7px;width:22px;height:22px;border-radius:50%;background:#f7931e url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M13 2 4 14h7l-1 8 9-12h-7z' fill='%23fff'/%3E%3C/svg%3E") center/14px no-repeat;box-shadow:0 1px 3px rgba(0,0,0,.25)}
 #a-macro .ev .t{font-size:26px}#a-macro .ev .t.tx{font-size:11px;text-transform:none;letter-spacing:0;overflow-wrap:normal}#a-macro .ev h3{font-size:18px;line-height:1.25;margin-bottom:6px}#a-macro .imp{width:11px;height:11px}#a-macro .ern-day:first-child{margin-top:8px}
-.ag-hd{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 12px}#agj-f{display:flex;width:100%;border-radius:999px;padding:3px;gap:3px;background:var(--line)}#agj-f button{flex:1;min-height:32px;padding:4px 8px;font-size:13.5px;font-weight:600;border-radius:999px;background:transparent}#agj-f button[aria-pressed="true"]{background:var(--ink);color:var(--bg)}#a-journal>.jday:first-child{margin-top:16px}.jday{align-items:center;color:var(--ink);padding-bottom:7px;border-bottom:1px solid var(--line)}.jday .jrel{font-size:11px;padding:2px 9px;border-radius:999px;border:1px solid var(--line);color:var(--mute)}.jday.td .jrel{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+.ag-hd{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 12px}#agj-f{display:flex;width:100%;border:0;border-bottom:1px solid var(--line);border-radius:0;overflow:visible}#agj-f button{flex:1;text-align:center;justify-content:center;min-height:38px;padding:6px 4px;margin-bottom:-1px;font-size:14px;font-weight:600;color:var(--mute);background:transparent;border:0;border-bottom:2px solid transparent;border-radius:0}#agj-f button[aria-pressed="true"]{background:transparent;color:var(--ink);border-bottom-color:var(--ink)}#a-journal>.jday:first-child{margin-top:16px}.jday{align-items:center;color:var(--ink);padding-bottom:7px;border-bottom:1px solid var(--line)}.jday .jrel{font-size:11px;padding:2px 9px;border-radius:999px;border:1px solid var(--line);color:var(--mute)}.jday.td .jrel{background:var(--ink);border-color:var(--ink);color:var(--bg)}
 .ag-pl{font:inherit;font-size:12.5px;background:none;border:0;color:var(--mute);text-decoration:underline;cursor:pointer;padding:0;white-space:nowrap}.ag-sep{text-align:center;font-size:12px;color:var(--mute);margin:14px 0 4px;border-top:1px solid var(--line);padding-top:10px}
 .ev[data-ev]{cursor:pointer;border-radius:8px}.ev[data-ev]:hover h3{color:var(--hot)}
 .ev .t{font:700 22px/1 var(--f-d);white-space:nowrap}.ev .t.tx{font:700 12px/1.2 var(--f-d);white-space:normal;overflow-wrap:anywhere;text-transform:uppercase;letter-spacing:.02em}
@@ -1115,7 +1115,7 @@ function renderAgJ(){const box=$('#a-journal');if(!box)return;
   if(!db){box.innerHTML='<p class="muted">Journal non disponible.</p>';return}
   const ds=Object.keys(jDocs).sort().filter(d=>d>=TODAY||jPast);if(!ds.length){box.innerHTML='<p class="muted">Chargement du journal…</p>';return}
   let h='',vide=true;
-  for(const d of ds){if(d<TODAY&&!jPast)continue;if(d===TODAY&&jPast)h+='<div class="ag-sep">Aujourd\'hui et à venir</div>';const J=jJour(d);if(!J.main.length&&!J.autres.length)continue;vide=false;const j=days(d);
+  for(const d of ds){if(d<TODAY&&!jPast)continue;const J=jJour(d);if(!J.main.length&&!J.autres.length)continue;vide=false;const j=days(d);
     const rel=j===0?'Aujourd\'hui':j===1?'Demain':j===-1?'Hier':j<0?'Il y a '+(-j)+' j':'';h+='<div class="ern-day jday'+(j===0?' td':'')+'"><span>'+esc(frDate(d))+'</span>'+(rel?'<span class="jrel">'+rel+'</span>':'')+'</div>';
     h+=J.main.map(x=>jCarte(x[0],x[1],x[2],{td:j===0})).join('')||'<p class="small muted" style="margin:4px 2px">Rien d\'important ce jour.</p>';
     if(J.autres.length)h+='<details class="jaut"><summary class="small">'+J.autres.length+' autre'+(J.autres.length>1?'s':'')+' (moins suivis ou hors watchlist)</summary>'+J.autres.map(x=>jCarte(x[0],x[1],x[2],{td:false})).join('')+'</details>'}
@@ -2265,7 +2265,7 @@ $('#cfg-test').onclick=async e=>{
 };
 $('#cfg-show')&&($('#cfg-show').onclick=e=>{const f=[...document.querySelectorAll('#cfg-form input[id^="cfg-"]')].filter(i=>i.id!=='cfg-ghRepo');const vis=f.some(i=>i.type==='text');f.forEach(i=>i.type=vis?'password':'text');e.target.textContent=vis?'Afficher les clés':'Masquer les clés'});
 /* ---------- Version de l'appli et mise à jour (même site pour le web, l'iPhone et l'APK Android) ---------- */
-const DESK_VER='2026-12-08 c';
+const DESK_VER='2026-12-08 d';
 if('serviceWorker' in navigator&&location.protocol==='https:'){
   const hadCtl=!!navigator.serviceWorker.controller;let reloaded=false;
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadCtl&&!reloaded){reloaded=true;location.reload()}});
