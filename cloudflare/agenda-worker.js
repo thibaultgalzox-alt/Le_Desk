@@ -2381,7 +2381,7 @@ async function scenarios(env, now, opts = {}) {
   }
   let relu = null;
   if (Object.keys(propres).length) {
-    const rin = { objectif: ctx.objectif, marche: ctx.marche, evenements: Object.fromEntries(Object.keys(propres).map(k => [k, { donnees: cle[k].donnees, texte: propres[k] }])) };
+    const rin = { objectif: ctx.objectif, marche: ctx.marche, watchlist: entree.watchlist, evenements: Object.fromEntries(Object.keys(propres).map(k => [k, { donnees: cle[k].donnees, texte: propres[k] }])) };
     relu = await scAppel(env, S, "relire", SC_RELECTURE, JSON.stringify(rin), ecrit && ecrit.modele.replace(/ \(.*$/, ""), log);
     let avis = {};
     if (relu) { try { avis = scJson(relu.texte); } catch (x) { log.push("relecture illisible (" + relu.modele + ")"); } }
@@ -2424,7 +2424,7 @@ async function scContexte(env, now) {
   return {
     objectif: "Le Desk vise à battre le marché (ou s'en approcher) sur un horizon court : 1 jour à 2 semaines. Le lecteur veut comprendre ce qu'un chiffre change pour les taux, le dollar, les indices, les secteurs et ses titres suivis, pas recevoir un conseil.",
     lecteur: { niveau: "débutant en progrès", notionsDejaVues: vues.slice(0, 30) },
-    marche, watchlist: { titres: wl.filter(w => w.k === "stock").map(w => ({ t: w.t, n: w.n, secteur: w.secteur })), autres: wl.filter(w => w.k !== "stock").map(w => w.n) }, sec: X
+    marche, watchlist: { explication: "titres suivis par le lecteur (watchlist complète)", titres: wl.filter(w => w.k === "stock").map(w => ({ t: w.t, n: w.n, secteur: w.secteur })), autres: wl.filter(w => w.k !== "stock").map(w => w.n) }, sec: X
   };
 }
 async function scEvenement(env, gk, L, S, ctx) {
@@ -2448,7 +2448,7 @@ async function scEvenement(env, gk, L, S, ctx) {
         o.societe = { nom: f.nom,
           capitalisation: ov.capi || null, beta: ov.beta ?? null,
           surprisesPassees: (c.hist || []).slice(-4).map(x => ({ date: x.d, bpaAttendu: x.e, bpaPublie: x.r, surprisePct: x.sp })),
-          croissanceCaSurUnAnParTrimestrePct: (r.caYoyQ || []).slice(-4), margeFcfPct: r.fcfMarge ?? null };
+          croissanceCaSurUnAnParTrimestrePct: (r.caYoyQ || []).slice(-4), margeDeTresorerieDisponibleSurCaPct: r.fcfMarge ?? null };
       }
     }
   }
