@@ -1253,7 +1253,7 @@ const AN_REGLES = "Règles de raisonnement. 1) Distingue toujours une cause (un 
   "4) Confiance « forte » seulement si l'écart est net ET va dans le même sens que les publications précédentes ou le contexte fourni ; « faible » si l'écart est petit, isolé ou contredit. " +
   "5) Ne décris aucune réaction de marché, sauf une variation de cours fournie, et sans en déduire de cause certaine. " +
   "Règles de texte. N'écris AUCUN chiffre absent des données fournies (dans le doute, pas de chiffre) ; nombres à la française (virgule décimale). Français simple, phrases complètes, explique un terme technique entre parenthèses. " +
-  "Aucun nom de média, d'agence, de site ou de source. Aucun tiret cadratin ni demi-cadratin. Jamais de conseil ni d'objectif de cours, et n'emploie pas ces mots : achat, acheter, vendre, vente, revente, opportunité, recommander, conseiller (seul le nom officiel d'un indicateur, comme « ventes au détail », est permis). N'invente aucun fait, aucune date, aucune déclaration.";
+  "Aucun nom de média, d'agence, de site ou de source. Aucun tiret cadratin ni demi-cadratin. Jamais de conseil ni d'objectif de cours, et n'emploie pas ces mots : achat, acheter, vendre, vente, revente, opportunité, recommander, conseiller (seul le nom officiel d'un indicateur, comme « ventes au détail », est permis). N'invente aucun fait, aucune date, aucune déclaration, et ne cite aucune société ni aucun titre absent des données (la watchlist fournie est la seule liste permise).";
 const AN_FORMAT = "Réponds uniquement par un objet JSON : {\"faits\": \"1 à 2 phrases : ce qui est publié, comparé à l'attendu et au précédent, et si l'écart est grand, petit ou nul\", " +
   "\"these\": \"2 à 3 phrases : la lecture la plus probable, avec l'enchaînement de cause à effet étape par étape jusqu'aux secteurs et titres suivis vraiment concernés\", " +
   "\"contre\": \"1 à 2 phrases : la meilleure objection à cette thèse (une autre explication sérieuse, pas un homme de paille)\", " +
@@ -1331,6 +1331,8 @@ function anRegles(o, donnees) {
     const tm = t.replace(AN_NOMS, "");   // le nom officiel d'un indicateur (« ventes au détail ») reste permis
     if (SC_INTERDIT.test(tm)) return { erreur: k + " : mot interdit (" + (tm.match(SC_INTERDIT) || [])[0].trim() + ")" };
     if (SC_SOURCE.test(t)) return { erreur: k + " : source citée" };
+    // un ticker cité (NXPI, MCHP…) doit figurer dans les données : pas de société plaquée
+    for (const w of t.match(/\b[A-Z]{2,5}\b/g) || []) if (!/^(PIB|BCE|FED|FMI|USA|UE|IA|CA|BPA|PER|ISM|PMI|IPC|CPI|PCE|NFP|OPEP|ETF|ADR|SEC|ZEW|IFO|EIA|BOJ|BOE|BNS|PDG|TVA|USD|EUR|JPY|GBP|CHF|CNY|RSI|NB|OK)$/.test(w) && !src.includes(w)) return { erreur: k + " : titre absent des données (" + w + ")" };
     for (const n of t.match(/\d+(?:[.,]\d+)?\s?%?/g) || []) {
       const x = scNum(n).replace("%", ""); if (/^\d$/.test(x)) continue;
       const a = x.replace(",", "."), b = x.replace(".", ",");
