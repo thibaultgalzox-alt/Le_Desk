@@ -176,6 +176,15 @@ body.ap-open{overflow:hidden}
 .ap-trap{background:color-mix(in srgb,var(--warn) 9%,var(--card));border-radius:0 12px 12px 0;padding:10px 12px}
 .ap-xp.good{background:color-mix(in srgb,var(--up) 8%,var(--card))}.ap-xp.bad{background:color-mix(in srgb,var(--down) 7%,var(--card))}
 /* QCM illimité */
+.ap-lu{display:flex;align-items:center;gap:8px;margin:22px 0 8px;font:600 13px var(--f-b);color:var(--mute)}
+.ap-lu i{flex:none;width:20px;height:20px;border-radius:50%;background:conic-gradient(var(--pc) calc(var(--lp,0)*1%),var(--soft) 0);display:grid;place-items:center;font-style:normal;color:#fff;font-size:12px}
+.ap-lu.ok{color:var(--up)}.ap-lu.ok i{background:var(--up)}.ap-lu.pop i{animation:qPop .42s cubic-bezier(.3,1.8,.5,1)}
+.ap-nav3{display:flex;gap:8px;align-items:stretch;margin:0 0 10px}
+.ap-prev{flex:none;width:56px;min-height:64px;justify-content:center;border-radius:16px;background:var(--card);color:var(--ink);border:1px solid var(--line);font:700 24px var(--f-d)}
+.ap-next{flex:1;min-width:0;min-height:64px;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 16px;border-radius:16px;background:var(--pc);color:#fff;border:0;box-shadow:0 3px 0 color-mix(in srgb,var(--pc) 60%,#000);text-align:left}
+.ap-next span{min-width:0;font:700 15px/1.3 var(--f-b);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ap-next small{display:block;font:600 11.5px var(--f-b);letter-spacing:.05em;text-transform:uppercase;opacity:.8}
+.ap-next b{flex:none;width:36px;height:36px;border-radius:50%;background:rgba(255,255,255,.2);display:grid;place-items:center;font-size:18px}
+.ap-next:active{transform:translateY(3px);box-shadow:none}
 .qcm{--pc:#1864ab;position:relative;max-width:720px;margin:0 0 14px;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px 16px 12px;overflow:visible;transition:border-color .3s,box-shadow .3s}
 .qcm:empty{display:none}
 .qcm.feu{border-color:var(--hot);box-shadow:0 0 0 1px var(--hot)}
@@ -278,7 +287,7 @@ let stack=[],S=null;
 function ov(){let o=document.getElementById('ap-ov');if(!o){o=document.createElement('div');o.id='ap-ov';o.hidden=true;o.setAttribute('data-noswipe','');o.innerHTML='<div class="ap-ovh"><button type="button" data-apback>‹ Retour</button><b id="ap-ovt"></b></div><div class="ap-ovb" id="ap-ovb"></div>';document.body.appendChild(o)}return o}
 function push(v){stack.push(v);try{history.pushState({apov:stack.length},'')}catch(e){}draw(true)}
 function replaceTop(v){stack[stack.length-1]=v;draw(true)}
-function close(){stack=[];S=null;const o=document.getElementById('ap-ov');if(o)o.hidden=true;document.body.classList.remove('ap-open');apRender()}
+function close(){clearInterval(luT);LU=null;stack=[];S=null;const o=document.getElementById('ap-ov');if(o)o.hidden=true;document.body.classList.remove('ap-open');apRender()}
 addEventListener('popstate',()=>{if(!stack.length)return;const v=stack.pop();if(v&&v.k==='s')S=null;if(stack.length)draw(true);else close()});
 addEventListener('hashchange',()=>{if(stack.length)close()});
 function back(){try{history.back()}catch(e){stack.pop();stack.length?draw(true):close()}}
@@ -307,7 +316,22 @@ function drawFiche(id,b,t){const f=byId[id];if(!f)return back();const p=pc(f.p),
    +(f.x?'<div class="ap-sec ap-trap"><h5>Piège</h5><p>'+esc(f.x)+'</p></div>':'')
    +'<div class="ap-cta"><button type="button" class="main" data-apquiz="'+f.id+'">Me tester · '+f.q.length+' questions</button></div>'
    +((f.v||[]).filter(v=>byId[v]).length?'<div class="ap-sec"><h5>Voir aussi</h5><div class="ap-weak">'+f.v.filter(v=>byId[v]).map(v=>'<button type="button" class="ap-chip" data-apf="'+v+'">'+esc(byId[v].t)+'</button>').join('')+'</div></div>':'')
-   +'<div class="ap-nav2">'+(prev?'<button type="button" class="ghost" data-apf="'+prev.id+'" data-aprep>‹ '+esc(prev.t)+'</button>':'<span></span>')+(next?'<button type="button" class="ghost" data-apf="'+next.id+'" data-aprep>'+esc(next.t)+' ›</button>':'<span></span>')+'</div></article>'}
+   +'<div class="ap-lu" data-lu></div>'
+   +'<div class="ap-nav3">'+(prev?'<button type="button" class="ap-prev" data-apf="'+prev.id+'" data-aprep aria-label="Fiche précédente : '+esc(prev.t)+'">‹</button>':'')
+   +(next?'<button type="button" class="ap-next" data-apf="'+next.id+'" data-aprep><span><small>Suivante</small>'+esc(next.t)+'</span><b>→</b></button>':'<button type="button" class="ap-next" data-apback><span><small>Fin du parcours</small>Retour au parcours</span><b>→</b></button>')+'</div></article>';
+  luStart(f)}
+/* lecture validée : seulement après un temps de lecture proportionnel à la longueur ET un défilement jusqu'en bas (anti spam) ; +5 XP une fois par fiche.
+   La flèche « Suivante » marche toujours, mais sans valider la lecture si ces conditions ne sont pas remplies. */
+let LU=null,luT=0;
+function luMots(f){return[f.s,f.l,f.m,f.e,f.x].join(' ').split(/\s+/).filter(Boolean).length}
+function luStart(f){clearInterval(luT);st();learn.lu=learn.lu||{};LU={f,t0:Date.now(),need:Math.max(12,Math.min(60,Math.round(luMots(f)/4))),bas:false};luTick();luT=setInterval(luTick,1000)}
+function luTick(){const el=document.querySelector('#ap-ovb [data-lu]');if(!LU||!el){clearInterval(luT);return}const f=LU.f;
+  const o=document.getElementById('ap-ov');if(o&&o.scrollTop+o.clientHeight>=o.scrollHeight-60)LU.bas=true;
+  if(learn.lu[f.t]){el.className='ap-lu ok';el.innerHTML='<i>✓</i>Lecture validée';clearInterval(luT);return}
+  const sec=Math.floor((Date.now()-LU.t0)/1000),reste=Math.max(0,LU.need-sec);
+  if(!reste&&LU.bas){learn.lu[f.t]=TODAY;addXp(5);learnSave();el.className='ap-lu ok pop';el.innerHTML='<i>✓</i>Lecture validée · +5 XP';clearInterval(luT);return}
+  const pct=Math.round(100*Math.min(1,sec/LU.need));
+  el.className='ap-lu';el.innerHTML='<i style="--lp:'+pct+'"></i>'+(reste?'Lecture en cours · encore '+reste+' s':'Descends jusqu\'en bas pour valider')}
 
 /* ---------- séances ---------- */
 function startSession(type,opt,remplace){const R=seedRand(Date.now()+'|'+type);let items=[],title='';
