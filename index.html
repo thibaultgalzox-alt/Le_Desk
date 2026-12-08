@@ -1193,13 +1193,13 @@ function etqFeuille(k,titre,ty){
     f.addEventListener('click',e=>{if(e.target===f){ferme();return}
       const b=e.target.closest('[data-etq]'),k=f.dataset.k;
       const ty=e.target.closest('[data-etqty]');if(ty){const t=ty.dataset.etqty;if(etq.types[k]===t)delete etq.types[k];else etq.types[k]=t;etqSauver();if(typeof renderAgJ==='function')renderAgJ();dessin();return}
-      const pc=e.target.closest('[data-etqc]');if(pc){etqC=pc.dataset.etqc;dessin();const i=$('#etq-n');if(i)i.focus();return}
+      const pc=e.target.closest('[data-etqc]');if(pc){const v=($('#etq-n')||{}).value||'';etqC=pc.dataset.etqc;dessin();const i=$('#etq-n');if(i){i.value=v;i.focus()}return}
       if(b){const t='p:'+b.dataset.etq;if(etq.types[k]===t)delete etq.types[k];else etq.types[k]=t;etqSauver();if(typeof renderAgJ==='function')renderAgJ();dessin();return}
       if(e.target.closest('#etq-ok'))ajout();
       if(e.target.closest('#etq-x'))ferme()});
     f.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='etq-n'){e.preventDefault();ajout()}if(e.key==='Escape')ferme()})}
   function ajout(){const i=$('#etq-n'),n=(i.value||'').trim().slice(0,24),k=f.dataset.k;if(!n)return;
-    if(!etq.liste.some(l=>l.n.toLowerCase()===n.toLowerCase()))etq.liste.push({n,c:etqC});
+    if(!etq.liste.some(l=>l.n.toLowerCase()===n.toLowerCase()))etq.liste.push({n,c:etqC||ETQ_COUL[0]});
     const nom=etq.liste.find(l=>l.n.toLowerCase()===n.toLowerCase()).n;etq.types[k]='p:'+nom;etqSauver();if(typeof renderAgJ==='function')renderAgJ();dessin()}
   function dessin(){const k=f.dataset.k,tk=etq.types[k]||f.dataset.ty;
     f.innerHTML='<div class="etq-b" role="dialog" aria-label="Étiquettes"><div class="row sp" style="align-items:flex-start;gap:8px"><div style="min-width:0"><p class="small muted" style="margin:0">Étiquettes</p><b style="display:block">'+esc(f.dataset.titre)+'</b></div><button id="etq-x" class="etq-x" aria-label="Fermer">×</button></div>'
@@ -2305,7 +2305,7 @@ $('#cfg-test').onclick=async e=>{
 };
 $('#cfg-show')&&($('#cfg-show').onclick=e=>{const f=[...document.querySelectorAll('#cfg-form input[id^="cfg-"]')].filter(i=>i.id!=='cfg-ghRepo');const vis=f.some(i=>i.type==='text');f.forEach(i=>i.type=vis?'password':'text');e.target.textContent=vis?'Afficher les clés':'Masquer les clés'});
 /* ---------- Version de l'appli et mise à jour (même site pour le web, l'iPhone et l'APK Android) ---------- */
-const DESK_VER='2026-12-08 l';
+const DESK_VER='2026-12-08 m';
 if('serviceWorker' in navigator&&location.protocol==='https:'){
   const hadCtl=!!navigator.serviceWorker.controller;let reloaded=false;
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadCtl&&!reloaded){reloaded=true;location.reload()}});
