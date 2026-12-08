@@ -189,6 +189,10 @@ body.ap-open{overflow:hidden}
 .qcm-combo{margin-left:auto;flex:none;font:700 13px var(--f-b);padding:4px 11px;border-radius:999px;border:1px solid var(--line);color:var(--mute);white-space:nowrap;transition:background .25s,color .25s,border-color .25s}
 .qcm-combo.on{background:var(--ink);border-color:var(--ink);color:var(--bg)}
 .qcm.feu .qcm-combo{background:var(--hot);border-color:var(--hot);color:#fff}
+.qcm-combo.vib{animation:qVib var(--vs,.5s) linear infinite}
+@keyframes qVib{0%,100%{transform:none}25%{transform:translate(calc(var(--sh,1)*-1px),calc(var(--sh,1)*.4px)) rotate(calc(var(--sh,1)*-1.2deg))}50%{transform:translate(calc(var(--sh,1)*.6px),calc(var(--sh,1)*-.5px))}75%{transform:translate(calc(var(--sh,1)*1px),calc(var(--sh,1)*.3px)) rotate(calc(var(--sh,1)*1.2deg))}}
+.qcm-spark{position:absolute;width:6px;height:9px;margin:-4px 0 0 -3px;border-radius:50% 50% 50% 50%/60% 60% 40% 40%;pointer-events:none;z-index:2;animation:qSpark .75s ease-out forwards}
+@keyframes qSpark{0%{opacity:0;transform:translate(0,0) scale(.6)}20%{opacity:1}100%{opacity:0;transform:translate(var(--dx),var(--dy)) scale(.3)}}
 .qcm-combo.bump{animation:qBump .45s cubic-bezier(.3,1.8,.5,1)}
 @keyframes qBump{0%{transform:scale(1)}45%{transform:scale(1.3)}100%{transform:scale(1)}}
 .qcm-vp{position:relative;overflow:hidden;transition:height .38s cubic-bezier(.2,.8,.2,1)}
@@ -479,7 +483,7 @@ function qcPick(){const R=Math.random;let it=null;
 function qcComboTxt(){const n=QC.combo;return n>=5?'Série '+n+' · en feu':'Série '+n}
 function qcHead(){const box=document.getElementById('ap-qcm');if(!box)return;const n=QC.combo,q=qcState();
   box.classList.toggle('feu',n>=5);const pips=box.querySelectorAll('.qcm-pips i');pips.forEach((p,k)=>p.classList.toggle('on',n>=5||k<n%5));
-  const cb=box.querySelector('.qcm-combo');if(cb){cb.textContent=qcComboTxt();cb.classList.toggle('on',n>0)}
+  const cb=box.querySelector('.qcm-combo');if(cb){cb.textContent=qcComboTxt();cb.classList.toggle('on',n>0);const lv=Math.min(n,15);cb.classList.toggle('vib',n>=2);cb.style.setProperty('--sh',(0.3+lv*0.25).toFixed(2));cb.style.setProperty('--vs',Math.max(.12,.5-lv*.025).toFixed(3)+'s')}
   const it=QC.it,p=it&&it.f?pc(it.f.p):null,tg=box.querySelector('.qcm-tag');if(tg){tg.textContent=it?(it.kind==='x'?'Calcul · ':'')+(p?p.t:''):'';box.style.setProperty('--pc',p?p.c:'#1864ab')}
   const ft=box.querySelector('.qcm-ft');if(ft)ft.innerHTML='<span>Record : '+q.best+' d\'affilée</span><span>'+q.ok+' justes sur '+q.n+'</span>'}
 function qcBody(it){return'<div class="qcm-body"><p class="qcm-q">'+esc(it.q)+'</p><div class="qcm-ch">'+it.ch.map((c,m)=>'<button type="button" data-qcm="'+m+'"><i>'+'ABCD'[m]+'</i><span>'+esc(c)+'</span></button>').join('')+'</div></div>'}
@@ -494,7 +498,7 @@ function qcAnswer(m,btn){if(qcBusy||!QC||!QC.it)return;const box=document.getEle
   if(it.kind==='q')record(it.f,it.qi,it.ch[m],ok);else addXp(ok?10:2);
   body.querySelectorAll('[data-qcm]').forEach((b,k)=>{b.disabled=true;b.classList.add(k===it.ok?'win':k===m?'lose':'dim');if(k===it.ok)b.querySelector('i').textContent='✓';else if(k===m)b.querySelector('i').textContent='✕'});
   if(ok){q.ok++;QC.combo++;const bonus=QC.combo>=5?5:0;if(bonus)addXp(bonus);const rec=QC.combo>q.best;if(rec)q.best=QC.combo;
-    qcHead();const cb=box.querySelector('.qcm-combo');cb.classList.remove('bump');void cb.offsetWidth;cb.classList.add('bump');
+    qcHead();const cb=box.querySelector('.qcm-combo');cb.classList.remove('bump');void cb.offsetWidth;cb.classList.add('bump');setTimeout(()=>cb.classList.remove('bump'),460);
     qcBurst(box,btn);const fl=document.createElement('span');fl.className='qcm-xp';fl.textContent='+'+(10+bonus)+' XP'+(rec&&QC.combo>=3?' · record':'');box.appendChild(fl);setTimeout(()=>fl.remove(),1000);
     try{navigator.vibrate&&navigator.vibrate(QC.combo>=5?[15,40,25]:18)}catch(e){}
     const dur=it.x?Math.min(5,2.2+it.x.length/60):1.2;
@@ -504,6 +508,11 @@ function qcAnswer(m,btn){if(qcBusy||!QC||!QC.it)return;const box=document.getEle
     body.insertAdjacentHTML('beforeend','<div class="qcm-x bad"><span><b class="qcm-rep">Bonne réponse : '+esc(it.ch[it.ok])+'</b>'+esc(it.x||'')+'</span></div><button type="button" class="qcm-next" data-qcmnext>Question suivante ›</button>');
     try{navigator.vibrate&&navigator.vibrate([40,30,40])}catch(e){}}
   learnSave();window.apRefresh()}
+/* étincelles autour de la pastille Série : plus la série est longue, plus il y en a */
+setInterval(()=>{if(!QC||QC.combo<2||document.hidden)return;const box=document.getElementById('ap-qcm'),cb=box&&box.querySelector('.qcm-combo');if(!cb||!cb.offsetParent)return;
+  const r=box.getBoundingClientRect(),c=cb.getBoundingClientRect(),n=Math.min(1+Math.floor(QC.combo/3),5),cols=QC.combo>=5?['#ff2e7e','#f7931e','#ffd43b']:['#f7931e','#ffd43b','var(--ink)'];
+  for(let k=0;k<n;k++){const s=document.createElement('i');s.className='qcm-spark';const x=c.left-r.left+Math.random()*c.width,y=c.top-r.top+c.height*(.3+Math.random()*.5);
+    s.style.cssText='left:'+x+'px;top:'+y+'px;background:'+cols[k%cols.length]+';--dx:'+Math.round((Math.random()-.5)*36)+'px;--dy:'+Math.round(-8-Math.random()*14)+'px';box.appendChild(s);setTimeout(()=>s.remove(),780)}},420);
 /* la nouvelle question arrive par la gauche et pousse l'ancienne vers la droite */
 function qcNext(){clearTimeout(qcT);const box=document.getElementById('ap-qcm'),vp=box&&box.querySelector('.qcm-vp'),old=vp&&vp.querySelector('.qcm-body');
   QC.it=qcPick();if(!old){qcDraw();qcBusy=false;return}qcBusy=true;
