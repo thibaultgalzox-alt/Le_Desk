@@ -2381,7 +2381,7 @@ async function scenarios(env, now, opts = {}) {
   let relu = null;
   if (Object.keys(propres).length) {
     const rin = { objectif: ctx.objectif, marche: ctx.marche, evenements: Object.fromEntries(Object.keys(propres).map(k => [k, { donnees: cle[k].donnees, texte: propres[k] }])) };
-    relu = await scAppel(env, S, "relire", SC_RELECTURE, JSON.stringify(rin), ecrit && ecrit.modele, log);
+    relu = await scAppel(env, S, "relire", SC_RELECTURE, JSON.stringify(rin), ecrit && ecrit.modele.replace(/ \(.*$/, ""), log);
     let avis = {};
     if (relu) { try { avis = scJson(relu.texte); } catch (x) { log.push("relecture illisible (" + relu.modele + ")"); } }
     for (const k of Object.keys(propres)) {
@@ -2409,9 +2409,9 @@ async function scEcrire(env, S, sha, msg) {
 }
 
 async function scContexte(env, now) {
-  const [M, W, A, B] = await Promise.all([scLire(env, "data/macro/latest.json", 36e5), scLire(env, "data/watchlist/main.json", 36e5),
-    scLire(env, "data/learn/main.json", 36e5), scLire(env, PATH, 36e5)]);
-  const wl = []; for (const s of (W && W.sections) || []) for (const i of s.items || []) if (i.t) wl.push({ t: i.t, n: i.n, k: i.k });
+  const [M, W, A, B, X] = await Promise.all([scLire(env, "data/macro/latest.json", 36e5), scLire(env, "data/watchlist/main.json", 36e5),
+    scLire(env, "data/learn/main.json", 36e5), scLire(env, PATH, 36e5), scLire(env, "data/meta/libIndex.json", 6 * 36e5)]);
+  const wl = []; for (const s of (W && W.sections) || []) for (const i of s.items || []) if (i.t && !wl.some(w => w.t === i.t)) wl.push({ t: i.t, n: i.n, k: i.k, secteur: (X && X[i.t] && X[i.t].secteur) || undefined });
   const vues = Object.entries((A && A.cartes) || {}).filter(([, c]) => (c.ok || 0) > 0).map(([t]) => t);
   const marche = M ? {
     dateDesDonnees: M.asOf || null,
@@ -2423,7 +2423,7 @@ async function scContexte(env, now) {
   return {
     objectif: "Le Desk vise à battre le marché (ou s'en approcher) sur un horizon court : 1 jour à 2 semaines. Le lecteur veut comprendre ce qu'un chiffre change pour les taux, le dollar, les indices, les secteurs et ses titres suivis, pas recevoir un conseil.",
     lecteur: { niveau: "débutant en progrès", notionsDejaVues: vues.slice(0, 30) },
-    marche, watchlist: wl.slice(0, 80)
+    marche, watchlist: { titres: wl.filter(w => w.k === "stock").map(w => ({ t: w.t, n: w.n, secteur: w.secteur })), autres: wl.filter(w => w.k !== "stock").map(w => w.n) }, sec: X
   };
 }
 async function scEvenement(env, gk, L, S, ctx) {
@@ -2436,13 +2436,15 @@ async function scEvenement(env, gk, L, S, ctx) {
   if (e.type === "chiffre_macro" || e.type === "banque_centrale") {
     o.lecture = e.type === "banque_centrale" ? "« plus haut » = taux décidé au-dessus de l'attendu, « plus bas » = en dessous" : "« plus haut » = chiffre publié au-dessus de l'attendu (ou du précédent s'il n'y a pas d'attendu), « plus bas » = en dessous";
   } else {
-    const tk = scTk(e); o.ticker = tk; o.dansLaWatchlist = ctx.watchlist.some(w => w.t === tk);
+    const tk = scTk(e); o.ticker = tk; o.dansLaWatchlist = ctx.watchlist.titres.some(w => w.t === tk);
+    const xi = ctx.sec && ctx.sec[tk]; if (xi) { o.secteur = xi.secteur; if (xi.p12 != null) o.variationSur12MoisPct = xi.p12; if (xi.per != null) o.per = xi.per; }
+    const memes = o.secteur ? ctx.watchlist.titres.filter(w => w.secteur === o.secteur && w.t !== tk).map(w => w.n) : []; if (memes.length) o.titresSuivisDuMemeSecteur = memes;
     o.lecture = e.type === "resultats" ? "« plus haut » = bénéfice par action publié au-dessus de l'attendu, « plus bas » = en dessous" : "« plus haut » = la réponse ou l'annonce rassure, « plus bas » = elle déçoit";
     if (NREQ < 40) {
       const f = await scLire(env, "data/lib/" + tk + ".json", 6 * 36e5);
       if (f) {
         const r = f.radar || {}, ov = f.ov || {}, c = f.cons || {};
-        o.societe = { nom: f.nom, secteur: (f.profil && (f.profil.secteur || f.profil.industrie)) || ov.secteur || null,
+        o.societe = { nom: f.nom,
           capitalisation: ov.capi || null, beta: ov.beta ?? null,
           surprisesPassees: (c.hist || []).slice(-4).map(x => ({ date: x.d, bpaAttendu: x.e, bpaPublie: x.r, surprisePct: x.sp })),
           croissanceCaSurUnAnParTrimestrePct: (r.caYoyQ || []).slice(-4), margeFcfPct: r.fcfMarge ?? null };
@@ -2457,14 +2459,16 @@ const SC_SYS = "Tu écris les scénarios de l'agenda économique d'une appli per
   "Pour CHAQUE événement, réponds uniquement par un objet JSON {\"e1\": {\"pourquoi\": \"...\", \"haut\": \"...\", \"bas\": \"...\"}, ...}. " +
   "pourquoi : 1 à 2 phrases, pourquoi cet événement peut faire bouger les marchés dans les 1 jour à 2 semaines qui viennent. " +
   "haut : ce qui se passe le plus souvent si le résultat sort « plus haut » (voir le champ lecture de l'événement) ; bas : l'inverse. " +
-  "2 à 3 phrases chacun : l'effet probable sur les taux, le dollar ou l'euro, les indices et les secteurs, puis les titres de la watchlist les plus concernés s'il y en a vraiment (cite leur nom). " +
+  "2 à 3 phrases chacun. Pour un chiffre macro ou une banque centrale : l'effet probable sur les taux, la devise, les indices et les secteurs, puis les titres suivis les plus concernés s'il y en a vraiment (watchlist.titres, avec leur secteur). " +
+  "Pour une société : parle d'abord de l'action elle-même (en t'appuyant sur ses surprises passées, sa croissance et sa valorisation fournies, par exemple si elle dépasse souvent l'attendu, un simple dépassement est déjà espéré), puis de son secteur et des titres suivis du même secteur (titresSuivisDuMemeSecteur) ; ne parle ni de dollar ni de taux pour une société. " +
+  "Si l'événement est mineur ou bouge rarement le marché, dis-le franchement en une phrase plutôt que d'inventer un effet. " +
   "Règles strictes. 1) N'écris AUCUN chiffre qui ne figure pas mot pour mot dans les données fournies ; dans le doute, pas de chiffre. " +
   "2) Raisonne avec soin sur le sens : une inflation, un salaire ou une croissance plus forts poussent en général les taux et la devise vers le haut et pèsent sur les valeurs de croissance ; " +
   "un chômage ou des inscriptions au chômage plus hauts signalent une économie plus faible, font souvent baisser les taux et peuvent soutenir les valeurs de croissance ; " +
   "des stocks de pétrole plus hauts que prévu pèsent sur le prix du pétrole ; pour une balance commerciale, plus haut veut dire un excédent plus grand ou un déficit plus petit ; " +
   "un taux directeur relevé plus que prévu fait monter les taux courts et la devise. Si un indicateur mineur bouge rarement le marché, dis-le simplement. " +
   "3) Tiens compte du contexte du marché fourni (banques centrales, taux, thème dominant) et des publications précédentes pour juger si une surprise compterait. " +
-  "4) Français simple ; explique un terme technique entre parenthèses la première fois. Formules prudentes (« tend à », « pourrait »). " +
+  "4) Français simple ; explique un terme technique entre parenthèses la première fois. Formules prudentes (« tend à », « pourrait »). Nombres à la française (virgule décimale), unités en toutes lettres (« 16,4 milliards d'euros », « 0,46 dollar par action »). " +
   "5) Aucun nom de média, d'agence, de site ou de source. Aucun tiret cadratin ni demi-cadratin. " +
   "6) Jamais de conseil ni de recommandation, et n'emploie pas ces mots : achat, acheter, vendre, vente, revente, opportunité, recommander, conseiller. " +
   "7) N'invente aucun fait : ni date, ni déclaration, ni événement absent des données.";
@@ -2473,6 +2477,7 @@ const SC_RELECTURE = "Tu relis, avant publication, des scénarios d'agenda écon
   "a) le sens économique de chaque effet est juste (ex. inflation plus haute : taux plus hauts ; chômage plus haut : taux plus bas ; stocks de pétrole plus hauts : pétrole plus bas ; " +
   "taux directeur plus haut : devise plus forte), et « haut » et « bas » ne sont pas inversés ; b) tout chiffre cité figure dans les données ; " +
   "c) aucun fait inventé (date, déclaration, événement absent des données) ; d) aucun conseil d'achat ou de vente, aucune source citée ; e) le texte est en français clair. " +
+  "Refuse aussi un effet plaqué sans lien solide (ex. le dollar qui bouge à cause des résultats d'une seule société moyenne), un titre de la watchlist rattaché à tort à un secteur, ou une affirmation trop sûre. " +
   "Une imprécision mineure de style n'est pas une erreur ; un effet de sens douteux en est une. " +
   "Réponds uniquement par un objet JSON {\"e1\": {\"ok\": true}, \"e2\": {\"ok\": false, \"raison\": \"...\"}, ...}.";
 
@@ -2482,13 +2487,13 @@ function scJson(t) {
   if (i < 0 || j < i) throw new Error("pas de JSON");
   return JSON.parse(s.slice(i, j + 1));
 }
-const SC_INTERDIT = /(^|[^\p{L}])(achats?|achet\p{L}*|vend\p{L}*|ventes?|revente|revend\p{L}*|invendus|opportunit\p{L}*|recommand\p{L}*|conseill\p{L}*|all[ée]ger|renforcer|point d'entr[ée]e|objectif de cours)(?![\p{L}])/iu;
+const SC_INTERDIT = /(^|[^\p{L}])(achats?|achet\p{L}*|vend\p{L}*|ventes?|revente|revend\p{L}*|invendus|opportunit\p{L}*|recommand\p{L}*|conseill\p{L}*|all[ée]ger (sa|ses|la|une) (position|ligne)|renforcer (sa|ses|la|une) (position|ligne)|point d'entr[ée]e|objectif de cours)(?![\p{L}])/iu;
 const SC_SOURCE = /reuters|bloomberg|wall street journal|\bwsj\b|cnbc|financial times|les [ée]chos|boursorama|tradingview|investing\.com|marketwatch|yahoo|selon (les )?(m[ée]dias|presse|analystes de)|\[\d+\]|https?:/i;
 function scRegles(o, e, entree) {
   const src = JSON.stringify(entree).replace(/\s/g, "");
   const out = {};
   for (const [k, n] of [["pourquoi", "p"], ["haut", "h"], ["bas", "b"]]) {
-    let t = String(o[k] || "").replace(/\s*[—–]\s*/g, ", ").replace(/\s+/g, " ").trim();
+    let t = String(o[k] || "").replace(/\s*[—–]\s*/g, ", ").replace(/(\d)\.(\d)/g, "$1,$2").replace(/\s+/g, " ").trim();
     if (t.length < 40) return { erreur: k + " trop court" };
     if (SC_INTERDIT.test(t)) return { erreur: k + " : mot interdit (" + (t.match(SC_INTERDIT) || [])[0] + ")" };
     if (SC_SOURCE.test(t)) return { erreur: k + " : source citée" };
@@ -2505,7 +2510,7 @@ function scRegles(o, e, entree) {
 // Appel d'un modèle gratuit (sans flux). role « ecrire » : Gemini d'abord ; role « relire » : un autre modèle que l'auteur, Groq d'abord.
 async function scAppel(env, S, role, sys, user, exclure, log) {
   const gem = iaListe(env.GEMINI_MODELES, IA_GEMINI).map(m => ["gemini", m]), grq = iaListe(env.GROQ_MODELES, IA_GROQ).map(m => ["groq", m]);
-  const liste = (role === "ecrire" ? gem.concat(grq) : grq.concat(gem.slice().reverse())).filter(([f, m]) => m !== exclure && (f === "gemini" ? env.GEMINI_KEY : env.GROQ_KEY));
+  const liste = (role === "ecrire" ? gem.concat(grq) : grq.filter(([, m]) => !/(^|-)(20b|8b)$|mini|small/i.test(m)).concat(gem)).filter(([f, m]) => m !== exclure && (f === "gemini" ? env.GEMINI_KEY : env.GROQ_KEY));
   for (const [f, m] of liste) {
     if (S.pause[m] && Date.now() < Date.parse(S.pause[m])) continue;
     for (const recherche of f === "gemini" && role === "ecrire" && env.SCEN_RECHERCHE !== "non" ? [true, false] : [false]) {
@@ -2532,6 +2537,7 @@ async function scAppel(env, S, role, sys, user, exclure, log) {
       } catch (x) { log.push(m + " : " + String(x).slice(0, 120)); continue; }
       const corps = (await r.text().catch(() => "")).slice(0, 160);
       log.push(m + (recherche ? " (recherche)" : "") + " : " + r.status + " " + corps);
+      if (r.status === 429 && recherche) continue;   // quota de la recherche web épuisé : même modèle sans recherche
       if (r.status === 429) { S.pause[m] = new Date(Date.now() + (f === "gemini" ? 3 : 1) * 36e5).toISOString(); break; }
       if (r.status >= 500) break;
     }
