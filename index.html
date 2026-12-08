@@ -1111,7 +1111,7 @@ function jCarte(E,b,sec,ctx){const ty=etqLab(E)||['Non classé (brief)','#8a8f93
    +`<div class="jtl"><span class="jty" style="--c:${ty[1]}">${esc(ty[0])}</span>${st}${jWl(jTk(E))?'<span class="jst">watchlist</span>':''}${etqChips(etqK(E))}</div><h3>${esc(E.titre)}</h3>`
    +(manque?'<div class="small warn" style="margin:2px 0 4px">⚠ '+esc(manque)+'</div>':'')
    +(att||sorti?`<dl class="j3">${att?`<div><dt>${E.type==='evenement_societe'||E.type==='conference'||E.type==='depot_reglementaire'||(E.type==='?'&&!(b&&b.consensus))?'Sujet':'Attendu'}${jFlAtt(E)}</dt><dd>${att}</dd></div>`:''}${sorti?'<div class="jso"><dt>'+(E.type==='depot_reglementaire'||sec?'Déposé':J_AG.slice(0,3).includes(E.type)?'Publié':'Ce qui en sort')+jFlPub(E,b)+'</dt><dd>'+sorti+'</dd></div>':''}</dl>`:'')
-   +`</div><div class="evx" hidden>${JTY_AIDE[E.type]?'<p class="small" style="margin:6px 0 0"><b>'+esc(ty[0])+'.</b> '+esc(JTY_AIDE[E.type])+'</p>':''}${jLies(E)}${ex}${passe?'':noScen}${plus}</div></div>`}
+   +`</div><div class="evx" hidden>${jLies(E)}${ex}${passe?'':noScen}${plus}</div></div>`}
 function jJour(d){const J=jDocs[d],ev=jGrouper(((J&&J.evenements)||[]).filter(e=>J_AG.includes(e.type))),M=jApparie(d,ev),used=new Set(M.values()),main=[],autres=[];
   const secRes={};ev.forEach(e=>{if(e.type==='resultats'&&String(e.id).startsWith('sec:'))secRes[jTk(e)]=e});
   const calTk=new Set(ev.filter(e=>String(e.id).startsWith('cal:res:')).map(jTk));
@@ -2306,7 +2306,7 @@ $('#cfg-test').onclick=async e=>{
 };
 $('#cfg-show')&&($('#cfg-show').onclick=e=>{const f=[...document.querySelectorAll('#cfg-form input[id^="cfg-"]')].filter(i=>i.id!=='cfg-ghRepo');const vis=f.some(i=>i.type==='text');f.forEach(i=>i.type=vis?'password':'text');e.target.textContent=vis?'Afficher les clés':'Masquer les clés'});
 /* ---------- Version de l'appli et mise à jour (même site pour le web, l'iPhone et l'APK Android) ---------- */
-const DESK_VER='2026-12-08 p';
+const DESK_VER='2026-12-08 q';
 if('serviceWorker' in navigator&&location.protocol==='https:'){
   const hadCtl=!!navigator.serviceWorker.controller;let reloaded=false;
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadCtl&&!reloaded){reloaded=true;location.reload()}});
