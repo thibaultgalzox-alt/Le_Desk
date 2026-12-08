@@ -1022,9 +1022,9 @@ function lienDe(T,e){const d=e.donnees||{},out=[],vu=new Set(e.tickers||[]),add=
   if((T.types||[]).includes(e.type))for(const s of e.tickers||[])for(const[t,r]of T.societes[s]||[])add(t,r);
   if(e.type==='chiffre_macro'||e.type==='banque_centrale'){const D=[d,...(e.groupe||[]).map(x=>x.donnees||{})];for(const R of T.macro||[])if(D.some(x=>x.pays===R.pays&&(x.importance||0)>=R.imp&&new RegExp(R.re).test(x.titreOriginal||'')))for(const[t,r]of R.lies)add(t,r)}
   return out}
-function jLies(E){const L=[],vu=new Set(),add=(t,r)=>{if(t&&!vu.has(t)&&jWl(t)){vu.add(t);L.push([t,r])}};(E.tickers||[]).forEach(t=>add(t,'la société elle-même'));
+function jLies(E){const L=[],vu=new Set(),add=(t,r)=>{if(t&&!vu.has(t)&&jWl(t)){vu.add(t);L.push([t,r])}};(E.tickers||[]).forEach(t=>add(t,''));
   (Array.isArray(E.lies)?E.lies:LIENS?lienDe(LIENS,E):[]).forEach(x=>add(x[0],String(x[1]).replace('{s}',(E.tickers||[])[0]||'')));
-  if(!L.length)return'';return'<div class="jlies"><p class="small muted" style="margin:8px 0 4px">Dans ta watchlist</p>'+L.map(([t,r])=>{const f=logoOf(t),ini=esc(String(t).replace(/[^A-Z0-9]/gi,'').slice(0,2));return'<button type="button" class="jlie" data-ot="'+esc(t)+'" title="Ouvrir la fiche '+esc(t)+'"><span class="jav">'+(f?'<img src="'+esc(f)+'" alt="" loading="lazy" onerror="this.replaceWith(document.createTextNode(\''+ini+'\'))">':ini)+'</span><span><b>'+esc(t)+'</b><em>'+esc(r)+'</em></span></button>'}).join('')+'</div>'}
+  if(!L.length)return'';return'<div class="jlies"><p class="small muted" style="margin:8px 0 4px">Dans ta watchlist</p>'+L.map(([t,r])=>{const f=logoOf(t),ini=esc(String(t).replace(/[^A-Z0-9]/gi,'').slice(0,2));return'<button type="button" class="jlie" data-ot="'+esc(t)+'" title="Ouvrir la fiche '+esc(t)+'"><span class="jav">'+(f?'<img src="'+esc(f)+'" alt="" onerror="this.replaceWith(document.createTextNode(\''+ini+'\'))">':ini)+'</span><span><b>'+esc(t)+'</b>'+(r?'<em>'+esc(r)+'</em>':'')+'</span></button>'}).join('')+'</div>'}
 async function jLoad(force,past){if(!db)return;etqCharger();lienCharger();const L=[];for(let k=past?-7:0;k<=14;k++)L.push(jIso(k));
   await Promise.all(L.map(async d=>{if(!force&&d in jDocs&&d!==TODAY)return;try{const s=await db.doc('journal/'+d).get();jDocs[d]=s.exists?s.data():null}catch(e){if(!(d in jDocs))jDocs[d]=null}}));
   if(force||!jScnD||Date.now()-jScnA>6e5){try{const s2=await db.doc('scenarios/semaine').get();jScnD=s2.exists?s2.data():null;jScnA=Date.now()}catch(e){}}
@@ -2305,7 +2305,7 @@ $('#cfg-test').onclick=async e=>{
 };
 $('#cfg-show')&&($('#cfg-show').onclick=e=>{const f=[...document.querySelectorAll('#cfg-form input[id^="cfg-"]')].filter(i=>i.id!=='cfg-ghRepo');const vis=f.some(i=>i.type==='text');f.forEach(i=>i.type=vis?'password':'text');e.target.textContent=vis?'Afficher les clés':'Masquer les clés'});
 /* ---------- Version de l'appli et mise à jour (même site pour le web, l'iPhone et l'APK Android) ---------- */
-const DESK_VER='2026-12-08 n';
+const DESK_VER='2026-12-08 o';
 if('serviceWorker' in navigator&&location.protocol==='https:'){
   const hadCtl=!!navigator.serviceWorker.controller;let reloaded=false;
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadCtl&&!reloaded){reloaded=true;location.reload()}});
