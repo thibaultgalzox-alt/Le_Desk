@@ -503,7 +503,7 @@ function qcHead(){const box=document.getElementById('ap-qcm');if(!box)return;con
   const ft=box.querySelector('.qcm-ft');if(ft)ft.innerHTML='<span>Record : '+q.best+' d\'affilée</span><span>'+q.ok+' justes sur '+q.n+'</span>'}
 function qcBody(it){return'<div class="qcm-body"><p class="qcm-q">'+esc(it.q)+'</p><div class="qcm-ch">'+it.ch.map((c,m)=>'<button type="button" data-qcm="'+m+'"><i>'+'ABCD'[m]+'</i><span>'+esc(c)+'</span></button>').join('')+'</div></div>'}
 function qcDraw(){const box=document.getElementById('ap-qcm');if(!box)return;injectCss();
-  if(!QC)QC={combo:0,it:qcPick()};if(!QC.it)QC.it=qcPick();if(!QC.it)return;
+  if(!QC)QC={combo:+qcState().cur||0,it:qcPick()};if(!QC.it)QC.it=qcPick();if(!QC.it)return;
   box.innerHTML='<div class="qcm-pips">'+'<i></i>'.repeat(5)+'</div><div class="qcm-hd"><span class="qcm-flag">'+SVG('bolt')+'</span><b>QCM</b><span class="qcm-tag"></span><span class="qcm-cw"><span class="qcm-orb o1"><i></i><i></i><i></i><i></i></span><span class="qcm-orb o2"><i></i><i></i><i></i><i></i></span><span class="qcm-combo"></span></span></div><div class="qcm-vp">'+qcBody(QC.it)+'</div><div class="qcm-ft"></div>';qcHead()}
 function qcBurst(box,btn){const r=box.getBoundingClientRect(),b=btn.getBoundingClientRect(),x=b.left+b.width/2-r.left,y=b.top+b.height/2-r.top,feu=QC.combo>=5,cols=feu?['#ff2e7e','var(--ink)','#ff2e7e','var(--up)']:['var(--up)','var(--ink)','var(--up)','#ff2e7e'],N=feu?22:14;
   for(let k=0;k<N;k++){const s=document.createElement('i'),a=Math.PI*2*k/N+Math.random()*.4,d=36+Math.random()*(feu?80:50);s.className='qcm-p';
@@ -522,7 +522,7 @@ function qcAnswer(m,btn){if(qcBusy||!QC||!QC.it)return;const box=document.getEle
   else{const lost=QC.combo;QC.combo=0;qcHead();if(lost>=3)box.querySelector('.qcm-combo').textContent='Série perdue à '+lost;
     body.insertAdjacentHTML('beforeend','<div class="qcm-x bad"><span><b class="qcm-rep">Bonne réponse : '+esc(it.ch[it.ok])+'</b>'+esc(it.x||'')+'</span></div><button type="button" class="qcm-next" data-qcmnext>Question suivante ›</button>');
     try{navigator.vibrate&&navigator.vibrate([40,30,40])}catch(e){}}
-  learnSave();window.apRefresh()}
+  q.cur=QC.combo;learnSave();window.apRefresh()}
 /* étincelles autour de la pastille Série : plus la série est longue, plus il y en a */
 setInterval(()=>{if(!QC||QC.combo<2||document.hidden)return;const box=document.getElementById('ap-qcm'),cb=box&&box.querySelector('.qcm-combo');if(!cb||!cb.offsetParent)return;
   const n=QC.combo,r=box.getBoundingClientRect(),c=cb.getBoundingClientRect(),sp=n>=10?4:n>=5?3:n>=3?2:1,fl=n>=10?4:n>=5?3:n>=3?1:0,hot=n>=5;
