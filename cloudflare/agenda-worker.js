@@ -2510,7 +2510,9 @@ function scRegles(o, e, entree) {
 // Appel d'un modèle gratuit (sans flux). role « ecrire » : Gemini d'abord ; role « relire » : un autre modèle que l'auteur, Groq d'abord.
 async function scAppel(env, S, role, sys, user, exclure, log) {
   const gem = iaListe(env.GEMINI_MODELES, IA_GEMINI).map(m => ["gemini", m]), grq = iaListe(env.GROQ_MODELES, IA_GROQ).map(m => ["groq", m]);
-  const liste = (role === "ecrire" ? gem.concat(grq) : grq.filter(([, m]) => !/(^|-)(20b|8b)$|mini|small/i.test(m)).concat(gem)).filter(([f, m]) => m !== exclure && (f === "gemini" ? env.GEMINI_KEY : env.GROQ_KEY));
+  // relecteurs : de bons modèles seulement (jamais un petit), autre famille de préférence ; liste réglable par SCEN_RELECTEURS (Groq)
+  const rel = iaListe(env.SCEN_RELECTEURS, ["openai/gpt-oss-120b", "llama-3.3-70b-versatile", "qwen/qwen3-32b"]).map(m => ["groq", m]);
+  const liste = (role === "ecrire" ? gem.concat(grq) : (/^gemini/.test(exclure || "") ? rel.concat(gem) : gem.concat(rel))).filter(([f, m]) => m !== exclure && (f === "gemini" ? env.GEMINI_KEY : env.GROQ_KEY));
   for (const [f, m] of liste) {
     if (S.pause[m] && Date.now() < Date.parse(S.pause[m])) continue;
     for (const recherche of f === "gemini" && role === "ecrire" && env.SCEN_RECHERCHE !== "non" ? [true, false] : [false]) {
@@ -2530,7 +2532,7 @@ async function scAppel(env, S, role, sys, user, exclure, log) {
           r = await fetch("https://api.groq.com/openai/v1/chat/completions", {
             method: "POST", headers: { "Content-Type": "application/json", "Authorization": "Bearer " + env.GROQ_KEY },
             body: JSON.stringify({ model: m, temperature: 0.2, max_completion_tokens: 6000, response_format: { type: "json_object" },
-              ...(m.includes("gpt-oss") ? { reasoning_effort: "medium" } : {}),
+              ...(m.includes("gpt-oss") ? { reasoning_effort: "medium" } : m.includes("qwen3") ? { reasoning_effort: "none" } : {}),
               messages: [{ role: "system", content: sys }, { role: "user", content: user }] }) });
           if (r.ok) { const j = await r.json(); const t = (((j.choices || [])[0] || {}).message || {}).content || ""; if (t.trim()) return { modele: m, texte: t }; log.push(m + " : réponse vide"); continue; }
         }
