@@ -99,6 +99,7 @@ export default {
         return Response.json({ maintenant: new Date(now).toISOString(), evenements: out }, { headers: CORS });
       } catch (e) { return Response.json({ erreur: String(e) }, { status: 500, headers: CORS }); }
     }
+    if (url.pathname === "/analyse-go" || url.pathname === "/analyse-annuler") { try { NREQ = 0; return Response.json(await analyseEssaiAffiche(env, url), { headers: CORS }); } catch (e) { return Response.json({ erreur: String(e) }, { status: 500, headers: CORS }); } }
     if (url.pathname === "/analyse-test") { try { NREQ = 0; return Response.json(await analyseTest(env, url), { headers: CORS }); } catch (e) { return Response.json({ erreur: String(e) }, { status: 500, headers: CORS }); } }
     if (url.pathname === "/cerebras-modeles" || url.pathname === "/mistral-modeles") { try { const F = AN_FOURN[url.pathname.slice(1, -8)]; const r = await fetch(F.url.replace("/chat/completions", "/models"), { headers: { Authorization: "Bearer " + env[F.cle] } }); const j = await r.json(); return Response.json(j.data ? j.data.map(m => m.id).sort() : j, { headers: CORS }); } catch (e) { return Response.json({ erreur: String(e) }, { status: 500, headers: CORS }); } }
     if (url.pathname === "/groq-modeles") { try { const r = await fetch("https://api.groq.com/openai/v1/models", { headers: { Authorization: "Bearer " + env.GROQ_KEY } }); const j = await r.json(); return Response.json((j.data || []).map(m => m.id).sort(), { headers: CORS }); } catch (e) { return Response.json({ erreur: String(e) }, { status: 500, headers: CORS }); } }
@@ -901,7 +902,7 @@ async function evenement(env, e, doc, now, ecrire) {
   Object.assign(d, { societe: o.nom || null, mots: o.mots ? String(o.mots).slice(0, 120) : null, sources: o.sources, depeches: news.length, surLEvenement: pert.length, cours: px,
     titres: news.slice(0, 6).map(x => (x.pertinent ? "★ " : "") + x.heure + " " + x.titre) });
   if (!ecrire) return d;
-  const prec = e.resultat && e.resultat.valeur ? e.resultat : null;   // résultat provisoire déjà écrit (le définitif n'est plus relu)
+  const prec = e.resultat && e.resultat.valeur && !e.resultat.essai ? e.resultat : null;   // résultat provisoire déjà écrit (le définitif n'est plus relu)
   const s = Object.assign({ analyses: 0, nPert: 0, nDep: 0 }, (prec && prec.suivi) || {});
   const final = min >= fin;
   if (!news.length && !final) return Object.assign(d, { attente: "aucune dépêche depuis le début : relu toutes les 5 à 10 min jusqu'à " + fin + " min" });
@@ -1065,6 +1066,7 @@ async function ecrireRes(env, e, r, now, par = "serveur") {
     const c = (doc.semaine || []).find(x => x.nom === e.nom && x.jour === e.jour && x.heure === e.heure);
     if (!c) return false;
     // le chiffre s'écrit une seule fois ; l'analyse Claude remplace seulement la lecture provisoire du serveur
+    if (c.resultat && c.resultat.essai) delete c.resultat;   // un essai affiché (/analyse-go) laisse toujours la place au vrai résultat
     if (c.resultat && c.resultat.valeur && !c.resultat.provisoire && !(par === "ia" && c.resultat.par === "serveur")) return false;
     // un suivi d'événement en cours garde l'heure de sa 1re info ; une analyse Claude déjà écrite n'est jamais remplacée par une lecture du serveur
     if (r.suivi && c.resultat && c.resultat.par === "ia" && par !== "ia") r = Object.assign({}, r, { lecture: c.resultat.lecture });
@@ -1454,6 +1456,24 @@ async function analysesLibres(env, now, st) {
     if (await ecrireRes(env, e, r2, Date.now(), "ia")) { e.resultat = Object.assign({}, r2, { par: "ia" }); await notifier(env, e, r2, "analyse"); }
   }
   return a;
+}
+// Essai AFFICHÉ dans l'appli : /analyse-go?nom=…&valeur=…&imp=1|2 (marqué essai, remplacé par le vrai résultat) ; /analyse-annuler retire les essais
+async function analyseEssaiAffiche(env, url) {
+  if (url.pathname === "/analyse-annuler") {
+    const { doc, sha } = await lire(env); let n = 0;
+    for (const x of doc.semaine || []) if (x.resultat && x.resultat.essai) { delete x.resultat; n++; }
+    if (n) await gh(env, PATH, { method: "PUT", body: JSON.stringify({ message: "Agenda : essais retirés", content: b64e(JSON.stringify(doc, null, 2) + "\n"), sha }) });
+    return { retires: n };
+  }
+  const t = await analyseTest(env, url);
+  if (!t.resultat || !t.resultat.texte) return t;
+  const { doc, sha } = await lire(env);
+  const c = (doc.semaine || []).find(x => x.nom === t.annonce);
+  if (!c || (c.resultat && c.resultat.valeur && !c.resultat.essai)) return Object.assign(t, { ecrit: false, raison: "carte introuvable ou déjà publiée" });
+  c.resultat = { valeur: "ESSAI (chiffre fictif) : " + url.searchParams.get("valeur"), sens: null, lecture: t.resultat.texte, source: "essai ; " + t.resultat.etiquette,
+    majA: new Date().toISOString(), par: "ia", provisoire: true, essai: true };
+  const w = await gh(env, PATH, { method: "PUT", body: JSON.stringify({ message: "Agenda : essai d'analyse " + c.nom, content: b64e(JSON.stringify(doc, null, 2) + "\n"), sha }) });
+  return Object.assign(t, { ecrit: w.ok });
 }
 // Essai sans écriture : /analyse-test (dernière annonce publiée) ou ?nom=extrait&imp=1|2
 async function analyseTest(env, url) {
