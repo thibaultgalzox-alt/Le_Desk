@@ -71,11 +71,11 @@ const EXOS=[
  R=>{const fcf=rnd(R,1,20,0.5),cap=rnd(R,20,600,10);return{f:'fcfyield',q:`Une société génère ${nf(fcf)} Md$ de free cash flow par an et vaut ${cap} Md$ en Bourse. Quel est son rendement du free cash flow (FCF yield) ?`,a:fcf/cap*100,d:2,u:' %',w:[cap/fcf,fcf/cap*10],x:`${nf(fcf)} / ${cap} = ${nf(fcf/cap*100,2)} %.`}},
  R=>{const sr=rnd(R,2,5,0.5),b=rnd(R,0.6,1.8,0.1),pr=rnd(R,4,6,0.5);const a=sr+b*pr;return{f:'wacc',q:`Taux sans risque ${nf(sr)} %, bêta du titre ${nf(b)}, prime de risque du marché ${nf(pr)} %. Selon le MEDAF, quel est le coût des fonds propres ?`,a,d:1,u:' %',w:[sr+pr,b*(sr+pr),sr*b+pr],x:`${nf(sr)} + ${nf(b)} × ${nf(pr)} = ${nf(a,1)} %.`}}
 ];
-function exoItem(R,want){for(let t=0;t<30;t++){const g=EXOS[want!=null?want:Math.floor(R()*EXOS.length)];const e=g(R);if(!e||!isFinite(e.a))continue;
+function exoItem(R,want){for(let t=0;t<30;t++){const gi=want!=null?want:Math.floor(R()*EXOS.length),g=EXOS[gi];const e=g(R);if(!e||!isFinite(e.a))continue;
     const f2=v=>nf(+v.toFixed(e.d),e.d)+e.u,good=f2(e.a);const seen=new Set([good]),ch=[good];
     for(const w of (e.w||[])){if(ch.length>=4)break;if(!isFinite(w))continue;const s=f2(w);if(!seen.has(s)){seen.add(s);ch.push(s)}}
     for(const k of [1.25,0.8,1.5,0.6,2,0.5,-1]){if(ch.length>=4)break;const s=f2(e.a*k+(e.a===0?k:0));if(!seen.has(s)){seen.add(s);ch.push(s)}}
-    if(ch.length<3)continue;shuffle(ch,R);return{kind:'x',f:byId[e.f],q:e.q,ch,ok:ch.indexOf(good),x:e.x}}return null}
+    if(ch.length<3)continue;shuffle(ch,R);return{kind:'x',gi,f:byId[e.f],q:e.q,ch,ok:ch.indexOf(good),x:e.x}}return null}
 
 /* ---------- assistant : ouvre l'appli Claude (abonnement), sans API ---------- */
 const AP_STYLE="Tu es mon tuteur en finance de marché. Réponds en français, sans tirets cadratins ni demi-cadratins. Je suis étudiant en master finance mais débutant en pratique : j'investis moi-même, souvent sur un horizon court (1 jour à 2 semaines), et je veux comprendre assez finement pour viser à battre le marché. Explique chaque terme technique en une phrase simple, avec un exemple chiffré. Si tu cites un chiffre de marché actuel, dis d'où il vient ou précise qu'il est illustratif. Pas de conseil d'achat ou de vente : explique les mécanismes et les scénarios.";
@@ -209,6 +209,7 @@ body.ap-open{overflow:hidden}
 .qcm-ch button.win i,.qcm-ch button.lose i{background:rgba(255,255,255,.25)}
 .qcm-ch button.lose{background:var(--down);border-color:var(--down);color:#fff;opacity:1;animation:qShake .4s}
 .qcm-ch button.dim{opacity:.4}
+.qcm-ch button.lose{cursor:default}.qcm-retry{margin-left:auto;flex:none;display:inline-flex;align-items:center;gap:6px;padding:7px 12px;border-radius:999px;background:#fff;color:var(--down);font:700 13px var(--f-b);cursor:pointer}.qcm-retry svg{width:15px;height:15px}
 @keyframes qPop{0%{transform:scale(1)}40%{transform:scale(1.04)}100%{transform:scale(1)}}
 @keyframes qShake{20%,60%{transform:translateX(-6px)}40%,80%{transform:translateX(6px)}}
 .qcm-xp{position:absolute;left:50%;top:42%;font:800 26px var(--f-d);color:var(--up);pointer-events:none;white-space:nowrap;z-index:3;animation:qXp 1s ease-out forwards}
@@ -496,7 +497,7 @@ function qcBurst(box,btn){const r=box.getBoundingClientRect(),b=btn.getBoundingC
 function qcAnswer(m,btn){if(qcBusy||!QC||!QC.it)return;const box=document.getElementById('ap-qcm');if(!box)return;qcBusy=true;
   const it=QC.it,ok=m===it.ok,q=qcState(),body=box.querySelector('.qcm-vp .qcm-body');q.n++;
   if(it.kind==='q')record(it.f,it.qi,it.ch[m],ok);else addXp(ok?10:2);
-  body.querySelectorAll('[data-qcm]').forEach((b,k)=>{b.disabled=true;b.classList.add(k===it.ok?'win':k===m?'lose':'dim');if(k===it.ok)b.querySelector('i').textContent='✓';else if(k===m)b.querySelector('i').textContent='✕'});
+  body.querySelectorAll('[data-qcm]').forEach((b,k)=>{const retry=!ok&&k===m&&it.kind==='x'&&it.gi!=null;b.disabled=!retry;b.classList.add(k===it.ok?'win':k===m?'lose':'dim');if(k===it.ok)b.querySelector('i').textContent='✓';else if(k===m)b.querySelector('i').textContent='✕';if(retry)b.insertAdjacentHTML('beforeend','<span class="qcm-retry" data-qcmretry>'+SVG('redo')+'Réessayer</span>')});
   if(ok){q.ok++;QC.combo++;const bonus=QC.combo>=5?5:0;if(bonus)addXp(bonus);const rec=QC.combo>q.best;if(rec)q.best=QC.combo;
     qcHead();const cb=box.querySelector('.qcm-combo');cb.classList.remove('bump');void cb.offsetWidth;cb.classList.add('bump');setTimeout(()=>cb.classList.remove('bump'),460);
     qcBurst(box,btn);const fl=document.createElement('span');fl.className='qcm-xp';fl.textContent='+'+(10+bonus)+' XP'+(rec&&QC.combo>=3?' · record':'');box.appendChild(fl);setTimeout(()=>fl.remove(),1000);
@@ -514,13 +515,14 @@ setInterval(()=>{if(!QC||QC.combo<2||document.hidden)return;const box=document.g
   for(let k=0;k<n;k++){const s=document.createElement('i');s.className='qcm-spark';const x=c.left-r.left+Math.random()*c.width,y=c.top-r.top+c.height*(.3+Math.random()*.5);
     s.style.cssText='left:'+x+'px;top:'+y+'px;background:'+cols[k%cols.length]+';--dx:'+Math.round((Math.random()-.5)*36)+'px;--dy:'+Math.round(-8-Math.random()*14)+'px';box.appendChild(s);setTimeout(()=>s.remove(),780)}},420);
 /* la nouvelle question arrive par la gauche et pousse l'ancienne vers la droite */
-function qcNext(){clearTimeout(qcT);const box=document.getElementById('ap-qcm'),vp=box&&box.querySelector('.qcm-vp'),old=vp&&vp.querySelector('.qcm-body');
-  QC.it=qcPick();if(!old){qcDraw();qcBusy=false;return}qcBusy=true;
+function qcNext(same){clearTimeout(qcT);const box=document.getElementById('ap-qcm'),vp=box&&box.querySelector('.qcm-vp'),old=vp&&vp.querySelector('.qcm-body');
+  const prev=QC.it;QC.it=(same&&prev&&prev.kind==='x'&&exoItem(Math.random,prev.gi))||qcPick();if(!old){qcDraw();qcBusy=false;return}qcBusy=true;
   const h0=vp.offsetHeight,tr=document.createElement('div');tr.className='qcm-track';tr.innerHTML=qcBody(QC.it);const nw=tr.firstChild;
   old.replaceWith(tr);tr.appendChild(old);tr.style.transition='none';tr.style.transform='translateX(-100%)';vp.style.height=h0+'px';qcHead();
   void tr.offsetWidth;tr.style.transition='';tr.style.transform='translateX(0)';vp.style.height=nw.offsetHeight+'px';
   setTimeout(()=>{tr.replaceWith(nw);vp.style.height='';qcBusy=false},400)}
 document.addEventListener('click',e=>{const T=e.target;if(!T.closest)return;let x;
+  if(x=T.closest('[data-qcmretry]')){if(QC&&!document.querySelector('#ap-qcm .qcm-track'))qcNext(true);return}
   if(x=T.closest('[data-qcm]')){qcAnswer(+x.dataset.qcm,x);return}
   if(x=T.closest('[data-qcmpause]')){qcPause(x);return}
   if(x=T.closest('[data-qcmnext]')){if(QC&&!document.querySelector('#ap-qcm .qcm-track'))qcNext();return}});
