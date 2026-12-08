@@ -487,17 +487,14 @@ main{overflow-x:clip}.sc-pile a,.sc-pile button,.sc-pile img{-webkit-user-drag:n
 <!-- ============ APPRENDRE ============ -->
 <section class="view band" id="v-apprendre">
   <div id="ap-main">
-  <div class="ap-h"><h2>Apprendre</h2><span class="small muted">138 fiches · 16 parcours</span></div>
+  <div class="ap-h"><h2>Apprendre</h2></div>
   <div class="ap-stats" id="ap-stats"></div>
-  <div class="card" id="ap-notion" style="max-width:720px"></div>
-  <p class="small" id="ap-prog"></p>
-  <div class="ap-go" id="ap-go"></div>
   <div class="qcm" id="ap-qcm"></div>
-  <h3 style="margin:18px 0 6px">Bibliothèque</h3>
+  <div class="ap-go" id="ap-go"></div>
+  <h3 class="ap-h3">Bibliothèque</h3>
   <input id="ap-q" class="ap-search" type="search" placeholder="Chercher une notion : duration, PEA, delta, BFR…" aria-label="Chercher une notion" autocomplete="off">
   <div class="ap-res" id="ap-res"></div>
   <div class="ap-grid" id="ap-parcours"></div>
-  <p class="small muted" style="margin-top:14px">Contenu pédagogique, pas un conseil en investissement. Fiscalité à jour au 3 décembre 2026 (prélèvements sociaux à 18,6 % sur les revenus 2026).</p>
   </div>
 </section>
 
@@ -2306,7 +2303,7 @@ $('#cfg-test').onclick=async e=>{
 };
 $('#cfg-show')&&($('#cfg-show').onclick=e=>{const f=[...document.querySelectorAll('#cfg-form input[id^="cfg-"]')].filter(i=>i.id!=='cfg-ghRepo');const vis=f.some(i=>i.type==='text');f.forEach(i=>i.type=vis?'password':'text');e.target.textContent=vis?'Afficher les clés':'Masquer les clés'});
 /* ---------- Version de l'appli et mise à jour (même site pour le web, l'iPhone et l'APK Android) ---------- */
-const DESK_VER='2026-12-08 r';
+const DESK_VER='2026-12-08 s';
 if('serviceWorker' in navigator&&location.protocol==='https:'){
   const hadCtl=!!navigator.serviceWorker.controller;let reloaded=false;
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadCtl&&!reloaded){reloaded=true;location.reload()}});
