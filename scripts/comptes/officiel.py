@@ -375,7 +375,7 @@ def une_societe(f):
 # ---------------------------------------------------------------- Europe : rapports annuels ESEF (filings.xbrl.org)
 # Choix de tHIBS (7 déc. 2026) : en Europe, la Bibliothèque affiche le dernier exercice officiel déposé (daté).
 FX = "https://filings.xbrl.org"
-UA_WEB = {"User-Agent": "Mozilla/5.0 (X11; Linux x86_64) LeDesk-research"}
+UA_WEB = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131 Safari/537.36", "Accept": "application/json, text/plain, */*"}
 SOC = re.compile(r"\b(s\.?a\.?|se|plc|n\.?v\.?|ag|asa|ab|a/s|s\.?p\.?a\.?|oyj|ltd|limited|group|holding|holdings|kgaa|co|the|company|sa/nv|nv/sa|publ)\b", re.I)
 
 
@@ -449,6 +449,47 @@ def eu_compte(faits):
 
 
 PREC = {}
+
+
+# ---------------------------------------------------------------- cours : clôture Yahoo recoupée par Nasdaq (titres US)
+def cours(items):
+    """{ticker: {"d": date, "y": clôture Yahoo, "n": clôture Nasdaq du même jour (titres US)}}"""
+    def un(t):
+        out = {}
+        j = web("https://query1.finance.yahoo.com/v8/finance/chart/%s?range=10d&interval=1d" % urllib.parse.quote(t), 2) or {}
+        try:
+            r = j["chart"]["result"][0]
+            ts, cl = r["timestamp"], r["indicators"]["quote"][0]["close"]
+            off = r["meta"].get("gmtoffset", 0)
+            jours = {datetime.datetime.utcfromtimestamp(a + off).date().isoformat(): c for a, c in zip(ts, cl) if c is not None}
+        except Exception:
+            return t, None
+        if not jours:
+            return t, None
+        d = max(jours)
+        if d == datetime.date.today().isoformat() and len(jours) > 1:
+            d = sorted(jours)[-2]          # séance du jour pas finie : la veille
+        out = {"d": d, "y": round(jours[d], 4)}
+        if not re.search(r"\.[A-Z]{1,3}$", t):
+            dd = datetime.date.fromisoformat(d)
+            n = web("https://api.nasdaq.com/api/quote/%s/historical?assetclass=stocks&fromdate=%s&todate=%s&limit=5" % (t.replace("-", "."), (dd - datetime.timedelta(days=6)).isoformat(), d), 2) or {}
+            for row in (((n.get("data") or {}).get("tradesTable") or {}).get("rows") or []):
+                try:
+                    m, j_, a = row["date"].split("/")
+                    if "%s-%s-%s" % (a, m, j_) == d:
+                        out["n"] = float(row["close"].replace("$", "").replace(",", ""))
+                except Exception:
+                    pass
+        return t, out
+
+    from concurrent.futures import ThreadPoolExecutor
+    res, st = {}, collections.Counter()
+    with ThreadPoolExecutor(6) as ex:
+        for t, o in ex.map(un, sorted(items)):
+            if o:
+                res[t] = o; st["yahoo"] += 1; st["nasdaq"] += "n" in o
+    print("cours :", dict(st), flush=True)
+    return res
 
 
 def lire_europe(lib):
@@ -560,7 +601,11 @@ def main():
     except SystemExit:
         pass
     europe = lire_europe(items)
-    doc = {"europe": europe, "change": change(), "maj": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "source": "SEC EDGAR companyfacts",
+    try:
+        prix = cours(items)
+    except Exception as e:
+        print("cours : échec", type(e).__name__); prix = {}
+    doc = {"cours": prix, "europe": europe, "change": change(), "maj": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "source": "SEC EDGAR companyfacts",
            "n": len(out), "fiches": out}
     s = json.dumps(doc, ensure_ascii=False, separators=(",", ":"))
     print("taille : %.0f ko" % (len(s) / 1e3))
