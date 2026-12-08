@@ -1459,8 +1459,11 @@ async function analysesLibres(env, now, st) {
 async function analyseTest(env, url) {
   const { doc } = await lire(env);
   const q = (url.searchParams.get("nom") || "").toLowerCase();
-  const L = (doc.semaine || []).filter(x => x.resultat && x.resultat.valeur && (!q || (x.nom || "").toLowerCase().includes(q)));
+  // ?valeur=… : chiffre fictif pour essayer une annonce pas encore publiée (rien n'est écrit)
+  const fictif = url.searchParams.get("valeur");
+  const L = (doc.semaine || []).filter(x => (fictif || (x.resultat && x.resultat.valeur)) && (!q || (x.nom || "").toLowerCase().includes(q)));
   const e = L[L.length - 1]; if (!e) return { rien: "aucune annonce publiée" + (q ? " pour « " + q + " »" : "") };
+  if (fictif) e.resultat = { valeur: fictif, sens: null, source: "essai" };
   const imp = Math.max(1, Math.min(2, Number(url.searchParams.get("imp")) || e.importance || 1));
   const P = { pause: {} };
   try { const c = await anCompteur(env); P.pause = c.P.pause; } catch (x) {}
