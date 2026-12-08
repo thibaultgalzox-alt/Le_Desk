@@ -369,7 +369,7 @@ main{overflow-x:clip}.sc-pile a,.sc-pile button,.sc-pile img{-webkit-user-drag:n
         <p class="small muted" id="al-hint" style="margin:6px 0 0">Choisis un titre dans la liste puis le type d'alerte. Le serveur relit les cours toutes les 3 à 8 s en semaine (7 h à 2 h), même appli fermée, et t'envoie une notification. Tes plans de trade sont surveillés automatiquement : stop touché, objectif atteint, cours proche de ton entrée.</p>
         <div id="al-list" style="margin-top:8px"></div></div></div>
   </div>
-  <details id="wl-desk" style="margin-top:16px"><summary><b>Vue Desk</b> : tendance, RSI, prochains résultats, modification de la liste</summary>
+  <details id="wl-desk" hidden style="margin-top:16px"><summary><b>Vue Desk</b> : tendance, RSI, prochains résultats, modification de la liste</summary>
   <p class="small muted">Pastille « zone » : titres que tu as marqués en zone d'achat. Les actions US bougent en direct (Finnhub), les autres lignes s'actualisent seules (Twelve Data). Tendance : position du cours par rapport à ses moyennes 50 jours et 40 semaines. Touche une ligne pour l'analyse complète.</p>
   <div class="row sp" style="margin:4px 0"><label class="small row" style="gap:6px">Actualisation automatique <select id="td-speed" aria-label="Vitesse d'actualisation"><option value="auto">Programmée et adaptative</option><option value="rapide">Rapide (8 par minute, épuise vite le quota)</option><option value="pause">Pause</option></select></label><span class="small mono" id="td-count"></span></div><p class="small" id="fh-state"></p><p class="small" id="live-msg"></p><div class="wl"><table><thead><tr><th>Titre</th><th class="num">Cours</th><th class="num">Séance</th><th class="num">1 mois</th><th>Tendance</th><th class="num">RSI</th><th>Résultats</th><th class="num">Mise à jour</th></tr></thead><tbody id="wl"></tbody></table></div>
   <div id="wl-add"></div>
@@ -2322,7 +2322,7 @@ $('#cfg-test').onclick=async e=>{
 };
 $('#cfg-show')&&($('#cfg-show').onclick=e=>{const f=[...document.querySelectorAll('#cfg-form input[id^="cfg-"]')].filter(i=>i.id!=='cfg-ghRepo');const vis=f.some(i=>i.type==='text');f.forEach(i=>{i.type=vis?'password':'text';i._eye&&i._eye()});e.target.textContent=vis?'Afficher les clés':'Masquer les clés'});
 /* ---------- Version de l'appli et mise à jour (même site pour le web, l'iPhone et l'APK Android) ---------- */
-const DESK_VER='2026-12-08 z13';
+const DESK_VER='2026-12-08 z14';
 if('serviceWorker' in navigator&&location.protocol==='https:'){
   const hadCtl=!!navigator.serviceWorker.controller;let reloaded=false;
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadCtl&&!reloaded){reloaded=true;location.reload()}});
