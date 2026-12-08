@@ -500,6 +500,66 @@ def cours(items):
     return res
 
 
+def sauts(demande):
+    """clôtures de fin de mois d'une 2e source autour des sauts de plus de 60 % relevés dans la fiche (data/meta/sauts.json) :
+    Stooq (mensuel, toute l'histoire, ajusté) puis Nasdaq (journalier, 10 ans, non ajusté)"""
+    SQ = {"L": "uk", "DE": "de", "PA": "fr", "AS": "nl", "MI": "it", "MC": "es", "SW": "ch", "HE": "fi", "ST": "se", "OL": "no", "CO": "dk", "BR": "be"}
+    fin_max = time.time() + 6 * 60
+    ET = {"stooq": 0, "stooq_ok": 0}
+
+    def mois_prec(mo):
+        a, m = map(int, mo.split("-"))
+        return "%04d-%02d" % (a - (m == 1), 12 if m == 1 else m - 1)
+
+    def un(t_mois):
+        t, mois = t_mois
+        if time.time() > fin_max:
+            return t, None
+        voulus = set(mois) | {mois_prec(m) for m in mois}
+        out = {}
+        if not (ET["stooq"] >= 15 and ET["stooq_ok"] == 0):
+            b, _, suf = t.partition(".")
+            sym = (b.replace("-", ".") + "." + (SQ.get(suf) or "us" if not suf else SQ.get(suf, ""))).lower()
+            if not sym.endswith("."):
+                ET["stooq"] += 1
+                try:
+                    with urllib.request.urlopen(urllib.request.Request("https://stooq.com/q/d/l/?s=%s&i=m" % sym, headers=UA_WEB), timeout=15) as r:
+                        txt = r.read().decode("utf-8", "replace")
+                    for l in txt.splitlines()[1:]:
+                        c = l.split(",")
+                        if len(c) >= 5 and c[0][:7] in voulus:
+                            out[c[0][:7]] = float(c[4])
+                    if out:
+                        ET["stooq_ok"] += 1
+                        return t, {"src": "Stooq", "m": out}
+                except Exception:
+                    pass
+        if "." not in t:
+            recents = sorted(m for m in voulus if m >= (datetime.date.today() - datetime.timedelta(days=3640)).strftime("%Y-%m"))
+            if recents:
+                n = web("https://api.nasdaq.com/api/quote/%s/historical?assetclass=stocks&fromdate=%s-01&todate=%s&limit=9999" % (t.replace("-", "."), recents[0], datetime.date.today().isoformat()), 1, 20) or {}
+                for row in (((n.get("data") or {}).get("tradesTable") or {}).get("rows") or []):
+                    try:
+                        m_, j_, a_ = row["date"].split("/")
+                        k = "%s-%s" % (a_, m_)
+                        if k in voulus and (k not in out or j_ > out[k][0]):
+                            out[k] = (j_, float(row["close"].replace("$", "").replace(",", "")))
+                    except Exception:
+                        pass
+                if out:
+                    return t, {"src": "Nasdaq", "m": {k: v[1] for k, v in out.items()}}
+        return t, None
+
+    from concurrent.futures import ThreadPoolExecutor
+    res = {}
+    with ThreadPoolExecutor(4) as ex:
+        for t, o in ex.map(un, sorted(demande.items())):
+            if o:
+                res[t] = o
+    print("sauts : %d demandés, %d lus (Stooq %d sur %d essais)" % (len(demande), len(res), ET["stooq_ok"], ET["stooq"]), flush=True)
+    return res
+
+
 def lire_europe(lib):
     """{ticker: compte annuel} pour les fiches européennes : identifiant LEI (scripts/comptes/lei.json, sinon nom exact
     dans la liste des sociétés de filings.xbrl.org), dernier rapport annuel déposé, chiffres consolidés"""
@@ -615,7 +675,11 @@ def main():
         prix = cours(items)
     except Exception as e:
         print("cours : échec", type(e).__name__); prix = {}
-    doc = {"cours": prix, "europe": europe, "change": change(), "maj": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "source": "SEC EDGAR companyfacts",
+    try:
+        sa = sauts((relais("data/meta/sauts.json", brut=True) or {}).get("mois") or {})
+    except Exception as e:
+        print("sauts : échec", type(e).__name__); sa = {}
+    doc = {"sauts": sa, "cours": prix, "europe": europe, "change": change(), "maj": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "source": "SEC EDGAR companyfacts",
            "n": len(out), "fiches": out}
     s = json.dumps(doc, ensure_ascii=False, separators=(",", ":"))
     print("taille : %.0f ko" % (len(s) / 1e3))
