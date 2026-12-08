@@ -1014,7 +1014,10 @@ try{jFiltre=localStorage.getItem('desk-agj')||'tout';jVue=localStorage.getItem('
 const jIso=n=>isoAdd(n);
 async function jLoad(force,past){if(!db)return;etqCharger();const L=[];for(let k=past?-7:0;k<=14;k++)L.push(jIso(k));
   await Promise.all(L.map(async d=>{if(!force&&d in jDocs&&d!==TODAY)return;try{const s=await db.doc('journal/'+d).get();jDocs[d]=s.exists?s.data():null}catch(e){if(!(d in jDocs))jDocs[d]=null}}));
+  if(force||!jScnD||Date.now()-jScnA>6e5){try{const s2=await db.doc('scenarios/semaine').get();jScnD=s2.exists?s2.data():null;jScnA=Date.now()}catch(e){}}
   jLd=Date.now();renderAgJ()}
+let jScnD=null,jScnA=0;
+function jScn(E){const S=jScnD;if(!S||!S.ev||!S.sc)return null;for(const x of [E].concat(E.groupe||[])){const g=S.ev[x.id];if(g&&S.sc[g])return S.sc[g]}return null}
 const jParis=q=>{const d=new Date(q);return{d:d.toLocaleDateString('fr-CA',{timeZone:'Europe/Paris'}),h:d.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit',timeZone:'Europe/Paris'})}};
 const jTk=e=>(e.tickers||[])[0]||'';
 const jWl=t=>{try{return!!(t&&findItem(t))}catch(x){return false}};
@@ -1084,11 +1087,12 @@ function jT(E){const d=E.donnees||{};if(d.sansHeure)return'<div class="t tx">Jou
 function jCarte(E,b,sec,ctx){const ty=etqLab(E)||['Non classé (brief)','#8a8f93'],imp=jImp(E,b),passe=Date.parse(E.quand)<Date.now();
   const sorti=jSorti(E,b,sec),manque=b?evManque(b):'',lien=safeUrl(E.lien),secl=sec&&safeUrl(sec.lien);
   const st=sorti?'':manque?'':passe&&!(E.donnees&&E.donnees.sansHeure)?'<span class="jst">passé</span>':'<span class="jst">à venir</span>';
-  const ex=b?`<p style="margin:6px 0 0">${esc(b.pourquoi||'')}</p>${b.siPlusHaut||b.siPlusBas?`<div class="ifs"><div class="${R(b)&&R(b).sens==='haut'?'hit':''}">${E.type==='evenement_societe'||E.type==='conference'?'<b class="up">Si la réponse rassure</b>':'<b class="down">Si plus haut que prévu</b>'}${esc(b.siPlusHaut||'')}</div><div class="${R(b)&&R(b).sens==='bas'?'hit':''}">${E.type==='evenement_societe'||E.type==='conference'?'<b class="down">Si elle déçoit</b>':'<b class="up">Si plus bas que prévu</b>'}${esc(b.siPlusBas||'')}</div>${jRes(b)[0]}</div>`:(R(b)?`<div class="ifs">${jRes(b)[0]}</div>`:'')}`:'';
+  const S0=jScn(E),soc0=E.type==='evenement_societe'||E.type==='conference',hb=b&&(b.siPlusHaut||b.siPlusBas)?b:S0?{pourquoi:(b&&b.pourquoi)||S0.p,siPlusHaut:S0.h,siPlusBas:S0.b}:null,sP=R(b)&&R(b).sens||jSensP(E.donnees||{});
+  const ex=hb||b?`<p style="margin:6px 0 0">${esc((hb||b).pourquoi||'')}</p>${hb?`<div class="ifs"><div class="${sP==='haut'?'hit':''}">${soc0?'<b class="up">Si la réponse rassure</b>':'<b class="down">Si plus haut que prévu</b>'}${esc(hb.siPlusHaut||'')}</div><div class="${sP==='bas'?'hit':''}">${soc0?'<b class="down">Si elle déçoit</b>':'<b class="up">Si plus bas que prévu</b>'}${esc(hb.siPlusBas||'')}</div>${b?jRes(b)[0]:''}</div>${hb===b?'':'<p class="small muted" style="margin:4px 0 0">Scénarios préparés par le serveur (IA gratuite, relus par un second modèle).</p>'}`:(R(b)?`<div class="ifs">${jRes(b)[0]}</div>`:'')}`:'';
   const srcL=`<p class="small" style="margin:6px 0 0">Source de l'événement : ${lien?'<a href="'+esc(lien)+'" target="_blank" rel="noopener">'+esc(E.source)+'</a>':esc(E.source)}${secl?' · <a href="'+esc(secl)+'" target="_blank" rel="noopener">dépôt SEC</a>':''}</p>`;
   const plus='<details class="jplus"><summary>plus</summary>'+(b?jRes(b)[1]:'')+srcL+'</details>';
-  const scen=b&&(b.siPlusHaut||b.siPlusBas),att=jAttendu(E,b);  /* une case sans contenu réel est masquée, jamais remplie d'un texte d'attente */
-  const noScen=scen?'':'<p class="small muted" style="margin:6px 0 0">Scénarios pas encore écrits : le brief du matin les rédige pour chaque événement important des 7 jours à venir.</p>';
+  const scen=!!hb,att=jAttendu(E,b);  /* une case sans contenu réel est masquée, jamais remplie d'un texte d'attente */
+  const noScen=scen?'':'<p class="small muted" style="margin:6px 0 0">Scénarios pas encore écrits : le serveur les prépare peu à peu pour tout l\'agenda des 7 jours à venir, puis les fait relire avant de les afficher.</p>';
   return`<div class="jev${ctx.td?' td':''}${imp>=3?' imp3':''}" data-jk="${esc(etqK(E))}" data-jty="${esc(E.type||'')}" ${ex||JTY_AIDE[E.type]?'role="button" tabindex="0" aria-expanded="false" data-ev':''}><div title="${esc(jQuand(E))}">${jT(E)}<div class="d">${[1,2,3].map(i=>'<span class="imp'+(i<=imp?' on':'')+'"></span>').join('')}</div></div><div style="min-width:0">`
    +`<div class="jtl"><span class="jty" style="--c:${ty[1]}">${esc(ty[0])}</span>${st}${jWl(jTk(E))?'<span class="jst">watchlist</span>':''}${etqChips(etqK(E))}</div><h3>${esc(E.titre)}</h3>`
    +(manque?'<div class="small warn" style="margin:2px 0 4px">⚠ '+esc(manque)+'</div>':'')

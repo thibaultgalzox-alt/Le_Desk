@@ -10,6 +10,7 @@
 //  - résultats d'entreprise de la watchlist : lit le BPA et le chiffre d'affaires publiés chez Finnhub (clé gratuite, facultative) ;
 //  - écrit le bloc « Résultat » : le chiffre, le sens (plus haut, plus bas, conforme) et la lecture préparée le matin
 //    pour ce cas (« si plus haut que prévu » / « si plus bas que prévu »). L'appli l'affiche dans les 30 secondes.
+//  - depuis le 8 déc. 2026, ces scénarios sont écrits ici par IA gratuite (voir « Scénarios de l'Agenda » en bas), plus par le brief.
 // L'analyse détaillée et la réaction du marché arrivent plus tard par les tâches planifiées de l'abonnement Claude.
 // Variables à créer dans Cloudflare (Settings > Variables and Secrets) :
 //   GH_TOKEN     (secret) le même jeton GitHub que dans les Réglages de l'appli (accès au dépôt le_desk_data)
@@ -64,6 +65,8 @@ export default {
       const gOk = String(G_FINI).startsWith(sea + ":") || nmn >= 16 * 60 + 45;
       if (st.k <= 1 && NREQ < 12 && gOk && V_FINI !== sea) { try { const v = await veille(env, Date.now()); if (v.etape === "fini" || /déjà fait/.test(v.saute || "")) V_FINI = seanceUS(Date.now()); } catch (x) {} }
       if (st.k <= 1 && NREQ < 12) { try { await alertes(env, Date.now()); } catch (x) {} }
+      // Scénarios de l'Agenda (IA gratuite, relue par un autre modèle) : un lot toutes les 12 minutes au plus, quand la minute est calme
+      if (st.k <= 1 && NREQ < 10 && Date.now() - SC_A >= SC_PAS) { SC_A = Date.now(); try { await scenarios(env, Date.now()); } catch (x) {} }
       if (st.k <= 1 && NREQ < 22 && sea && G_FINI !== gCle) { try { const g = await graphiquesSoir(env, Date.now()); if (g.etape === "fini") G_FINI = gCle; } catch (x) {} }
       // Fondations : horloge des tâches GitHub Actions (même pendant une annonce), puis journal et santé quand la minute est calme
       try { await fondations(env, Date.now(), st.k > 1); } catch (x) {}
@@ -93,6 +96,10 @@ export default {
         const out = []; for (const e of L.slice(0, 3)) out.push(Object.assign(await evenement(env, e, doc, now, false), { resultatActuel: e.resultat || null }));
         return Response.json({ maintenant: new Date(now).toISOString(), evenements: out }, { headers: CORS });
       } catch (e) { return Response.json({ erreur: String(e) }, { status: 500, headers: CORS }); }
+    }
+    if (url.pathname === "/scenarios-test" || url.pathname === "/scenarios-go") {
+      try { NREQ = 0; return Response.json(await scenarios(env, Date.now(), { force: true, ecrire: url.pathname === "/scenarios-go" }), { headers: CORS }); }
+      catch (e) { return Response.json({ erreur: String(e) }, { status: 500, headers: CORS }); }
     }
     if (url.pathname === "/alertes-test") { try { return Response.json(await alertes(env, Date.now(), true), { headers: CORS }); } catch (e) { return Response.json({ erreur: String(e) }, { status: 500, headers: CORS }); } }
     // Veille : /veille-test montre ce que ferait le prochain passage (sans écrire) ; /veille-go fait un passage tout de suite
@@ -714,6 +721,7 @@ function lecture(e, sens) {
   const base = sens === "haut" ? e.siPlusHaut : sens === "bas" ? e.siPlusBas : null;
   if (sens === "conforme") return "Conforme aux attentes : pas de surprise sur le chiffre principal, le marché regarde alors les détails et les autres données du jour. Analyse détaillée plus tard dans la journée.";
   if (base) return base + " (Lecture préparée ce matin pour ce cas ; l'analyse écrite à partir du chiffre suit en général dans la minute.)";
+  if (sens === "haut" || sens === "bas") return "Plus " + (sens === "haut" ? "haut" : "bas") + " que prévu : la lecture préparée pour ce cas est dans le scénario de la carte. Analyse détaillée plus tard dans la journée.";
   return "Pas d'attendu publié pour comparer. Analyse détaillée plus tard dans la journée.";
 }
 
@@ -2273,4 +2281,260 @@ async function relaisGh(req, env, url) {
     method: req.method, body: req.method === "PUT" ? await req.text() : undefined,
     headers: { Authorization: "Bearer " + env.GH_TOKEN, Accept: brut ? "application/vnd.github.raw+json" : "application/vnd.github+json", "User-Agent": "le-desk-relais", "Content-Type": "application/json" } });
   return new Response(r.body, { status: r.status, headers: { "Content-Type": r.headers.get("Content-Type") || "application/json", "Cache-Control": "no-store" } });
+}
+
+// ---------- Scénarios de l'Agenda (« si plus haut / si plus bas que prévu »), écrits par IA gratuite ----------
+// 8 déc. 2026 : remplace la rédaction par le brief Claude de 7h45. Le serveur assemble lui-même tout le contexte (aucun token
+// Claude) : chiffres de l'événement (attendu, précédent), dernières publications du même indicateur, surprises passées et
+// croissance d'une société (fiche data/lib), macro du jour (data/macro/latest.json), watchlist, objectif du Desk et notions
+// déjà vues dans Apprendre. Un modèle écrit (Gemini gratuit, Groq en secours), un AUTRE modèle relit (sens des effets,
+// chiffres, aucune invention), puis des règles serveur (chiffres présents dans le contexte, pas de conseil, pas de source,
+// pas de tiret). Rien n'est publié si un contrôle échoue ; l'événement est retenté au tour suivant (3 essais au plus).
+// Un lot de SC_LOT événements toutes les 12 minutes au plus, plafond SCEN_MAX_JOUR lots par jour (variable texte, défaut 30).
+// Fichier : data/scenarios/semaine.json (l'appli le lit dans l'Agenda). Essai sans écriture : /scenarios-test ; écrire : /scenarios-go
+const SC_P = "data/scenarios/semaine.json";
+const SC_LOT = 6, SC_PAS = 12 * 60e3, SC_JOURS = 7;
+let SC_A = 0;
+const SC_CACHE = new Map();   // chemin -> { v, a }
+async function scLire(env, P, ttl) {
+  const c = SC_CACHE.get(P);
+  if (c && Date.now() - c.a < ttl) return c.v;
+  NREQ++;
+  let v = null; try { v = (await lireJson(env, P)).v; } catch (x) { if (c) return c.v; }
+  SC_CACHE.set(P, { v, a: Date.now() });
+  return v;
+}
+const scBase = e => String(e.titre || "").replace(/,\s*[^()]*?(?=\s*\(|$)/, "");
+const scTk = e => (e.tickers && e.tickers[0]) || String(e.titre || "").split(" ")[0];
+const scNum = s => String(s).replace(/\s/g, "");
+function scParis(iso) { return new Date(iso).toLocaleString("fr-FR", { timeZone: "Europe/Paris", weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }); }
+
+async function scenarios(env, now, opts = {}) {
+  if (!env.GH_TOKEN) return { saute: "pas de jeton GitHub" };
+  if (!env.GEMINI_KEY && !env.GROQ_KEY) return { saute: "aucune clé IA" };
+  NREQ++;
+  const { v, sha } = await lireJson(env, SC_P);
+  const S = v || {};
+  S.ev = S.ev || {}; S.sc = S.sc || {}; S.echec = S.echec || {}; S.hist = S.hist || {}; S.pause = S.pause || {};
+  const jour = parisJour(now);
+  if (!S.cpt || S.cpt.jour !== jour) S.cpt = { jour, lots: 0, ok: 0, refus: 0 };
+  if (!opts.force && S.der && now - Date.parse(S.der) < SC_PAS) return { saute: "dernier lot il y a moins de 12 min" };
+  if (!opts.force && S.cpt.lots >= (Number(env.SCEN_MAX_JOUR) || 30)) return { saute: "plafond du jour atteint" };
+  // 1) Journal : hier (pour les chiffres publiés) puis les 7 jours à venir
+  const jours = []; for (let k = -1; k <= SC_JOURS; k++) jours.push(parisJour(now + k * 864e5));
+  const docs = await Promise.all(jours.map((d, i) => scLire(env, "data/journal/" + d + ".json", i <= 1 ? 10 * 60e3 : 30 * 60e3)));
+  const tous = docs.flatMap(J => (J && J.evenements) || []);
+  // Mémoire des publications : même pays + même indicateur, 6 dernières valeurs
+  for (const e of tous) {
+    const d = e.donnees || {}; if (d.publie == null || d.publie === "" || !d.titreOriginal) continue;
+    const hk = (d.pays || "") + "|" + d.titreOriginal, L = S.hist[hk] = S.hist[hk] || [];
+    if (!L.some(x => x.q === e.quand)) { L.push({ q: e.quand, per: d.periode || null, publie: d.publie, attendu: d.attendu ?? null }); L.sort((a, b) => a.q < b.q ? -1 : 1); S.hist[hk] = L.slice(-6); }
+  }
+  // 2) Groupes (comme l'appli : même heure + même nom de base), seulement à venir
+  const AG = ["chiffre_macro", "banque_centrale", "resultats", "depot_reglementaire", "evenement_societe", "conference"];
+  const G = new Map();
+  for (const e of tous) {
+    if (!AG.includes(e.type) || Date.parse(e.quand) < now) continue;
+    if (e.type === "resultats" && String(e.id).startsWith("sec:")) continue;
+    const gk = (e.type === "chiffre_macro" || e.type === "banque_centrale") ? e.quand + "|" + scBase(e) : e.id;
+    const g = G.get(gk); if (g) g.push(e); else G.set(gk, [e]);
+  }
+  const sig = L => JSON.stringify(L.map(e => [e.quand, (e.donnees || {}).attendu ?? null, (e.donnees || {}).precedent ?? null, (e.donnees || {}).bpaAttendu ?? null]));
+  for (const [gk, L] of G) for (const e of L) S.ev[e.id] = gk;
+  const aFaire = [...G.entries()].filter(([gk, L]) => (!S.sc[gk] || S.sc[gk].sig !== sig(L)) && !((S.echec[gk] || {}).n >= 3 && (S.echec[gk] || {}).sig === sig(L)))
+    .sort((a, b) => {
+      const ia = Math.max(...a[1].map(e => (e.donnees || {}).importance ?? 1)), ib = Math.max(...b[1].map(e => (e.donnees || {}).importance ?? 1));
+      const pa = Date.parse(a[1][0].quand) - now < 48 * 36e5 ? 0 : 1, pb = Date.parse(b[1][0].quand) - now < 48 * 36e5 ? 0 : 1;
+      return pa - pb || ib - ia || (a[1][0].quand < b[1][0].quand ? -1 : 1);
+    });
+  // nettoyage : groupes passés depuis plus de 3 jours
+  const vivants = new Set(Object.values(S.ev));
+  for (const id of Object.keys(S.ev)) { const gk = S.ev[id], q = String(gk).split("|")[0]; if (/^\d{4}-/.test(q) && Date.parse(q) < now - 3 * 864e5) delete S.ev[id]; }
+  for (const gk of Object.keys(S.sc)) if (Date.parse(S.sc[gk].q || 0) < now - 3 * 864e5) delete S.sc[gk];
+  for (const gk of Object.keys(S.echec)) if (!vivants.has(gk)) delete S.echec[gk];
+  S.reste = aFaire.length;
+  if (!aFaire.length) { S.der = new Date(now).toISOString(); return opts.ecrire === false ? { reste: 0 } : await scEcrire(env, S, sha, "Scénarios : rien à écrire"); }
+  // 3) Lot : au plus SC_LOT groupes, dont au plus 4 résultats de société (une fiche lue par société)
+  const lot = []; let nSoc = 0;
+  for (const x of aFaire) { const soc = !["chiffre_macro", "banque_centrale"].includes(x[1][0].type); if (soc && nSoc >= 4) continue; if (soc) nSoc++; lot.push(x); if (lot.length >= SC_LOT) break; }
+  const ctx = await scContexte(env, now);
+  const evs = [];
+  for (const [gk, L] of lot) evs.push(await scEvenement(env, gk, L, S, ctx));
+  const cle = {}; evs.forEach((e, i) => { cle["e" + (i + 1)] = e; });
+  const entree = { date: scParis(new Date(now).toISOString()), objectif: ctx.objectif, lecteur: ctx.lecteur, marche: ctx.marche, watchlist: ctx.watchlist,
+    evenements: Object.fromEntries(Object.entries(cle).map(([k, e]) => [k, e.donnees])) };
+  // 4) Écriture puis relecture par un autre modèle
+  S.cpt.lots++; S.der = new Date(now).toISOString();
+  const log = [];
+  const ecrit = await scAppel(env, S, "ecrire", SC_SYS, JSON.stringify(entree), null, log);
+  let sorties = {};
+  if (ecrit) {
+    try { sorties = scJson(ecrit.texte); } catch (x) { log.push("JSON illisible (" + ecrit.modele + ")"); }
+  }
+  const propres = {}, refus = {};
+  for (const [k, e] of Object.entries(cle)) {
+    const o = sorties[k];
+    if (!o || typeof o !== "object") { refus[k] = "pas de texte"; continue; }
+    const r = scRegles(o, e, entree);
+    if (r.erreur) refus[k] = r.erreur; else propres[k] = r.o;
+  }
+  let relu = null;
+  if (Object.keys(propres).length) {
+    const rin = { objectif: ctx.objectif, marche: ctx.marche, evenements: Object.fromEntries(Object.keys(propres).map(k => [k, { donnees: cle[k].donnees, texte: propres[k] }])) };
+    relu = await scAppel(env, S, "relire", SC_RELECTURE, JSON.stringify(rin), ecrit && ecrit.modele, log);
+    let avis = {};
+    if (relu) { try { avis = scJson(relu.texte); } catch (x) { log.push("relecture illisible (" + relu.modele + ")"); } }
+    for (const k of Object.keys(propres)) {
+      const a = avis[k];
+      if (!relu) { refus[k] = "aucun relecteur disponible"; continue; }
+      if (!a || a.ok !== true) { refus[k] = "relecture : " + String((a && a.raison) || "pas d'avis").slice(0, 200); continue; }
+    }
+  }
+  let nOk = 0;
+  for (const [k, e] of Object.entries(cle)) {
+    const L = G.get(e.gk);
+    if (refus[k] || !propres[k]) { const f = S.echec[e.gk] = S.echec[e.gk] || { n: 0 }; f.n = f.sig === sig(L) ? f.n + 1 : 1; f.sig = sig(L); f.raison = refus[k] || "?"; f.a = new Date(now).toISOString(); S.cpt.refus++; continue; }
+    S.sc[e.gk] = Object.assign({}, propres[k], { q: L[0].quand, sig: sig(L), a: new Date(now).toISOString(), par: ecrit.modele, relu: relu.modele });
+    delete S.echec[e.gk]; S.cpt.ok++; nOk++;
+  }
+  S.reste = aFaire.length - nOk;
+  if (opts.ecrire === false) return { log, entree, sorties, refus, publies: Object.fromEntries(Object.entries(cle).filter(([k]) => !refus[k]).map(([k, e]) => [e.gk, S.sc[e.gk]])) };
+  return Object.assign(await scEcrire(env, S, sha, "Scénarios : " + nOk + " écrit(s), " + Object.keys(refus).length + " refusé(s)"), { log, refus });
+}
+async function scEcrire(env, S, sha, msg) {
+  S.maj = new Date().toISOString();
+  NREQ++;
+  const w = await gh(env, SC_P, { method: "PUT", body: JSON.stringify({ message: msg, content: b64e(JSON.stringify(S) + "\n"), sha }) });
+  return { ecrit: w.ok, statut: w.status, reste: S.reste };
+}
+
+async function scContexte(env, now) {
+  const [M, W, A, B] = await Promise.all([scLire(env, "data/macro/latest.json", 36e5), scLire(env, "data/watchlist/main.json", 36e5),
+    scLire(env, "data/learn/main.json", 36e5), scLire(env, PATH, 36e5)]);
+  const wl = []; for (const s of (W && W.sections) || []) for (const i of s.items || []) if (i.t) wl.push({ t: i.t, n: i.n, k: i.k });
+  const vues = Object.entries((A && A.cartes) || {}).filter(([, c]) => (c.ok || 0) > 0).map(([t]) => t);
+  const marche = M ? {
+    dateDesDonnees: M.asOf || null,
+    resume: String((M.regime && M.regime.texte) || "").slice(0, 700),
+    banquesCentrales: (M.banques || []).map(b => ({ nom: b.nom, taux: b.taux, prochaine: b.prochaine, attendu: String(b.attendu || "").slice(0, 220) })),
+    indicateurs: (M.items || []).map(i => ({ id: i.id, nom: i.nom, dernieres: (i.serie || []).slice(-3), date: i.date })),
+    contexteDuBrief: B && B.contexte ? { date: B.date, texte: String(B.contexte).slice(0, 700) } : null
+  } : null;
+  return {
+    objectif: "Le Desk vise à battre le marché (ou s'en approcher) sur un horizon court : 1 jour à 2 semaines. Le lecteur veut comprendre ce qu'un chiffre change pour les taux, le dollar, les indices, les secteurs et ses titres suivis, pas recevoir un conseil.",
+    lecteur: { niveau: "débutant en progrès", notionsDejaVues: vues.slice(0, 30) },
+    marche, watchlist: wl.slice(0, 80)
+  };
+}
+async function scEvenement(env, gk, L, S, ctx) {
+  const e = L.slice().sort((a, b) => ((b.donnees || {}).importance ?? -1) - ((a.donnees || {}).importance ?? -1))[0], d = e.donnees || {};
+  const o = { type: e.type, quand: scParis(e.quand) + " (heure de Paris)", titre: e.type === "chiffre_macro" || e.type === "banque_centrale" ? scBase(e) : e.titre };
+  for (const f of ["pays", "periode", "attendu", "precedent", "unite", "echelle", "importance", "moment", "trimestre", "bpaAttendu", "bpaAnPasse", "nbAnalystes", "nom"]) if (d[f] != null && d[f] !== "") o[f] = d[f];
+  if (L.length > 1) o.variantes = L.map(x => { const y = x.donnees || {}; return { titre: x.titre, attendu: y.attendu ?? null, precedent: y.precedent ?? null, unite: y.unite || null }; });
+  const hk = (d.pays || "") + "|" + (d.titreOriginal || ""), h = S.hist[hk];
+  if (h && h.length) o.publicationsPrecedentes = h.map(x => ({ periode: x.per, publie: x.publie, attendu: x.attendu }));
+  if (e.type === "chiffre_macro" || e.type === "banque_centrale") {
+    o.lecture = e.type === "banque_centrale" ? "« plus haut » = taux décidé au-dessus de l'attendu, « plus bas » = en dessous" : "« plus haut » = chiffre publié au-dessus de l'attendu (ou du précédent s'il n'y a pas d'attendu), « plus bas » = en dessous";
+  } else {
+    const tk = scTk(e); o.ticker = tk; o.dansLaWatchlist = ctx.watchlist.some(w => w.t === tk);
+    o.lecture = e.type === "resultats" ? "« plus haut » = bénéfice par action publié au-dessus de l'attendu, « plus bas » = en dessous" : "« plus haut » = la réponse ou l'annonce rassure, « plus bas » = elle déçoit";
+    if (NREQ < 40) {
+      const f = await scLire(env, "data/lib/" + tk + ".json", 6 * 36e5);
+      if (f) {
+        const r = f.radar || {}, ov = f.ov || {}, c = f.cons || {};
+        o.societe = { nom: f.nom, secteur: (f.profil && (f.profil.secteur || f.profil.industrie)) || ov.secteur || null,
+          capitalisation: ov.capi || null, beta: ov.beta ?? null,
+          surprisesPassees: (c.hist || []).slice(-4).map(x => ({ date: x.d, bpaAttendu: x.e, bpaPublie: x.r, surprisePct: x.sp })),
+          croissanceCaSurUnAnParTrimestrePct: (r.caYoyQ || []).slice(-4), margeFcfPct: r.fcfMarge ?? null };
+      }
+    }
+  }
+  return { gk, donnees: o };
+}
+
+const SC_SYS = "Tu écris les scénarios de l'agenda économique d'une appli personnelle d'investissement, pour un lecteur débutant en progrès. " +
+  "Tu reçois en JSON : l'objectif du Desk, le niveau du lecteur, l'état du marché, sa watchlist et des événements (clés e1, e2...). " +
+  "Pour CHAQUE événement, réponds uniquement par un objet JSON {\"e1\": {\"pourquoi\": \"...\", \"haut\": \"...\", \"bas\": \"...\"}, ...}. " +
+  "pourquoi : 1 à 2 phrases, pourquoi cet événement peut faire bouger les marchés dans les 1 jour à 2 semaines qui viennent. " +
+  "haut : ce qui se passe le plus souvent si le résultat sort « plus haut » (voir le champ lecture de l'événement) ; bas : l'inverse. " +
+  "2 à 3 phrases chacun : l'effet probable sur les taux, le dollar ou l'euro, les indices et les secteurs, puis les titres de la watchlist les plus concernés s'il y en a vraiment (cite leur nom). " +
+  "Règles strictes. 1) N'écris AUCUN chiffre qui ne figure pas mot pour mot dans les données fournies ; dans le doute, pas de chiffre. " +
+  "2) Raisonne avec soin sur le sens : une inflation, un salaire ou une croissance plus forts poussent en général les taux et la devise vers le haut et pèsent sur les valeurs de croissance ; " +
+  "un chômage ou des inscriptions au chômage plus hauts signalent une économie plus faible, font souvent baisser les taux et peuvent soutenir les valeurs de croissance ; " +
+  "des stocks de pétrole plus hauts que prévu pèsent sur le prix du pétrole ; pour une balance commerciale, plus haut veut dire un excédent plus grand ou un déficit plus petit ; " +
+  "un taux directeur relevé plus que prévu fait monter les taux courts et la devise. Si un indicateur mineur bouge rarement le marché, dis-le simplement. " +
+  "3) Tiens compte du contexte du marché fourni (banques centrales, taux, thème dominant) et des publications précédentes pour juger si une surprise compterait. " +
+  "4) Français simple ; explique un terme technique entre parenthèses la première fois. Formules prudentes (« tend à », « pourrait »). " +
+  "5) Aucun nom de média, d'agence, de site ou de source. Aucun tiret cadratin ni demi-cadratin. " +
+  "6) Jamais de conseil ni de recommandation, et n'emploie pas ces mots : achat, acheter, vendre, vente, revente, opportunité, recommander, conseiller. " +
+  "7) N'invente aucun fait : ni date, ni déclaration, ni événement absent des données.";
+const SC_RELECTURE = "Tu relis, avant publication, des scénarios d'agenda économique écrits par un autre modèle pour un investisseur débutant. " +
+  "Pour chaque clé (e1, e2...) tu reçois les données de l'événement et le texte (pourquoi, haut, bas). Vérifie avec sévérité : " +
+  "a) le sens économique de chaque effet est juste (ex. inflation plus haute : taux plus hauts ; chômage plus haut : taux plus bas ; stocks de pétrole plus hauts : pétrole plus bas ; " +
+  "taux directeur plus haut : devise plus forte), et « haut » et « bas » ne sont pas inversés ; b) tout chiffre cité figure dans les données ; " +
+  "c) aucun fait inventé (date, déclaration, événement absent des données) ; d) aucun conseil d'achat ou de vente, aucune source citée ; e) le texte est en français clair. " +
+  "Une imprécision mineure de style n'est pas une erreur ; un effet de sens douteux en est une. " +
+  "Réponds uniquement par un objet JSON {\"e1\": {\"ok\": true}, \"e2\": {\"ok\": false, \"raison\": \"...\"}, ...}.";
+
+function scJson(t) {
+  let s = String(t || "").trim().replace(/^```(?:json)?\s*/i, "").replace(/```\s*$/, "");
+  const i = s.indexOf("{"), j = s.lastIndexOf("}");
+  if (i < 0 || j < i) throw new Error("pas de JSON");
+  return JSON.parse(s.slice(i, j + 1));
+}
+const SC_INTERDIT = /(^|[^\p{L}])(achats?|achet\p{L}*|vend\p{L}*|ventes?|revente|revend\p{L}*|invendus|opportunit\p{L}*|recommand\p{L}*|conseill\p{L}*|all[ée]ger|renforcer|point d'entr[ée]e|objectif de cours)(?![\p{L}])/iu;
+const SC_SOURCE = /reuters|bloomberg|wall street journal|\bwsj\b|cnbc|financial times|les [ée]chos|boursorama|tradingview|investing\.com|marketwatch|yahoo|selon (les )?(m[ée]dias|presse|analystes de)|\[\d+\]|https?:/i;
+function scRegles(o, e, entree) {
+  const src = JSON.stringify(entree).replace(/\s/g, "");
+  const out = {};
+  for (const [k, n] of [["pourquoi", "p"], ["haut", "h"], ["bas", "b"]]) {
+    let t = String(o[k] || "").replace(/\s*[—–]\s*/g, ", ").replace(/\s+/g, " ").trim();
+    if (t.length < 40) return { erreur: k + " trop court" };
+    if (SC_INTERDIT.test(t)) return { erreur: k + " : mot interdit (" + (t.match(SC_INTERDIT) || [])[0] + ")" };
+    if (SC_SOURCE.test(t)) return { erreur: k + " : source citée" };
+    // chaque nombre (décimal, pourcentage ou nombre à plusieurs chiffres) doit figurer dans les données fournies
+    for (const m of t.match(/\d+(?:[.,]\d+)?\s?%?/g) || []) {
+      const x = scNum(m).replace("%", ""); if (/^\d$/.test(x)) continue;
+      const a = x.replace(",", "."), b = x.replace(".", ",");
+      if (!src.includes(a) && !src.includes(b)) return { erreur: k + " : chiffre absent des données (" + m.trim() + ")" };
+    }
+    out[n] = t;
+  }
+  return { o: out };
+}
+// Appel d'un modèle gratuit (sans flux). role « ecrire » : Gemini d'abord ; role « relire » : un autre modèle que l'auteur, Groq d'abord.
+async function scAppel(env, S, role, sys, user, exclure, log) {
+  const gem = iaListe(env.GEMINI_MODELES, IA_GEMINI).map(m => ["gemini", m]), grq = iaListe(env.GROQ_MODELES, IA_GROQ).map(m => ["groq", m]);
+  const liste = (role === "ecrire" ? gem.concat(grq) : grq.concat(gem.slice().reverse())).filter(([f, m]) => m !== exclure && (f === "gemini" ? env.GEMINI_KEY : env.GROQ_KEY));
+  for (const [f, m] of liste) {
+    if (S.pause[m] && Date.now() < Date.parse(S.pause[m])) continue;
+    for (const recherche of f === "gemini" && role === "ecrire" && env.SCEN_RECHERCHE !== "non" ? [true, false] : [false]) {
+      if (NREQ > 46) return null;
+      NREQ++;
+      let r;
+      try {
+        if (f === "gemini") {
+          r = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(m) + ":generateContent", {
+            method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": env.GEMINI_KEY },
+            body: JSON.stringify({ systemInstruction: { parts: [{ text: sys + (recherche ? " Tu peux utiliser la recherche web seulement pour comprendre le contexte récent ; n'en reprends ni chiffre ni source." : "") }] },
+              contents: [{ role: "user", parts: [{ text: user }] }], ...(recherche ? { tools: [{ google_search: {} }] } : {}),
+              generationConfig: Object.assign({ temperature: 0.3, maxOutputTokens: 12000 }, recherche ? {} : { responseMimeType: "application/json" }) }) });
+          if (r.ok) { const j = await r.json(); const t = ((((j.candidates || [])[0] || {}).content || {}).parts || []).filter(p => !p.thought).map(p => p.text || "").join("");
+            if (t.trim()) return { modele: m + (recherche ? " (recherche web)" : ""), texte: t }; log.push(m + " : réponse vide"); continue; }
+        } else {
+          r = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+            method: "POST", headers: { "Content-Type": "application/json", "Authorization": "Bearer " + env.GROQ_KEY },
+            body: JSON.stringify({ model: m, temperature: 0.2, max_completion_tokens: 6000, response_format: { type: "json_object" },
+              ...(m.includes("gpt-oss") ? { reasoning_effort: "medium" } : {}),
+              messages: [{ role: "system", content: sys }, { role: "user", content: user }] }) });
+          if (r.ok) { const j = await r.json(); const t = (((j.choices || [])[0] || {}).message || {}).content || ""; if (t.trim()) return { modele: m, texte: t }; log.push(m + " : réponse vide"); continue; }
+        }
+      } catch (x) { log.push(m + " : " + String(x).slice(0, 120)); continue; }
+      const corps = (await r.text().catch(() => "")).slice(0, 160);
+      log.push(m + (recherche ? " (recherche)" : "") + " : " + r.status + " " + corps);
+      if (r.status === 429) { S.pause[m] = new Date(Date.now() + (f === "gemini" ? 3 : 1) * 36e5).toISOString(); break; }
+      if (r.status >= 500) break;
+    }
+  }
+  return null;
 }
