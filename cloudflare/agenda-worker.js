@@ -1242,7 +1242,7 @@ const AN_FOURN = {
   cerebras: { url: "https://api.cerebras.ai/v1/chat/completions", cle: "CEREBRAS_KEY" },
   mistral: { url: "https://api.mistral.ai/v1/chat/completions", cle: "MISTRAL_KEY" },
 };
-const AN_DEF = "cerebras:gpt-oss-120b,groq:openai/gpt-oss-120b,mistral:mistral-large-latest,cerebras:qwen-3-235b-a22b-instruct-2507,gemini:gemini-flash-latest,groq:qwen/qwen3.8-27b,mistral:mistral-medium-latest";
+const AN_DEF = "cerebras:gpt-oss-120b,groq:openai/gpt-oss-120b,cerebras:qwen-3.8-27b,mistral:mistral-medium-latest,gemini:gemini-flash-latest,groq:qwen/qwen3.8-27b,mistral:mistral-small-latest";
 const AN_CPT = "data/meta/analyses.json";
 const anFamille = m => /gemini/i.test(m) ? "gemini" : /gpt-oss/i.test(m) ? "gpt-oss" : /qwen/i.test(m) ? "qwen" : /mistral|magistral/i.test(m) ? "mistral" : /llama/i.test(m) ? "llama" : /glm|zai/i.test(m) ? "glm" : m;
 function anListe(env) {
