@@ -379,10 +379,10 @@ UA_WEB = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/5
 SOC = re.compile(r"\b(s\.?a\.?|se|plc|n\.?v\.?|ag|asa|ab|a/s|s\.?p\.?a\.?|oyj|ltd|limited|group|holding|holdings|kgaa|co|the|company|sa/nv|nv/sa|publ)\b", re.I)
 
 
-def web(url, essais=3):
+def web(url, essais=3, delai=45):
     for k in range(essais):
         try:
-            with urllib.request.urlopen(urllib.request.Request(url, headers=UA_WEB), timeout=45) as r:
+            with urllib.request.urlopen(urllib.request.Request(url, headers=UA_WEB), timeout=delai) as r:
                 return json.loads(r.read())
         except urllib.error.HTTPError as e:
             if e.code in (400, 403, 404):
@@ -454,9 +454,14 @@ PREC = {}
 # ---------------------------------------------------------------- cours : clôture Yahoo recoupée par Nasdaq (titres US)
 def cours(items):
     """{ticker: {"d": date, "y": clôture Yahoo, "n": clôture Nasdaq du même jour (titres US)}}"""
+    NQ = {"essais": 0, "ok": 0}
+    fin_max = time.time() + 12 * 60     # 12 min au plus pour les cours
+
     def un(t):
         out = {}
-        j = web("https://query1.finance.yahoo.com/v8/finance/chart/%s?range=10d&interval=1d" % urllib.parse.quote(t), 2) or {}
+        if time.time() > fin_max:
+            return t, None
+        j = web("https://query1.finance.yahoo.com/v8/finance/chart/%s?range=10d&interval=1d" % urllib.parse.quote(t), 1, 15) or {}
         try:
             r = j["chart"]["result"][0]
             ts, cl = r["timestamp"], r["indicators"]["quote"][0]["close"]
@@ -470,14 +475,15 @@ def cours(items):
         if d == datetime.date.today().isoformat() and len(jours) > 1:
             d = sorted(jours)[-2]          # séance du jour pas finie : la veille
         out = {"d": d, "y": round(jours[d], 4)}
-        if not re.search(r"\.[A-Z]{1,3}$", t):
+        if not re.search(r"\.[A-Z]{1,3}$", t) and not (NQ["essais"] >= 30 and NQ["ok"] == 0):
+            NQ["essais"] += 1
             dd = datetime.date.fromisoformat(d)
-            n = web("https://api.nasdaq.com/api/quote/%s/historical?assetclass=stocks&fromdate=%s&todate=%s&limit=5" % (t.replace("-", "."), (dd - datetime.timedelta(days=6)).isoformat(), d), 2) or {}
+            n = web("https://api.nasdaq.com/api/quote/%s/historical?assetclass=stocks&fromdate=%s&todate=%s&limit=5" % (t.replace("-", "."), (dd - datetime.timedelta(days=6)).isoformat(), d), 1, 12) or {}
             for row in (((n.get("data") or {}).get("tradesTable") or {}).get("rows") or []):
                 try:
                     m, j_, a = row["date"].split("/")
                     if "%s-%s-%s" % (a, m, j_) == d:
-                        out["n"] = float(row["close"].replace("$", "").replace(",", ""))
+                        out["n"] = float(row["close"].replace("$", "").replace(",", "")); NQ["ok"] += 1
                 except Exception:
                     pass
         return t, out
@@ -485,7 +491,9 @@ def cours(items):
     from concurrent.futures import ThreadPoolExecutor
     res, st = {}, collections.Counter()
     with ThreadPoolExecutor(6) as ex:
-        for t, o in ex.map(un, sorted(items)):
+        for i, (t, o) in enumerate(ex.map(un, sorted(items))):
+            if i % 200 == 0:
+                print("  cours", i, dict(st), flush=True)
             if o:
                 res[t] = o; st["yahoo"] += 1; st["nasdaq"] += "n" in o
     print("cours :", dict(st), flush=True)
