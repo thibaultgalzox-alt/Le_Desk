@@ -2462,7 +2462,9 @@ const SC_SYS = "Tu écris les scénarios de l'agenda économique d'une appli per
   "haut : ce qui se passe le plus souvent si le résultat sort « plus haut » (voir le champ lecture de l'événement) ; bas : l'inverse. " +
   "2 à 3 phrases chacun. Pour un chiffre macro ou une banque centrale : l'effet probable sur les taux, la devise, les indices et les secteurs, puis les titres suivis les plus concernés s'il y en a vraiment (watchlist.titres, avec leur secteur). " +
   "Pour une société : parle d'abord de l'action elle-même (en t'appuyant sur ses surprises passées, sa croissance et sa valorisation fournies, par exemple si elle dépasse souvent l'attendu, un simple dépassement est déjà espéré), puis de son secteur et des titres suivis du même secteur (titresSuivisDuMemeSecteur) ; ne parle ni de dollar ni de taux pour une société. " +
-  "Si l'événement est mineur ou bouge rarement le marché, dis-le franchement en une phrase plutôt que d'inventer un effet. " +
+  "Si l'événement bouge rarement les indices, dis-le en une demi-phrase, puis explique quand même ce qu'il change pour la société, le pays ou la matière première concernés : le lecteur apprend à chaque carte. " +
+  "Chaque texte haut et bas doit contenir au moins un élément concret tiré des données (surprises passées, croissance, valorisation, publications précédentes, niveau des taux, banque centrale) ; jamais de phrase creuse du type « le marché devrait ignorer ». " +
+  "Tutoie le lecteur. " +
   "Règles strictes. 1) N'écris AUCUN chiffre qui ne figure pas mot pour mot dans les données fournies ; dans le doute, pas de chiffre. " +
   "2) Raisonne avec soin sur le sens : une inflation, un salaire ou une croissance plus forts poussent en général les taux et la devise vers le haut et pèsent sur les valeurs de croissance ; " +
   "un chômage ou des inscriptions au chômage plus hauts signalent une économie plus faible, font souvent baisser les taux et peuvent soutenir les valeurs de croissance ; " +
