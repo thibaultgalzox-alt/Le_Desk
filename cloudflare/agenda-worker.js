@@ -2293,7 +2293,7 @@ async function relaisGh(req, env, url) {
 // Un lot de SC_LOT événements toutes les 12 minutes au plus, plafond SCEN_MAX_JOUR lots par jour (variable texte, défaut 30).
 // Fichier : data/scenarios/semaine.json (l'appli le lit dans l'Agenda). Essai sans écriture : /scenarios-test ; écrire : /scenarios-go
 const SC_P = "data/scenarios/semaine.json";
-const SC_LOT = 6, SC_PAS = 12 * 60e3, SC_JOURS = 7;
+const SC_LOT = 5, SC_PAS = 12 * 60e3, SC_JOURS = 7;
 let SC_A = 0;
 const SC_CACHE = new Map();   // chemin -> { v, a }
 async function scLire(env, P, ttl) {
@@ -2512,7 +2512,7 @@ async function scAppel(env, S, role, sys, user, exclure, log) {
   const gem = iaListe(env.GEMINI_MODELES, IA_GEMINI).map(m => ["gemini", m]), grq = iaListe(env.GROQ_MODELES, IA_GROQ).map(m => ["groq", m]);
   // relecteurs : de bons modèles seulement (jamais un petit), autre famille de préférence ; liste réglable par SCEN_RELECTEURS (Groq)
   const rel = iaListe(env.SCEN_RELECTEURS, ["openai/gpt-oss-120b", "llama-3.3-70b-versatile", "qwen/qwen3-32b"]).map(m => ["groq", m]);
-  const liste = (role === "ecrire" ? gem.concat(grq) : (/^gemini/.test(exclure || "") ? rel.concat(gem) : gem.concat(rel))).filter(([f, m]) => m !== exclure && (f === "gemini" ? env.GEMINI_KEY : env.GROQ_KEY));
+  const liste = (role === "ecrire" ? gem.concat(rel.slice(0, 2)) : (/^gemini/.test(exclure || "") ? rel.concat(gem) : gem.concat(rel))).filter(([f, m]) => m !== exclure && (f === "gemini" ? env.GEMINI_KEY : env.GROQ_KEY));
   for (const [f, m] of liste) {
     if (S.pause[m] && Date.now() < Date.parse(S.pause[m])) continue;
     for (const recherche of f === "gemini" && role === "ecrire" && env.SCEN_RECHERCHE !== "non" ? [true, false] : [false]) {
@@ -2537,10 +2537,16 @@ async function scAppel(env, S, role, sys, user, exclure, log) {
           if (r.ok) { const j = await r.json(); const t = (((j.choices || [])[0] || {}).message || {}).content || ""; if (t.trim()) return { modele: m, texte: t }; log.push(m + " : réponse vide"); continue; }
         }
       } catch (x) { log.push(m + " : " + String(x).slice(0, 120)); continue; }
-      const corps = (await r.text().catch(() => "")).slice(0, 160);
+      const tout = await r.text().catch(() => ""), corps = tout.slice(0, 160);
       log.push(m + (recherche ? " (recherche)" : "") + " : " + r.status + " " + corps);
       if (r.status === 429 && recherche) continue;   // quota de la recherche web épuisé : même modèle sans recherche
-      if (r.status === 429) { S.pause[m] = new Date(Date.now() + (f === "gemini" ? 3 : 1) * 36e5).toISOString(); break; }
+      if (r.status === 429) {
+        // quota du jour : pause jusqu'au lendemain 9h10 à Paris (remise à zéro à minuit en Californie) ; quota par minute : 2 min ou le délai indiqué
+        const jourEpuise = /per ?day|PerDay|requests per day|RPD|TPD/i.test(tout), ra = Number(r.headers.get("retry-after")) || 0;
+        let fin = Date.now() + Math.max(120, Math.min(ra, 3600)) * 1000;
+        if (jourEpuise) { const offP = fDecal(Date.now(), "Europe/Paris"), d = new Date(Date.now() + offP); d.setUTCHours(9, 10, 0, 0); let t = d.getTime() - offP; if (t <= Date.now()) t += 864e5; fin = t; }
+        S.pause[m] = new Date(fin).toISOString(); break;
+      }
       if (r.status >= 500) break;
     }
   }
