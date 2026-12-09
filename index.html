@@ -280,6 +280,11 @@ input.rg-sw{appearance:none;-webkit-appearance:none;flex:none;box-sizing:border-
 .bf{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin:0 0 18px;max-width:720px}
 .bf .row.sp{align-items:center;gap:10px}.bf-t{margin:0;font-size:18px;line-height:1.3;max-width:60ch}.bf #b-meta{font-size:12.5px;margin:6px 0 10px}
 .bf-p{margin:0 0 10px;padding-left:12px;border-left:3px solid var(--line);line-height:1.55}.bf-lead{font-size:16px;font-weight:600;border-left-color:var(--ink)}
+.bf-seg{display:inline-flex;margin:0 0 10px}
+.bf-src summary{list-style:none;cursor:pointer;display:inline;text-decoration:underline;font-size:12.5px;color:var(--mute)}.bf-src summary::-webkit-details-marker{display:none}.bf-src p{margin:6px 0 0}
+#att-box{max-width:720px;margin:0 0 18px}.att-h{margin:0 0 8px}
+.att-c{padding:9px 12px;margin-bottom:8px;line-height:1.4}.att-c>div{margin-top:2px}
+.att-tks{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.att-tk{margin:0;padding:2px 10px 2px 2px;gap:6px;min-height:28px}.att-tk .jav{width:24px;height:24px;font-size:10px}
 .bf-n{font-weight:700;white-space:nowrap}.bf-n.up{color:var(--up)}.bf-n.dn{color:var(--down)}
 .bf .card{background:var(--soft);border:0}.bf .note{background:var(--soft);border-radius:10px;padding:8px 10px}
 .bj-som{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin:0 0 14px}.bj-som button{all:unset;cursor:pointer;box-sizing:border-box;border-radius:14px;padding:12px 14px;color:#fff;min-height:92px;display:flex;flex-direction:column;gap:4px}
@@ -341,11 +346,12 @@ main{overflow-x:clip}.sc-pile a,.sc-pile button,.sc-pile img{-webkit-user-drag:n
 <section class="view band" id="v-jour">
   <div id="bonjour"></div>
   <div class="bf" id="brief-box">
-      <div id="att-box"></div>
-      <div class="row sp"><h2 id="b-title" class="bf-t">Brief</h2><div class="seg" role="group" aria-label="Moment"><button id="bm-matin" aria-pressed="true">Matin</button><button id="bm-soir" aria-pressed="false">Hier soir</button></div></div>
+      <div class="seg bf-seg" role="group" aria-label="Moment"><button id="bm-matin" aria-pressed="true">Ce matin</button><button id="bm-soir" aria-pressed="false">Hier soir</button></div>
+      <h2 id="b-title" class="bf-t">Brief</h2>
       <p class="muted" id="b-meta">Chargement du brief…</p>
       <div id="b-context"></div>
   </div>
+  <div id="att-box"></div>
   <div id="al-dash"></div>
   <div id="frais"></div>
   <div class="rt-card" id="routine" hidden></div>
@@ -906,7 +912,8 @@ function renderMacro(){
 /* ---------- ATTENTION + BRIEF ---------- */
 function renderAttention(){
   const items=[...(typeof planAlerts==='function'&&plans?planAlerts():[]),...((macro&&macro.attention)||[]),...(((briefMode==='soir'?soir:brief)||{}).attention||[])];
-  $('#att-box').innerHTML=items.length?`<h3 style="margin:0 0 8px">Attention</h3>`+items.map(a=>`<div class="att"><b>${esc(a.titre)}</b><div>${esc(a.texte)}</div>${a.tickers&&a.tickers.length?'<div style="margin-top:4px">'+a.tickers.map(t=>`<button class="chip" data-t="${esc(t)}">${esc(t)}</button>`).join('')+'</div>':''}</div>`).join(''):'';
+  const tk=t=>{const f=logoOf(t),ini=esc(String(t).replace(/[^A-Z0-9]/gi,'').slice(0,2));return`<button class="chip att-tk" data-t="${esc(t)}"><span class="jav">${f?'<img src="'+esc(f)+'" alt="" loading="lazy" onerror="this.replaceWith(document.createTextNode(\''+ini+'\'))">':ini}</span>${esc(t)}</button>`};
+  $('#att-box').innerHTML=items.length?`<h3 class="att-h">Attention</h3>`+items.map(a=>`<div class="att att-c"><b>${esc(a.titre)}</b><div>${esc(a.texte)}</div>${a.tickers&&a.tickers.length?'<div class="att-tks">'+a.tickers.map(tk).join('')+'</div>':''}</div>`).join(''):'';
 }
 const R=e=>e&&e.resultat&&e.resultat.valeur?e.resultat:null;
 /* Analyse structurée des IA gratuites (annonces 1/3 et 2/3) : thèse, contre-thèse, ce qui confirmerait ou invaliderait, confiance. Sinon le texte (Claude pour le 3/3). */
@@ -985,7 +992,7 @@ function renderBrief(){
   let h=(B.contexte||B.bilan||[]).map((p,i)=>'<p class="bf-p'+(i===0?' bf-lead':'')+'">'+bfN(p)+'</p>').join('');
   if(briefMode==='soir'&&B.mouvements&&B.mouvements.length)h+='<div class="card"><h3>Ce qui a bougé dans ta watchlist</h3>'+B.mouvements.map(m=>`<p><button class="chip" data-t="${esc(m.t)}">${esc(m.t)}</button> <b class="${cls(num(m.var))}">${esc(m.var)}</b> ${esc(m.pourquoi||'')}</p>`).join('')+'</div>';
   if(briefMode==='soir'&&B.retenir)h+='<p class="note"><b>À retenir.</b> '+esc(B.retenir)+'</p>';
-  if(B.sources&&B.sources.length)h+='<p class="small">Sources : '+B.sources.filter(s=>safeUrl(s.url)).map(s=>'<a href="'+esc(s.url)+'" target="_blank" rel="noopener">'+esc(s.titre)+'</a>').join(' · ')+'</p>';
+  if(B.sources&&B.sources.length)h+='<details class="bf-src"><summary>sources</summary><p class="small">'+B.sources.filter(s=>safeUrl(s.url)).map(s=>'<a href="'+esc(s.url)+'" target="_blank" rel="noopener">'+esc(s.titre)+'</a>').join(' · ')+'</p></details>';
   $('#b-context').innerHTML=h;
   const L=brief&&brief.lecon;
   $('#b-lesson').innerHTML=L?`<p><b>${esc(L.terme)}</b></p><p>${esc(L.sens)}</p><p><b>Logique.</b> ${esc(L.logique)}</p><p><b>À retenir.</b> ${esc(L.memo)}</p><p class="small">${esc(L.exemple)}</p>`:'<p class="muted">Pas de concept aujourd\'hui.</p>';
@@ -2423,7 +2430,7 @@ $('#cfg-test').onclick=async e=>{
 };
 $('#cfg-show')&&($('#cfg-show').onclick=e=>{const f=[...document.querySelectorAll('#cfg-form input[id^="cfg-"]')].filter(i=>i.id!=='cfg-ghRepo');const vis=f.some(i=>i.type==='text');f.forEach(i=>{i.type=vis?'password':'text';i._eye&&i._eye()});e.target.textContent=vis?'Afficher les clés':'Masquer les clés'});
 /* ---------- Version de l'appli et mise à jour (même site pour le web, l'iPhone et l'APK Android) ---------- */
-const DESK_VER='2026-12-09 c5';
+const DESK_VER='2026-12-09 c6';
 if('serviceWorker' in navigator&&location.protocol==='https:'){
   const hadCtl=!!navigator.serviceWorker.controller;let reloaded=false;
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadCtl&&!reloaded){reloaded=true;location.reload()}});
