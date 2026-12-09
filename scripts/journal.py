@@ -428,7 +428,7 @@ def evenement_sec(f, t, noms, pieces):
 def communiques_manquants():
     jour = JOUR_P(MAINTENANT)
     J, _ = lire("data/journal/" + jour + ".json")
-    L = [x for x in (J or {}).get("evenements") or [] if str(x.get("id", "")).startswith("sec:") and x.get("type") == "resultats"
+    L = [x for x in sorted((J or {}).get("evenements") or [], key=lambda y: y.get("quand", ""), reverse=True) if str(x.get("id", "")).startswith("sec:") and x.get("type") == "resultats"
          and x.get("lien") and "communique" not in (x.get("donnees") or {}) and (x.get("donnees") or {}).get("essaisCommunique", 0) < 3][:3]
     if not L:
         return 0
