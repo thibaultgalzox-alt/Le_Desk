@@ -338,6 +338,42 @@ input.rg-sw{appearance:none;-webkit-appearance:none;flex:none;box-sizing:border-
 main{overflow-x:clip}.sc-pile a,.sc-pile button,.sc-pile img{-webkit-user-drag:none;user-drag:none}.view.sw-in{animation:none!important}
 .fc-pile{transition:height .25s ease,opacity .25s,margin .25s}.fc-pile>.fc{margin:0}
 .fc-jet{font-size:12px;color:var(--muted,#888);margin:-10px 0 18px;max-width:720px}.fc-jet button{font:inherit;background:none;border:0;color:inherit;text-decoration:underline;cursor:pointer;padding:0}
+/* Alertes de prix de l'écran d'un titre : blocs en aplats, conditions en tuiles, résumé lisible */
+.alc{margin-top:12px;background:var(--card);border-radius:18px;padding:14px;border:0}
+.alc-h{display:flex;align-items:center;gap:10px;margin-bottom:6px}.alc-ic{width:40px;height:40px;border-radius:12px;background:#ffb454;display:grid;place-items:center;font-size:20px;flex:none}
+.alc-ht{display:flex;flex-direction:column;min-width:0;flex:1}.alc-ht b{font-size:17px}.alc-ht span{font-size:13px;color:var(--mute)}
+.alc-t{background:var(--ink);color:var(--bg);border-radius:10px;padding:6px 12px;font-size:15px;flex:none}
+.alc-lab{font:800 11.5px/1.2 var(--f-b);text-transform:uppercase;letter-spacing:.06em;color:var(--mute);margin:14px 0 6px}
+.alc-conds{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px}
+.alc-conds button{justify-content:flex-start;background:var(--soft);color:var(--ink);border:0;border-radius:12px;min-height:46px;font-size:13.5px;padding:6px 10px;text-align:left;line-height:1.2}
+.alc-conds button i{font-style:normal;font-weight:800;width:26px;height:26px;border-radius:8px;background:var(--card);display:grid;place-items:center;flex:none;font-size:14px}
+.alc-conds button[aria-pressed="true"]{background:#2bb0a3;color:#06222e}.alc-conds button[aria-pressed="true"] i{background:#06222e;color:#fff}
+.alc-conds .alc-w2{grid-column:1/-1}
+.alc-val{display:flex;gap:6px;margin-top:10px}.alc-val input{flex:1;min-width:0;font:800 22px var(--f-m);text-align:center;min-height:52px;border:0;background:var(--soft);border-radius:12px}
+.alc-st{width:52px;min-height:52px;justify-content:center;font-size:24px;border:0;border-radius:12px;background:var(--ink);color:var(--bg);padding:0}
+.alc-canal{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}.alc-canal label{display:flex;flex-direction:column;gap:4px;font:700 12px var(--f-b);border-radius:12px;padding:8px;background:#d3f5e3;color:#06222e}.alc-canal label:last-child{background:#ffd6e5}.alc-canal input{font:800 18px var(--f-m);text-align:center;border:0}
+#al-type{width:100%;margin-top:10px;min-height:48px;border:0;background:var(--soft);font-weight:700}
+.alc-pre{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}.alc-pre button{min-height:34px;padding:4px 12px;border:0;border-radius:999px;background:var(--soft);color:var(--ink);font-size:13px}.alc-pre button.cur{background:#cfe8ff;color:#06222e}
+.alc-seg{display:flex;gap:4px;background:var(--soft);border-radius:12px;padding:4px}.alc-seg button{flex:1 1 0;min-width:0;justify-content:center;border:0;background:transparent;color:var(--ink);border-radius:9px;min-height:40px;padding:4px 6px;font-size:13px;text-align:center;line-height:1.15}
+.alc-seg button[aria-pressed="true"]{background:var(--ink);color:var(--bg)}
+.alc-del{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:8px;font-size:13.5px;background:#eadcff;color:#06222e;border-radius:12px;padding:8px 10px}.alc-del select{min-height:34px;padding:4px 8px;border:0}
+#al-expd{margin-top:8px;width:100%}#al-n{width:100%;border:0;background:var(--soft);min-height:46px}
+.alc-son{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:12px;background:var(--soft);border-radius:12px;padding:8px 10px}.alc-sw{display:flex;align-items:center;gap:10px;font-weight:700}
+.alc-ecoute{border:0;background:#ffb454;color:#06222e;min-height:36px;padding:4px 12px}
+.alc-res{margin-top:12px;background:#f3dfae;color:#3a2a10;border-radius:12px;padding:10px 12px;font-size:14.5px;line-height:1.45}
+.alc-go{width:100%;justify-content:center;margin-top:10px;min-height:54px;font-size:17px;font-weight:800;border:0;border-radius:14px;background:#ff2e7e;color:#fff}
+.alc-msg{margin-top:10px;border-radius:12px;padding:10px 12px;font-size:14px;line-height:1.45;background:#d3f5e3;color:#06222e}.alc-msg.ko{background:#ffd6e5}
+.alq{display:flex;gap:10px;align-items:stretch;border-radius:14px;background:var(--soft);margin-bottom:8px;overflow:hidden}
+.alq-f{width:8px;flex:none;background:#2bb0a3}.alq.hit .alq-f{background:#ff2e7e}.alq.off .alq-f{background:#9aa0a6}.alq.off{opacity:.75}
+.alq-m{flex:1;min-width:0;padding:10px 0}.alq-m b{font-size:15px}.alq-c{font-size:14.5px;margin-top:2px}.alq-d{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.alq-d span{font:700 11.5px var(--f-b);border-radius:999px;padding:3px 9px;background:var(--card);color:var(--ink)}.alq-d .st-on{background:#2bb0a3;color:#06222e}.alq-d .st-hit{background:#ff2e7e;color:#fff}.alq-d .st-off{background:#9aa0a6;color:#06222e}
+.alq-b{display:flex;flex-direction:column;gap:6px;justify-content:center;padding:8px 8px 8px 0}.alq-b button{width:42px;min-height:38px;padding:0;justify-content:center;border:0;border-radius:10px;background:var(--card);color:var(--ink);font-size:16px}
+.alq-v{font-style:italic;color:var(--mute);font-size:13px;margin-top:3px}
+#al-pop{position:fixed;left:12px;right:12px;top:calc(10px + env(safe-area-inset-top,0px));z-index:90;background:#ff2e7e;color:#fff;border-radius:16px;padding:14px 16px;box-shadow:0 10px 30px rgba(0,0,0,.3);display:flex;gap:12px;align-items:center;max-width:560px;margin:0 auto;animation:alpop .35s ease}
+#al-pop b{display:block;font-size:16px}#al-pop button{background:#fff;color:#ff2e7e;border:0;font-weight:800;flex:none}
+@keyframes alpop{from{transform:translateY(-120%)}to{transform:none}}
+/* Menu du bas visible sur l'écran d'un titre */
+body.wl-open nav{z-index:70;transform:none}html body.wl-open #ai-dock:not(.x){bottom:calc(var(--navh,64px) + 10px)}body.wl-open #wl-side{padding-bottom:calc(var(--navh,64px) + 16px)}
 </style>
 
 <header style="position:relative"><button type="button" id="cfg-tap" aria-hidden="true" tabindex="-1" style="position:absolute;top:0;right:0;width:72px;height:72px;opacity:0;border:0;background:transparent;padding:0;min-height:0;z-index:5"></button><div class="band">
@@ -412,10 +448,42 @@ main{overflow-x:clip}.sc-pile a,.sc-pile button,.sc-pile img{-webkit-user-drag:n
     <div class="card tvl" id="wl-native"></div>
     <div id="wl-side"><div class="wl-sideh"><button class="ghost" id="wl-back">← Watchlist</button><b id="wl-sidet"></b></div><div class="row" style="margin-bottom:8px;gap:8px"><select id="wl-chsel" aria-label="Titre du graphique" style="flex:1;min-width:0"></select><button class="ghost" id="wl-chgo">Analyse Desk</button><button class="ghost" id="wl-albtn" aria-label="Créer une alerte de prix" title="Alerte de prix">🔔</button></div>
       <div class="card" id="wl-chart" style="padding:0;overflow:hidden;height:min(75vh,660px)"></div>
-      <div class="card" id="al-box" style="margin-top:12px"><h3 style="margin:0 0 6px">Alertes de prix</h3>
-        <form class="row" id="al-form" style="gap:8px;flex-wrap:wrap"><b id="al-t" style="min-width:52px"></b><select id="al-type" aria-label="Type d'alerte"><option value="prix">Prix</option><option value="var">Variation du jour (%)</option><option value="mm50">Croise la moyenne 50 j</option><option value="mm200">Croise la moyenne 200 j</option><option value="rsiH">RSI au-dessus de 70</option><option value="rsiB">RSI sous 30</option><option value="vol">Volume 2 fois la normale</option><option value="res">Résultats dans 3 jours</option></select><input id="al-p" inputmode="decimal" placeholder="Prix" aria-label="Prix de l'alerte" style="width:100px"><input id="al-n" placeholder="Note (facultatif)" aria-label="Note" style="flex:1;min-width:120px"><button>Créer</button></form>
-        <p class="small muted" id="al-hint" style="margin:6px 0 0">Choisis un titre dans la liste puis le type d'alerte. Le serveur relit les cours toutes les 3 à 8 s en semaine (7 h à 2 h), même appli fermée, et t'envoie une notification. Tes plans de trade sont surveillés automatiquement : stop touché, objectif atteint, cours proche de ton entrée.</p>
-        <div id="al-list" style="margin-top:8px"></div></div></div>
+      <div class="alc" id="al-box">
+        <div class="alc-h"><span class="alc-ic" aria-hidden="true">🔔</span><div class="alc-ht"><b>Alertes de prix</b><span id="al-px"></span></div><b class="alc-t" id="al-t"></b></div>
+        <form id="al-form" autocomplete="off">
+          <div class="alc-lab">Préviens-moi quand le cours</div>
+          <div class="alc-conds" id="al-conds" role="radiogroup" aria-label="Condition">
+            <button type="button" data-c="croiseH" aria-pressed="true"><i>↗</i>Franchit à la hausse</button>
+            <button type="button" data-c="croiseB" aria-pressed="false"><i>↘</i>Franchit à la baisse</button>
+            <button type="button" data-c="croise" aria-pressed="false"><i>⇅</i>Franchit</button>
+            <button type="button" data-c="dessus" aria-pressed="false"><i>▲</i>Au-dessus de</button>
+            <button type="button" data-c="dessous" aria-pressed="false"><i>▼</i>En dessous de</button>
+            <button type="button" data-c="var" aria-pressed="false"><i>%</i>Variation du jour</button>
+            <button type="button" data-c="entre" aria-pressed="false"><i>⇥</i>Entre dans un canal</button>
+            <button type="button" data-c="sort" aria-pressed="false"><i>⇤</i>Sort d'un canal</button>
+            <button type="button" data-c="dans" aria-pressed="false"><i>▣</i>Dans un canal</button>
+            <button type="button" data-c="hors" aria-pressed="false"><i>◫</i>Hors d'un canal</button>
+            <button type="button" data-c="tech" aria-pressed="false" class="alc-w2"><i>∿</i>Indicateur technique</button>
+          </div>
+          <div class="alc-val" id="al-v1"><button type="button" class="alc-st" data-st="-1" aria-label="Baisser">−</button><input id="al-p" inputmode="decimal" placeholder="Prix" aria-label="Seuil"><button type="button" class="alc-st" data-st="1" aria-label="Monter">+</button></div>
+          <div class="alc-canal" id="al-v2" hidden><label>Haut du canal<input id="al-haut" inputmode="decimal" aria-label="Haut du canal"></label><label>Bas du canal<input id="al-bas" inputmode="decimal" aria-label="Bas du canal"></label></div>
+          <select id="al-type" aria-label="Indicateur" hidden><option value="mm50">Croise la moyenne 50 jours</option><option value="mm200">Croise la moyenne 200 jours</option><option value="rsiH">RSI au-dessus de 70</option><option value="rsiB">RSI sous 30</option><option value="vol">Volume 2 fois la normale</option><option value="res">Résultats dans 3 jours</option></select>
+          <div class="alc-pre" id="al-pre"></div>
+          <div class="alc-lab">Déclenchement</div>
+          <div class="alc-seg" id="al-freq"><button type="button" data-f="une" aria-pressed="true">Une seule fois</button><button type="button" data-f="jour" aria-pressed="false">Une fois par jour</button><button type="button" data-f="chaque" aria-pressed="false">À chaque fois</button></div>
+          <label class="alc-del" id="al-delw" hidden>Au moins <select id="al-delai" aria-label="Délai minimal"><option value="1">1 minute</option><option value="5">5 minutes</option><option value="15">15 minutes</option><option value="60">1 heure</option></select> entre deux sonneries</label>
+          <div class="alc-lab">Expiration</div>
+          <div class="alc-seg" id="al-exp"><button type="button" data-e="1" aria-pressed="false">1 jour</button><button type="button" data-e="7" aria-pressed="false">7 jours</button><button type="button" data-e="30" aria-pressed="true">30 jours</button><button type="button" data-e="0" aria-pressed="false">Jamais</button><button type="button" data-e="d" aria-pressed="false">Date</button></div>
+          <input type="date" id="al-expd" aria-label="Date d'expiration" hidden>
+          <div class="alc-lab">Message</div>
+          <input id="al-n" placeholder="Par exemple : relire mon plan avant d'agir" aria-label="Message de l'alerte">
+          <div class="alc-son"><label class="alc-sw"><input type="checkbox" class="rg-sw" id="al-son" checked> Sonnerie</label><button type="button" class="alc-ecoute" id="al-test">▶ Écouter</button></div>
+          <div class="alc-res" id="al-res"></div>
+          <button class="alc-go" id="al-go">Créer l'alerte</button>
+        </form>
+        <div class="alc-msg" id="al-hint" hidden></div>
+        <div class="alc-lab" id="al-lh">Mes alertes</div>
+        <div id="al-list"></div></div></div>
   </div>
   <details id="wl-desk" hidden style="margin-top:16px"><summary><b>Vue TRADY</b> : tendance, RSI, prochains résultats, modification de la liste</summary>
   <p class="small muted">Pastille « zone » : titres que tu as marqués en zone d'achat. Les actions US bougent en direct (Finnhub), les autres lignes s'actualisent seules (Twelve Data). Tendance : position du cours par rapport à ses moyennes 50 jours et 40 semaines. Touche une ligne pour l'analyse complète.</p>
@@ -2323,6 +2391,7 @@ function wlOpen(t){const i=allItems().find(x=>x.t===t);$('#wl-sidet').textConten
 function wlClose(){document.body.classList.remove('wl-open')}
 $('#wl-back').onclick=()=>{if(history.state&&history.state.wlside)history.back();else wlClose()};
 addEventListener('popstate',wlClose);addEventListener('hashchange',wlClose);
+document.querySelector('nav').addEventListener('click',e=>{const a=e.target.closest('a');if(!a||!document.body.classList.contains('wl-open'))return;if(a.getAttribute('href')===location.hash){e.preventDefault();$('#wl-back').click()}});
 
 /* ---------- MINI COURBES DE SEANCE (Twelve Data 15 min, complétées par le direct Finnhub) ----------
    Une requête par titre et par séance (puis toutes les 2 h pendant la séance), seulement quand la Watchlist est ouverte,
@@ -2360,46 +2429,108 @@ function sparkSvg(i,base){
    Surveillées par le serveur Cloudflare (cours relu toutes les 3 à 8 s, même appli fermée), qui envoie la notification et note l'alerte déclenchée.
    L'appli crée, supprime et affiche ; chaque écriture repart du fichier à jour pour ne jamais effacer ce que le serveur a noté. */
 let alerts={items:[]};
-function alActive(t){return alerts.items.some(a=>a.t===t&&!a.hit)}
+const PX_CANAL=['entre','sort','dans','hors'],PX_CONDS=['croise','croiseH','croiseB','dessus','dessous'].concat(PX_CANAL);
+function alVivante(a,now){return!a.hit&&!a.pause&&!(a.exp&&Date.parse(a.exp)<=(now||Date.now()))}
+function alActive(t){return alerts.items.some(a=>a.t===t&&alVivante(a))}
 async function alOp(fn){if(!db)return;let v;try{const d=await db.doc('alerts/main').get();v=d.exists?JSON.parse(JSON.stringify(d.data())):{items:[]}}catch(e){v=JSON.parse(JSON.stringify(alerts))}
   v.items=v.items||[];fn(v);alerts=v;renderAlerts();try{renderNative()}catch(e){}try{await db.doc('alerts/main').set(v)}catch(e){}}
 async function alReload(){if(!db||document.visibilityState!=='visible')return;try{const d=await db.doc('alerts/main').get();if(d.exists){const v=JSON.parse(JSON.stringify(d.data()));v.items=v.items||[];if(JSON.stringify(v)!==JSON.stringify(alerts)){alerts=v;renderAlerts();try{renderNative()}catch(e){}}}}catch(e){}}
 setInterval(alReload,60000);
 function alPrice(t){const i=allItems().find(x=>x.t===t);if(!i)return null;const v=nativeVals(i);return v.ext?v.ext.p:v.c}
-const AL_TYPES={prix:'Prix',var:'Variation du jour (%)',mm50:'Croise la moyenne 50 jours',mm200:'Croise la moyenne 200 jours',rsiH:'RSI au-dessus de 70 (surachat)',rsiB:'RSI sous 30 (survente)',vol:'Volume 2 fois la normale',res:'Résultats dans 3 jours'};
-function alForm(){const t=tvChartT||'';$('#al-t').textContent=t||'?';const ty=$('#al-type').value;const pi=$('#al-p');
-  pi.hidden=!(ty==='prix'||ty==='var');if(ty==='prix'){const c=t?alPrice(t):null;pi.placeholder=c!=null?'Cours '+fmt(c,c<10?3:2):'Prix'}else if(ty==='var')pi.placeholder='-5 ou +5'}
-function alTxt(a){const d2=v=>fmt(v,v<10?3:2);const ty=a.type||'prix';
+/* même logique que le serveur (agenda-worker.js, pxCote/pxEval/pxPret) */
+function pxCote(a,c){return PX_CANAL.includes(a.cond)?(c>=a.bas&&c<=a.haut?'in':'out'):(c>=a.p?'up':'down')}
+function pxEval(a,av,ap){return{croise:!!av&&av!==ap,croiseH:av==='down'&&ap==='up',croiseB:av==='up'&&ap==='down',dessus:ap==='up',dessous:ap==='down',entre:av==='out'&&ap==='in',sort:av==='in'&&ap==='out',dans:ap==='in',hors:ap==='out'}[a.cond]||false}
+function pxPret(a,now){if(!alVivante(a,now))return false;if(!a.dern)return true;if(a.freq==='jour')return ymd(new Date(a.dern))!==ymd(new Date(now));if(a.freq==='chaque')return now-Date.parse(a.dern)>=Math.max(1,a.delai||1)*6e4;return true}
+const d2=v=>v==null?'?':fmt(v,Math.abs(v)<10?3:2);
+const AL_COND={croise:'franchit',croiseH:'franchit à la hausse',croiseB:'franchit à la baisse',dessus:'passe ou reste au-dessus de',dessous:'passe ou reste en dessous de',entre:'entre dans le canal',sort:'sort du canal',dans:'est dans le canal',hors:'est hors du canal'};
+function alTxt(a){const ty=a.type||'prix';
+  if(ty==='px')return PX_CANAL.includes(a.cond)?AL_COND[a.cond]+' <b>'+d2(a.bas)+'</b> à <b>'+d2(a.haut)+'</b>':AL_COND[a.cond]+' <b>'+d2(a.p)+'</b>';
   if(ty==='prix')return(a.dir==='up'?'au-dessus de ':'sous ')+'<b>'+d2(a.p)+'</b>';
   if(ty==='var')return'variation du jour '+(a.p>0?'≥ +':'≤ ')+String(a.p).replace('.',',')+' %';
   if(ty==='mm')return'croise sa moyenne '+a.mm+' jours'+(a.dir?(a.dir==='up'?' (vers le haut)':' (vers le bas)'):'');
   if(ty==='rsi')return a.dir==='up'?'RSI au-dessus de 70':'RSI sous 30';
   if(ty==='vol')return'volume 2 fois la normale';if(ty==='res')return'résultats dans 3 jours';return''}
+const alDt=x=>new Date(x).toLocaleString('fr-FR',{weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
+const alJr=x=>new Date(x).toLocaleDateString('fr-FR',{day:'numeric',month:'long'});
+/* ---- formulaire ---- */
+let alC='croiseH',alF='une',alE='30',alFormT=null;
+function alStep(c){return c==null?1:c<10?.01:c<100?.05:c<1000?.5:1}
+function alSetVal(el,v){const c=alPrice(tvChartT);el.value=v==null?'':String(+v.toFixed(Math.abs(v)<10?3:2)).replace('.',',')}
+function alPress(box,attr,val){box.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset[attr]===val)))}
+function alForm(){const t=tvChartT||'';const c=t?alPrice(t):null;
+  if(t!==alFormT){alFormT=t;['#al-p','#al-haut','#al-bas'].forEach(k=>$(k).value='');try{renderAlerts()}catch(e){}}
+  $('#al-t').textContent=t||'?';$('#al-px').textContent=c!=null?'Cours actuel '+d2(c):'Cours en attente';
+  const canal=PX_CANAL.includes(alC),tech=alC==='tech',vr=alC==='var';
+  $('#al-v1').hidden=canal||tech;$('#al-v2').hidden=!canal;$('#al-type').hidden=!tech;
+  $('#al-p').placeholder=vr?'-5 ou +5 (%)':c!=null?d2(c):'Prix';
+  if(canal&&c!=null){if(!$('#al-haut').value)alSetVal($('#al-haut'),c*1.03);if(!$('#al-bas').value)alSetVal($('#al-bas'),c*.97)}
+  const P=$('#al-pre');const ph=tech||canal?'':vr?['-5','-3','+3','+5'].map(x=>'<button type="button" data-pv="'+x+'">'+x+' %</button>').join(''):c!=null?'<button type="button" class="cur" data-pp="0">Cours actuel</button>'+['-5','-2','+2','+5'].map(x=>'<button type="button" data-pp="'+x+'">'+x+' %</button>').join(''):'';if(P._h!==ph){P._h=ph;P.innerHTML=ph}
+  const simple=vr||tech;$('#al-freq').querySelectorAll('button').forEach(b=>b.disabled=simple&&b.dataset.f!=='une');if(simple&&alF!=='une'){alF='une';alPress($('#al-freq'),'f','une')}
+  $('#al-delw').hidden=alF!=='chaque';$('#al-expd').hidden=alE!=='d';alResume()}
+function alExpISO(){if(alE==='0')return null;if(alE==='d'){const v=$('#al-expd').value;return v?new Date(v+'T23:59:00').toISOString():null}return new Date(Date.now()+(+alE)*864e5).toISOString()}
+function alBrouillon(){const t=tvChartT;if(!t)return{err:'Choisis d\'abord un titre dans la liste.'};
+  const it=allItems().find(x=>x.t===t);const a={id:Date.now().toString(36),t,y:it?ySym(it):t,note:$('#al-n').value.trim(),cree:new Date().toISOString(),hit:null,exp:alExpISO(),son:$('#al-son').checked};
+  if(PX_CONDS.includes(alC)){Object.assign(a,{type:'px',cond:alC,freq:alF});if(alF==='chaque')a.delai=+$('#al-delai').value||1;
+    if(PX_CANAL.includes(alC)){let h=num($('#al-haut').value),b=num($('#al-bas').value);if(h==null||b==null||h<=0||b<=0)return{err:'Indique le haut et le bas du canal.'};if(b>h)[h,b]=[b,h];if(b===h)return{err:'Le haut et le bas du canal doivent être différents.'};a.haut=h;a.bas=b}
+    else{const p=num($('#al-p').value);if(p==null||p<=0)return{err:'Indique un prix, par exemple 120,50.'};a.p=p}
+    const c=alPrice(t);if(c!=null)a.cote=pxCote(a,c);return{a}}
+  if(alC==='var'){const p=num($('#al-p').value);if(p==null||p===0)return{err:'Indique une variation en %, par exemple -5 pour une baisse de 5 % ou 5 pour une hausse.'};return{a:Object.assign(a,{type:'var',p})}}
+  const ty=$('#al-type').value;if(ty==='mm50'||ty==='mm200')Object.assign(a,{type:'mm',mm:ty==='mm50'?50:200});else if(ty==='rsiH'||ty==='rsiB')Object.assign(a,{type:'rsi',dir:ty==='rsiH'?'up':'down'});else Object.assign(a,{type:ty});return{a}}
+function alResume(){const R=$('#al-res');if(!R)return;const x=alBrouillon();if(x.err){R.innerHTML=esc(x.err);return}const a=x.a;
+  const fr=a.type!=='px'||a.freq==='une'?'une seule fois, puis l\'alerte s\'arrête':a.freq==='jour'?'au plus une fois par jour':'à chaque fois, avec au moins '+(a.delai>=60?'1 heure':a.delai+' minute'+(a.delai>1?'s':''))+' entre deux sonneries';
+  let imm='';if(a.type==='px'&&['dessus','dessous','dans','hors'].includes(a.cond)&&a.cote&&pxEval(a,null,a.cote))imm=' La condition est déjà remplie au cours actuel : l\'alerte sonnera dès sa création.';
+  R.innerHTML='Préviens-moi quand <b>'+esc(a.t)+'</b> '+alTxt(a)+', '+fr+(a.son?', avec sonnerie':', sans sonnerie')+'. '+(a.exp?'Elle expire le '+esc(alJr(a.exp))+'.':'Elle n\'expire jamais.')+imm}
+$('#al-conds').onclick=e=>{const b=e.target.closest('[data-c]');if(!b)return;alC=b.dataset.c;alPress($('#al-conds'),'c',alC);alForm()};
+$('#al-freq').onclick=e=>{const b=e.target.closest('[data-f]');if(!b||b.disabled)return;alF=b.dataset.f;alPress($('#al-freq'),'f',alF);alForm()};
+$('#al-exp').onclick=e=>{const b=e.target.closest('[data-e]');if(!b)return;alE=b.dataset.e;alPress($('#al-exp'),'e',alE);if(alE==='d'&&!$('#al-expd').value)$('#al-expd').value=ymd(new Date(Date.now()+14*864e5));alForm()};
+$('#al-pre').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.pv){$('#al-p').value=b.dataset.pv.replace('+','')}else{const c=alPrice(tvChartT);if(c!=null)alSetVal($('#al-p'),c*(1+(+b.dataset.pp)/100))}alResume()};
+$('#al-v1').onclick=e=>{const b=e.target.closest('[data-st]');if(!b)return;const c=alPrice(tvChartT);const cur=num($('#al-p').value);const base=cur!=null?cur:c;if(base==null)return;const st=alC==='var'?.5:alStep(base);alSetVal($('#al-p'),Math.max(alC==='var'?-99:st,base+(+b.dataset.st)*st));alResume()};
+['#al-p','#al-haut','#al-bas','#al-n','#al-expd'].forEach(k=>$(k).addEventListener('input',alResume));['#al-type','#al-delai','#al-son'].forEach(k=>$(k).addEventListener('change',alResume));
+$('#al-test').onclick=()=>{alUnlock();alSon()};
+function alDit(t,ko){const h=$('#al-hint');h.hidden=false;h.className='alc-msg'+(ko?' ko':'');h.innerHTML=t}
+$('#al-form').onsubmit=e=>{e.preventDefault();alUnlock();const x=alBrouillon();if(x.err){alDit(esc(x.err),true);return}const a=x.a;
+  ['#al-p','#al-haut','#al-bas','#al-n'].forEach(k=>$(k).value='');
+  alDit('Alerte créée : <b>'+esc(a.t)+'</b> '+alTxt(a)+'. Appli ouverte, elle sonne dès que le cours affiché franchit le seuil ; appli fermée, le serveur relit le cours toutes les 1,5 à 8 secondes et t\'envoie une notification sonore.'+(a.type==='mm'?' Le sens du croisement est fixé au premier passage.':''));
+  alOp(v=>v.items.push(a));alForm()};
+$('#wl-albtn').onclick=()=>{alForm();$('#al-box').scrollIntoView({behavior:'smooth',block:'start'})};
+/* ---- liste ---- */
 function renderAlerts(){
-  const dt=x=>new Date(x).toLocaleString('fr-FR',{weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
-  const line=a=>'<div class="al-it'+(a.hit?' al-hit':'')+'"><div><b>'+esc(a.t)+'</b> '+alTxt(a)+(a.note?' <span class="muted">· '+esc(a.note)+'</span>':'')
-    +'<div class="small muted">'+(a.hit?'Déclenchée '+dt(a.hit.at)+(a.hit.p!=null?' à '+fmt(a.hit.p,a.hit.p<10?3:2):''):'Active depuis '+dt(a.cree))+'</div></div><button class="ghost" data-alrm="'+esc(a.id)+'">Supprimer</button></div>';
-  const L=$('#al-list');if(L){const arr=alerts.items.slice().sort((a,b)=>(!!a.hit-!!b.hit)||a.t.localeCompare(b.t));L.innerHTML=arr.length?arr.map(line).join(''):'<p class="small muted" style="margin:0">Aucune alerte pour l\'instant.</p>'}
+  const now=Date.now();
+  const etat=a=>a.hit?'hit':!alVivante(a,now)?'off':'on';
+  const line=a=>{const s=etat(a);const fr=a.type==='px'?(a.freq==='jour'?'1 fois par jour':a.freq==='chaque'?'À chaque fois'+(a.delai>1?' ('+(a.delai>=60?'1 h':a.delai+' min')+')':''):'Une fois'):'Une fois';
+    const st=s==='hit'?'Déclenchée '+alDt(a.hit.at)+(a.hit.p!=null?' à '+d2(a.hit.p):''):a.pause?'En pause':a.exp&&Date.parse(a.exp)<=now?'Expirée':'Active';
+    return'<div class="alq '+s+'"><span class="alq-f"></span><div class="alq-m"><b>'+esc(a.t)+'</b><div class="alq-c">'+alTxt(a)+'</div>'+(a.note?'<div class="alq-v">« '+esc(a.note)+' »</div>':'')
+      +'<div class="alq-d"><span class="st-'+s+'">'+esc(st)+'</span><span>'+fr+'</span>'+(a.n>1||(a.n&&a.type==='px'&&a.freq!=='une')?'<span>'+a.n+' déclenchement'+(a.n>1?'s':'')+'</span>':'')+(a.exp?'<span>Expire le '+esc(alJr(a.exp))+'</span>':'<span>Sans fin</span>')+'<span>'+(a.son===false?'🔕':'🔊')+'</span></div></div>'
+      +'<div class="alq-b">'+(s!=='hit'?'<button type="button" data-alpa="'+esc(a.id)+'" aria-label="'+(a.pause?'Reprendre':'Mettre en pause')+'">'+(a.pause?'<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4.5l12 7.5-12 7.5z" fill="currentColor"/></svg>':'<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 5v14M16 5v14"/></svg>')+'</button>':'<button type="button" data-alre="'+esc(a.id)+'" aria-label="Réarmer"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v5h-5"/></svg></button>')+'<button type="button" data-alrm="'+esc(a.id)+'" aria-label="Supprimer"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg></button></div></div>'};
+  const L=$('#al-list');if(L){const ord={on:0,hit:1,off:2};const cur=tvChartT;const arr=alerts.items.slice().sort((a,b)=>((b.t===cur)-(a.t===cur))||(ord[etat(a)]-ord[etat(b)])||a.t.localeCompare(b.t));
+    L.innerHTML=arr.length?arr.map(line).join(''):'<div class="alc-msg">Aucune alerte pour l\'instant. Choisis une condition et un seuil au-dessus, puis touche « Créer l\'alerte ».</div>'}
   const D=$('#al-dash');if(D){const hit=alerts.items.filter(a=>a.hit&&!a.vu).map(a=>({id:a.id,t:a.t,at:a.hit.at,titre:a.hit.titre||(a.t+' '+alTxt(a).replace(/<[^>]+>/g,'')),texte:a.hit.texte||''}));
-    const rec=(alerts.recents||[]).filter(r=>!r.vu).map((r,k)=>({rk:k,at:r.at,titre:r.titre,texte:r.texte}));const all=hit.concat(rec).sort((a,b)=>b.at.localeCompare(a.at));
-    D.innerHTML=all.length?'<div class="card" style="margin-bottom:14px"><h3 style="margin:0 0 6px">🔔 Alertes déclenchées</h3>'+all.map(a=>'<div class="al-it al-hit"><div><b>'+esc(a.titre)+'</b><div class="small">'+esc(a.texte)+'</div><div class="small muted">'+dt(a.at)+'. Avant d\'agir, relis ton plan de trade.</div></div><div class="row" style="gap:6px">'+(a.t?'<button class="ghost" data-t="'+esc(a.t)+'">Analyse</button>':'')+'<button class="ghost" '+(a.id?'data-alvu="'+esc(a.id)+'"':'data-alrv="'+a.rk+'"')+'>Vu</button></div></div>').join('')+'</div>':''}
+    const rec=(alerts.recents||[]).map((r,k)=>({rk:k,at:r.at,titre:r.titre,texte:r.texte,t:r.t,vu:r.vu})).filter(r=>!r.vu);const all=hit.concat(rec).sort((a,b)=>b.at.localeCompare(a.at)).slice(0,8);
+    D.innerHTML=all.length?'<div class="card" style="margin-bottom:14px"><h3 style="margin:0 0 6px">🔔 Alertes déclenchées</h3>'+all.map(a=>'<div class="al-it al-hit"><div><b>'+esc(a.titre)+'</b><div class="small">'+esc(a.texte)+'</div><div class="small muted">'+alDt(a.at)+'. Avant d\'agir, relis ton plan de trade.</div></div><div class="row" style="gap:6px">'+(a.t?'<button class="ghost" data-t="'+esc(a.t)+'">Analyse</button>':'')+'<button class="ghost" '+(a.id?'data-alvu="'+esc(a.id)+'"':'data-alrv="'+a.rk+'"')+'>Vu</button></div></div>').join('')+'</div>':''}
 }
-$('#al-type')&&($('#al-type').onchange=alForm);
-$('#al-form').onsubmit=e=>{e.preventDefault();const t=tvChartT;const h=$('#al-hint');const ty=$('#al-type').value;
-  if(!t){h.textContent='Choisis d\'abord un titre dans la liste.';return}
-  const it=allItems().find(x=>x.t===t);const a={id:Date.now().toString(36),t,y:it?ySym(it):t,note:$('#al-n').value.trim(),cree:new Date().toISOString(),hit:null};
-  if(ty==='prix'){const p=num($('#al-p').value);if(p==null||p<=0){h.textContent='Tape un prix, par exemple 120,50.';return}const c=alPrice(t);Object.assign(a,{type:'prix',p,dir:c==null||p>c?'up':'down'})}
-  else if(ty==='var'){const p=num($('#al-p').value);if(p==null||p===0){h.textContent='Tape une variation en %, par exemple -5 (baisse de 5 %) ou 5 (hausse de 5 %).';return}Object.assign(a,{type:'var',p})}
-  else if(ty==='mm50'||ty==='mm200')Object.assign(a,{type:'mm',mm:ty==='mm50'?50:200});
-  else if(ty==='rsiH'||ty==='rsiB')Object.assign(a,{type:'rsi',dir:ty==='rsiH'?'up':'down'});
-  else Object.assign(a,{type:ty});
-  $('#al-p').value='';$('#al-n').value='';
-  h.textContent='Alerte créée : '+t+' '+alTxt(a).replace(/<[^>]+>/g,'')+'. Le serveur la surveille en continu (cours relu toutes les 3 à 8 s), même appli fermée, et t\'envoie une notification.'+(a.type==='mm'?' Le sens du croisement est fixé au premier passage (si le cours est au-dessus, l\'alerte guette le passage dessous, et inversement).':'');
-  alOp(v=>v.items.push(a))};
-$('#wl-albtn').onclick=()=>{alForm();$('#al-box').scrollIntoView({behavior:'smooth',block:'center'});setTimeout(()=>$('#al-p').focus(),300)};
 document.addEventListener('click',e=>{const rm=e.target.closest('[data-alrm]');if(rm){const id=rm.dataset.alrm;alOp(v=>{v.items=v.items.filter(a=>a.id!==id)});return}
+  const pa=e.target.closest('[data-alpa]');if(pa){const id=pa.dataset.alpa;alOp(v=>{const a=v.items.find(x=>x.id===id);if(a){a.pause=!a.pause;if(a.exp&&Date.parse(a.exp)<=Date.now()&&!a.pause)a.exp=null}});return}
+  const re=e.target.closest('[data-alre]');if(re){const id=re.dataset.alre;alOp(v=>{const a=v.items.find(x=>x.id===id);if(a){a.hit=null;a.vu=false;delete a.dern;const c=alPrice(a.t);if(a.type==='px'&&c!=null)a.cote=pxCote(a,c);if(a.exp&&Date.parse(a.exp)<=Date.now())a.exp=null}});return}
   const vu=e.target.closest('[data-alvu]');if(vu){const id=vu.dataset.alvu;alOp(v=>{const a=v.items.find(x=>x.id===id);if(a)a.vu=true});return}
-  const rv=e.target.closest('[data-alrv]');if(rv){const k=+rv.dataset.alrv;alOp(v=>{const r=(v.recents||[]).filter(r=>!r.vu)[k];if(r)r.vu=true})}});
+  const rv=e.target.closest('[data-alrv]');if(rv){const k=+rv.dataset.alrv;alOp(v=>{const r=(v.recents||[])[k];if(r)r.vu=true})}});
+/* ---- sonnerie au franchissement, appli ouverte ----
+   Le cours affiché (Finnhub en direct pour les actions US, relevés de la watchlist sinon) est comparé au seuil chaque seconde.
+   Au franchissement : sonnerie, vibration, bandeau, et l'alerte est notée tout de suite pour que le serveur ne sonne pas une seconde fois. */
+let alAudio=null,alCtx=null;const alMem={},alSonne={};
+function alUnlock(){try{if(!alAudio){alAudio=new Audio('alerte.wav');alAudio.preload='auto'}if(!alCtx&&(window.AudioContext||window.webkitAudioContext))alCtx=new(window.AudioContext||window.webkitAudioContext)();if(alCtx&&alCtx.state==='suspended')alCtx.resume()}catch(e){}}
+addEventListener('pointerdown',alUnlock,{once:true,capture:true});
+function alSon(){try{if(alAudio){alAudio.currentTime=0;const p=alAudio.play();if(p&&p.catch)p.catch(alBip);return}}catch(e){}alBip()}
+function alBip(){try{alUnlock();if(!alCtx)return;const t=alCtx.currentTime;[1318.5,1760,2093].forEach((f,k)=>{const o=alCtx.createOscillator(),g=alCtx.createGain();o.frequency.value=f;o.connect(g);g.connect(alCtx.destination);const s=t+k*.16;g.gain.setValueAtTime(0,s);g.gain.linearRampToValueAtTime(.35,s+.01);g.gain.exponentialRampToValueAtTime(.001,s+1);o.start(s);o.stop(s+1.05)})}catch(e){}}
+function alPop(titre,corps){let P=$('#al-pop');if(P)P.remove();P=document.createElement('div');P.id='al-pop';P.setAttribute('role','alert');P.innerHTML='<span style="font-size:26px">🔔</span><div style="flex:1;min-width:0"><b>'+esc(titre)+'</b><span>'+esc(corps)+'</span></div><button type="button">OK</button>';P.querySelector('button').onclick=()=>P.remove();document.body.appendChild(P);setTimeout(()=>P.isConnected&&P.remove(),20000)}
+function alFrais(t){const L=live[t],Y=YQ.q&&YQ.q[t],B=BIN[t],n=Date.now();return!!((L&&n-new Date(L.fetched||L.at)<60000)||(Y&&Y.fetched&&n-Y.fetched<60000)||(B&&n-B.at<60000))}
+function alLive(){const now=Date.now();for(const a of alerts.items){if(a.type!=='px'||!alVivante(a,now))continue;if(!alFrais(a.t))continue;const c=alPrice(a.t);if(c==null)continue;
+  const ap=pxCote(a,c),av=a.id in alMem?alMem[a.id]:(a.cote||null);alMem[a.id]=ap;
+  if(!pxPret(a,now)||!pxEval(a,av,ap)||(alSonne[a.id]&&now-alSonne[a.id]<60000))continue;alSonne[a.id]=now;
+  const titre=a.t+' '+alTxt(a).replace(/<[^>]+>/g,''),corps='Cours '+d2(c)+(a.note?'. '+a.note:'');
+  if(a.son!==false)alSon();try{navigator.vibrate&&navigator.vibrate([0,250,120,250])}catch(e){}alPop(titre,corps);
+  const at=new Date().toISOString();a.cote=ap;if(a.freq==='une'||!a.freq)a.hit={at,p:c,titre,texte:corps};else a.dern=at;
+  alOp(v=>{const x=v.items.find(i=>i.id===a.id);if(!x||!pxPret(x,now))return;x.cote=ap;x.n=(x.n||0)+1;if(x.freq==='une'||!x.freq)x.hit={at,p:c,titre,texte:corps+' (vu dans l\'appli)'};else{x.dern=at;(v.recents=v.recents||[]).push({at,titre,texte:corps,t:x.t,al:x.id});v.recents=v.recents.slice(-30)}})}}
+setInterval(()=>{try{if(document.visibilityState==='visible')alLive()}catch(e){}},1000);
 /* ---------- FINNHUB : cours en direct des actions US (websocket) ---------- */
 let fh=null,fhTimer=null,fhN=0,fhRetry=null;
 function fhTickers(){return[...new Set(allItems().filter(usStock).map(i=>i.t))].slice(0,50)}
@@ -2438,7 +2569,7 @@ $('#cfg-test').onclick=async e=>{
 };
 $('#cfg-show')&&($('#cfg-show').onclick=e=>{const f=[...document.querySelectorAll('#cfg-form input[id^="cfg-"]')].filter(i=>i.id!=='cfg-ghRepo');const vis=f.some(i=>i.type==='text');f.forEach(i=>{i.type=vis?'password':'text';i._eye&&i._eye()});e.target.textContent=vis?'Afficher les clés':'Masquer les clés'});
 /* ---------- Version de l'appli et mise à jour (même site pour le web, l'iPhone et l'APK Android) ---------- */
-const DESK_VER='2026-12-09 d1';
+const DESK_VER='2026-12-09 d2';
 if('serviceWorker' in navigator&&location.protocol==='https:'){
   const hadCtl=!!navigator.serviceWorker.controller;let reloaded=false;
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadCtl&&!reloaded){reloaded=true;location.reload()}});
@@ -2480,7 +2611,7 @@ async function pushNatif(test,dit){
   if(test){const srv=await srvUrl();const t=srv?await (await fetch(srv+'/push-test?id='+id)).json():{};dit(t.envoyes?"C'est activé : une notification de test vient de partir.":"Abonnement enregistré, mais le test n'est pas parti. "+(t.fcmConfigure===undefined?"Le serveur n'a pas encore le dernier code (Cloudflare, Edit code, Deploy).":(t.erreurs&&t.erreurs.length?"Raison : "+t.erreurs.join(" ; "):"Raison inconnue.")))}
   return true;
 }
-if(PN){try{PN.addListener('pushNotificationActionPerformed',a=>{const u=a&&a.notification&&a.notification.data&&a.notification.data.url;let c=null;try{c=u&&new URL(u,location.href).searchParams.get('carte')}catch(e){}if(c){jFocQ=c;jFocN=0}if(location.hash!=='#agenda')location.hash='agenda';try{if(jVue!=='journal')$('#ag-vue').click()}catch(e){}jLoad(false,jPast);setTimeout(jFocus,1500)});PN.addListener('pushNotificationReceived',()=>{window.deskReload&&window.deskReload('briefs/latest')})}catch(e){}}
+if(PN){try{PN.addListener('pushNotificationActionPerformed',a=>{const dd=(a&&a.notification&&a.notification.data)||{};if(dd.al&&dd.t){location.hash='watchlist';setTimeout(()=>{try{tvChart(dd.t);const sel=$('#wl-chsel');if(sel)sel.value=dd.t;if(matchMedia('(max-width:900px)').matches)wlOpen(dd.t);alForm();renderAlerts()}catch(e){}},400);return}const u=a&&a.notification&&a.notification.data&&a.notification.data.url;let c=null;try{c=u&&new URL(u,location.href).searchParams.get('carte')}catch(e){}if(c){jFocQ=c;jFocN=0}if(location.hash!=='#agenda')location.hash='agenda';try{if(jVue!=='journal')$('#ag-vue').click()}catch(e){}jLoad(false,jPast);setTimeout(jFocus,1500)});PN.addListener('pushNotificationReceived',n=>{const d=(n&&n.data)||{};if(d.al){if(d.son==='1'&&!(alSonne[d.al]&&Date.now()-alSonne[d.al]<60000)){alSonne[d.al]=Date.now();alSon();alPop(n.title||'Alerte de prix',n.body||'')}alReload();return}window.deskReload&&window.deskReload('briefs/latest')})}catch(e){}}
 async function pushEnregistrer(test){
   const out=$('#push-out');const dit=t=>{if(out)out.textContent=t};
   if(NATIF)return pushNatif(test,dit);

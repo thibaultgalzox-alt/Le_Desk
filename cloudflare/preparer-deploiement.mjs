@@ -96,6 +96,8 @@ if (ETAPE === "avant") {
     console.log("Aucun réveil en ligne : on remet celui de chaque minute.");
     c.crons = ["* * * * *"];
   }
+  // Second réveil chaque minute, réservé aux alertes de prix (voir ALERTES_CRON dans agenda-worker.js)
+  if (!c.crons.includes("*/1 * * * *")) { console.log("Ajout du réveil des alertes de prix (*/1 * * * *)."); c.crons.push("*/1 * * * *"); }
   writeFileSync(SAUVE, JSON.stringify(c));
   ecrireToml(c);
   console.log("\n" + readFileSync(ICI + "wrangler.toml", "utf8"));
