@@ -14,7 +14,7 @@
 #wl-native{padding:0;overflow:auto;max-height:min(78vh,760px)}.wl-sideh{display:none}
 @media(max-width:900px){#wl-native{max-height:none;overflow:visible;margin-inline:calc(-1*max(16px,env(safe-area-inset-left,0px)));border-radius:0;border-left:0;border-right:0}
  #wl-side{display:none}body.wl-open{overflow:hidden}body.wl-open #wl-side{display:block;position:fixed;inset:0;z-index:60;background:var(--bg);overflow:auto;padding:max(10px,env(safe-area-inset-top,0px)) 14px calc(16px + env(safe-area-inset-bottom,0px))}
- .wl-sideh{display:flex;align-items:center;gap:12px;margin-bottom:10px}.wl-sideh button{white-space:nowrap;flex:none}.wl-sideh b{font-size:19px;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#wl-chart{height:62vh!important}#wl-intro{display:none}}.tvl .bell{font-size:11px;margin-left:5px;vertical-align:2px}
+ .wl-sideh{display:flex;align-items:center;gap:10px;margin:-2px -4px 10px;position:sticky;top:-10px;z-index:3;background:var(--bg);padding:6px 0}.wl-sideh button{flex:none;width:42px;height:42px;min-height:0;padding:0;justify-content:center;border:0;border-radius:999px;background:var(--ink);color:var(--bg)}.wl-sideh b{font-size:19px;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#wl-chart{height:62vh!important}#wl-intro{display:none}}.tvl .bell{font-size:11px;margin-left:5px;vertical-align:2px}
 .tvl .row{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;touch-action:pan-y}.tvl .row.pick{background:var(--soft);box-shadow:0 6px 20px rgba(0,0,0,.18);position:relative;z-index:3}.tvl .row.drag{transition:none;opacity:.95}.tvl .row.dropb{box-shadow:inset 0 3px 0 var(--hot)}.tvl .row.dropa{box-shadow:inset 0 -3px 0 var(--hot)}
 .tvl .pickbar{grid-column:1/5;display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:4px}.tvl .pickbar .danger{background:var(--down);color:#fff;border:0;border-radius:10px;padding:10px 16px;font-weight:700;font-size:15px}
 .sugg{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 10px;width:100%;text-align:left;background:var(--card);border:0;border-bottom:1px solid var(--line);border-radius:0;padding:12px 6px;font-size:16px;color:var(--ink)}.sugg b{grid-row:1/3}.sugg span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.sugg em{font-size:12.5px;color:var(--mute);font-style:normal}.sugg:disabled{opacity:.5}
@@ -339,7 +339,7 @@ main{overflow-x:clip}.sc-pile a,.sc-pile button,.sc-pile img{-webkit-user-drag:n
 .fc-pile{transition:height .25s ease,opacity .25s,margin .25s}.fc-pile>.fc{margin:0}
 .fc-jet{font-size:12px;color:var(--muted,#888);margin:-10px 0 18px;max-width:720px}.fc-jet button{font:inherit;background:none;border:0;color:inherit;text-decoration:underline;cursor:pointer;padding:0}
 /* Alertes de prix de l'écran d'un titre : un titre par réglage, une bulle dessous, choix repliés derrière la flèche */
-.alc{margin-top:12px;background:var(--card);border-radius:18px;padding:12px 14px 14px;border:0}
+.alc.alc-liste{margin-top:10px;border-top:4px solid #ffb454}.alc-liste .alc-lab{margin-top:2px}.alc{margin-top:12px;background:var(--card);border-radius:18px;padding:12px 14px 14px;border:0}
 .alc-h{display:flex;align-items:center;gap:10px}.alc-ic{width:34px;height:34px;border-radius:10px;background:#ffb454;display:grid;place-items:center;font-size:17px;flex:none}
 .alc-ht{flex:1;min-width:0}.alc-ht b{font-size:16px}
 .alc-t{background:var(--ink);color:var(--bg);border-radius:9px;padding:5px 10px;font-size:14px;flex:none}
@@ -456,7 +456,7 @@ body.wl-open nav{z-index:70;transform:none}html body.wl-open #ai-dock:not(.x){bo
   <div class="tvgrid">
     <form class="card row" id="wl-addp" hidden style="gap:8px;margin:8px 0"><input id="wl-addin" placeholder="Nom ou ticker, ex. Palantir" aria-label="Ticker à ajouter" autocapitalize="characters" autocomplete="off" style="flex:1;min-width:0;font-size:16px"><button>Ajouter</button><button type="button" class="ghost" id="wl-addx">Annuler</button><span class="small" id="wl-addmsg" style="flex-basis:100%"></span><div id="wl-sugg" style="flex-basis:100%"></div></form>
     <div class="card tvl" id="wl-native"></div>
-    <div id="wl-side"><div class="wl-sideh"><button class="ghost" id="wl-back">← Watchlist</button><b id="wl-sidet"></b></div><div class="row" style="margin-bottom:8px;gap:8px"><select id="wl-chsel" aria-label="Titre du graphique" style="flex:1;min-width:0"></select><button class="ghost" id="wl-chgo">Analyse Desk</button><button class="ghost" id="wl-albtn" aria-label="Créer une alerte de prix" title="Alerte de prix">🔔</button></div>
+    <div id="wl-side"><div class="wl-sideh"><button type="button" id="wl-back" aria-label="Retour à la Watchlist"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><b id="wl-sidet"></b></div><div class="row" style="display:none"><select id="wl-chsel" aria-label="Titre du graphique" style="flex:1;min-width:0"></select><button class="ghost" id="wl-chgo">Analyse Desk</button><button class="ghost" id="wl-albtn" aria-label="Créer une alerte de prix" title="Alerte de prix">🔔</button></div>
       <div class="card" id="wl-chart" style="padding:0;overflow:hidden;height:min(75vh,660px)"></div>
       <div class="alc" id="al-box">
         <div class="alc-h"><span class="alc-ic" aria-hidden="true">🔔</span><div class="alc-ht"><b>Alertes de prix</b></div><b class="alc-t" id="al-t"></b></div>
@@ -498,8 +498,8 @@ body.wl-open nav{z-index:70;transform:none}html body.wl-open #ai-dock:not(.x){bo
           <div class="alc-opts alc-sons" id="al-sons" hidden></div>
           <button class="alc-go" id="al-go">Créer l'alerte</button>
         </form>
-        <div class="alc-msg" id="al-hint" hidden></div>
-        <div class="alc-lab" id="al-lh">Mes alertes</div>
+        <div class="alc-msg" id="al-hint" hidden></div></div>
+      <div class="alc alc-liste"><div class="alc-lab" id="al-lh">Mes alertes</div>
         <div id="al-list"></div></div></div>
   </div>
   <details id="wl-desk" hidden style="margin-top:16px"><summary><b>Vue TRADY</b> : tendance, RSI, prochains résultats, modification de la liste</summary>
@@ -1635,7 +1635,7 @@ function renderTitre(t,it,C,F){whyFor='';
 }
 function renderGraph(t,C,A,isMkt){
   const box=$('#sub-graph');
-  if(!C){box.innerHTML='<div class="card" style="padding:0;overflow:hidden"><div id="tvg" style="height:min(60vh,520px)"></div></div><p class="small">Graphique TradingView en direct (aucun historique stocké dans TRADY pour ce titre, donc pas de signaux techniques calculés).</p>';tvWidget($('#tvg'),'advanced-chart',{autosize:true,symbol:tvSym(t),interval:'D',timezone:'Europe/Paris',theme:tvTheme(),style:'1',locale:'fr',allow_symbol_change:true,withdateranges:true,studies:['STD;RSI'],support_host:'https://www.tradingview.com'});return;
+  if(!C){box.innerHTML='<div class="card" style="padding:0;overflow:hidden"><div id="tvg" style="height:min(60vh,520px)"></div></div><p class="small">Graphique TradingView en direct (aucun historique stocké dans TRADY pour ce titre, donc pas de signaux techniques calculés).</p>';tvWidget($('#tvg'),'advanced-chart',{autosize:true,symbol:tvSym(t),interval:'D',timezone:'Europe/Paris',theme:tvTheme(),style:'1',locale:'fr',allow_symbol_change:true,withdateranges:false,studies:['STD;RSI'],support_host:'https://www.tradingview.com'});return;
     box.innerHTML=`<div class="empty">Pas encore de graphique stocké pour ${esc(t)}. Les graphiques sont mis à jour chaque soir par rotation (titres qui publient bientôt et titres les plus anciens d'abord).${!isMkt?` <div class="row" style="margin-top:8px"><button id="ld-chart">Charger maintenant (2 requêtes Alpha Vantage)</button></div>`:''}</div>`;const b=$('#ld-chart');if(b)b.onclick=()=>loadChartNow(t,b);return}
   const S=signals(A,t);
   box.innerHTML=`<div class="grid"><div><div class="card"><div class="row sp"><div class="seg" role="group" aria-label="Période"><button data-tf="d" aria-pressed="${tf==='d'}">Journalier (${C.d.length} séances)</button><button data-tf="w" aria-pressed="${tf==='w'}" ${!(C.w&&C.w.length)?'disabled':''}>Hebdo (3 ans)</button></div><span class="small">${esc((C.src||'Source inconnue').replace(/ \(.*\)$/,''))} · ${esc(shortD(C.asOf||A.date))}${String(C.asOf||A.date||'')<seanceUS(40)?' · <b style="color:#d99a1e">pas à jour</b>':''}</span></div>
@@ -2154,7 +2154,7 @@ function renderTV(t){const box=$('#sub-tv');if(!box||tvFor===t&&box.firstChild)r
   box.innerHTML='<div class="card" style="padding:0;overflow:hidden"><div id="tvw" style="height:min(70vh,640px)"></div></div><p class="small">Graphique TradingView en direct (selon la Bourse, temps réel ou différé de 15 min). Données et dessins chez TradingView, pas dans TRADY.</p>';
   const c=document.createElement('div');c.className='tradingview-widget-container';c.style.height='100%';const w=document.createElement('div');w.className='tradingview-widget-container__widget';w.style.height='100%';c.appendChild(w);
   const s=document.createElement('script');s.src='https://s3.tradingview.com/external-embedding/embed-widget-advanced-chart.js';s.async=true;
-  s.textContent=JSON.stringify({autosize:true,symbol:tvSym(t),interval:'D',timezone:'Europe/Paris',theme:dark?'dark':'light',style:'1',locale:'fr',allow_symbol_change:true,withdateranges:true,studies:['STD;RSI'],support_host:'https://www.tradingview.com'});
+  s.textContent=JSON.stringify({autosize:true,symbol:tvSym(t),interval:'D',timezone:'Europe/Paris',theme:dark?'dark':'light',style:'1',locale:'fr',allow_symbol_change:true,withdateranges:false,studies:['STD;RSI'],support_host:'https://www.tradingview.com'});
   c.appendChild(s);$('#tvw').appendChild(c);
 }
 
@@ -2162,7 +2162,7 @@ function renderTV(t){const box=$('#sub-tv');if(!box||tvFor===t&&box.firstChild)r
 let tvwlSig='',tvChartT=null;
 function tvWidget(el,name,conf){el.innerHTML='';const c=document.createElement('div');c.className='tradingview-widget-container';c.style.height='100%';const w=document.createElement('div');w.className='tradingview-widget-container__widget';w.style.height='100%';c.appendChild(w);const sc=document.createElement('script');sc.src='https://s3.tradingview.com/external-embedding/embed-widget-'+name+'.js';sc.async=true;sc.textContent=JSON.stringify(conf);c.appendChild(sc);el.appendChild(c)}
 function tvTheme(){return matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'}
-function tvChart(t){tvChartT=t;const el=$('#wl-chart');if(!el)return;tvWidget(el,'advanced-chart',{autosize:true,symbol:tvSym(t),interval:'D',timezone:'Europe/Paris',theme:tvTheme(),style:'1',locale:'fr',allow_symbol_change:true,withdateranges:true,studies:['STD;RSI'],support_host:'https://www.tradingview.com'})}
+function tvChart(t){tvChartT=t;const el=$('#wl-chart');if(!el)return;tvWidget(el,'advanced-chart',{autosize:true,symbol:tvSym(t),interval:'D',timezone:'Europe/Paris',theme:tvTheme(),style:'1',locale:'fr',allow_symbol_change:true,withdateranges:false,studies:['STD;RSI'],support_host:'https://www.tradingview.com'})}
 function renderTVWL(){try{renderTVWL0()}catch(e){const m=$('#wl-tvmsg');if(m)m.textContent='Affichage TradingView en erreur : '+(e&&e.message||e)}}
 function renderTVWL0(){
   if(location.hash!=='#watchlist')return;
@@ -2539,7 +2539,7 @@ function renderAlerts(){
   const etat=a=>a.hit?'hit':a.pause?'off':a.exp&&Date.parse(a.exp)<=now?'exp':'on';
   const line=a=>{const s=etat(a);const fr=a.type==='px'?(a.freq==='jour'?'1 fois par jour':a.freq==='chaque'?'À chaque fois'+(a.delai>1?' ('+(a.delai>=60?'1 h':a.delai+' min')+')':''):'Une fois'):'Une fois';
     const st={hit:'Terminée',off:'En pause',exp:'Expirée',on:'Active'}[s];const dec=s==='hit'?'Déclenchée le '+new Date(a.hit.at).toLocaleString('fr-FR',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})+(a.hit.p!=null?' à '+d2(a.hit.p):''):'';const msg=a.note||alMsgDe(a);
-    return'<div class="alq '+s+'"><span class="alq-f"></span><div class="alq-m"><div class="alq-c"><b>'+esc(a.t)+'</b> '+alTxt(a)+'</div>'+(msg?'<div class="alq-v">« '+esc(msg)+' »</div>':'')
+    return'<div class="alq '+s+'"><span class="alq-f"></span><div class="alq-m"><div class="alq-c"><b>'+esc(a.t)+'</b> '+alTxt(a)+'</div>'+''
       +'<div class="alq-d"><span class="st-'+s+'">'+esc(st)+'</span>'+'<span>'+fr+'</span>'+(a.n>1||(a.n&&a.type==='px'&&a.freq!=='une')?'<span>'+a.n+' déclenchement'+(a.n>1?'s':'')+'</span>':'')+(a.exp?'<span>Expire le '+esc(alJr(a.exp))+'</span>':'<span>Sans fin</span>')+'<span>'+(a.son===false?'🔕':'🔊')+'</span></div>'+(dec?'<div class="alq-dec">'+esc(dec)+'</div>':'')+'</div>'
       +'<div class="alq-b">'+(s!=='hit'?'<button type="button" data-alpa="'+esc(a.id)+'" aria-label="'+(a.pause?'Reprendre':'Mettre en pause')+'">'+(a.pause?'<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4.5l12 7.5-12 7.5z" fill="currentColor"/></svg>':'<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 5v14M16 5v14"/></svg>')+'</button>':'<button type="button" data-alre="'+esc(a.id)+'" aria-label="Réarmer"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v5h-5"/></svg></button>')+'<button type="button" data-alrm="'+esc(a.id)+'" aria-label="Supprimer"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg></button></div></div>'};
   const L=$('#al-list');if(L){const ord={on:0,hit:1,off:2};const cur=tvChartT;const arr=alerts.items.slice().sort((a,b)=>((b.t===cur)-(a.t===cur))||(ord[etat(a)]-ord[etat(b)])||a.t.localeCompare(b.t));
@@ -2614,7 +2614,7 @@ $('#cfg-test').onclick=async e=>{
 };
 $('#cfg-show')&&($('#cfg-show').onclick=e=>{const f=[...document.querySelectorAll('#cfg-form input[id^="cfg-"]')].filter(i=>i.id!=='cfg-ghRepo');const vis=f.some(i=>i.type==='text');f.forEach(i=>{i.type=vis?'password':'text';i._eye&&i._eye()});e.target.textContent=vis?'Afficher les clés':'Masquer les clés'});
 /* ---------- Version de l'appli et mise à jour (même site pour le web, l'iPhone et l'APK Android) ---------- */
-const DESK_VER='2026-12-09 d9';
+const DESK_VER='2026-12-09 e1';
 if('serviceWorker' in navigator&&location.protocol==='https:'){
   const hadCtl=!!navigator.serviceWorker.controller;let reloaded=false;
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadCtl&&!reloaded){reloaded=true;location.reload()}});
