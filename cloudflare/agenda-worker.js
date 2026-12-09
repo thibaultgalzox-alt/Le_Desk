@@ -3073,6 +3073,14 @@ async function meteo(env, now, opts = {}) {
     }
     hy5 = MT_HY.v;
   } catch (e) {}
+  // Si FRED ne répond pas : obligations à haut rendement (HYG) contre obligations d'État (IEF) sur 5 séances, via Yahoo
+  let hyg = null;
+  if (hy5 == null) try {
+    const P = await Promise.all(["HYG", "IEF"].map(async x => { NREQ++; const r = await fetch("https://query1.finance.yahoo.com/v8/finance/chart/" + x + "?range=1mo&interval=1d", { headers: { "User-Agent": UA, Accept: "application/json" } });
+      const c = (await r.json()).chart.result[0].indicators.quote[0].close.filter(v => v != null); return c[c.length - 1] / c[c.length - 6] - 1; }));
+    hyg = Math.round((P[0] - P[1]) * 1000) / 10;
+  } catch (e) {}
+  if (hyg != null && hyg <= -1) { pV += 1; raisons.push({ p: 1.3, axe: "vol", t: "Les prêteurs deviennent prudents : les obligations des entreprises fragiles font " + mtNum(-hyg) + " point de moins que celles de l'État américain sur une semaine." }); }
   if (hy5 != null && hy5 >= 0.3) { pV += 1; raisons.push({ p: 1.3, axe: "vol", t: "Les prêteurs deviennent prudents : l'écart de taux des entreprises fragiles s'est élargi de " + mtNum(hy5, 2) + " point en une semaine." }); }
   pV = Math.min(4, pV);
   // 3. Flux d'infos (24 dernières heures contre la normale des 5 derniers jours ouvrés)
@@ -3109,7 +3117,7 @@ async function meteo(env, now, opts = {}) {
   else if (!we && hmS < "15:30") cle = { heure: "15h30", quoi: "Ouverture de New York" };
   const R = raisons.sort((a, b) => b.p - a.p).slice(0, 3).map(r => r.t);
   const out = { maj: new Date(now).toISOString(), jour, niveau: niv, nom: MT_NIV[niv][0], emoji: MT_NIV[niv][1], score, axes: { agenda: pA, vol: pV, flux: pF }, raisons: R, cle,
-    donnees: { vix: vix && vix.prix, vix3m: v3 && v3.prix, nasdaqFutures: dnq != null ? Math.round(dnq * 100) / 100 : null, ecartHy5j: hy5 != null ? Math.round(hy5 * 100) / 100 : null, flux: Math.round(flux * 10) / 10, fluxNormal: norm },
+    donnees: { vix: vix && vix.prix, vix3m: v3 && v3.prix, nasdaqFutures: dnq != null ? Math.round(dnq * 100) / 100 : null, ecartHy5j: hy5 != null ? Math.round(hy5 * 100) / 100 : null, hygContreIef5j: hyg, flux: Math.round(flux * 10) / 10, fluxNormal: norm },
     jours, amorce: true };
   if (opts.ecrire === false) return out;
   const w = await gh(env, MT_P, { method: "PUT", body: JSON.stringify({ message: "Météo du marché : " + out.nom + " (" + score + "/10)", content: b64e(JSON.stringify(out, null, 1) + "\n"), sha }) }); NREQ++;
