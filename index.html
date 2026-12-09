@@ -341,7 +341,7 @@ main{overflow-x:clip}.sc-pile a,.sc-pile button,.sc-pile img{-webkit-user-drag:n
 </style>
 
 <header style="position:relative"><button type="button" id="cfg-tap" aria-hidden="true" tabindex="-1" style="position:absolute;top:0;right:0;width:72px;height:72px;opacity:0;border:0;background:transparent;padding:0;min-height:0;z-index:5"></button><div class="band">
-  <div class="htop"><h1>TRADY<button type="button" id="sante-dot" aria-label="État des données" aria-expanded="false" style="display:inline-block;vertical-align:middle;width:14px;height:14px;min-height:0;margin:0 0 4px 12px;padding:0;border:2px solid rgba(255,255,255,.7);border-radius:50%;background:#9aa0a6;cursor:pointer;position:relative;z-index:6"></button></h1><button type="button" id="mt-btn" hidden aria-label="Météo du marché" aria-expanded="false"></button></div>
+  <div class="htop"><h1 style="display:flex;align-items:center;line-height:1">TRADY<button type="button" id="sante-dot" aria-label="État des données" aria-expanded="false" style="display:inline-block;vertical-align:middle;width:14px;height:14px;min-height:0;margin:0 0 0 12px;padding:0;border:2px;flex:none solid rgba(255,255,255,.7);border-radius:50%;background:#9aa0a6;cursor:pointer;position:relative;z-index:6"></button></h1><button type="button" id="mt-btn" hidden aria-label="Météo du marché" aria-expanded="false"></button></div>
   <div id="mt-pop" hidden></div>
   <div id="sante-pop" hidden style="position:absolute;left:16px;right:16px;top:100%;z-index:50;max-width:560px;margin-top:4px;padding:12px 14px;background:var(--card,#fff);color:var(--ink,#222);border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,.18);font-size:14px"></div>
   <nav aria-label="Vues">
@@ -2438,7 +2438,7 @@ $('#cfg-test').onclick=async e=>{
 };
 $('#cfg-show')&&($('#cfg-show').onclick=e=>{const f=[...document.querySelectorAll('#cfg-form input[id^="cfg-"]')].filter(i=>i.id!=='cfg-ghRepo');const vis=f.some(i=>i.type==='text');f.forEach(i=>{i.type=vis?'password':'text';i._eye&&i._eye()});e.target.textContent=vis?'Afficher les clés':'Masquer les clés'});
 /* ---------- Version de l'appli et mise à jour (même site pour le web, l'iPhone et l'APK Android) ---------- */
-const DESK_VER='2026-12-09 c9';
+const DESK_VER='2026-12-09 d1';
 if('serviceWorker' in navigator&&location.protocol==='https:'){
   const hadCtl=!!navigator.serviceWorker.controller;let reloaded=false;
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadCtl&&!reloaded){reloaded=true;location.reload()}});

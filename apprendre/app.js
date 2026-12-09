@@ -250,7 +250,7 @@ body.ap-open{overflow:hidden}
 .qcm-pause svg{width:18px;height:18px}
 .qcm-x.pause .qcm-pause{background:var(--up);color:#fff}
 .qcm-next{margin-top:10px;width:100%;min-height:46px;justify-content:center;background:var(--ink);color:var(--bg);border:0;border-radius:14px;font:700 15px var(--f-b)}
-.qcm-ft{display:flex;justify-content:space-between;gap:8px;font-size:12px;color:var(--mute);margin-top:10px}
+.qcm-ft{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12px;color:var(--mute);margin-top:10px;position:relative}.qcm-sc{all:unset;cursor:pointer;padding:2px 6px;border-radius:6px;color:var(--mute)}.qcm-sc:hover,.qcm-sc[aria-expanded="true"]{background:var(--soft)}.qcm-pop{position:absolute;right:0;bottom:calc(100% + 6px);z-index:5;background:var(--card,#fff);border:1px solid var(--line);border-radius:10px;padding:8px;box-shadow:0 4px 14px rgba(0,0,0,.12);min-width:190px}.qcm-pop button{all:unset;display:block;cursor:pointer;text-align:center;padding:7px 10px;border-radius:8px;font-weight:600;font-size:13px;background:var(--soft);color:var(--ink)}.qcm-pop button.sure{background:#c92a2a;color:#fff}
 @media (prefers-reduced-motion:reduce){.qcm-track,.qcm-vp{transition:none}.qcm-p,.qcm-xp{animation-duration:.01s}}
 `;
 function injectCss(){if(document.getElementById('ap-css'))return;const s=document.createElement('style');s.id='ap-css';s.textContent=css;document.head.appendChild(s)}
@@ -524,7 +524,7 @@ function qcHead(){const box=document.getElementById('ap-qcm');if(!box)return;con
   box.classList.toggle('feu',n>=5);const pips=box.querySelectorAll('.qcm-pips i');pips.forEach((p,k)=>p.classList.toggle('on',n>=5||k<n%5));
   const cb=box.querySelector('.qcm-combo');if(cb){cb.innerHTML=(n>=3?SVG('flame'):'')+esc(qcComboTxt());[3,5,10,20].forEach(t=>box.classList.toggle('l'+t,n>=t));cb.classList.toggle('on',n>0);const lv=Math.min(n,15);cb.classList.toggle('vib',n>=2);cb.style.setProperty('--sh',(0.3+lv*0.25).toFixed(2));cb.style.setProperty('--vs',Math.max(.12,.5-lv*.025).toFixed(3)+'s')}
   const it=QC.it,p=it&&it.f?pc(it.f.p):null,tg=box.querySelector('.qcm-tag');if(tg){tg.textContent=it?(it.kind==='x'?'Calcul · ':'')+(p?p.t:''):'';box.style.setProperty('--pc',p?p.c:'#1864ab')}
-  const ft=box.querySelector('.qcm-ft');if(ft)ft.innerHTML='<span>Record : '+q.best+' d\'affilée</span><span>'+q.ok+' justes sur '+q.n+'</span>'}
+  const ft=box.querySelector('.qcm-ft');if(ft)ft.innerHTML='<span>Record : '+q.best+' d\'affilée</span><button type="button" class="qcm-sc" data-qcmsc aria-expanded="false">'+q.ok+' justes sur '+q.n+'</button>'}
 function qcBody(it){return'<div class="qcm-body"><p class="qcm-q">'+esc(it.q)+'</p><div class="qcm-ch">'+it.ch.map((c,m)=>'<button type="button" data-qcm="'+m+'"><i>'+'ABCD'[m]+'</i><span>'+esc(c)+'</span></button>').join('')+'</div></div>'}
 function qcDraw(){const box=document.getElementById('ap-qcm');if(!box)return;injectCss();
   if(!QC)QC={combo:+qcState().cur||0,it:qcPick()};if(!QC.it)QC.it=qcPick();if(!QC.it)return;
@@ -564,6 +564,9 @@ function qcNext(same){clearTimeout(qcT);const box=document.getElementById('ap-qc
   setTimeout(()=>{tr.replaceWith(nw);vp.style.height='';qcBusy=false},400)}
 document.addEventListener('click',e=>{const T=e.target;if(!T.closest)return;let x;
   if(x=T.closest('[data-qcmretry]')){if(QC&&!document.querySelector('#ap-qcm .qcm-track'))qcNext(true);return}
+  if(x=T.closest('[data-qcmreset]')){if(!x.classList.contains('sure')){x.classList.add('sure');x.textContent='Confirmer la remise à zéro';return}const q=qcState();q.n=0;q.ok=0;learnSave();qcHead();return}
+  if(x=T.closest('[data-qcmsc]')){const ft=x.parentNode,op=ft.querySelector('.qcm-pop');if(op){op.remove();x.setAttribute('aria-expanded','false');return}ft.insertAdjacentHTML('beforeend','<div class="qcm-pop"><button type="button" data-qcmreset>Remettre le score à zéro</button></div>');x.setAttribute('aria-expanded','true');return}
+  if(!T.closest('.qcm-pop')){const op=document.querySelector('.qcm-pop');if(op){op.remove();const b=document.querySelector('[data-qcmsc]');if(b)b.setAttribute('aria-expanded','false')}}
   if(x=T.closest('[data-qcm]')){qcAnswer(+x.dataset.qcm,x);return}
   if(x=T.closest('[data-qcmpause]')){qcPause(x);return}
   if(x=T.closest('[data-qcmnext]')){if(QC&&!document.querySelector('#ap-qcm .qcm-track'))qcNext();return}});
