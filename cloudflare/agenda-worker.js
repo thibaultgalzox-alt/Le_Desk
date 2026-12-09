@@ -1129,7 +1129,7 @@ async function depot(env, e, doc, now, ecrire) {
     for (const j of [...new Set([0, 864e5].map(k => new Date(ech + k).toLocaleDateString("en-CA", { timeZone: "Europe/Paris" })))]) {
       try { NREQ++; const { v } = await lireJson(env, "data/journal/" + j + ".json");
         for (const x of (v && v.evenements) || []) if (String(x.id).startsWith("sec:") && (x.tickers || []).includes(tick) && x.donnees && x.donnees.forme && !liste.some(y => y.num === x.donnees.accession))
-          liste.unshift({ forme: String(x.donnees.forme).toUpperCase(), accepte: x.quand, date: String(x.quand).slice(0, 10), num: x.donnees.accession || "", doc: null, url: x.lien || null, via: "journal" });
+          liste.unshift({ forme: String(x.donnees.forme).toUpperCase(), accepte: x.quand, date: String(x.quand).slice(0, 10), num: x.donnees.accession || "", doc: null, url: x.lien || null, via: "journal", extrait: x.donnees.extrait || null });
       } catch (x) {}
     }
   }
@@ -1144,6 +1144,11 @@ async function depot(env, e, doc, now, ecrire) {
   Object.assign(d, { cik, rapport: rap ? rap.accepte : null, avisRetard: nt ? nt.accepte : null, avisAncien: ntAncien ? ntAncien.accepte : null });
   const mn = (now - ech) / 60000, fini = rap || nt || mn >= 6;   // 6 min : le registre EDGAR met parfois quelques minutes à lister un dépôt
   if (!ecrire || !fini) return d;
+  // 9 déc. 2026 (NVDA) : le 10-Q a été écrit avec le scénario du matin en guise d'analyse (budget de la minute épuisé, et aucun texte
+  // du rapport car la SEC refuse le serveur). Désormais : rapport déposé mais extrait pas encore rangé par le veilleur GitHub
+  // (moins de 12 min) ou minute trop chargée : on n'écrit rien et on revient 2 min plus tard, pour écrire le statut ET l'analyse.
+  if (rap && !rap.doc && !rap.extrait && now - Date.parse(rap.accepte) < 12 * 60000) return Object.assign(d, { attente: "extrait du rapport attendu (veilleur GitHub)" });
+  if (NREQ >= 30 && mn < DEPOT_FIN - 2) return Object.assign(d, { attente: "minute trop chargée, analyse au prochain passage" });
   const limite = hParis(ech).replace(/^.* à /, "").replace(" (Paris)", "");
   // Échéance passée sans rien : signalé une fois (résultat provisoire, notifié), puis on guette sans réécrire jusqu'à DEPOT_FIN
   if (!rap && !nt && e.resultat && e.resultat.valeur) {
@@ -1158,14 +1163,14 @@ async function depot(env, e, doc, now, ecrire) {
     : "Heure limite SEC passée (" + limite + " à Paris, 17h30 à New York) : " + forme + " non déposé" + (ntAncien ? " malgré le délai prolongé (avis de retard du " + hParis(Date.parse(ntAncien.accepte)).replace(/ à .*$/, "") + ")" : "") + " ; aucun avis de retard (NT " + forme + ") sur EDGAR. Le serveur guette un dépôt tardif jusqu'à 4h à Paris";
   const px = await coursJour(tick);
   const news = await depeches(env, tick, ech - 15 * 36e5);
-  const extrait = rap && rap.doc ? await extraitRapport(env, cik, rap) : null;
+  const extrait = rap && rap.doc ? await extraitRapport(env, cik, rap) : (rap && rap.extrait) || null;
   const valeur = statut + (px ? " ; " + tick + " " + sg(px.var) + " % sur la séance (" + String(px.avant).replace(".", ",") + " puis " + String(px.dernier).replace(".", ",") + " " + px.devise + ")" : "");
   const r = { valeur, sens: null, provisoire: !rap && !nt ? true : undefined, tag: rap && e.resultat && e.resultat.valeur ? "-depose" : "", source: (liste.secErreur ? "Dépôts SEC lus chez Finnhub" : "SEC EDGAR") + (news.length ? " ; dépêches " + [...new Set(news.map(x => x.source))].slice(0, 3).join(", ") : "") + (px ? " ; cours Yahoo" : ""),
-    lecture: rap ? "Le rapport est déposé : " + (e.siPlusBas && !extrait ? e.siPlusBas : "voir les procédures judiciaires et les facteurs de risque dans le document.")
+    lecture: rap ? "Le rapport est déposé. " + (extrait ? "Son contenu (procédures judiciaires, risques, contrôle des comptes) est en cours d'analyse." : "Son texte n'a pas encore pu être lu : ouvre le dépôt SEC pour le détail.")
       : "Le rapport n'est pas déposé à temps. " + (news.length ? "Dernières dépêches : " + news.slice(0, 3).map(x => x.titre).join(" ; ") : "") };
   Object.assign(d, { depeches: news.length, cours: px, extrait: extrait ? extrait.length : 0 });
   let par = "serveur";
-  if (NREQ < 34) {
+  if (NREQ < 40) {
     NREQ += 6;
     const a = await analyser(env, e, Object.assign({}, r, { depot: { statut, extraitDuRapport: extrait, lien: rap ? (rap.doc ? "https://www.sec.gov/Archives/edgar/data/" + cik + "/" + rap.num.replace(/-/g, "") + "/" + rap.doc : rap.url) : null }, depeches: news, cours: px }), doc, "annonce");
     d.claude = a;

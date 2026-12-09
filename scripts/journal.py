@@ -191,6 +191,7 @@ def journaliser(evs, remplacer=None, jours_remplaces=()):
 
 # ---------------------------------------------------------------- univers
 YS = {}   # titre de la watchlist -> symbole Yahoo
+WL_TICKERS = set()   # titres de la watchlist (extrait des rapports 10-Q / 10-K lu pour eux seuls : documents lourds)
 
 
 def univers():
@@ -210,7 +211,7 @@ def univers():
     for s in (W or {}).get("sections") or []:
         for i in s.get("items") or []:
             if i.get("k") == "stock" and i.get("t"):
-                t = i["t"].upper(); U.add(t); wl.append(t); YS[t] = mouvements.ysym(i)
+                t = i["t"].upper(); U.add(t); wl.append(t); YS[t] = mouvements.ysym(i); WL_TICKERS.add(t)
                 if i.get("n"):
                     noms.setdefault(t, i["n"])
     return U, noms, wl
@@ -391,9 +392,17 @@ def evenement_sec(f, t, noms, pieces):
         if len(r) > 1:
             titre += ", et " + ", ".join(RUB.get(x, x) for x in r if x != prin)[:90]
         return dict(base, type=ty, titre=titre, donnees=d)
-    if F.startswith("10-Q"):
-        return dict(base, type="depot_reglementaire", titre=t + " : comptes trimestriels déposés (10-Q)", donnees=dict(d, comptes=True))
-    if F.startswith(("10-K", "20-F", "40-F")):
+    if F.startswith(("10-Q", "10-K", "20-F", "40-F")):
+        if pieces[0] > 0 and t in WL_TICKERS:
+            pieces[0] -= 1
+            try:
+                x = extrait_rapport(f["lien"])
+                if x:
+                    d["extrait"] = x
+            except RuntimeError:
+                pass
+        if F.startswith("10-Q"):
+            return dict(base, type="depot_reglementaire", titre=t + " : comptes trimestriels déposés (10-Q)", donnees=dict(d, comptes=True))
         return dict(base, type="depot_reglementaire", titre=t + " : comptes annuels déposés (" + f["forme"] + ")", donnees=dict(d, comptes=True))
     if F.startswith("6-K"):
         if pieces[0] > 0:
@@ -425,21 +434,70 @@ def evenement_sec(f, t, noms, pieces):
     return None
 
 
+MOTS_RAPPORT = re.compile(r"restat|material weakness|internal investigation|investigation|subpoena|department of justice|"
+                          r"export control|going concern|impairment|non-reliance|audit committee|wells notice|settlement|class action", re.I)
+
+
+def extrait_rapport(lien):
+    """10-Q, 10-K, 20-F : partie II (procédures judiciaires, facteurs de risque, autres informations) et phrases qui parlent
+    de correction des comptes, d'enquête ou de contrôle interne. Le serveur Cloudflare (refusé par la SEC) le lit dans le journal
+    pour son analyse (9 déc. 2026, NVDA : l'analyse recopiait le scénario faute d'avoir le texte du rapport)."""
+    b = get(lien)
+    if not b:
+        return None
+    s = b.decode("utf-8", "replace")
+    u = None
+    for r in re.findall(r"<tr[^>]*>(.*?)</tr>", s, re.S | re.I):
+        if re.search(r">\s*(10-Q|10-K|20-F|40-F)(/A)?\s*<", r):
+            h = re.search(r'href="([^"]+\.htm)"', r, re.I)
+            if h:
+                u = urllib.parse.urljoin("https://www.sec.gov", h.group(1).replace("/ix?doc=", "")); break
+    if not u:
+        return None
+    d = get(u, delai=120)
+    if not d:
+        return None
+    t = d.decode("utf-8", "replace")
+    t = re.sub(r"(?is)<(script|style|ix:header)[^>]*>.*?</\1>", " ", t)
+    t = html.unescape(re.sub(r"<[^>]+>", " ", t))
+    t = re.sub(r"\s+", " ", t)
+    k = -1
+    for m in re.finditer(r"PART II\W{0,10}OTHER INFORMATION", t, re.I):
+        k = m.start()
+    if k < 0:
+        m = list(re.finditer(r"Item 1A\W{0,5}Risk Factors", t, re.I))
+        k = m[-1].start() if m else -1
+    partie2 = t[k:k + 6000] if k >= 0 else ""
+    phrases, vus = [], set()
+    for p in re.split(r"(?<=[.;])\s+", t):
+        if 40 <= len(p) <= 600 and MOTS_RAPPORT.search(p) and p[:80] not in vus and p not in partie2:
+            vus.add(p[:80]); phrases.append(p)
+        if sum(len(x) for x in phrases) > 3500:
+            break
+    out = ("PARTIE II : " + partie2 if partie2 else "") + (" || PHRASES CLÉS : " + " | ".join(phrases) if phrases else "")
+    return out[:10000] or None
+
+
 def communiques_manquants():
     jour = JOUR_P(MAINTENANT)
     J, _ = lire("data/journal/" + jour + ".json")
-    L = [x for x in sorted((J or {}).get("evenements") or [], key=lambda y: y.get("quand", ""), reverse=True) if str(x.get("id", "")).startswith("sec:") and x.get("type") == "resultats"
-         and x.get("lien") and "communique" not in (x.get("donnees") or {}) and (x.get("donnees") or {}).get("essaisCommunique", 0) < 3][:3]
+    rap = lambda x: x.get("type") == "depot_reglementaire" and (x.get("donnees") or {}).get("comptes")
+    L = [x for x in sorted((J or {}).get("evenements") or [], key=lambda y: y.get("quand", ""), reverse=True) if str(x.get("id", "")).startswith("sec:")
+         and (x.get("type") == "resultats" or rap(x)) and x.get("lien") and "communique" not in (x.get("donnees") or {}) and "extrait" not in (x.get("donnees") or {})
+         and (x.get("donnees") or {}).get("essaisCommunique", 0) < 3][:3]
     if not L:
         return 0
     lus = {}
     for x in L:
         g = {}
         try:
-            texte_piece(x["lien"], garder=g)
+            if rap(x):
+                g["extrait"] = extrait_rapport(x["lien"])
+            else:
+                texte_piece(x["lien"], garder=g)
         except RuntimeError:
             pass
-        lus[x["id"]] = g.get("texte")
+        lus[x["id"]] = ("extrait", g["extrait"]) if g.get("extrait") else ("communique", g.get("texte"))
 
     def fusion(v):
         if not v:
@@ -447,14 +505,14 @@ def communiques_manquants():
         for y in v.get("evenements") or []:
             if y.get("id") in lus:
                 d = y.setdefault("donnees", {})
-                if lus[y["id"]]:
-                    d["communique"] = lus[y["id"]]; d.pop("essaisCommunique", None)
+                if lus[y["id"]][1]:
+                    d[lus[y["id"]][0]] = lus[y["id"]][1]; d.pop("essaisCommunique", None)
                 else:
                     d["essaisCommunique"] = d.get("essaisCommunique", 0) + 1
         v["maj"] = ISO(MAINTENANT)
         return v
     ecrire("data/journal/" + jour + ".json", fusion, "Journal : texte de " + str(len(lus)) + " communiqué(s) de résultats")
-    return sum(1 for t in lus.values() if t)
+    return sum(1 for t in lus.values() if t[1])
 
 
 def veille_sec(E, U, noms):
