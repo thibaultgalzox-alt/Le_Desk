@@ -9,7 +9,7 @@ Usage : python3 scripts/scanner_relais.py [normal|essai]   (essai : calcule et a
 import base64, io, json, os, subprocess, sys, tarfile, tempfile, time, urllib.error, urllib.parse, urllib.request
 
 SERVEUR = os.environ.get("DESK_SERVEUR", "https://desk-agenda.thibault-galzox-f8f.workers.dev").rstrip("/")
-FICHIERS = ["data/meta/scanner.json", "data/meta/suivi.json", "data/agenda/archive.json"]
+FICHIERS = ["data/meta/pistes.json", "data/meta/scanner.json", "data/meta/suivi.json", "data/agenda/archive.json"]
 
 
 def jeton():
@@ -63,7 +63,13 @@ def main():
     racine = os.path.join(dossier, os.listdir(dossier)[0])
     avant = {f: open(os.path.join(racine, f), "rb").read() if os.path.exists(os.path.join(racine, f)) else None for f in FICHIERS}
     subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "scanner.py"), racine], check=True)
+    try:   # pistes du jour de l'Accueil (scripts/pistes.py), après le scanner ; un échec n'empêche pas d'écrire le scanner
+        subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "pistes.py"), racine], check=True)
+    except Exception as e:
+        print("pistes : échec", e)
     for f in FICHIERS:
+        if not os.path.exists(os.path.join(racine, f)):
+            print(f, ": absent"); continue
         apres = open(os.path.join(racine, f), "rb").read()
         if apres == avant[f]:
             print(f, ": inchangé"); continue

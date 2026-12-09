@@ -266,6 +266,16 @@ input.rg-sw{appearance:none;-webkit-appearance:none;flex:none;box-sizing:border-
 .rg-vis{overflow:visible}.rg-vis>.rg-row:first-child{border-radius:17px 17px 0 0}#maj-row{position:relative}.rg-alerte{display:none;position:absolute;top:-11px;left:-9px;line-height:0;filter:drop-shadow(0 1px 2px rgba(0,0,0,.3))}#maj-row.rg-old{background:#8c1240;color:#fff}#maj-row.rg-old .rg-alerte{display:block}#maj-row.rg-old .rg-s,#maj-row.rg-old .warn{color:#ffd6e4}#maj-row.rg-old .rg-btn{background:#fff;color:#8c1240;border-color:#fff}
 .chrono{list-style:none;padding:0;margin:0}.chrono li{display:grid;grid-template-columns:64px minmax(0,1fr);gap:10px;padding:6px 0;border-top:1px solid var(--line)}.chrono li:first-child{border-top:0}.chrono b{font-family:var(--f-d)}
 .empty{border:1px dashed var(--line);border-radius:12px;padding:14px;color:var(--mute);font-size:14px}
+.bj{max-width:720px;margin:0 0 18px}.bj-h{font-size:26px;margin:4px 0 10px}
+.bj-res{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:0 0 14px}.bj-res div{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px}.bj-res b{display:block;font-size:24px;line-height:1.1}.bj-res span{font-size:12.5px;color:var(--mute)}
+.bj-t{font-size:15px;margin:14px 0 8px;display:flex;gap:8px;align-items:center}
+.bj-p{background:var(--card);border:1px solid var(--line);border-left:6px solid var(--c,#9aa3ad);border-radius:12px;padding:12px 14px;margin:0 0 10px}
+.bj-p .hd{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;cursor:pointer}.bj-p .tk{font-weight:800;font-size:19px}.bj-p .nm{color:var(--mute);font-size:13px;flex:1;min-width:0}
+.bj-p .fa{font:700 11.5px var(--f-b);padding:3px 9px;border-radius:6px;background:var(--c,#9aa3ad);color:#fff;white-space:nowrap}
+.bj-p .pq{margin:6px 0 4px}.bj-p .me{font-size:13px;background:var(--soft);border-radius:8px;padding:7px 9px;margin-top:6px}
+.bj-p button.ex{margin-top:6px;font-size:12.5px;padding:4px 10px}.bj-p .xp{font-size:13px;margin-top:6px;background:var(--soft);border-radius:8px;padding:8px 10px}
+.bj-v{background:var(--soft);border-radius:12px;padding:10px 12px;margin:0 0 10px;font-size:13.5px}
+.bj-e{display:flex;gap:10px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 12px;margin:0 0 6px;cursor:pointer}.bj-e b{white-space:nowrap}
 .rt-card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:7px 10px;margin:0 0 10px;font-size:13px}
 .rt-h{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}
 .rt-s{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin-top:5px}
@@ -311,6 +321,7 @@ main{overflow-x:clip}.sc-pile a,.sc-pile button,.sc-pile img{-webkit-user-drag:n
 <main>
 <!-- ============ TABLEAU DE BORD ============ -->
 <section class="view band" id="v-jour">
+  <div id="bonjour"></div>
   <div id="al-dash"></div>
   <div id="frais"></div>
   <div class="rt-card" id="routine"></div>
@@ -2386,7 +2397,7 @@ $('#cfg-test').onclick=async e=>{
 };
 $('#cfg-show')&&($('#cfg-show').onclick=e=>{const f=[...document.querySelectorAll('#cfg-form input[id^="cfg-"]')].filter(i=>i.id!=='cfg-ghRepo');const vis=f.some(i=>i.type==='text');f.forEach(i=>{i.type=vis?'password':'text';i._eye&&i._eye()});e.target.textContent=vis?'Afficher les clés':'Masquer les clés'});
 /* ---------- Version de l'appli et mise à jour (même site pour le web, l'iPhone et l'APK Android) ---------- */
-const DESK_VER='2026-12-09 b5';
+const DESK_VER='2026-12-09 b6';
 if('serviceWorker' in navigator&&location.protocol==='https:'){
   const hadCtl=!!navigator.serviceWorker.controller;let reloaded=false;
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadCtl&&!reloaded){reloaded=true;location.reload()}});
@@ -3025,6 +3036,33 @@ function initStats(){const D=initDoc,S=D.stats||{},R=D.rappel||{},pf=D.pf;const 
     +hs.map(h=>'<tr><td>J+'+h+'</td><td class="num">'+S[h].n+'</td><td class="num '+cls(S[h].ecart)+'">'+inPts(S[h].ecart)+'</td><td class="num">'+S[h].justes+' %</td><td class="num">'+(h==='1'?inPts(R.j1):'')+'</td></tr>').join('')+'</tbody></table></div>':'<p class="small">Pas encore de grappe mesurée.</p>';
   return'<p class="small" style="margin:6px 0 4px"><b>Hors échantillon, depuis le '+esc(shortD(D.horsEchantillon))+'</b> (des données que le bilan n\'a jamais vues)</p>'+tab
     +(pf?'<p class="small" style="margin:6px 0">Gardées 10 séances depuis le '+esc(shortD(pf.debut))+' : <b class="'+cls(pf.total-pf.qqqTotal)+'">'+pct(pf.total,1)+'</b> contre '+pct(pf.qqqTotal,1)+' pour QQQ, baisse maximale '+pct(pf.baisseMax,1)+', investi en moyenne à '+pf.investi+' % (le reste dans QQQ).</p>'+initCourbe(pf):'')}
+/* Accueil « Bonjour Thibaut, » (9 déc. 2026) : pistes du jour triées par le serveur (scripts/pistes.py, data/meta/pistes.json),
+   chacune avec le taux de réussite MESURÉ de son signal. En tête : seulement les signaux qui ont fait leurs preuves. */
+let pistesDoc=null;
+const BJ_ST={prouve:['A fait ses preuves','#1f8a4c'],prometteur:['Prometteur, pas prouvé','#c77700'],pas_prouve:['Pas prouvé','#6b7480'],inconnu:['Mesure en cours','#6b7480']};
+const bjN=(x,d=2)=>x==null?'?':(x>0?'+':'')+Number(x).toFixed(d).replace('.',',');
+function bjMesure(S){const c=S&&S.chiffres;if(!c)return 'Mesure sur l\'historique en cours : le taux de réussite s\'affichera ici.';
+  return 'Mesuré de '+esc(c.periode)+' sur '+Number(c.n).toLocaleString('fr-FR')+' cas : '+(c.justes!=null?'a battu '+esc(c.contre)+' '+Math.round(c.justes)+' fois sur 100, ':'')
+    +'écart moyen '+bjN(c.net)+' pt après frais en '+c.horizon+' séances'+(c.recent!=null?' (depuis avril 2024 : '+bjN(c.recent)+' pt)':'')+'.'
+    +(c.ligneMin?' Ligne d\'au moins '+c.ligneMin.toLocaleString('fr-FR')+' € pour que les 2 € d\'ordres ne mangent pas plus de la moitié du gain moyen.':(c.brut!=null&&c.brut<=0.1?' Le gain moyen avant frais ne couvre même pas l\'écart achat-vente, quel que soit le montant.':''))}
+function bjPiste(p,i){const D=pistesDoc,S=(D.signaux||{})[p.sig]||{},st=BJ_ST[S.statut]||BJ_ST.inconnu;
+  return '<div class="bj-p" style="--c:'+st[1]+'"><div class="hd" data-tk="'+esc(p.t)+'"><span class="tk">'+esc(p.t)+'</span><span class="nm">'+esc(p.nom)+(p.wl?' · ta watchlist':'')+'</span><span class="fa">'+st[0]+'</span></div>'
+    +'<div class="pq"><b>'+esc(S.nom||p.sig)+'.</b> '+esc(p.pourquoi)+'</div><div class="me">'+bjMesure(S)+'</div>'
+    +'<button class="ex" data-bjx="'+i+'">Ce que ça mesure</button><div class="xp" id="bjx'+i+'" hidden>'+esc(S.mesure||'')+'</div></div>'}
+function renderBonjour(){const box=$('#bonjour');if(!box)return;const D=pistesDoc;
+  if(!D){box.innerHTML='<div class="bj"><h2 class="bj-h">Bonjour Thibaut,</h2><div class="bj-v">Les pistes du jour arrivent chaque matin vers 7h10, triées par le serveur.</div></div>';return}
+  const R=D.resume||{},T=D.tete||[],V=D.surveiller||[],now=new Date().toISOString(),E=(D.evenements||[]).filter(e=>(e.quand||'')>=now.slice(0,16));
+  let h='<div class="bj"><h2 class="bj-h">Bonjour Thibaut,</h2>'
+    +'<div class="bj-res"><div><b>'+(R.inities||0)+'</b><span>achats d\'initiés sérieux sur 7 jours</span></div><div><b>'+(R.prouvees||0)+'</b><span>piste'+(R.prouvees>1?'s':'')+' qui a fait ses preuves</span></div><div><b>'+E.length+'</b><span>moment'+(E.length>1?'s':'')+' à fort enjeu</span></div></div>'
+    +'<div class="bj-t">⭐ En tête</div>'
+    +(T.length?T.map((p,i)=>bjPiste(p,'t'+i)).join(''):'<div class="bj-v">Aucun signal n\'a encore battu l\'indice frais déduits sur tout l\'historique. Les pistes ci-dessous sont à creuser, pas à suivre les yeux fermés.</div>')
+    +(V.length?'<div class="bj-t">👀 À surveiller</div>'+V.map((p,i)=>bjPiste(p,'v'+i)).join(''):'')
+    +(E.length?'<div class="bj-t">⏱️ Moments à fort enjeu</div>'+E.map(e=>'<div class="bj-e" data-ag="1"><b>'+esc(new Date(e.quand).toLocaleString('fr-FR',{weekday:'short',hour:'2-digit',minute:'2-digit'}))+'</b><span>'+esc(e.titre)+'</span></div>').join(''):'')
+    +'<div class="bj-v small">'+esc(D.regle||'')+' Frais comptés : '+String(D.frais||0.6).replace('.',',')+' % par aller-retour (Trade Republic, ligne d\'environ 400 €). Calculé le '+esc(shortD((D.maj||'').slice(0,10)))+'.</div></div>';
+  box.innerHTML=h;
+  box.querySelectorAll('[data-tk]').forEach(el=>el.onclick=()=>openTicker(el.dataset.tk));
+  box.querySelectorAll('[data-bjx]').forEach(el=>el.onclick=()=>{const x=$('#bjx'+el.dataset.bjx);if(x)x.hidden=!x.hidden});
+  box.querySelectorAll('[data-ag]').forEach(el=>el.onclick=()=>{location.hash='agenda'})}
 function renderInit(){const box=$('#b-init');if(!box)return;const D=initDoc;
   if(!D||!D.signaux){box.innerHTML='<p class="muted">Premier relevé en cours : la lecture des dépôts de la SEC depuis mars 2026 prend une à deux heures.</p>';return}
   const R=D.rappel||{},L=D.signaux.filter(s=>days(s.d)>=-21);
@@ -3155,6 +3193,7 @@ document.addEventListener('click',e=>{const d=$('#sante-dot'),p=$('#sante-pop');
   db.doc('meta/coince').onSnapshot(s=>{ocDoc=s.exists?s.data():null;renderOC()},()=>{});
   db.doc('meta/scanner').onSnapshot(s=>{scanDoc=s.exists?s.data():null;renderScan();feedSoon()},()=>{});
   db.doc('meta/veille').onSnapshot(s=>{veilleDoc=s.exists?s.data():null;renderVeille();feedSoon();if(current&&location.hash==='#titre')try{ficheVeille(current);ficheInit(current)}catch(x){}},()=>{});
+  db.doc('meta/pistes').onSnapshot(s=>{pistesDoc=s.exists?s.data():null;renderBonjour()},()=>{renderBonjour()});
   db.doc('meta/inities').onSnapshot(s=>{initDoc=s.exists?s.data():null;renderInit();feedSoon();if(current&&location.hash==='#titre')try{ficheInit(current)}catch(x){}},()=>{});
   db.doc('meta/retro').get().then(s=>{retroDoc=s.exists?JSON.parse(JSON.stringify(s.data())):null;renderScan()}).catch(()=>{});
   db.doc('meta/suivi').onSnapshot(s=>{suiviDoc=s.exists?s.data():null;renderScan();renderJournal();feedSoon()},()=>{});

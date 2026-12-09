@@ -15,7 +15,7 @@ B. Qualité et prix bas face aux concurrents du même secteur (« qv »)
    prix = rendement du bénéfice (résultat net sur capitalisation) et fonds propres sur capitalisation.
    Rang dans le secteur (au moins 8 sociétés), note = moitié qualité, moitié prix. Panier égal des 10 % les mieux notés
    de chaque secteur, gardé le mois entier (« qv ») ou 10 séances (« qv10 »).
-Frais : 0,3 % aller-retour (Trade Republic : 2 € d'ordres sur 1 000 € plus l'écart achat-vente), sur chaque titre entré.
+Frais : 0,6 % aller-retour (Trade Republic : 2 € d'ordres sur une ligne d'environ 400 € plus l'écart achat-vente), sur chaque titre entré.
 Références : QQQ et le panier égal de tout l'univers sur les mêmes séances (ce second écart neutralise le biais
 des titres d'aujourd'hui, l'univers étant celui des sociétés cotées aujourd'hui).
 Statut : « prouve » si écart net > 0 contre QQQ ET contre le panier égal sur 2019 à la fin, t ≥ 2 contre le panier
@@ -31,7 +31,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import retro
 
 SERVEUR = os.environ.get("DESK_SERVEUR", "https://desk-agenda.thibault-galzox-f8f.workers.dev").rstrip("/")
-FRAIS = 0.3   # Trade Republic : 1 € par ordre (2 € l'aller-retour sur 1 000 €) + écart achat-vente LS Exchange ~0,1 %
+FRAIS = 0.6   # Trade Republic : 1 € par ordre, lignes de 100 à 800 € (2 € l'aller-retour sur ~400 € = 0,5 %) + écart achat-vente LS Exchange ~0,1 %
 COUPURE = "2024-04-12"
 DUR = ["NetIncomeLoss", "GrossProfit", "OperatingIncomeLoss"]
 INST = ["Assets", "StockholdersEquity"]
