@@ -64,6 +64,8 @@ export default {
       // Alertes personnalisées : chaque minute (cours relu toutes les 3 à 8 s), seulement quand l'agenda n'occupe pas la minute
       // Veille événements : le soir après la clôture de New York, une vingtaine de requêtes par minute jusqu'à la fin du relevé
       // Graphiques du soir d'abord (dès 16h08 à New York, une dizaine de minutes), puis la veille (au plus tard dès 16h45)
+      // Vigie (avant la veille du soir, qui occupe la minute) : relance les cartes publiées sans vraie analyse, signale le reste
+      if (st.k <= 1 && NREQ < 20 && Date.now() - VG_A >= 3 * 60e3) { VG_A = Date.now(); try { await vigie(env, Date.now()); } catch (x) {} }
       const sea = seanceUS(Date.now()), nmn = nyMinutes(Date.now()), gCle = sea + (nmn >= 20 * 60 || nmn < 9 * 60 ? ":nuit" : ":soir");
       const gOk = String(G_FINI).startsWith(sea + ":") || nmn >= 16 * 60 + 45;
       if (st.k <= 1 && NREQ < 12 && gOk && V_FINI !== sea) { try { const v = await veille(env, Date.now()); if (v.etape === "fini" || /déjà fait/.test(v.saute || "")) V_FINI = seanceUS(Date.now()); } catch (x) {} }
@@ -72,8 +74,6 @@ export default {
       // Analyses écrites des annonces 1/3 et 2/3 (IA gratuites, relues) : une par minute au plus, dès que la minute le permet
       if (NREQ < 20) { let fait = null; try { fait = await analysesLibres(env, Date.now(), st); } catch (x) {}
         if (!fait && NREQ < 16) { try { await journalAnalyses(env, Date.now()); } catch (x) {} } }
-      // Vigie : relance les cartes publiées sans vraie analyse, signale le reste dans la pastille de santé
-      if (st.k <= 1 && NREQ < 14 && Date.now() - VG_A >= 3 * 60e3) { VG_A = Date.now(); try { await vigie(env, Date.now()); } catch (x) {} }
       // Scénarios de l'Agenda (IA gratuite, relue par un autre modèle) : un lot toutes les 12 minutes au plus, quand la minute est calme
       if (st.k <= 1 && NREQ < 10 && Date.now() - SC_A >= SC_PAS) { SC_A = Date.now(); try { await scenarios(env, Date.now()); } catch (x) {} }
       if (st.k <= 1 && NREQ < 22 && sea && G_FINI !== gCle) { try { const g = await graphiquesSoir(env, Date.now()); if (g.etape === "fini") G_FINI = gCle; } catch (x) {} }
