@@ -1610,7 +1610,7 @@ async function pousser(env, msg, seulement = null, err = []) {
   if (!env.GH_TOKEN) return 0;
   const r = await gh(env, "data/meta/push.json");
   if (!r.ok) return 0;
-  const abonnes = Object.entries((JSON.parse(b64d((await r.json()).content)).abonnes) || {}).filter(([id, a]) => a && (a.fcm || (a.sub && a.sub.endpoint)) && (!seulement || id === seulement)).slice(0, 5);
+  const abonnes = Object.entries((JSON.parse(b64d((await r.json()).content)).abonnes) || {}).filter(([id, a]) => a && a.fcm && (!seulement || id === seulement)).slice(0, 5);
   if (!abonnes.length) return 0;
   let n = 0, v = null;
   for (const [, a] of abonnes) {

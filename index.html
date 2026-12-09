@@ -2345,7 +2345,7 @@ $('#cfg-test').onclick=async e=>{
 };
 $('#cfg-show')&&($('#cfg-show').onclick=e=>{const f=[...document.querySelectorAll('#cfg-form input[id^="cfg-"]')].filter(i=>i.id!=='cfg-ghRepo');const vis=f.some(i=>i.type==='text');f.forEach(i=>{i.type=vis?'password':'text';i._eye&&i._eye()});e.target.textContent=vis?'Afficher les clés':'Masquer les clés'});
 /* ---------- Version de l'appli et mise à jour (même site pour le web, l'iPhone et l'APK Android) ---------- */
-const DESK_VER='2026-12-09 a2';
+const DESK_VER='2026-12-09 a3';
 if('serviceWorker' in navigator&&location.protocol==='https:'){
   const hadCtl=!!navigator.serviceWorker.controller;let reloaded=false;
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadCtl&&!reloaded){reloaded=true;location.reload()}});
@@ -2391,6 +2391,10 @@ if(PN){try{PN.addListener('pushNotificationActionPerformed',()=>{location.hash='
 async function pushEnregistrer(test){
   const out=$('#push-out');const dit=t=>{if(out)out.textContent=t};
   if(NATIF)return pushNatif(test,dit);
+  // Notifications web coupées (9 déc. 2026) : seule l'appli Android reçoit, par Firebase. On retire l'abonnement web de ce navigateur.
+  try{if('serviceWorker' in navigator){const reg=await navigator.serviceWorker.getRegistration();const sub=reg&&reg.pushManager&&await reg.pushManager.getSubscription();if(sub)await sub.unsubscribe()}}catch(e){}
+  try{localStorage.removeItem('desk-push-ok')}catch(e){}
+  dit("Les notifications passent uniquement par l'appli Android. Installe‑la depuis les Releases GitHub pour les recevoir.");return false;
   if(!('serviceWorker' in navigator)||!('PushManager' in window)||!('Notification' in window)){dit("Ce navigateur ne gère pas les notifications. Sur Android : ouvre le Desk dans Chrome, menu ⋮, « Installer l'application », puis réessaie depuis l'icône.");return false}
   if(Notification.permission!=='granted'){if(!test)return false;const p=await Notification.requestPermission();if(p!=='granted'){dit(p==='denied'?"Notifications refusées. Pour les autoriser : appui long sur l'icône du Desk, Infos sur l'appli, Notifications.":"Autorisation non donnée.");return false}}
   const srv=await srvUrl();if(!srv){dit("Le serveur de l'agenda n'est pas encore connu (data/meta/serveur.json) : ouvre son adresse avec ?test=1 une fois.");return false}
