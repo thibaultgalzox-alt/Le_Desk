@@ -1229,6 +1229,7 @@ async function envoiClaude(env, sys, donnees) {
 // Contrôle du texte avant affichage
 function controle(t, donnees) {
   if (!t || t.length < 60) return "texte vide";
+  { const x = sensContredit(t, donnees && donnees.sens); if (x) return x; }
   // filtre anti conseil supprimé le 9 déc. 2026 à la demande de tHIBS (il jetait des textes justes, ex. « achète » au sens économique)
   // chaque nombre avec décimale ou pourcentage doit apparaître dans les données fournies
   const source = JSON.stringify(donnees).replace(/\s/g, "");
@@ -1341,6 +1342,7 @@ function anRegles(o, donnees) {
     const t = String(o[k] || "").replace(/\s*[—–]\s*/g, ", ").replace(/(\d)\.(\d)/g, "$1,$2").replace(/\s+/g, " ").trim();
     if (t.length < mi) return { erreur: k + " trop court ou absent" };
     if (t.length > ma) return { erreur: k + " trop long (" + t.length + " caractères, " + ma + " au plus)" };
+    { const x = sensContredit(t, donnees && donnees.sens); if (x) return { erreur: k + " : " + x }; }
     const tm = t.replace(AN_NOMS, "");   // le nom officiel d'un indicateur (« ventes au détail ») reste permis
     if (SC_SOURCE.test(t)) return { erreur: k + " : source citée" };
     // un ticker cité (NXPI, MCHP…) doit figurer dans les données : pas de société plaquée
@@ -2865,7 +2867,7 @@ async function scEvenement(env, gk, L, S, ctx) {
 const SC_SYS = "Tu écris les scénarios de l'agenda économique d'une appli personnelle d'investissement, pour un lecteur débutant en progrès. " +
   "Tu reçois en JSON : l'objectif du Desk, le niveau du lecteur, l'état du marché, sa watchlist et des événements (clés e1, e2...). " +
   "Pour CHAQUE événement, réponds uniquement par un objet JSON {\"e1\": {\"pourquoi\": \"...\", \"haut\": \"...\", \"bas\": \"...\"}, ...}. " +
-  "pourquoi : 1 à 2 phrases, pourquoi cet événement peut faire bouger les marchés dans les 1 jour à 2 semaines qui viennent. " +
+  "pourquoi : 1 à 2 phrases, pourquoi cet événement peut faire bouger les marchés dans les 1 jour à 2 semaines qui viennent, SANS supposer le résultat (ni « supérieur », ni « inférieur », ni « plus haut que prévu ») : le chiffre n'est pas encore connu. " +
   "haut : ce qui se passe le plus souvent si le résultat sort « plus haut » (voir le champ lecture de l'événement) ; bas : l'inverse. " +
   "2 à 3 phrases chacun. Pour un chiffre macro ou une banque centrale : l'effet probable sur les taux, la devise, les indices et les secteurs, puis les titres suivis les plus concernés s'il y en a vraiment (watchlist.titres, avec leur secteur). " +
   "Pour une société : parle d'abord de l'action elle-même (en t'appuyant sur ses surprises passées, sa croissance et sa valorisation fournies, par exemple si elle dépasse souvent l'attendu, un simple dépassement est déjà espéré), puis de son secteur et des titres suivis du même secteur (titresSuivisDuMemeSecteur) ; ne parle ni de dollar ni de taux pour une société. " +
@@ -2898,6 +2900,15 @@ function scJson(t) {
   if (i < 0 || j < i) throw new Error("pas de JSON");
   return JSON.parse(s.slice(i, j + 1));
 }
+// Sens écrit dans un texte par rapport à l'attendu (contrôle du 9 déc. 2026 : balance allemande publiée plus bas, texte « supérieure aux prévisions »)
+const SENS_HAUT = /(sup[ée]rieure?s? (aux|à l'|a l'|au) (pr[ée]visions?|attentes?|attendu|consensus)|plus (haut|fort|[ée]lev[ée])e?s? que (pr[ée]vu|l'attendu|attendu)|au[- ]dessus (des|de l') ?(attentes?|pr[ée]visions?|attendu|consensus)|d[ée]passe (les|l') ?(attentes?|pr[ée]visions?|attendu|consensus))/i;
+const SENS_BAS = /(inf[ée]rieure?s? (aux|à l'|a l'|au) (pr[ée]visions?|attentes?|attendu|consensus)|plus (bas|faible)s? que (pr[ée]vu|l'attendu|attendu)|en dessous (des|de l') ?(attentes?|pr[ée]visions?|attendu|consensus)|en[- ]de[çc]à (des|de l') ?(attentes?|pr[ée]visions?|attendu|consensus))/i;
+function sensContredit(t, sens) {
+  if (sens === "bas" && SENS_HAUT.test(t)) return "sens inversé : le chiffre est sous l'attendu, le texte dit « " + t.match(SENS_HAUT)[0] + " »";
+  if (sens === "haut" && SENS_BAS.test(t)) return "sens inversé : le chiffre est au-dessus de l'attendu, le texte dit « " + t.match(SENS_BAS)[0] + " »";
+  if (sens === "conforme" && (SENS_HAUT.test(t) || SENS_BAS.test(t))) return "sens inversé : le chiffre est conforme à l'attendu";
+  return null;
+}
 const SC_INTERDIT = /(^|[^\p{L}])(achats?|achet\p{L}*|vend(?!redi)\p{L}*|ventes?|revente|revend\p{L}*|invendus|opportunit\p{L}*|recommand\p{L}*|conseill\p{L}*|all[ée]ger (sa|ses|la|une) (position|ligne)|renforcer (sa|ses|la|une) (position|ligne)|point d'entr[ée]e|objectif de cours)(?![\p{L}])/iu;
 const SC_SOURCE = /reuters|bloomberg|wall street journal|\bwsj\b|cnbc|financial times|les [ée]chos|boursorama|tradingview|investing\.com|marketwatch|yahoo|selon (les )?(m[ée]dias|presse|analystes de)|\[\d+\]|https?:/i;
 function scRegles(o, e, entree) {
@@ -2907,6 +2918,8 @@ function scRegles(o, e, entree) {
     let t = String(o[k] || "").replace(/\s*[—–]\s*/g, ", ").replace(/(\d)\.(\d)/g, "$1,$2").replace(/\s+/g, " ").trim();
     if (t.length < 40) return { erreur: k + " trop court" };
     if (SC_SOURCE.test(t)) return { erreur: k + " : source citée" };
+    // 9 déc. 2026 : le « pourquoi » est lu à côté du chiffre publié ; s'il suppose un sens (« supérieure aux prévisions »), il contredit la carte
+    if (k === "pourquoi" && (SENS_HAUT.test(t) || SENS_BAS.test(t))) return { erreur: "pourquoi : suppose le résultat (« " + ((t.match(SENS_HAUT) || t.match(SENS_BAS))[0]).trim() + " »), il doit rester neutre" };
     // chaque nombre (décimal, pourcentage ou nombre à plusieurs chiffres) doit figurer dans les données fournies
     for (const m of t.match(/\d+(?:[.,]\d+)?\s?%?/g) || []) {
       const x = scNum(m).replace("%", ""); if (/^\d$/.test(x)) continue;
