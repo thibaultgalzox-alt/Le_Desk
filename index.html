@@ -1674,24 +1674,23 @@ function renderFia(all){const n=[0,0,0,0];all.forEach(r=>n[r.fia]++);const T=all
   $('#fia-k').innerHTML=[0,1,2,3].filter(i=>i<3||n[i]).map(i=>'<button class="fia-t'+(f===String(i)?' on':'')+'" data-fia="'+i+'"><b class="'+FIA[i][0]+'">'+n[i].toLocaleString('fr-FR')+'</b><span>'+FIA[i][1]+'</span><small>'+Math.round(n[i]/T*100)+' %</small></button>').join('');
   $('#fia-bar').innerHTML=[0,1,2,3].map(i=>n[i]?'<i class="'+FIA[i][0]+'" style="width:'+(n[i]/T*100)+'%"></i>':'').join('')}
 function renderLib(){try{renderSuivi()}catch(e){}
-  const items=(libIdx&&libIdx.items)||{};const U=(libMeta&&libMeta.univers)||[];const done=Object.keys(items);
+  const items=(libIdxAll&&libIdxAll.items)||{};const U=(libMeta&&libMeta.univers)||[];const done=Object.keys(items);
   const nV=done.filter(t=>((items[t].verif||{}).statut)==='vert').length;
-  const nAll=Object.keys((libIdxAll&&libIdxAll.items)||{}).length,nHid=nAll-done.length;
-  $('#lb-meta').textContent=nV.toLocaleString('fr-FR')+' fiche'+(nV>1?'s':'')+' vérifiée'+(nV>1?'s':'')+' sans écart'+(nHid>0?' · '+nHid.toLocaleString('fr-FR')+' en vérification, ouvertes dès leur passage au vert':'');
-  $('#lb-bar').style.width=(nAll?nV/nAll*100:0)+'%';
+  $('#lb-meta').textContent=done.length.toLocaleString('fr-FR')+' fiche'+(done.length>1?'s':'')+' · '+nV.toLocaleString('fr-FR')+' vérifiée'+(nV>1?'s':'')+' sans écart, seules ouvertes'+(done.length>nV?' (les '+(done.length-nV).toLocaleString('fr-FR')+' autres s\'ouvrent dès leur passage au vert)':'');
+  $('#lb-bar').style.width=(done.length?nV/done.length*100:0)+'%';
   const secs=[...new Set(done.map(t=>items[t].secteur).filter(Boolean))].sort();const sel=$('#lb-sec');const cur=sel.value;
   sel.innerHTML='<option value="">Tous secteurs</option>'+secs.map(s=>`<option ${s===cur?'selected':''}>${esc(s)}</option>`).join('');
   const q=$('#lb-q').value.trim().toUpperCase();
   const all=done.map(t=>({t,...items[t],fia:fiaOf(items[t].verif),err:fiaErr(items[t].verif)}));
   renderFia(all);
   const zone=$('#lb-zone').value,fiaF=$('#lb-fia').value;
-  let rows=all.filter(r=>(!cur||r.secteur===cur)&&(!zone||(zone==='us')===!/\.[A-Z]{1,2}$/.test(r.t))&&(fiaF===''||r.fia===+fiaF)&&(!q||r.t.includes(q)||String(r.nom||'').toUpperCase().includes(q)));
+  let rows=all.filter(r=>r.verif&&r.verif.statut==='vert'&&(!cur||r.secteur===cur)&&(!zone||(zone==='us')===!/\.[A-Z]{1,2}$/.test(r.t))&&(fiaF===''||r.fia===+fiaF)&&(!q||r.t.includes(q)||String(r.nom||'').toUpperCase().includes(q)));
   rows.sort((a,b)=>{const k=lbSort.k;const x=a[k],y=b[k];if(k==='t')return String(x).localeCompare(String(y))*lbSort.d;if(k==='fia')return((a.fia-b.fia)||(a.err-b.err))*lbSort.d;return((x??-1e9)-(y??-1e9))*lbSort.d});
   {const so=$('#lb-sort'),v=lbSort.k+':'+lbSort.d;so.value=[...so.options].some(o=>o.value===v)?v:'';}
   const nTot=rows.length;rows=rows.slice(0,lbMax);
   $('#lb-count').innerHTML=nTot.toLocaleString('fr-FR')+' fiche'+(nTot>1?'s':'')+(nTot>rows.length?' · '+rows.length+' affichées <button class="ghost" id="lb-more" style="min-height:30px;padding:2px 10px">Afficher 100 de plus</button>':'');
   $('#lb-tbl tbody').innerHTML=rows.map(r=>`<tr data-t="${esc(r.t)}" data-hist="1"><td><span class="tk">${esc(r.t)}</span><span class="nm">${esc(r.nom||'')}</span></td><td style="white-space:nowrap">${fiaBadge(r)}</td><td class="num">${r.per!=null?fmt(r.per,1):'n.d.'}</td><td class="num">${r.perPct!=null?`<span class="pill ${r.perPct<=25?'up':r.perPct>=90?'warn':''}">${r.perPct} %</span>`:'n.d.'}</td><td class="num ${cls(r.croissCa)}">${pct(r.croissCa,0)}</td><td class="num">${r.margeOp!=null?fmt(r.margeOp,0)+' %':'n.d.'}</td><td class="num ${cls(r.p12)}">${pct(r.p12,0)}</td><td class="num ${cls(r.dd)}">${pct(r.dd,0)}</td><td class="num">${r.score?'<span class="pill up">'+r.score+'</span>':''}${r.alertes&&r.alertes.length?' <span class="pill warn">!</span>':''}</td></tr>`).join('')||'<tr><td colspan="9"><div class="empty">Aucune fiche pour l\'instant. La première série arrive avec la tâche du week-end.</div></td></tr>';
-  const R=done.map(t=>({t,...items[t]})).filter(r=>r.score>0).sort((a,b)=>b.score-a.score);
+  const R=done.map(t=>({t,...items[t]})).filter(r=>r.score>0&&!libLocked(r.t)).sort((a,b)=>b.score-a.score);
   $('#lb-radar').innerHTML=R.length?R.map(r=>`<div class="note"><button class="chip" data-t="${esc(r.t)}" data-hist="1">${esc(r.t)}</button> <b>${esc(r.nom||'')}</b> · ${r.score} signal${r.score>1?'s':''}<br>${(r.signaux||[]).map(s=>'<span class="small">'+esc(s.titre)+'</span>').join('<br>')}${r.alertes&&r.alertes.length?'<br><span class="small warn">Alerte : '+r.alertes.map(a=>esc(a.titre)).join(', ')+'</span>':''}</div>`).join(''):'<div class="empty">'+(done.length?'Aucune fiche ne coche de signal pour l\'instant.':'Le radar se remplit au fur et à mesure des fiches.')+'</div>';
   const wait=(libMeta&&libMeta.ordre||[]).filter(t=>!items[t]);
   $('#lb-wait').innerHTML=wait.length?wait.map(t=>'<span class="chip" style="cursor:default;opacity:.7">'+esc(t)+'</span>').join(''):'<p class="muted">Toutes les fiches sont remplies.</p>';
@@ -2401,7 +2400,7 @@ $('#cfg-test').onclick=async e=>{
 };
 $('#cfg-show')&&($('#cfg-show').onclick=e=>{const f=[...document.querySelectorAll('#cfg-form input[id^="cfg-"]')].filter(i=>i.id!=='cfg-ghRepo');const vis=f.some(i=>i.type==='text');f.forEach(i=>{i.type=vis?'password':'text';i._eye&&i._eye()});e.target.textContent=vis?'Afficher les clés':'Masquer les clés'});
 /* ---------- Version de l'appli et mise à jour (même site pour le web, l'iPhone et l'APK Android) ---------- */
-const DESK_VER='2026-12-09 b7';
+const DESK_VER='2026-12-09 b8';
 if('serviceWorker' in navigator&&location.protocol==='https:'){
   const hadCtl=!!navigator.serviceWorker.controller;let reloaded=false;
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadCtl&&!reloaded){reloaded=true;location.reload()}});
