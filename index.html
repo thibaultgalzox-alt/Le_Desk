@@ -2403,7 +2403,7 @@ $('#cfg-test').onclick=async e=>{
 };
 $('#cfg-show')&&($('#cfg-show').onclick=e=>{const f=[...document.querySelectorAll('#cfg-form input[id^="cfg-"]')].filter(i=>i.id!=='cfg-ghRepo');const vis=f.some(i=>i.type==='text');f.forEach(i=>{i.type=vis?'password':'text';i._eye&&i._eye()});e.target.textContent=vis?'Afficher les clés':'Masquer les clés'});
 /* ---------- Version de l'appli et mise à jour (même site pour le web, l'iPhone et l'APK Android) ---------- */
-const DESK_VER='2026-12-09 b9';
+const DESK_VER='2026-12-09 c1';
 if('serviceWorker' in navigator&&location.protocol==='https:'){
   const hadCtl=!!navigator.serviceWorker.controller;let reloaded=false;
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadCtl&&!reloaded){reloaded=true;location.reload()}});
@@ -3068,7 +3068,14 @@ function bjSommaire(){const T=[];
 function bjSomClic(box){box.querySelectorAll('[data-som]').forEach(el=>el.onclick=()=>{const k=el.dataset.som;
   if(k==='brief'||k==='soir'){const b=$(k==='soir'?'#bm-soir':'#bm-matin');if(b)b.click()}
   const cible=$({brief:'#b-title',soir:'#b-title',scan:'#scan-card',init:'#init-card'}[k]);if(cible)cible.scrollIntoView({behavior:'smooth',block:'start'})})}
-function renderBonjour(){const box=$('#bonjour');if(!box)return;const D=pistesDoc;
+function renderBonjour(){const box=$('#bonjour');if(!box)return;
+  // 9 déc. 2026 (demande de tHIBS) : plus de « Pistes du jour » ni « En tête » ; sous le sommaire, une simple liste
+  // « Aujourd'hui, pistes hyper intéressantes » : ticker et raison (data/meta/pistes.json, tri du serveur)
+  const P0=pistesDoc?[...(pistesDoc.tete||[]),...(pistesDoc.surveiller||[])]:[];
+  box.innerHTML='<div class="bj"><h2 class="bj-h">Bonjour Thibault,</h2>'+bjSommaire()
+    +(P0.length?'<div class="bj-t" style="font-size:17px">🎯 Aujourd\'hui, pistes hyper intéressantes</div>'+P0.map(p=>'<div class="bj-p" style="--c:#2f5fb3"><div class="hd" data-tk="'+esc(p.t)+'"><span class="tk">'+esc(p.t)+'</span><span class="nm">'+esc(p.nom)+(p.wl?' · ta watchlist':'')+'</span></div><div class="pq">'+esc(p.pourquoi)+'</div></div>').join(''):'')+'</div>';
+  bjSomClic(box);box.querySelectorAll('[data-tk]').forEach(el=>el.onclick=()=>openTicker(el.dataset.tk));return;
+  const D=pistesDoc;
   if(!D){box.innerHTML='<div class="bj"><h2 class="bj-h">Bonjour Thibault,</h2>'+bjSommaire()+'<div class="bj-v">Les pistes du jour arrivent chaque matin vers 7h10, triées par le serveur.</div></div>';bjSomClic(box);return}
   const R=D.resume||{},T=D.tete||[],V=D.surveiller||[],now=new Date().toISOString(),E=(D.evenements||[]).filter(e=>(e.quand||'')>=now.slice(0,16));
   let h='<div class="bj"><h2 class="bj-h">Bonjour Thibault,</h2>'+bjSommaire()
