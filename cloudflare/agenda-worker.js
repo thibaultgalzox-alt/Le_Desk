@@ -2445,6 +2445,10 @@ const F_CRENEAUX = [   // heure de Paris ; jours : 1 = lundi … 6 = samedi
   // 9 déc. 2026 : mesure des pistes de l'Accueil sur l'historique (prime d'annonce, qualité et prix dans le secteur), une fois par semaine
   { id: "pistes", wf: "pistes.yml", nom: "Pistes (mesure)", hm: "09:00", jours: [6] },
   { id: "veilleur", wf: "journal.yml", nom: "Veilleur du journal", hm: "08:00", fin: "22:30", tous: 5, jours: [1, 2, 3, 4, 5], inputs: { mode: "veille" } },
+  // 9 déc. 2026 (demande de tHIBS) : la SEC accepte les dépôts jusqu'à 22h à New York (4h à Paris) ; les achats d'initiés
+  // du soir américain sont lus toutes les 10 min jusqu'à 4h au lieu d'attendre le lendemain matin
+  { id: "veilleur-soir", wf: "journal.yml", nom: "Veilleur (soir américain)", hm: "22:40", fin: "23:59", tous: 10, jours: [1, 2, 3, 4, 5], inputs: { mode: "veille" } },
+  { id: "veilleur-nuit", wf: "journal.yml", nom: "Veilleur (nuit, dépôts SEC tardifs)", hm: "00:00", fin: "04:00", tous: 10, jours: [2, 3, 4, 5, 6], inputs: { mode: "veille" } },
 ];
 const F_FERIES_US = ["2026-12-25", "2027-01-01", "2027-01-18", "2027-02-15", "2027-03-26", "2027-05-31", "2027-06-18", "2027-07-05", "2027-09-06", "2027-11-25", "2027-12-24"];
 const F_SANTE = "data/meta/sante.json";
