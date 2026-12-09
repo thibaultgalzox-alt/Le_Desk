@@ -1737,6 +1737,8 @@ async function jetonFcm(env) {
   FCM_JETON = { jeton: j.access_token, projet: sa.project_id, exp: Date.now() + (j.expires_in || 3600) * 1000 };
   return FCM_JETON;
 }
+// Sonneries au choix (canaux créés par l'APK appli-v6 et suivantes ; « carillon » = canal « prix »)
+const SONS_PRIX = { cloche: 1, bip: 1, sonar: 1, alarme: 1, caisse: 1 };
 async function envoiFcm(env, token, msg) {
   if (!env.FCM_SA) return "secret FCM_SA absent du serveur";
   let sa; try { sa = JSON.parse(env.FCM_SA); } catch (x) { return "FCM_SA n'est pas un JSON complet (copie tout le fichier, de { à })"; }
@@ -1746,7 +1748,7 @@ async function envoiFcm(env, token, msg) {
     headers: { Authorization: "Bearer " + j.jeton, "Content-Type": "application/json" },
     body: JSON.stringify({ message: { token, notification: { title: msg.title, body: msg.body }, data: { url: msg.url || "./#agenda", son: msg.son ? "1" : "0", al: msg.al || "", t: msg.t || "" },
       // Alertes de prix : canal « prix » (sonnerie TRADY, créé par l'APK 6 et suivantes ; une APK plus ancienne retombe sur le canal « agenda »)
-      android: { priority: "high", ttl: msg.son ? "120s" : undefined, notification: { tag: msg.tag || "desk", channel_id: msg.son ? "prix" : "agenda", sound: msg.son ? "alerte" : undefined, icon: "ic_stat_desk", color: "#2BB0A3", notification_priority: msg.son ? "PRIORITY_MAX" : "PRIORITY_HIGH", default_vibrate_timings: true } } } }) });
+      android: { priority: "high", ttl: msg.son ? "120s" : undefined, notification: { tag: msg.tag || "desk", channel_id: msg.son ? (SONS_PRIX[msg.sonNom] ? "prix_" + msg.sonNom : "prix") : "agenda", sound: msg.son ? (SONS_PRIX[msg.sonNom] ? "son_" + msg.sonNom : "alerte") : undefined, icon: "ic_stat_desk", color: "#2BB0A3", notification_priority: msg.son ? "PRIORITY_MAX" : "PRIORITY_HIGH", default_vibrate_timings: true } } } }) });
   if (r.ok) return true;
   let m = ""; try { const e = await r.json(); m = (e.error && (e.error.message || e.error.status)) || ""; } catch (x) {}
   return "Firebase " + r.status + " : " + m.slice(0, 300);
@@ -1899,7 +1901,7 @@ async function alertes(env, now, diag = false, duree = 49000) {
       budget -= 2;
       const envoyes = await ecrireAlertes(env, coups, plansCoups, fixes, sens);
       for (const k in fixes) delete fixes[k]; for (const k in sens) delete sens[k];
-      for (const x of envoyes.slice(0, 4)) { budget -= 3; await pousser(env, { title: "🔔 " + x.r.titre, body: x.r.corps, tag: "al-" + x.id + (x.k || "") + (x.freq && x.freq !== "une" ? "-" + Date.now() : ""), url: "./#watchlist", son: x.son !== false, al: x.a ? x.a.id : "", t: x.a ? x.a.t : "" }); }
+      for (const x of envoyes.slice(0, 4)) { budget -= 3; await pousser(env, { title: "🔔 " + x.r.titre, body: x.r.corps, tag: "al-" + x.id + (x.k || "") + (x.freq && x.freq !== "une" ? "-" + Date.now() : ""), url: "./#watchlist", son: x.son !== false, sonNom: x.sonNom || "", al: x.a ? x.a.id : "", t: x.a ? x.a.t : "" }); }
       out.declenchees.push(...envoyes.map(x => x.r.titre));
       const at = new Date().toISOString();
       for (const x of coups) { if (x.a.type !== "px" || x.a.freq === "une" || !x.a.freq) x.a.hit = { at }; else x.a.dern = at; }
@@ -1932,7 +1934,7 @@ async function ecrireAlertes(env, coups, plansCoups, fixes, sens) {
         if (a.freq === "une" || !a.freq) a.hit = { at, p: x.c, titre: x.r.titre, texte: x.r.corps };
         else { a.dern = at; (doc.recents = doc.recents || []).push({ at, titre: x.r.titre, texte: x.r.corps, t: a.t, al: a.id }); }
       } else { if (a.hit) continue; a.hit = { at, p: x.c, titre: x.r.titre, texte: x.r.corps }; }
-      x.freq = a.freq || "une"; x.son = a.son !== false; ok.push(x);
+      x.freq = a.freq || "une"; x.son = a.son !== false; x.sonNom = a.sonNom || ""; ok.push(x);
     }
     for (const id in fixes) { const a = doc.items.find(i => i.id === id); if (a) a.cote = fixes[id]; }
     for (const id in sens) { const a = doc.items.find(i => i.id === id); if (a && !a.dir) a.dir = sens[id]; }

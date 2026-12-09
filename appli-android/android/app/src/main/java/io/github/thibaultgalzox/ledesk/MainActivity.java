@@ -26,22 +26,28 @@ public class MainActivity extends BridgeActivity {
         });
     }
 
-    // Canal « Alertes de prix » : importance maximale (bandeau et son), sonnerie TRADY (res/raw/alerte.wav), vibration.
-    // Le serveur envoie les alertes de prix sur ce canal ; le son se règle ensuite dans les réglages Android du canal.
+    // Canaux « Alertes de prix » : importance haute (bandeau et son), une sonnerie TRADY par canal (res/raw), vibration.
+    // Android fixe le son d'un canal à sa création : le serveur choisit donc le canal selon la sonnerie de l'alerte
+    // (prix = carillon, prix_cloche, prix_bip, prix_sonar, prix_alarme, prix_caisse).
     private void creerCanalPrix() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return;
         NotificationManager nm = getSystemService(NotificationManager.class);
-        if (nm == null || nm.getNotificationChannel("prix") != null) return;
-        NotificationChannel c = new NotificationChannel("prix", "Alertes de prix", NotificationManager.IMPORTANCE_HIGH);
-        c.setDescription("Sonne au moment où un cours franchit ton seuil");
-        Uri son = Uri.parse("android.resource://" + getPackageName() + "/raw/alerte");
-        c.setSound(son, new AudioAttributes.Builder()
-            .setUsage(AudioAttributes.USAGE_NOTIFICATION_EVENT)
-            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build());
-        c.enableVibration(true);
-        c.setVibrationPattern(new long[]{0, 250, 120, 250});
-        c.enableLights(true);
-        c.setLockscreenVisibility(android.app.Notification.VISIBILITY_PUBLIC);
-        nm.createNotificationChannel(c);
+        if (nm == null) return;
+        String[][] sons = {{"prix", "alerte", "Carillon"}, {"prix_cloche", "son_cloche", "Cloche"}, {"prix_bip", "son_bip", "Bip"},
+            {"prix_sonar", "son_sonar", "Sonar"}, {"prix_alarme", "son_alarme", "Alarme"}, {"prix_caisse", "son_caisse", "Caisse"}};
+        for (String[] x : sons) {
+            if (nm.getNotificationChannel(x[0]) != null) continue;
+            NotificationChannel c = new NotificationChannel(x[0], "Alertes de prix : " + x[2], NotificationManager.IMPORTANCE_HIGH);
+            c.setDescription("Sonne au moment où un cours franchit ton seuil");
+            Uri son = Uri.parse("android.resource://" + getPackageName() + "/raw/" + x[1]);
+            c.setSound(son, new AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_NOTIFICATION_EVENT)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build());
+            c.enableVibration(true);
+            c.setVibrationPattern(new long[]{0, 250, 120, 250});
+            c.enableLights(true);
+            c.setLockscreenVisibility(android.app.Notification.VISIBILITY_PUBLIC);
+            nm.createNotificationChannel(c);
+        }
     }
 }
