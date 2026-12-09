@@ -2990,7 +2990,7 @@ async function scAppel(env, S, role, sys, user, exclure, log) {
 // Trois axes notés sur 10 : agenda du jour (0 à 4), volatilité et stress (0 à 4), flux d'infos (0 à 2).
 // La météo dit l'amplitude probable de la journée, jamais un sens (en 2026, les jours d'orage le Nasdaq avait plutôt rebondi).
 const MT_P = "data/meta/meteo.json";
-const MT_NIV = [["calme", "☀️"], ["nuageux", "⛅"], ["agité", "🌬️"], ["orage", "⛈️"], ["tempête", "🌪️"]];
+const MT_NIV = [["calme", "☀️"], ["nuageux", "⛅"], ["agité", "🌧️"], ["orage", "⛈️"], ["tempête", "🌪️"]];
 let MT_A = 0, MT_HY = { j: "", v: null };
 const mtNum = (x, d = 1) => (Math.round(x * 10 ** d) / 10 ** d).toLocaleString("fr-FR", { minimumFractionDigits: d, maximumFractionDigits: d });
 const mtPct = x => (x > 0 ? "+" : x < 0 ? "−" : "") + mtNum(Math.abs(x)) + " %";
