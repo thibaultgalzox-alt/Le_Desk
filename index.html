@@ -277,6 +277,11 @@ input.rg-sw{appearance:none;-webkit-appearance:none;flex:none;box-sizing:border-
 .rt-pop-in{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px;max-width:330px;width:100%;box-shadow:0 8px 30px rgba(0,0,0,.2)}
 .rt-x{all:unset;cursor:pointer;font-size:16px;padding:2px 6px}
 .rt-l{display:flex;gap:10px;align-items:flex-start;background:var(--soft);border-radius:10px;padding:8px 10px;margin:0 0 6px;color:var(--ink);text-decoration:none}.rt-l.ok{opacity:.75}
+.bf{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin:0 0 18px;max-width:720px}
+.bf .row.sp{align-items:center;gap:10px}.bf-t{margin:0;font-size:18px;line-height:1.3;max-width:60ch}.bf #b-meta{font-size:12.5px;margin:6px 0 10px}
+.bf-p{margin:0 0 10px;padding-left:12px;border-left:3px solid var(--line);line-height:1.55}.bf-lead{font-size:16px;font-weight:600;border-left-color:var(--ink)}
+.bf-n{font-weight:700;white-space:nowrap}.bf-n.up{color:var(--up)}.bf-n.dn{color:var(--down)}
+.bf .card{background:var(--soft);border:0}.bf .note{background:var(--soft);border-radius:10px;padding:8px 10px}
 .bj-som{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin:0 0 14px}.bj-som button{all:unset;cursor:pointer;box-sizing:border-box;border-radius:14px;padding:12px 14px;color:#fff;min-height:92px;display:flex;flex-direction:column;gap:4px}
 .bj-som .ic{font-size:22px;line-height:1}.bj-som b{font-size:16px}.bj-som span{font-size:13px;opacity:.92;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 .bj{max-width:720px;margin:0 0 18px}.bj-h{font-size:26px;margin:4px 0 10px}
@@ -335,20 +340,20 @@ main{overflow-x:clip}.sc-pile a,.sc-pile button,.sc-pile img{-webkit-user-drag:n
 <!-- ============ TABLEAU DE BORD ============ -->
 <section class="view band" id="v-jour">
   <div id="bonjour"></div>
+  <div class="bf" id="brief-box">
+      <div id="att-box"></div>
+      <div class="row sp"><h2 id="b-title" class="bf-t">Brief</h2><div class="seg" role="group" aria-label="Moment"><button id="bm-matin" aria-pressed="true">Matin</button><button id="bm-soir" aria-pressed="false">Hier soir</button></div></div>
+      <p class="muted" id="b-meta">Chargement du brief…</p>
+      <div id="b-context"></div>
+  </div>
   <div id="al-dash"></div>
   <div id="frais"></div>
   <div class="rt-card" id="routine" hidden></div>
-  <div class="row sp" id="feed-h" style="max-width:720px"><h2 style="margin:0 0 8px">Aujourd'hui</h2><span class="small muted">20 secondes par carte</span></div>
-  <div class="feed" id="feed"><div class="empty">Le fil se remplit avec l'agenda, ta watchlist, le scanner et ta notion du jour.</div></div>
   <div class="row" style="flex-wrap:nowrap;gap:8px;align-items:baseline;margin:0 0 8px"><h2 style="margin:0;white-space:nowrap;flex-shrink:0">Macro en un coup d'oeil</h2><span class="small muted" id="m-meta" style="min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Chargement…</span></div>
   <div id="m-regime"></div>
   <div class="mgroups" id="m-tiles"><div class="empty">Le tableau macro se remplit chaque matin à 7h45 (taux, courbe, dollar, VIX, pétrole, or, banques centrales).</div></div>
-  <div class="grid" style="margin-top:18px">
-    <div>
-      <div id="att-box"></div>
-      <div class="row sp"><h2 id="b-title" style="margin:0;font-size:19px;max-width:60ch">Brief</h2><div class="seg" role="group" aria-label="Moment"><button id="bm-matin" aria-pressed="true">Matin</button><button id="bm-soir" aria-pressed="false">Hier soir</button></div></div>
-      <p class="muted" id="b-meta">Chargement du brief…</p>
-      <div id="b-context"></div>
+  <div class="grid" style="margin-top:18px;grid-template-columns:1fr">
+    <div hidden>
       <div class="card" hidden><h3>Ce qui peut bouger le marché</h3><div id="b-events"><p class="muted">Aucun événement pour l'instant.</p></div></div>
     </div>
     <aside>
@@ -365,6 +370,10 @@ main{overflow-x:clip}.sc-pile a,.sc-pile button,.sc-pile img{-webkit-user-drag:n
         <div class="md" id="q-out"></div>
       </div>
     </aside>
+  </div>
+  <div style="margin-top:22px">
+  <div class="row sp" id="feed-h" style="max-width:720px"><h2 style="margin:0 0 8px">Aujourd'hui</h2><span class="small muted">20 secondes par carte</span></div>
+  <div class="feed" id="feed"><div class="empty">Le fil se remplit avec l'agenda, ta watchlist, le scanner et ta notion du jour.</div></div>
   </div>
 </section>
 
@@ -972,7 +981,8 @@ function renderBrief(){
    if(briefMode==='soir'){const dj=B.generatedAt?ymd(g):B.date,sd=new Date(B.date+'T12:00:00').toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'});
      $('#b-meta').textContent='Séance du '+sd+' · rédigé '+(dj===TODAY?'ce matin à '+hm:'le '+fr({weekday:'long',day:'numeric',month:'long'})+' à '+hm+' · pas encore mis à jour aujourd\'hui')}
    else $('#b-meta').textContent='Brief du '+fr({weekday:'long',day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'})+(B.date!==TODAY?' · pas encore mis à jour aujourd\'hui':'')}
-  let h=(B.contexte||B.bilan||[]).map(p=>'<p>'+esc(p)+'</p>').join('');
+  const bfN=t=>esc(t).replace(/([+\-−]?\d+(?:[,.]\d+)?\s?(?:%|pts?|points?|pb))/g,m=>'<span class="bf-n '+(/^[−-]/.test(m)?'dn':/^\+/.test(m)?'up':'')+'">'+m+'</span>');
+  let h=(B.contexte||B.bilan||[]).map((p,i)=>'<p class="bf-p'+(i===0?' bf-lead':'')+'">'+bfN(p)+'</p>').join('');
   if(briefMode==='soir'&&B.mouvements&&B.mouvements.length)h+='<div class="card"><h3>Ce qui a bougé dans ta watchlist</h3>'+B.mouvements.map(m=>`<p><button class="chip" data-t="${esc(m.t)}">${esc(m.t)}</button> <b class="${cls(num(m.var))}">${esc(m.var)}</b> ${esc(m.pourquoi||'')}</p>`).join('')+'</div>';
   if(briefMode==='soir'&&B.retenir)h+='<p class="note"><b>À retenir.</b> '+esc(B.retenir)+'</p>';
   if(B.sources&&B.sources.length)h+='<p class="small">Sources : '+B.sources.filter(s=>safeUrl(s.url)).map(s=>'<a href="'+esc(s.url)+'" target="_blank" rel="noopener">'+esc(s.titre)+'</a>').join(' · ')+'</p>';
@@ -2413,7 +2423,7 @@ $('#cfg-test').onclick=async e=>{
 };
 $('#cfg-show')&&($('#cfg-show').onclick=e=>{const f=[...document.querySelectorAll('#cfg-form input[id^="cfg-"]')].filter(i=>i.id!=='cfg-ghRepo');const vis=f.some(i=>i.type==='text');f.forEach(i=>{i.type=vis?'password':'text';i._eye&&i._eye()});e.target.textContent=vis?'Afficher les clés':'Masquer les clés'});
 /* ---------- Version de l'appli et mise à jour (même site pour le web, l'iPhone et l'APK Android) ---------- */
-const DESK_VER='2026-12-09 c4';
+const DESK_VER='2026-12-09 c5';
 if('serviceWorker' in navigator&&location.protocol==='https:'){
   const hadCtl=!!navigator.serviceWorker.controller;let reloaded=false;
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadCtl&&!reloaded){reloaded=true;location.reload()}});
@@ -3055,6 +3065,8 @@ function initStats(){const D=initDoc,S=D.stats||{},R=D.rappel||{},pf=D.pf;const 
 /* Accueil « Bonjour Thibault, » (9 déc. 2026) : pistes du jour triées par le serveur (scripts/pistes.py, data/meta/pistes.json),
    chacune avec le taux de réussite MESURÉ de son signal. En tête : seulement les signaux qui ont fait leurs preuves. */
 let pistesDoc=null;
+/* 9 déc. 2026 : « pistes hyper intéressantes » EN PAUSE à la demande de tHIBS (scanner et initiés pas encore au point) ; à revoir plus tard */
+const PISTES_ON=false;
 const BJ_ST={prouve:['A fait ses preuves','#1f8a4c'],prometteur:['Prometteur, pas prouvé','#c77700'],pas_prouve:['Pas prouvé','#6b7480'],inconnu:['Mesure en cours','#6b7480']};
 const bjN=(x,d=2)=>x==null?'?':(x>0?'+':'')+Number(x).toFixed(d).replace('.',',');
 function bjMesure(S){const c=S&&S.chiffres;if(!c)return 'Mesure sur l\'historique en cours : le taux de réussite s\'affichera ici.';
@@ -3106,8 +3118,8 @@ function renderBonjour(){const box=$('#bonjour');if(!box)return;
   // 9 déc. 2026 (demande de tHIBS) : plus de « Pistes du jour » ni « En tête » ; sous le sommaire, une simple liste
   // « Aujourd'hui, pistes hyper intéressantes » : ticker et raison (data/meta/pistes.json, tri du serveur)
   const P0=pistesDoc?[...(pistesDoc.tete||[]),...(pistesDoc.surveiller||[])]:[];
-  box.innerHTML='<div class="bj"><div class="bj-top"><h2 class="bj-h">Bonjour Thibault,</h2><span id="rt-ring"></span></div>'+bjSommaire()
-    +(P0.length?'<div class="bj-t" style="font-size:17px">🎯 Aujourd\'hui, pistes hyper intéressantes</div>'+P0.map(p=>'<div class="bj-p" style="--c:#2f5fb3"><div class="hd" data-tk="'+esc(p.t)+'"><span class="tk">'+esc(p.t)+'</span><span class="nm">'+esc(p.nom)+(p.wl?' · ta watchlist':'')+'</span></div><div class="pq">'+esc(p.pourquoi)+'</div></div>').join(''):'')+'</div>';
+  box.innerHTML='<div class="bj"><div class="bj-top"><h2 class="bj-h">Bonjour Thibault,</h2><span id="rt-ring"></span></div>'
+    +(PISTES_ON&&P0.length?'<div class="bj-t" style="font-size:17px">🎯 Aujourd\'hui, pistes hyper intéressantes</div>'+P0.map(p=>'<div class="bj-p" style="--c:#2f5fb3"><div class="hd" data-tk="'+esc(p.t)+'"><span class="tk">'+esc(p.t)+'</span><span class="nm">'+esc(p.nom)+(p.wl?' · ta watchlist':'')+'</span></div><div class="pq">'+esc(p.pourquoi)+'</div></div>').join(''):'')+bjSommaire()+'</div>';
   bjSomClic(box);box.querySelectorAll('[data-tk]').forEach(el=>el.onclick=()=>openTicker(el.dataset.tk));try{renderRing()}catch(x){}return;
   const D=pistesDoc;
   if(!D){box.innerHTML='<div class="bj"><h2 class="bj-h">Bonjour Thibault,</h2>'+bjSommaire()+'<div class="bj-v">Les pistes du jour arrivent chaque matin vers 7h10, triées par le serveur.</div></div>';bjSomClic(box);return}
