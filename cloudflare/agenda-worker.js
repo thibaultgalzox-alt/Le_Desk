@@ -1022,13 +1022,19 @@ async function depot(env, e, doc, now, ecrire) {
   try { liste = await depotsEdgar(env, cik, tick); } catch (x) { return Object.assign(d, { erreur: String(x) }); }
   if (liste.secErreur) d.source = "Finnhub (SEC refusée : " + liste.secErreur + ")";
   const recent = x => Date.parse(x.accepte) > ech - 12 * 864e5;
-  const rap = liste.find(x => x.forme === forme && recent(x)), nt = liste.find(x => x.forme === "NT " + forme && recent(x));
-  Object.assign(d, { cik, rapport: rap ? rap.accepte : null, avisRetard: nt ? nt.accepte : null });
+  // 9 déc. 2026 : un avis de retard (NT) ne compte que s'il est déposé autour de CETTE date limite (2 jours avant au plus).
+  // Un avis plus ancien veut dire que l'événement est la date limite PROLONGÉE : l'avis est déjà connu, ce n'est pas l'information
+  // cherchée ; on attend le rapport lui-même ou la fin du délai (NVDA : avis du 4 déc. affiché à tort le 9 déc., jour du vrai dépôt).
+  const autour = x => Date.parse(x.accepte) > ech - 2 * 864e5;
+  const ntAncien = liste.find(x => x.forme === "NT " + forme && recent(x) && !autour(x));
+  const rap = liste.find(x => x.forme === forme && recent(x) && (!ntAncien || Date.parse(x.accepte) > Date.parse(ntAncien.accepte)));
+  const nt = liste.find(x => x.forme === "NT " + forme && autour(x));
+  Object.assign(d, { cik, rapport: rap ? rap.accepte : null, avisRetard: nt ? nt.accepte : null, avisAncien: ntAncien ? ntAncien.accepte : null });
   const fini = rap || nt || now >= ech + 10 * 60000;
   if (!ecrire || !fini) return d;
   const statut = rap ? forme + " déposé sur EDGAR le " + hParis(Date.parse(rap.accepte)) + (Date.parse(rap.accepte) > ech ? " (après la date limite)" : "")
     : nt ? forme + " non déposé ; avis de retard (NT " + forme + ") déposé le " + hParis(Date.parse(nt.accepte)) + " : délai supplémentaire de " + (forme === "10-Q" ? "5" : "15") + " jours"
-    : forme + " non déposé à la date limite (17h30 à New York, " + hParis(ech).replace(/^.* à /, "").replace(" (Paris)", "") + " à Paris) ; aucun avis de retard (NT " + forme + ") sur EDGAR à cette heure";
+    : forme + " non déposé à la date limite" + (ntAncien ? " prolongée (avis de retard du " + hParis(Date.parse(ntAncien.accepte)).replace(/ à .*$/, "") + ")" : "") + " (17h30 à New York, " + hParis(ech).replace(/^.* à /, "").replace(" (Paris)", "") + " à Paris) ; aucun avis de retard (NT " + forme + ") sur EDGAR à cette heure";
   const px = await coursJour(tick);
   const news = await depeches(env, tick, ech - 15 * 36e5);
   const extrait = rap && rap.doc ? await extraitRapport(env, cik, rap) : null;
