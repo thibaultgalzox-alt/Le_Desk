@@ -1170,7 +1170,7 @@ async function prepAnalyse(env, e, r, doc) {
     "Écris 3 à 5 phrases simples en français, dans cet ordre : 1) ce que dit le chiffre, comparé à l'attendu et au précédent, et si l'écart est grand ou petit ; 2) la logique économique (taux, dollar, inflation, valorisation, marges) ; 3) l'effet POSSIBLE sur les secteurs et titres concernés de la watchlist, au conditionnel ; 4) la limite de cette lecture (un seul chiffre ne fait pas une tendance, révisions fréquentes, réaction du marché inconnue, autre annonce à venir qui peut confirmer ou contredire).",
     "Pas de jargon de marché : n'écris jamais « le marché du travail se détend » ou « se tend », « risk-on », « dovish », « hawkish » ; écris l'enchaînement concret (par exemple : les entreprises recrutent plus facilement, donc les salaires et l'inflation montent moins vite, ce qui laisse la banque centrale baisser ses taux).",
     "Règles strictes : n'utilise que les chiffres fournis dans les données, n'en invente aucun ; ne décris pas la réaction du marché (tu ne la connais pas) ; explique chaque terme technique en quelques mots ;",
-    "jamais de conseil d'achat, de vente, de renforcement ou d'allègement, ni d'objectif de cours : tu expliques des mécanismes, la décision appartient au lecteur ; si l'écart avec l'attendu est faible, dis que l'annonce change peu de choses.",
+    "jamais de conseil d'achat, de vente, de renforcement ou d'allègement, ni d'objectif de cours : tu expliques des mécanismes, la décision appartient au lecteur ; si l'écart avec l'attendu est faible, dis que l'annonce change peu de choses. Mots interdits même au sens économique (le texte serait jeté) : acheter, achète, achat, vendre, vend, vendant, vente, revendre, renforcer, alléger, recommander, conseiller, opportunité ; dis plutôt exporter, importer, commercialiser, écouler, acquérir, céder, demande, débouchés.",
     "Longueur : 3 ou 4 phrases courtes, 600 caractères au plus. Aucun tiret cadratin ni demi-cadratin. Ne cite dans le texte aucune source, aucun média, aucune agence ni aucun titre de dépêche : l'appli les affiche à part. Réponds uniquement par le texte, sans titre ni liste.",
   ].join(" ");
   let donnees = { annonce: e.nom, zone: e.zone, heure: e.heure, attendu: e.consensus || null, precedent: e.precedent || null,
@@ -1421,7 +1421,9 @@ async function anEcrire(env, P, sha) { NREQ++; const w = await gh(env, AN_CPT, {
 // Aiguillage : 3/3 Claude, sinon IA gratuites. Si Claude est bloqué (plafond, clé absente, crédit), débat gratuit à la place.
 async function analyser(env, e, r, doc, genre) {
   const imp = e.importance || 1;
-  if (imp >= 3 && env.ANTHROPIC_KEY) { const a = await analyseSure(env, e, r, doc, genre); if (a.texte || a.rejet) return Object.assign(a, { etiquette: "analyse Claude" }); }
+  if (imp >= 3 && env.ANTHROPIC_KEY) { const a = await analyseSure(env, e, r, doc, genre); if (a.texte || (a.rejet && genre === "essai")) return Object.assign(a, { etiquette: "analyse Claude" });
+    // texte Claude jeté par le contrôle (mot interdit, chiffre absent) : on ne laisse pas la carte vide, le débat gratuit prend le relais (9 déc. 2026)
+    if (a.rejet) { const g = await analyseGratuite(env, e, r, doc, 2); if (g.texte) return g; return Object.assign(a, { etiquette: "analyse Claude" }); } }
   return analyseGratuite(env, e, r, doc, Math.min(imp, 2));
 }
 async function analyseGratuite(env, e, r, doc, imp) {
