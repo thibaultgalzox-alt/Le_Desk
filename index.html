@@ -1165,8 +1165,27 @@ function renderAgJ(){const box=$('#a-journal');if(!box)return;
     h+=J.main.map(x=>jCarte(x[0],x[1],x[2],{td:j===0})).join('')||'<p class="small muted" style="margin:4px 2px">Rien d\'important ce jour.</p>';
     if(J.autres.length)h+='<details class="jaut"><summary class="small">'+J.autres.length+' autre'+(J.autres.length>1?'s':'')+' (moins suivis ou hors watchlist)</summary>'+J.autres.map(x=>jCarte(x[0],x[1],x[2],{td:false})).join('')+'</details>'}
   const nn=$('#agj-n');if(nn)nn.textContent=nb?nb+' événement'+(nb>1?'s':''):'';
-  box.innerHTML=h+(vide?'<p class="muted">Aucun événement dans le journal pour ces jours.</p>':'')+'<p class="small muted" style="margin:14px 2px 0">Chaque carte vient du journal d\'événements : le type est donné par la source (calendrier TradingView, calendrier Nasdaq, SEC, ou annonce citée par le brief), jamais deviné dans le nom. Touche une carte pour le commentaire et les scénarios, appuie longuement pour lui mettre une étiquette.</p>';
+  jPoser(box,h+(vide?'<p class="muted">Aucun événement dans le journal pour ces jours.</p>':'')+'<p class="small muted" style="margin:14px 2px 0">Chaque carte vient du journal d\'événements : le type est donné par la source (calendrier TradingView, calendrier Nasdaq, SEC, ou annonce citée par le brief), jamais deviné dans le nom. Touche une carte pour le commentaire et les scénarios, appuie longuement pour lui mettre une étiquette.</p>');
 }
+/* Rafraîchissement sans déplacer la lecture : rien n'est touché si le contenu n'a pas changé ; sinon on garde
+   les cartes dépliées, les blocs « autres » et « plus » ouverts, et la carte en haut de l'écran reste à la même hauteur. */
+let jPosH='';
+function jPoser(box,h){if(h===jPosH&&box.firstChild)return;jPosH=h;
+  const cle=(el,i)=>(el.dataset.jk||'')+'#'+i,vis=box.offsetParent!==null,O=new Set(),P=new Set(),A=new Set();let anc=null,top=0;
+  const lire=()=>{const C=[...box.querySelectorAll('.jev')],D=[...box.querySelectorAll('.jday')],T=[...box.querySelectorAll('details.jaut')];return{C,D,T}};
+  const nom=(C)=>{const n={};return C.map(el=>{const k=el.dataset.jk||'';n[k]=(n[k]||0)+1;return k+'#'+n[k]})};
+  const av=lire(),kav=nom(av.C);
+  av.C.forEach((el,i)=>{if(el.getAttribute('aria-expanded')==='true')O.add(kav[i]);const pl=el.querySelector('details.jplus');if(pl&&pl.open)P.add(kav[i])});
+  av.T.forEach(t=>{if(t.open){const d=[...box.children].slice(0,[...box.children].indexOf(t)).reverse().find(x=>x.classList.contains('jday'));A.add(d?d.textContent:'')}});
+  if(vis){const L=[...av.D.map((el)=>['d:'+el.textContent,el]),...av.C.map((el,i)=>['c:'+kav[i],el])];
+    let best=null;for(const [k,el] of L){const r=el.getBoundingClientRect();if(r.height&&r.bottom>70&&(!best||r.top<best[2]))best=[k,el,r.top]}
+    if(best){anc=best[0];top=best[2]}}
+  box.innerHTML=h;
+  const ap=lire(),kap=nom(ap.C);
+  ap.C.forEach((el,i)=>{if(O.has(kap[i])){const x=el.querySelector('.evx');if(x){x.hidden=false;el.setAttribute('aria-expanded','true')}}if(P.has(kap[i])){const pl=el.querySelector('details.jplus');if(pl)pl.open=true}});
+  ap.T.forEach(t=>{const d=[...box.children].slice(0,[...box.children].indexOf(t)).reverse().find(x=>x.classList.contains('jday'));if(A.has(d?d.textContent:''))t.open=true});
+  if(anc){let el=null;if(anc.startsWith('d:'))el=ap.D.find(x=>'d:'+x.textContent===anc);else{const i=kap.indexOf(anc.slice(2));if(i>=0)el=ap.C[i]}
+    if(el&&el.offsetParent!==null){const d=el.getBoundingClientRect().top-top;if(Math.abs(d)>1)window.scrollBy(0,d)}}}
 (()=>{const set=v=>{jVue=v;try{localStorage.setItem('desk-agvue',v)}catch(e){}$('#ag-new').hidden=v!=='journal';$('#ag-old').hidden=v==='journal';$('#ag-vue').textContent=v==='journal'?'Ancienne vue':'Nouvelle vue';if(v==='journal')renderAgJ()};
   $('#ag-vue').onclick=()=>set(jVue==='journal'?'ancien':'journal');
   $('#agj-cyc').addEventListener('click',e=>{const O=['tout','macro','soc'];jFiltre=O[(O.indexOf(jFiltre)+1)%3];try{localStorage.setItem('desk-agj',jFiltre)}catch(_){}try{navigator.vibrate&&navigator.vibrate(10)}catch(_){}renderAgJ();const b=$('#agj-cyc');if(b){b.classList.add('boum');setTimeout(()=>b.classList.remove('boum'),420)}});
@@ -2345,7 +2364,7 @@ $('#cfg-test').onclick=async e=>{
 };
 $('#cfg-show')&&($('#cfg-show').onclick=e=>{const f=[...document.querySelectorAll('#cfg-form input[id^="cfg-"]')].filter(i=>i.id!=='cfg-ghRepo');const vis=f.some(i=>i.type==='text');f.forEach(i=>{i.type=vis?'password':'text';i._eye&&i._eye()});e.target.textContent=vis?'Afficher les clés':'Masquer les clés'});
 /* ---------- Version de l'appli et mise à jour (même site pour le web, l'iPhone et l'APK Android) ---------- */
-const DESK_VER='2026-12-09 a4';
+const DESK_VER='2026-12-09 a5';
 if('serviceWorker' in navigator&&location.protocol==='https:'){
   const hadCtl=!!navigator.serviceWorker.controller;let reloaded=false;
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadCtl&&!reloaded){reloaded=true;location.reload()}});
