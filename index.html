@@ -191,7 +191,7 @@ label.f{display:flex;flex-direction:column;gap:4px;font-size:12.5px;color:var(--
 .j3{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:6px;margin:4px 0 0}
 .j3>div{background:var(--soft);border-radius:10px;padding:6px 10px;font-size:13.5px}.j3 dt{font-size:11.5px;font-weight:700;color:var(--mute);text-transform:uppercase;letter-spacing:.04em}.j3 dd{margin:2px 0 0}
 .j3 .jso{background:#f3dfae;color:#3a2a10}.jev{position:relative}.jnew{position:absolute;top:-4px;right:-4px;width:13px;height:13px;border-radius:50%;background:#7c3aed;border:2px solid var(--bg,#fff);z-index:2}.jorig{display:inline-block;margin:8px 0 0;font-weight:600}.j3 .jso dt{color:inherit;opacity:.8}
-.jvar{display:block}.j3 dt{display:flex;justify-content:space-between;align-items:center;gap:6px}
+.jvar{display:block}.jpw{display:inline-flex;align-items:center;gap:6px}.jan{font-size:14px;line-height:1;text-transform:none}.j3 dt{display:flex;justify-content:space-between;align-items:center;gap:6px}
 .jvar .jfl{font-size:15px}.jfl{font-size:18px;line-height:1;font-weight:800;text-transform:none;letter-spacing:0;white-space:nowrap}.jfl span{font-size:11px;font-weight:600}
 .jfl-up{color:#1d6fd1}.jfl-down{color:#c25e00}.jfl-eq{color:var(--mute)}.jaut{margin:2px 0 8px}.jaut summary{cursor:pointer;color:var(--mute);padding:4px 2px}.jaut .jev{opacity:.92}
 @media(max-width:600px){.jev{grid-template-columns:56px minmax(0,1fr)}.jev .t{font-size:19px}}
@@ -1192,7 +1192,7 @@ function jCarte(E,b,sec,ctx){const ty=etqLab(E)||['Non classé (brief)','#8a8f93
   return`<div class="jev${ctx.td?' td':''}${imp>=3?' imp3':''}" data-jk="${esc(etqK(E))}" data-jty="${esc(etqAu(E)?'p:'+etqAu(E):(E.type||''))}" ${ex||orig||JTY_AIDE[E.type]?'role="button" tabindex="0" aria-expanded="false" data-ev':''}${sig?' data-jsig="'+sig+'"':''}>${nouv?'<span class="jnew" aria-label="Nouveau"></span>':''}<div title="${esc(jQuand(E))}">${jT(E)}<div class="d">${[1,2,3].map(i=>'<span class="imp'+(i<=imp?' on':'')+'"></span>').join('')}</div></div><div style="min-width:0">`
    +`<div class="jtl"><span class="jty" style="--c:${ty[1]}">${esc(ty[0])}</span>${st}${jWl(jTk(E))?'<span class="jst">watchlist</span>':''}${etqChips(etqK(E))}</div><h3>${esc(E.titre)}</h3>`
    +(manque?'<div class="small warn" style="margin:2px 0 4px">⚠ '+esc(manque)+'</div>':'')
-   +(att||sorti?`<dl class="j3">${att?`<div><dt>${E.type==='evenement_societe'||E.type==='conference'||E.type==='depot_reglementaire'||(E.type==='?'&&!(b&&b.consensus))?'Sujet':'Attendu'}${jFlAtt(E)}</dt><dd>${att}</dd></div>`:''}${sorti?'<div class="jso"><dt>'+(E.type==='depot_reglementaire'||sec?'Déposé':J_AG.slice(0,3).includes(E.type)?'Publié':'Ce qui en sort')+jFlPub(E,b)+'</dt><dd>'+sorti+'</dd></div>':''}</dl>`:'')
+   +(att||sorti?`<dl class="j3">${att?`<div><dt>${E.type==='evenement_societe'||E.type==='conference'||E.type==='depot_reglementaire'||(E.type==='?'&&!(b&&b.consensus))?'Sujet':'Attendu'}${jFlAtt(E)}</dt><dd>${att}</dd></div>`:''}${sorti?'<div class="jso"><dt><span class="jpw">'+(E.type==='depot_reglementaire'||sec?'Déposé':J_AG.slice(0,3).includes(E.type)?'Publié':'Ce qui en sort')+(hasAn||(R(b)&&R(b).analyse)?'<span class="jan" title="Analyse IA disponible, ouvre la carte pour la lire" aria-label="Analyse IA disponible">📰</span>':'')+'</span>'+jFlPub(E,b)+'</dt><dd>'+sorti+'</dd></div>':''}</dl>`:'')
    +`</div><div class="evx" hidden>${jLies(E)}${ex}${passe?'':noScen}${orig}${plus}</div></div>`}
 function jJour(d){const J=jDocs[d],ev=jGrouper(((J&&J.evenements)||[]).filter(e=>J_AG.includes(e.type))),M=jApparie(d,ev),used=new Set(M.values()),main=[],autres=[];
   const secRes={};ev.forEach(e=>{if(e.type==='resultats'&&String(e.id).startsWith('sec:'))secRes[jTk(e)]=e});
@@ -2430,7 +2430,7 @@ $('#cfg-test').onclick=async e=>{
 };
 $('#cfg-show')&&($('#cfg-show').onclick=e=>{const f=[...document.querySelectorAll('#cfg-form input[id^="cfg-"]')].filter(i=>i.id!=='cfg-ghRepo');const vis=f.some(i=>i.type==='text');f.forEach(i=>{i.type=vis?'password':'text';i._eye&&i._eye()});e.target.textContent=vis?'Afficher les clés':'Masquer les clés'});
 /* ---------- Version de l'appli et mise à jour (même site pour le web, l'iPhone et l'APK Android) ---------- */
-const DESK_VER='2026-12-09 c6';
+const DESK_VER='2026-12-09 c7';
 if('serviceWorker' in navigator&&location.protocol==='https:'){
   const hadCtl=!!navigator.serviceWorker.controller;let reloaded=false;
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadCtl&&!reloaded){reloaded=true;location.reload()}});
