@@ -2464,6 +2464,9 @@ async function alFlush(){if(alBusy)return;alBusy=true;try{while(alQ.length){cons
   v.items=v.items||[];fns.forEach(f=>{try{f(v)}catch(e){}});try{await db.doc('alerts/main').set(v)}catch(e){}if(!alQ.length){alerts=v;renderAlerts();try{renderNative()}catch(e){}}}}finally{alBusy=false}}
 async function alReload(){if(!db||document.visibilityState!=='visible'||alBusy||alQ.length)return;try{const d=await db.doc('alerts/main').get();if(d.exists){const v=JSON.parse(JSON.stringify(d.data()));v.items=v.items||[];if(JSON.stringify(v)!==JSON.stringify(alerts)){alerts=v;renderAlerts();try{renderNative()}catch(e){}}}}catch(e){}}
 setInterval(alReload,60000);
+/* alertes relues dès que l'appli revient au premier plan (et au démarrage), pour que l'Accueil montre tout de suite celles déclenchées appli fermée */
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')alReload()});
+{let n=0;const t=setInterval(()=>{n++;if(db){alReload();clearInterval(t)}else if(n>30)clearInterval(t)},1000)}
 function alPrice(t){const i=allItems().find(x=>x.t===t);if(!i)return null;const v=nativeVals(i);return v.ext?v.ext.p:v.c}
 /* même logique que le serveur (agenda-worker.js, pxCote/pxEval/pxPret) */
 function pxCote(a,c){return PX_CANAL.includes(a.cond)?(c>=a.bas&&c<=a.haut?'in':'out'):(c>=a.p?'up':'down')}
@@ -2622,7 +2625,7 @@ $('#cfg-test').onclick=async e=>{
 };
 $('#cfg-show')&&($('#cfg-show').onclick=e=>{const f=[...document.querySelectorAll('#cfg-form input[id^="cfg-"]')].filter(i=>i.id!=='cfg-ghRepo');const vis=f.some(i=>i.type==='text');f.forEach(i=>{i.type=vis?'password':'text';i._eye&&i._eye()});e.target.textContent=vis?'Afficher les clés':'Masquer les clés'});
 /* ---------- Version de l'appli et mise à jour (même site pour le web, l'iPhone et l'APK Android) ---------- */
-const DESK_VER='2026-12-09 e3';
+const DESK_VER='2026-12-09 e4';
 if('serviceWorker' in navigator&&location.protocol==='https:'){
   const hadCtl=!!navigator.serviceWorker.controller;let reloaded=false;
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadCtl&&!reloaded){reloaded=true;location.reload()}});
