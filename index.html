@@ -353,10 +353,10 @@ main{overflow-x:clip}.sc-pile a,.sc-pile button,.sc-pile img{-webkit-user-drag:n
 .alc-conds button i{font-style:normal;font-weight:800;width:26px;height:26px;border-radius:999px;background:var(--soft);display:grid;place-items:center;flex:none;font-size:13px}
 .alc-conds button[aria-pressed="true"]{background:#2bb0a3;color:#06222e}.alc-conds button[aria-pressed="true"] i{background:#06222e;color:#fff}
 .alc-plus{background:#cfe8ff!important;color:#06222e!important}.alc-more{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:6px}.alc-more[hidden]{display:none}
-.alc-in{display:inline-flex;align-items:center;gap:6px;background:#cfe8ff;color:#06222e;border-radius:999px;padding:2px 14px;min-height:42px;font:700 13px var(--f-b);border:0}
-.alc-in input{border:0;background:transparent;color:#06222e;font:800 18px var(--f-m);min-height:38px;padding:0;width:8.5ch;min-width:0}.alc-in input:focus{outline:none}.alc-in:focus-within{box-shadow:0 0 0 3px #2bb0a3}
-#al-pu{font:700 13px var(--f-b)}
-.alc-canal{display:flex;gap:6px;flex-wrap:wrap}.alc-canal[hidden]{display:none}.alc-canal .alc-in:first-child{background:#d3f5e3}.alc-canal .alc-in:last-child{background:#ffd6e5}.alc-canal input{width:7.5ch}
+.alc-in{display:inline-flex;align-items:center;gap:6px;background:var(--soft);color:var(--ink);border-radius:999px;padding:0 14px;min-height:38px;font:700 13px var(--f-b);border:0}
+.alc-in input{border:0;background:transparent;color:var(--ink);font:800 14px var(--f-b);min-height:36px;padding:0;width:9ch;min-width:0}.alc-in input:focus{outline:none}.alc-in:focus-within{box-shadow:0 0 0 3px #2bb0a3}
+#al-pu{font:700 13px var(--f-b)}.alc-in[hidden]{display:none}
+.alc-canal{display:flex;gap:6px;flex-wrap:wrap}.alc-canal[hidden]{display:none}.alc-canal .alc-in:first-child{background:#d3f5e3}.alc-canal .alc-in:last-child{background:#ffd6e5}.alc-canal input{width:8ch}
 select.alc-in{padding:4px 14px;font-size:14px;appearance:auto}
 #al-n{width:100%;margin-top:6px;font-weight:500;font-size:14px}
 .alc-opts{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;background:var(--soft);border-radius:14px;padding:6px}.alc-opts[hidden]{display:none}
@@ -364,14 +364,15 @@ select.alc-in{padding:4px 14px;font-size:14px;appearance:auto}
 .alc-sons>button[aria-pressed="true"]{background:#ffb454;color:#06222e;font-weight:800}
 .alc-del{display:flex;align-items:center;gap:6px;flex-wrap:wrap;flex-basis:100%;font-size:13px;background:#eadcff;color:#06222e;border-radius:12px;padding:6px 10px}.alc-del[hidden]{display:none}.alc-del select{min-height:32px;padding:3px 8px;border:0}
 #al-expd{flex-basis:100%}
-.alc-go{width:100%;justify-content:center;margin-top:14px;min-height:50px;font-size:16.5px;font-weight:800;border:0;border-radius:14px;background:#ff2e7e;color:#fff}
+.alc-go{width:100%;justify-content:center;margin-top:12px;min-height:42px;font-size:15px;font-weight:800;border:0;border-radius:12px;background:#ffb454;color:#3a2a10}
+.alc-duo{display:flex;gap:14px;align-items:flex-start;flex-wrap:wrap}.alc-duo>div{min-width:0}
 .alc-msg{margin-top:10px;border-radius:12px;padding:10px 12px;font-size:14px;line-height:1.45;background:#d3f5e3;color:#06222e}.alc-msg.ko{background:#ffd6e5}
-.alq{display:flex;gap:10px;align-items:stretch;border-radius:14px;background:var(--soft);margin-bottom:8px;overflow:hidden}
-.alq-f{width:8px;flex:none;background:#2bb0a3}.alq.hit .alq-f{background:#ff2e7e}.alq.off .alq-f{background:#9aa0a6}.alq.off{opacity:.75}
-.alq-m{flex:1;min-width:0;padding:10px 0}.alq-m b{font-size:15px}.alq-c{font-size:14.5px;margin-top:2px}.alq-d{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
-.alq-d span{font:700 11.5px var(--f-b);border-radius:999px;padding:3px 9px;background:var(--card);color:var(--ink)}.alq-d .st-on{background:#2bb0a3;color:#06222e}.alq-d .st-hit{background:#ff2e7e;color:#fff}.alq-d .st-off{background:#9aa0a6;color:#06222e}
-.alq-b{display:flex;flex-direction:column;gap:6px;justify-content:center;padding:8px 8px 8px 0}.alq-b button{width:42px;min-height:38px;padding:0;justify-content:center;border:0;border-radius:10px;background:var(--card);color:var(--ink);font-size:16px}
-.alq-v{font-style:italic;color:var(--mute);font-size:13px;margin-top:3px}
+.alq{display:flex;gap:10px;align-items:center;border-radius:14px;background:var(--soft);margin-bottom:6px;overflow:hidden}
+.alq-f{width:7px;align-self:stretch;flex:none;background:#2bb0a3}.alq.hit .alq-f{background:#4b5563}.alq.off .alq-f{background:#9aa0a6}.alq.exp .alq-f{background:#ffb454}.alq.off,.alq.hit{opacity:.85}
+.alq-m{flex:1;min-width:0;padding:7px 0}.alq-c{font-size:14px;line-height:1.3}.alq-c b{font-size:15px;margin-right:4px}.alq-d{display:flex;gap:5px;flex-wrap:wrap;margin-top:4px}
+.alq-d span{font:700 11px var(--f-b);border-radius:999px;padding:2px 8px;background:var(--card);color:var(--ink)}.alq-d .st-on{background:#2bb0a3;color:#06222e}.alq-d .st-hit{background:#4b5563;color:#fff}.alq-d .st-off{background:#9aa0a6;color:#06222e}.alq-d .st-exp{background:#ffb454;color:#3a2a10}
+.alq-b{display:flex;gap:5px;align-items:center;padding:6px 8px 6px 0}.alq-b button{width:36px;min-height:34px;padding:0;justify-content:center;border:0;border-radius:10px;background:var(--card);color:var(--ink)}
+.alq-v{font-style:italic;color:var(--mute);font-size:12.5px;margin-top:2px}
 #al-pop{position:fixed;left:12px;right:12px;top:calc(10px + env(safe-area-inset-top,0px));z-index:90;background:#ff2e7e;color:#fff;border-radius:16px;padding:14px 16px;box-shadow:0 10px 30px rgba(0,0,0,.3);display:flex;gap:12px;align-items:center;max-width:560px;margin:0 auto;animation:alpop .35s ease}
 #al-pop b{display:block;font-size:16px}#al-pop button{background:#fff;color:#ff2e7e;border:0;font-weight:800;flex:none}
 @keyframes alpop{from{transform:translateY(-120%)}to{transform:none}}
@@ -454,8 +455,12 @@ body.wl-open nav{z-index:70;transform:none}html body.wl-open #ai-dock:not(.x){bo
       <div class="alc" id="al-box">
         <div class="alc-h"><span class="alc-ic" aria-hidden="true">🔔</span><div class="alc-ht"><b>Alertes de prix</b></div><b class="alc-t" id="al-t"></b></div>
         <form id="al-form" autocomplete="off">
-          <div class="alc-lab">Préviens-moi quand le cours</div>
-          <button type="button" class="alc-b alc-bc" id="al-cb" aria-expanded="false"><i id="al-ci">⇅</i><span id="al-cl">Franchit</span><em>›</em></button>
+          <div class="alc-duo"><div><div class="alc-lab">Préviens-moi quand le cours</div>
+          <button type="button" class="alc-b alc-bc" id="al-cb" aria-expanded="false"><i id="al-ci">⇅</i><span id="al-cl">Franchit</span><em>›</em></button></div>
+          <div>          <div class="alc-lab" id="al-alab">À</div>
+          <div class="alc-in" id="al-v1"><input id="al-p" inputmode="decimal" aria-label="Seuil"><span id="al-pu"></span></div>
+          <div class="alc-canal" id="al-v2" hidden><label class="alc-in">Haut<input id="al-haut" inputmode="decimal" aria-label="Haut du canal"></label><label class="alc-in">Bas<input id="al-bas" inputmode="decimal" aria-label="Bas du canal"></label></div>
+          <select id="al-type" class="alc-in" aria-label="Indicateur" hidden><option value="mm50">Croise la moyenne 50 jours</option><option value="mm200">Croise la moyenne 200 jours</option><option value="rsiH">RSI au-dessus de 70</option><option value="rsiB">RSI sous 30</option><option value="vol">Volume 2 fois la normale</option><option value="res">Résultats dans 3 jours</option></select></div></div>
           <div class="alc-conds" id="al-conds" hidden>
             <button type="button" data-c="croise"><i>⇅</i>Franchit</button>
             <button type="button" data-c="croiseH"><i>↗</i>Franchit à la hausse</button>
@@ -472,10 +477,6 @@ body.wl-open nav{z-index:70;transform:none}html body.wl-open #ai-dock:not(.x){bo
               <button type="button" data-c="tech"><i>∿</i>Indicateur technique</button>
             </div>
           </div>
-          <div class="alc-lab" id="al-alab">À</div>
-          <div class="alc-in" id="al-v1"><input id="al-p" inputmode="decimal" aria-label="Seuil"><span id="al-pu"></span></div>
-          <div class="alc-canal" id="al-v2" hidden><label class="alc-in">Haut<input id="al-haut" inputmode="decimal" aria-label="Haut du canal"></label><label class="alc-in">Bas<input id="al-bas" inputmode="decimal" aria-label="Bas du canal"></label></div>
-          <select id="al-type" class="alc-in" aria-label="Indicateur" hidden><option value="mm50">Croise la moyenne 50 jours</option><option value="mm200">Croise la moyenne 200 jours</option><option value="rsiH">RSI au-dessus de 70</option><option value="rsiB">RSI sous 30</option><option value="vol">Volume 2 fois la normale</option><option value="res">Résultats dans 3 jours</option></select>
           <div class="alc-lab">Déclenchement</div>
           <button type="button" class="alc-b" id="al-fb" aria-expanded="false"><span id="al-fl"></span><em>›</em></button>
           <div class="alc-opts" id="al-freq" hidden><button type="button" data-f="une">Une seule fois</button><button type="button" data-f="chaque">À chaque fois</button>
@@ -2452,7 +2453,7 @@ function pxCote(a,c){return PX_CANAL.includes(a.cond)?(c>=a.bas&&c<=a.haut?'in':
 function pxEval(a,av,ap){return{croise:!!av&&av!==ap,croiseH:av==='down'&&ap==='up',croiseB:av==='up'&&ap==='down',dessus:ap==='up',dessous:ap==='down',entre:av==='out'&&ap==='in',sort:av==='in'&&ap==='out',dans:ap==='in',hors:ap==='out'}[a.cond]||false}
 function pxPret(a,now){if(!alVivante(a,now))return false;if(!a.dern)return true;if(a.freq==='jour')return ymd(new Date(a.dern))!==ymd(new Date(now));if(a.freq==='chaque')return now-Date.parse(a.dern)>=Math.max(1,a.delai||1)*6e4;return true}
 const d2=v=>v==null?'?':fmt(v,Math.abs(v)<10?3:2);
-const AL_COND={croise:'franchit',croiseH:'franchit à la hausse',croiseB:'franchit à la baisse',dessus:'passe ou reste au-dessus de',dessous:'passe ou reste en dessous de',entre:'entre dans le canal',sort:'sort du canal',dans:'est dans le canal',hors:'est hors du canal'};
+const AL_COND={croise:'franchit',croiseH:'franchit à la hausse',croiseB:'franchit à la baisse',dessus:'au-dessus de',dessous:'en dessous de',entre:'entre dans le canal',sort:'sort du canal',dans:'dans le canal',hors:'hors du canal'};
 function alTxt(a){const ty=a.type||'prix';
   if(ty==='px')return PX_CANAL.includes(a.cond)?AL_COND[a.cond]+' <b>'+d2(a.bas)+'</b> à <b>'+d2(a.haut)+'</b>':AL_COND[a.cond]+' <b>'+d2(a.p)+'</b>';
   if(ty==='prix')return(a.dir==='up'?'au-dessus de ':'sous ')+'<b>'+d2(a.p)+'</b>';
@@ -2525,11 +2526,11 @@ $('#wl-albtn').onclick=()=>{alForm();$('#al-box').scrollIntoView({behavior:'smoo
 /* ---- liste ---- */
 function renderAlerts(){
   const now=Date.now();
-  const etat=a=>a.hit?'hit':!alVivante(a,now)?'off':'on';
+  const etat=a=>a.hit?'hit':a.pause?'off':a.exp&&Date.parse(a.exp)<=now?'exp':'on';
   const line=a=>{const s=etat(a);const fr=a.type==='px'?(a.freq==='jour'?'1 fois par jour':a.freq==='chaque'?'À chaque fois'+(a.delai>1?' ('+(a.delai>=60?'1 h':a.delai+' min')+')':''):'Une fois'):'Une fois';
-    const st=s==='hit'?'Déclenchée '+alDt(a.hit.at)+(a.hit.p!=null?' à '+d2(a.hit.p):''):a.pause?'En pause':a.exp&&Date.parse(a.exp)<=now?'Expirée':'Active';
-    return'<div class="alq '+s+'"><span class="alq-f"></span><div class="alq-m"><b>'+esc(a.t)+'</b><div class="alq-c">'+alTxt(a)+'</div>'+(a.note?'<div class="alq-v">« '+esc(a.note)+' »</div>':'')
-      +'<div class="alq-d"><span class="st-'+s+'">'+esc(st)+'</span><span>'+fr+'</span>'+(a.n>1||(a.n&&a.type==='px'&&a.freq!=='une')?'<span>'+a.n+' déclenchement'+(a.n>1?'s':'')+'</span>':'')+(a.exp?'<span>Expire le '+esc(alJr(a.exp))+'</span>':'<span>Sans fin</span>')+'<span>'+(a.son===false?'🔕':'🔊')+'</span></div></div>'
+    const st=s==='hit'?'Terminée, déclenchée le '+new Date(a.hit.at).toLocaleString('fr-FR',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})+(a.hit.p!=null?' à '+d2(a.hit.p):''):{off:'En pause',exp:'Expirée',on:'Active'}[s];
+    return'<div class="alq '+s+'"><span class="alq-f"></span><div class="alq-m"><div class="alq-c"><b>'+esc(a.t)+'</b> '+alTxt(a)+'</div>'+(a.note?'<div class="alq-v">« '+esc(a.note)+' »</div>':'')
+      +'<div class="alq-d"><span class="st-'+s+'">'+esc(st)+'</span>'+'<span>'+fr+'</span>'+(a.n>1||(a.n&&a.type==='px'&&a.freq!=='une')?'<span>'+a.n+' déclenchement'+(a.n>1?'s':'')+'</span>':'')+(a.exp?'<span>Expire le '+esc(alJr(a.exp))+'</span>':'<span>Sans fin</span>')+'<span>'+(a.son===false?'🔕':'🔊')+'</span></div></div>'
       +'<div class="alq-b">'+(s!=='hit'?'<button type="button" data-alpa="'+esc(a.id)+'" aria-label="'+(a.pause?'Reprendre':'Mettre en pause')+'">'+(a.pause?'<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4.5l12 7.5-12 7.5z" fill="currentColor"/></svg>':'<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 5v14M16 5v14"/></svg>')+'</button>':'<button type="button" data-alre="'+esc(a.id)+'" aria-label="Réarmer"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v5h-5"/></svg></button>')+'<button type="button" data-alrm="'+esc(a.id)+'" aria-label="Supprimer"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg></button></div></div>'};
   const L=$('#al-list');if(L){const ord={on:0,hit:1,off:2};const cur=tvChartT;const arr=alerts.items.slice().sort((a,b)=>((b.t===cur)-(a.t===cur))||(ord[etat(a)]-ord[etat(b)])||a.t.localeCompare(b.t));
     L.innerHTML=arr.length?arr.map(line).join(''):'<div class="alc-msg">Aucune alerte pour l\'instant. Choisis une condition et un seuil au-dessus, puis touche « Créer l\'alerte ».</div>'}
@@ -2598,7 +2599,7 @@ $('#cfg-test').onclick=async e=>{
 };
 $('#cfg-show')&&($('#cfg-show').onclick=e=>{const f=[...document.querySelectorAll('#cfg-form input[id^="cfg-"]')].filter(i=>i.id!=='cfg-ghRepo');const vis=f.some(i=>i.type==='text');f.forEach(i=>{i.type=vis?'password':'text';i._eye&&i._eye()});e.target.textContent=vis?'Afficher les clés':'Masquer les clés'});
 /* ---------- Version de l'appli et mise à jour (même site pour le web, l'iPhone et l'APK Android) ---------- */
-const DESK_VER='2026-12-09 d4';
+const DESK_VER='2026-12-09 d5';
 if('serviceWorker' in navigator&&location.protocol==='https:'){
   const hadCtl=!!navigator.serviceWorker.controller;let reloaded=false;
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadCtl&&!reloaded){reloaded=true;location.reload()}});
