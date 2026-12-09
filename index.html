@@ -2613,7 +2613,7 @@ $('#cfg-test').onclick=async e=>{
 };
 $('#cfg-show')&&($('#cfg-show').onclick=e=>{const f=[...document.querySelectorAll('#cfg-form input[id^="cfg-"]')].filter(i=>i.id!=='cfg-ghRepo');const vis=f.some(i=>i.type==='text');f.forEach(i=>{i.type=vis?'password':'text';i._eye&&i._eye()});e.target.textContent=vis?'Afficher les clés':'Masquer les clés'});
 /* ---------- Version de l'appli et mise à jour (même site pour le web, l'iPhone et l'APK Android) ---------- */
-const DESK_VER='2026-12-09 d7';
+const DESK_VER='2026-12-09 d8';
 if('serviceWorker' in navigator&&location.protocol==='https:'){
   const hadCtl=!!navigator.serviceWorker.controller;let reloaded=false;
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadCtl&&!reloaded){reloaded=true;location.reload()}});
@@ -3143,7 +3143,7 @@ function suiviScanHtml(){const S=suiviDoc&&suiviDoc.stats||{};const hs=HZ_IDEE.f
 
 /* ---------- mesure honnête (data/meta/mesure.json, calculée chaque matin par scripts/mesure.py dans GitHub Actions) ----------
    Portefeuilles fictifs du scanner, des idées et des initiés : rapport QuantStats contre QQQ et décomposition par facteurs Ken French. */
-let mesureDoc=null;let santeDoc=null;
+let mesureDoc=null;let santeDoc=null;let cptDoc=null;
 function mesCourbe(c){if(!c||c.length<2)return'';const W=300,H=90,v=c.flatMap(x=>[x[1],x[2]]),lo=Math.min(0,...v),hi=Math.max(0,...v),sp=hi-lo||1;
   const X=i=>(i/(c.length-1)*W).toFixed(1),Y=y=>(H-4-(y-lo)/sp*(H-8)).toFixed(1),ln=k=>c.map((x,i)=>(i?'L':'M')+X(i)+' '+Y(x[k])).join('');
   return'<svg viewBox="0 0 '+W+' '+H+'" style="width:100%;max-width:420px;height:auto;display:block;margin:4px 0" role="img" aria-label="Courbe cumulée du portefeuille et de QQQ"><line x1="0" x2="'+W+'" y1="'+Y(0)+'" y2="'+Y(0)+'" stroke="currentColor" stroke-opacity=".25" stroke-dasharray="3 3"/><path d="'+ln(2)+'" fill="none" stroke="currentColor" stroke-opacity=".45" stroke-width="1.5"/><path d="'+ln(1)+'" fill="none" stroke="var(--acc,#3b82f6)" stroke-width="2"/></svg>'
@@ -3431,9 +3431,13 @@ function renderFrais(){const box=$('#frais');if(!box||!db)return;const L=[];
   const z=x=>String(x).padStart(2,'0'),h=new Date();
   box.innerHTML='';
   const dot=$('#sante-dot'),pop=$('#sante-pop');if(!dot||!pop)return;
-  const rouge=L.length>0;dot.style.background=rouge?'#d93025':'#1e8e3e';dot.setAttribute('aria-label',rouge?'Données en retard : voir le détail':'Tout tourne : voir le détail');dot.title=dot.getAttribute('aria-label');
-  pop.innerHTML=rouge?'<b>⚠ Données en retard</b><ul style="margin:6px 0 4px 18px;padding:0">'+L.map(x=>'<li class="small" style="margin:3px 0">'+x+'</li>').join('')+'</ul><p class="small muted" style="margin:4px 0 0">Les cartes concernées peuvent afficher des chiffres dépassés. La plupart se rattrapent seules au passage suivant ; si un retard dure plus d\'une journée, signale-le dans le projet.</p>'
-    :'<p class="small muted" style="margin:0">✓ Tout tourne (contrôle de '+z(h.getHours())+':'+z(h.getMinutes())+(santeDoc&&santeDoc.maj?', serveur '+String(new Date(santeDoc.maj).toTimeString()).slice(0,5):'')+')'+(santeDoc&&santeDoc.journal&&santeDoc.journal.depotsSec!=null&&santeDoc.journal.jour===ymd(new Date())?' · journal du jour : '+santeDoc.journal.depotsSec+' dépôt'+(santeDoc.journal.depotsSec>1?'s':'')+' SEC, '+santeDoc.journal.depeches+' dépêche'+(santeDoc.journal.depeches>1?'s':''):'')+'</p>'}
+  /* compteurs du serveur (jour UTC, comme le quota Cloudflare) : orange au-delà de 60 000 requêtes ou dès 3 refus Yahoo */
+  const C=cptDoc&&cptDoc.jour===new Date().toISOString().slice(0,10)?cptDoc:null,nf=x=>Number(x||0).toLocaleString('fr-FR');
+  const cOrange=!!C&&(C.req>60000||C.y429>=3);
+  const cLigne=C?'<p class="small" style="margin:6px 0 0;padding:6px 10px;border-radius:10px;background:'+(cOrange?'#ffb454;color:#3a2a10':'var(--soft)')+'"><b>Serveur aujourd\'hui</b> : '+nf(C.req)+' requêtes sur 100 000 gratuites, '+nf(C.yreq)+' appels Yahoo dont '+nf(C.y429)+' refus'+(C.y429>=3?'. Yahoo freine : les alertes de prix peuvent prendre du retard.':'')+(C.req>60000?'. Le quota du jour se rapproche.':'')+'</p>':'';
+  const rouge=L.length>0;dot.style.background=rouge?'#d93025':cOrange?'#f29900':'#1e8e3e';dot.setAttribute('aria-label',rouge?'Données en retard : voir le détail':'Tout tourne : voir le détail');dot.title=dot.getAttribute('aria-label');
+  pop.innerHTML=rouge?'<b>⚠ Données en retard</b><ul style="margin:6px 0 4px 18px;padding:0">'+L.map(x=>'<li class="small" style="margin:3px 0">'+x+'</li>').join('')+'</ul><p class="small muted" style="margin:4px 0 0">Les cartes concernées peuvent afficher des chiffres dépassés. La plupart se rattrapent seules au passage suivant ; si un retard dure plus d\'une journée, signale-le dans le projet.</p>'+cLigne
+    :'<p class="small muted" style="margin:0">✓ Tout tourne (contrôle de '+z(h.getHours())+':'+z(h.getMinutes())+(santeDoc&&santeDoc.maj?', serveur '+String(new Date(santeDoc.maj).toTimeString()).slice(0,5):'')+')'+(santeDoc&&santeDoc.journal&&santeDoc.journal.depotsSec!=null&&santeDoc.journal.jour===ymd(new Date())?' · journal du jour : '+santeDoc.journal.depotsSec+' dépôt'+(santeDoc.journal.depotsSec>1?'s':'')+' SEC, '+santeDoc.journal.depeches+' dépêche'+(santeDoc.journal.depeches>1?'s':''):'')+'</p>'+cLigne}
 setInterval(()=>{try{renderFrais()}catch(e){}},30000);
 /* Météo du marché (9 déc. 2026) : emoji à droite de TRADY, calculé par le serveur toutes les 30 min (data/meta/meteo.json), sans IA */
 const MT_COUL=['#1e8e3e','#5f7f9a','#c77700','#c5221f','#6a1b9a'],MT_EMO=['☀️','⛅','🌧️','⛈️','🌪️'],MT_TIT=['Journée calme','Journée nuageuse','Journée agitée','Journée orageuse','Journée de tempête'];
@@ -3473,6 +3477,7 @@ document.addEventListener('click',e=>{const d=$('#sante-dot'),p=$('#sante-pop');
   db.doc('meta/retro').get().then(s=>{retroDoc=s.exists?JSON.parse(JSON.stringify(s.data())):null;renderScan()}).catch(()=>{});
   db.doc('meta/suivi').onSnapshot(s=>{suiviDoc=s.exists?s.data():null;renderScan();renderJournal();feedSoon()},()=>{});
   db.doc('meta/meteo').onSnapshot(s=>{try{renderMeteo(s.exists?s.data():null)}catch(x){}},()=>{});
+  db.doc('meta/compteurs').onSnapshot(s=>{cptDoc=s.exists?s.data():null;try{renderFrais()}catch(x){}},()=>{});
   db.doc('meta/sante').onSnapshot(s=>{santeDoc=s.exists?s.data():null;try{renderFrais()}catch(x){}},()=>{});
   db.doc('meta/mesure').onSnapshot(s=>{mesureDoc=s.exists?s.data():null;renderScan();renderJournal()},()=>{});
   routineLoad();learnLoad();

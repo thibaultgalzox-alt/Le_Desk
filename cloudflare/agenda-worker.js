@@ -47,7 +47,8 @@ const MOTS = [
 export default {
   async scheduled(event, env, ctx) {
     // Réveil dédié aux alertes de prix : toute la minute pour elles seules (voir alertes)
-    if (event.cron === ALERTES_CRON) { ALC_A = Date.now(); ctx.waitUntil(alertes(env, Date.now(), false, 55000).catch(() => {})); return; }
+    CPT.req++;
+    if (event.cron === ALERTES_CRON) { ALC_A = Date.now(); ctx.waitUntil(alertes(env, Date.now(), false, 55000).catch(() => {}).then(() => compteursFlush(env))); return; }
     ctx.waitUntil((async () => {
       // Tant qu'une annonce récente attend son chiffre (ou tombe dans la minute) : un tour toutes les 3 s pendant 54 s.
       // Chaque tour relit UNE source (TradingView, puis la source officielle, Nasdaq un tour sur 4) et garde les autres en mémoire :
@@ -82,6 +83,7 @@ export default {
   },
   // Diagnostic : https://<worker>.workers.dev/?test=1 (aucune écriture)
   async fetch(req, env, ctx) {
+    CPT.req++; if (Date.now() - CPT_A > CPT_PAS) ctx.waitUntil(compteursFlush(env));
     const url = new URL(req.url);
     if (url.pathname === "/ia") return assistantIA(req, env, ctx);
     if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
@@ -323,6 +325,35 @@ async function tour(env, now, ecrire, essaiClaude = false, st = { k: 0 }) {
 }
 const ALERTES_CRON = "*/1 * * * *";   // second réveil chaque minute, ajouté par preparer-deploiement.mjs
 let ALC_A = 0;   // dernier passage de ce réveil sur cette copie du serveur
+// Compteurs du jour (UTC, comme le quota Cloudflare) : requêtes reçues par le Worker (quota gratuit 100 000 par jour, réveils compris)
+// et appels Yahoo, dont les refus 429. Chaque copie du serveur compte en mémoire et verse ses chiffres dans data/meta/compteurs.json
+// au plus toutes les 15 min (2 requêtes GitHub) : le total peut sous-compter un peu les copies arrêtées avant leur versement.
+let CPT = { req: 0, yreq: 0, y429: 0 }, CPT_A = Date.now();
+const CPT_PAS = 15 * 60e3;
+const FETCH0 = globalThis.fetch;
+globalThis.fetch = async (u, i) => {
+  const s = typeof u === "string" ? u : (u && u.url) || String(u || "");
+  const y = s.includes("yahoo.com");
+  if (y) CPT.yreq++;
+  const r = await FETCH0(u, i);
+  if (y && r.status === 429) CPT.y429++;
+  return r;
+};
+async function compteursFlush(env) {
+  if (Date.now() - CPT_A < CPT_PAS || !env.GH_TOKEN) return;
+  const d = CPT; CPT = { req: 0, yreq: 0, y429: 0 }; CPT_A = Date.now();
+  if (!d.req && !d.yreq) return;
+  try {
+    for (let k = 0; k < 2; k++) {
+      const { v, sha } = await lireJson(env, "data/meta/compteurs.json");
+      const jour = new Date().toISOString().slice(0, 10);
+      const doc = v && v.jour === jour ? v : { jour, req: 0, yreq: 0, y429: 0, hier: v ? (v.jour !== jour ? { jour: v.jour, req: v.req, yreq: v.yreq, y429: v.y429 } : v.hier || null) : null };
+      doc.req += d.req; doc.yreq = (doc.yreq || 0) + d.yreq; doc.y429 = (doc.y429 || 0) + d.y429; doc.maj = new Date().toISOString();
+      const w = await gh(env, "data/meta/compteurs.json", { method: "PUT", body: JSON.stringify({ message: "Compteurs du jour", content: b64e(JSON.stringify(doc) + "\n"), sha }) });
+      if (w.ok) return;
+    }
+  } catch (x) {}
+}
 let NREQ = 0;   // requêtes sortantes de la minute en cours (limite gratuite Cloudflare : 50)
 let V_FINI = null;   // séance dont la veille est terminée (évite de relire le fichier chaque minute)
 
