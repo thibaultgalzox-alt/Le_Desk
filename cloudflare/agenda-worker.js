@@ -72,6 +72,8 @@ export default {
       // Analyses écrites des annonces 1/3 et 2/3 (IA gratuites, relues) : une par minute au plus, dès que la minute le permet
       if (NREQ < 20) { let fait = null; try { fait = await analysesLibres(env, Date.now(), st); } catch (x) {}
         if (!fait && NREQ < 16) { try { await journalAnalyses(env, Date.now()); } catch (x) {} } }
+      // Vigie : relance les cartes publiées sans vraie analyse, signale le reste dans la pastille de santé
+      if (st.k <= 1 && NREQ < 14 && Date.now() - VG_A >= 3 * 60e3) { VG_A = Date.now(); try { await vigie(env, Date.now()); } catch (x) {} }
       // Scénarios de l'Agenda (IA gratuite, relue par un autre modèle) : un lot toutes les 12 minutes au plus, quand la minute est calme
       if (st.k <= 1 && NREQ < 10 && Date.now() - SC_A >= SC_PAS) { SC_A = Date.now(); try { await scenarios(env, Date.now()); } catch (x) {} }
       if (st.k <= 1 && NREQ < 22 && sea && G_FINI !== gCle) { try { const g = await graphiquesSoir(env, Date.now()); if (g.etape === "fini") G_FINI = gCle; } catch (x) {} }
@@ -242,6 +244,7 @@ async function tour(env, now, ecrire, essaiClaude = false, st = { k: 0 }) {
   if (!st.doc) { NREQ++; st.doc = (await lire(env)).doc; }
   const doc = st.doc;
   const ev = (doc && doc.semaine) || [];
+  ev.forEach(impWatch);
   const dus = ev.filter(e => aTraiter(e, now));
   const diag = { ok: true, maintenant: new Date(now).toISOString(), jeton: !!env.GH_TOKEN, finnhub: !!env.FINNHUB_KEY, claude: !!env.ANTHROPIC_KEY, fcm: !!env.FCM_SA, bls: env.BLS_KEY ? "clé" : "sans clé",
     evenements: ev.map(e => ({ nom: e.nom, jour: e.jour, heure: e.heure, a: evAtSC(e, now) && new Date(evAtSC(e, now)).toISOString(), importance: e.importance, resultat: !!(e.resultat && e.resultat.valeur) })), essais: [] };
@@ -1052,6 +1055,9 @@ async function evenement(env, e, doc, now, ecrire) {
 const FORMES = /\b(10-Q|10-K|20-F|40-F)\b/i;
 const DEPOT_FIN = 271;   // minutes après la date limite : 22h01 à New York, fin des dépôts acceptés par EDGAR ce jour-là
 // Étape 3 de la refonte : quand le brief donne le type de l'événement (champ type, un des 6 types fixes du journal), il fait foi
+// 9 déc. 2026 (NVDA, 10-Q noté 2/3 par le brief, donc sans analyse Claude) : résultats et dépôts de comptes (10-Q, 10-K, 20-F)
+// d'un titre de la watchlist valent toujours 3/3, quoi que le brief ait noté
+const impWatch = e => { if (e && /watchlist/i.test(e.zone || "") && (e.type === "resultats" || estDepot(e))) e.importance = Math.max(+e.importance || 1, 3); return e; };
 const estDepot = e => e.type ? e.type === "depot_reglementaire" && FORMES.test(e.nom || "") : /watchlist/i.test(e.zone || "") && FORMES.test(e.nom || "") && /d[ée]p[ôo]t|dépos|filing|rapport/i.test(e.nom || "");
 function depotEcheance(e, now) {
   const midi = evAt(Object.assign({}, e, { heure: "12:00" }), now); if (!midi) return null;
@@ -1199,6 +1205,7 @@ async function ecrireRes(env, e, r, now, par = "serveur") {
     const { doc, sha } = await lire(env);
     const c = (doc.semaine || []).find(x => x.nom === e.nom && x.jour === e.jour && x.heure === e.heure);
     if (!c) return false;
+    if ((e.importance || 0) > (c.importance || 0)) c.importance = e.importance;
     // le chiffre s'écrit une seule fois ; l'analyse Claude remplace seulement la lecture provisoire du serveur
     if (c.resultat && c.resultat.essai) delete c.resultat;   // un essai affiché (/analyse-go) laisse toujours la place au vrai résultat
     if (c.resultat && c.resultat.valeur && !c.resultat.provisoire && !(par === "ia" && c.resultat.par === "serveur")) return false;
@@ -1639,7 +1646,7 @@ function jImpServeur(E, wl) {
   const d = E.donnees || {};
   if (E.type === "chiffre_macro" || E.type === "banque_centrale") return d.importance >= 1 ? 3 : d.importance === 0 ? 2 : 1;
   const tk = (E.tickers || [])[0];
-  return tk && wl.has(tk) ? (E.type === "resultats" ? 3 : 2) : 1;
+  return tk && wl.has(tk) ? (E.type === "resultats" || d.comptes ? 3 : 2) : 1;
 }
 async function journalAnalyses(env, now, opts = {}) {
   if (!env.GH_TOKEN) return null;
@@ -2798,6 +2805,12 @@ async function fEtapes(env, now, offP, offNY) {
   if (ec.statut === "retard") ec.depuisMin = Math.max(0, Math.round((now - ac.due) / 60e3));
   E.push(ec);
   F_VC = V && V.compte && V.compte.jour === fYmd(now + offP) ? V.compte : null;
+  if (VG_ETAT) {
+    const m = VG_ETAT.manque || [];
+    E.push({ id: "analyses", nom: "Analyses de l'Agenda (contenu lu, analyse écrite)", attendu: "8 min après chaque publication", derniere: VG_ETAT.maj,
+      statut: m.length ? "retard" : "ok", depuisMin: m.length ? Math.max(...m.map(x => x.depuisMin)) : undefined,
+      alerte: m.length ? m.map(x => x.nom + (x.raison ? " (" + x.raison + ")" : "")).join(" ; ").slice(0, 300) : undefined });
+  }
   return E;
 }
 async function sante(env, now, opts = {}) {
@@ -2955,6 +2968,72 @@ async function relaisGh(req, env, url) {
 const SC_P = "data/scenarios/semaine.json";
 const SC_LOT = 5, SC_PAS = 12 * 60e3, SC_JOURS = 7;
 let SC_A = 0;
+// ---------- Vigie des analyses (9 déc. 2026, après AVGO puis NVDA) ----------
+// Règle générale : toute carte publiée ou déposée doit avoir son contenu lu ET une analyse écrite à partir de ce contenu.
+// Toutes les 3 min, quand la minute est calme : une carte du brief publiée depuis plus de 8 min dont la lecture n'est pas une
+// analyse (lecture provisoire du serveur, scénario du matin recopié) est relancée : contenu relu (communiqué officiel des
+// résultats, extrait du rapport 10-Q/10-K/20-F rangé par le veilleur GitHub), puis analyse selon l'importance (3/3 Claude).
+// 3 relances au plus par carte ; ce qui reste sans analyse au bout de 20 min, et les cartes du journal publiées sans analyse
+// depuis plus de 30 min, vont dans la pastille de santé (étape « Analyses de l'Agenda »).
+let VG_A = 0, VG = {}, VG_ETAT = null;
+const VG_COPIE = /Lecture préparée ce matin|Analyse détaillée plus tard|^Le rapport est déposé|^Le rapport n'est pas déposé|^Pas d'attendu publié|^Conforme aux attentes : pas de surprise/;
+function vgPauvre(e) {
+  const r = e.resultat || {}, l = String(r.lecture || "");
+  if (r.par === "ia") return false;
+  return !l || VG_COPIE.test(l) || (e.siPlusHaut && l.includes(e.siPlusHaut.slice(0, 40))) || (e.siPlusBas && l.includes(e.siPlusBas.slice(0, 40))) || r.par === "serveur";
+}
+async function vigie(env, now) {
+  if (!env.GH_TOKEN) return null;
+  NREQ++; const doc = (await lire(env)).doc; const ev = ((doc && doc.semaine) || []).map(impWatch);
+  const manque = [], fait = [];
+  for (const e of ev) {
+    const r0 = e.resultat; if (!r0 || !r0.valeur || r0.provisoire || r0.essai || r0.vide) continue;
+    const t = Date.parse(r0.chiffreA || r0.majA || 0), age = (now - t) / 60000;
+    if (!(age >= ((e.importance || 1) >= 3 ? 8 : 25) && age < 24 * 60) || !vgPauvre(e)) continue;   // 1/3 et 2/3 : la passe des IA gratuites a la priorité
+    if (/ne donnent pas le même chiffre|en désaccord/.test((r0.lecture || "") + (r0.source || ""))) { if (age >= 20) manque.push({ nom: e.nom, depuisMin: Math.round(age), raison: "sources en désaccord sur le chiffre" }); continue; }
+    const cle = (e.jour + " " + e.heure + " " + e.nom).slice(0, 160), n = VG[cle] || 0;
+    if (n >= 3 || NREQ > 18 || fait.length) { if (age >= 20) manque.push({ nom: e.nom, depuisMin: Math.round(age), relances: n }); continue; }
+    VG[cle] = n + 1;
+    const r = Object.assign({}, r0), tick = ((e.nom || "").match(/^\s*([A-Z][A-Z0-9]{0,5}(?:[.-][A-Z]{1,2})?)\b/) || [])[1];
+    try {
+      if (estDepot(e) && tick) {
+        const fm = (e.nom.match(FORMES) || [])[1].toUpperCase(); let x = null;
+        for (const j of [parisJour(t), parisJour(t - 864e5)]) {
+          NREQ++; const { v } = await lireJson(env, "data/journal/" + j + ".json").catch(() => ({ v: null }));
+          x = ((v && v.evenements) || []).filter(y => String(y.id).startsWith("sec:") && (y.tickers || []).includes(tick) && y.donnees && String(y.donnees.forme).toUpperCase() === fm).pop() || x;
+          if (x) break;
+        }
+        if (/ déposé sur EDGAR/.test(r.valeur) && !(x && x.donnees.extrait)) { if (age >= 20) manque.push({ nom: e.nom, depuisMin: Math.round(age), relances: n + 1, raison: "extrait du rapport pas encore lu par le veilleur" }); continue; }
+        r.depot = { statut: r.valeur, extraitDuRapport: x && x.donnees.extrait || null, lien: x && x.lien || null };
+      } else if (e.type === "resultats" && tick) {
+        const c = await chiffresCommunique(env, e, tick, now, evAt(e, now) || t); if (c) r.communique = c.communique;
+      }
+      NREQ += 6;
+      const a = await analyser(env, e, r, doc, "annonce");
+      if (a.texte) {
+        const r2 = Object.assign({}, r0, { lecture: a.texte, source: (r0.source || "") + " ; " + (a.etiquette || "analyse Claude") + " (relancée par la vigie)" });
+        if (await ecrireRes(env, e, r2, now, "ia")) { fait.push(e.nom); await notifier(env, e, r2, "analyse"); continue; }
+      }
+      if (age >= 20) manque.push({ nom: e.nom, depuisMin: Math.round(age), relances: n + 1, raison: String(a.bloque || a.rejet || a.erreur || "analyse vide").slice(0, 120) });
+    } catch (x) { if (age >= 20) manque.push({ nom: e.nom, depuisMin: Math.round(age), relances: n + 1, raison: String(x).slice(0, 120) }); }
+  }
+  // cartes du journal du jour publiées sans analyse depuis plus de 30 min (journalAnalyses les traite dans les 6 h)
+  try {
+    const offP = fDecal(now, "Europe/Paris"), jour = fYmd(now + offP);
+    NREQ++; const { v: J } = await lireJson(env, "data/journal/" + jour + ".json");
+    const C = await scContexte(env, now), wl = new Set(C.watchlist.titres.map(w => w.t));
+    const briefTk = new Set(ev.filter(x => x.type === "resultats" || estDepot(x)).map(x => ((x.nom || "").match(/^\s*([A-Z][A-Z0-9.]{0,9})\b/) || [])[1]).filter(Boolean));
+    for (const E of (J && J.evenements) || []) {
+      const d = E.donnees || {}, age = (now - Date.parse(E.quand)) / 60000;
+      if (E.analyse || age < 30 || age > 6 * 60) continue;
+      const pub = (E.type === "chiffre_macro" || E.type === "banque_centrale") ? d.publie != null && jImpServeur(E, wl) >= 2
+        : J_TYPES_SOC.includes(E.type) && d.important !== false && (d.important || d.comptes) && wl.has((E.tickers || [])[0]) && !briefTk.has((E.tickers || [])[0]);
+      if (pub) manque.push({ nom: E.titre, depuisMin: Math.round(age), raison: "carte du journal sans analyse" });
+    }
+  } catch (x) {}
+  VG_ETAT = { maj: new Date(now).toISOString(), manque: manque.slice(0, 8), relancees: fait };
+  return VG_ETAT;
+}
 const SC_CACHE = new Map();   // chemin -> { v, a }
 async function scLire(env, P, ttl) {
   const c = SC_CACHE.get(P);

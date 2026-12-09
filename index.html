@@ -1233,7 +1233,11 @@ function jGrouper(ev){const G=new Map(),out=[];for(const e of ev){if(e.type!=='c
   for(const c of G.values())if(c.groupe.length>1){const imp=Math.max(...c.groupe.map(x=>(x.donnees||{}).importance??-1));c.groupe=c.groupe.filter(x=>((x.donnees||{}).importance??-1)===imp);
     Object.assign(c,c.groupe[0],{groupe:c.groupe,titre:jBase(c.groupe[0])})}
   return out}
-function jImp(E,b){if(b&&b.importance)return+b.importance;const d=E.donnees||{};
+function jImp(E,b){const d=E.donnees||{};
+  /* résultats et dépôts de comptes (10-Q, 10-K, 20-F) d'un titre de la watchlist : toujours 3/3, comme sur le serveur */
+  if(b&&/watchlist/i.test(b.zone||'')&&(b.type==='resultats'||/\b(10-Q|10-K|20-F|40-F)\b/.test(b.nom||'')))return 3;
+  if(b&&b.importance)return+b.importance;
+  if(d.comptes&&jWl(jTk(E)))return 3;
   if(E.type==='chiffre_macro'||E.type==='banque_centrale')return d.importance>=1?3:d.importance===0?2:1;
   if(E.type==='evenement_societe'||E.type==='conference')return d.importance?+d.importance:2;
   return jWl(jTk(E))?(E.type==='resultats'?3:2):1}
@@ -2634,7 +2638,7 @@ $('#cfg-test').onclick=async e=>{
 };
 $('#cfg-show')&&($('#cfg-show').onclick=e=>{const f=[...document.querySelectorAll('#cfg-form input[id^="cfg-"]')].filter(i=>i.id!=='cfg-ghRepo');const vis=f.some(i=>i.type==='text');f.forEach(i=>{i.type=vis?'password':'text';i._eye&&i._eye()});e.target.textContent=vis?'Afficher les clés':'Masquer les clés'});
 /* ---------- Version de l'appli et mise à jour (même site pour le web, l'iPhone et l'APK Android) ---------- */
-const DESK_VER='2026-12-09 e6';
+const DESK_VER='2026-12-09 e7';
 if('serviceWorker' in navigator&&location.protocol==='https:'){
   const hadCtl=!!navigator.serviceWorker.controller;let reloaded=false;
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadCtl&&!reloaded){reloaded=true;location.reload()}});
@@ -3447,6 +3451,7 @@ function renderFrais(){const box=$('#frais');if(!box||!db)return;const L=[];
   if(initDoc&&initDoc.maj)chk('Initiés groupés',ymd(new Date(initDoc.maj)),jourOuvre(15),'dernier relevé SEC');
   if(santeDoc&&santeDoc.maj){const age=Math.round((Date.now()-Date.parse(santeDoc.maj))/60000);if(age>45)L.push('<b>Serveur</b> : dernier contrôle de santé il y a '+(age>=120?Math.round(age/60)+' h':age+' min')+' (attendu toutes les 15 min) : le serveur Cloudflare ne tourne peut-être plus');
     (santeDoc.horloge||[]).filter(h=>h.ok===false).forEach(h=>L.push('<b>Horloge</b> : lancement de '+esc(h.nom)+' prévu à '+esc(String(new Date(h.prevu).toTimeString()).slice(0,5))+' : '+esc(h.etat)));
+    (santeDoc.etapes||[]).filter(e=>e.id==='analyses'&&e.statut==='retard').forEach(e=>L.push('<b>Analyses de l\'Agenda</b> : carte publiée sans contenu lu ni analyse, relancée 3 fois par le serveur : '+esc(e.alerte||'')));
     (santeDoc.etapes||[]).filter(e=>(e.id==='veilleur'||e.id==='calendrier')&&e.statut==='retard').forEach(e=>{const d=e.derniere?new Date(e.derniere):null;L.push('<b>'+esc(e.nom)+'</b> : '+(d?'dernier passage le '+esc(shortD(ymd(d)))+' à '+esc(d.toTimeString().slice(0,5)):'aucun passage pour l\'instant')+(e.id==='veilleur'?' (attendu toutes les 5 min de 8h à 22h30 en semaine)':' (attendu chaque matin de semaine à 7h)')+(e.alerte?' : '+esc(e.alerte):''))})}
   if(mesureDoc&&mesureDoc.maj){const a=new Date();a.setDate(a.getDate()-3);chk('Mesure honnête',ymd(new Date(mesureDoc.maj)),ymd(a),'dernier calcul')}
   const z=x=>String(x).padStart(2,'0'),h=new Date();
