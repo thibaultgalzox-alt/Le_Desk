@@ -860,7 +860,8 @@ async function chiffresCommunique(env, e, tick, now, t0 = evAt(e, now)) {
   const att = num(cal && cal.donnees && cal.donnees.bpaAttendu);
   const fr = v => String(v).replace(".", ",");
   const dev = o.devise && o.devise !== "USD" ? " " + o.devise : " $";
-  const caMd = o.ca == null ? null : o.caUnite === "milliards" ? o.ca : o.ca / 1000;
+  // unité : le modèle écrit « milliards », « billion », « millions »… (AVGO : « CA 0,04 Md$ » le 9 déc.) ; à défaut, ordre de grandeur
+  const caMd = o.ca == null ? null : /bil|milliard|md/i.test(o.caUnite || "") ? o.ca : /mil/i.test(o.caUnite || "") ? o.ca / 1000 : o.ca >= 1000 ? o.ca / 1000 : o.ca;
   const bpa = o.bpaAjuste != null ? o.bpaAjuste : o.bpaGaap;
   let valeur = tick + " : BPA " + (o.bpaAjuste != null ? "ajusté " : "") + (bpa != null ? fr(bpa) + dev : "non lu");
   if (o.bpaAjuste != null && att != null) valeur += " (attendu " + fr(att) + " $)";
