@@ -372,7 +372,7 @@ select.alc-in{padding:4px 14px;font-size:14px;appearance:auto}
 .alq-m{flex:1;min-width:0;padding:7px 0}.alq-c{font-size:14px;line-height:1.3}.alq-c b{font-size:15px;margin-right:4px}.alq-d{display:flex;gap:5px;flex-wrap:wrap;margin-top:4px}
 .alq-d span{font:700 11px var(--f-b);border-radius:999px;padding:2px 8px;background:var(--card);color:var(--ink)}.alq-d .st-on{background:#2bb0a3;color:#06222e}.alq-d .st-hit{background:#4b5563;color:#fff}.alq-d .st-off{background:#9aa0a6;color:#06222e}.alq-d .st-exp{background:#ffb454;color:#3a2a10}
 .alq-b{display:flex;gap:5px;align-items:center;padding:6px 8px 6px 0}.alq-b button{width:36px;min-height:34px;padding:0;justify-content:center;border:0;border-radius:10px;background:var(--card);color:var(--ink)}
-.alq-v{font-style:italic;color:var(--mute);font-size:12.5px;margin-top:2px}
+.alq-dec{font-size:12.5px;text-decoration:underline;text-underline-offset:2px;color:var(--ink);margin-top:4px}.alq-v{font-style:italic;color:var(--mute);font-size:12.5px;margin-top:2px}
 #al-pop{position:fixed;left:0;right:0;bottom:var(--navh,64px);z-index:85;background:#ffb454;color:#3a2a10;display:flex;gap:10px;align-items:center;padding:10px 14px 13px;border-radius:14px 14px 0 0;box-shadow:0 -6px 18px rgba(0,0,0,.18);animation:alpop .25s ease;overflow:hidden;cursor:pointer}
 #al-pop .alp-ic{font-size:22px;flex:none}#al-pop .alp-m{flex:1;min-width:0;line-height:1.3}#al-pop b{display:block;font-size:15px}#al-pop span{font-size:13px}
 #al-pop .alp-bar{position:absolute;left:0;bottom:0;height:4px;width:100%;background:#3a2a10;transform-origin:left;animation:albar 4s linear forwards}
@@ -2481,6 +2481,7 @@ const AL_MSG={croise:'Croisement',croiseH:'Croisement à la hausse',croiseB:'Cro
 function alSetVal(el,v){el.value=v==null?'':String(+v.toFixed(Math.abs(v)<10?3:2)).replace('.',',')}
 function alPress(box,attr,val){box.querySelectorAll('button[data-'+attr+']').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset[attr]===val)))}
 function alToggle(btn,box,open){const o=open==null?box.hidden:open;box.hidden=!o;btn.setAttribute('aria-expanded',String(o))}
+function alMsgDe(a){if(a.type!=='px'&&a.type!=='var')return'';if(a.type==='var')return'Variation du jour '+a.t+' '+String(a.p).replace('.',',')+' %';return PX_CANAL.includes(a.cond)?AL_MSG[a.cond]+' '+a.t+' '+d2(a.bas)+' à '+d2(a.haut):AL_MSG[a.cond]+' '+a.t+' '+d2(a.p)}
 function alMsgAuto(){const t=tvChartT||'';if(PX_CANAL.includes(alC)){const h=num($('#al-haut').value),b=num($('#al-bas').value);return AL_MSG[alC]+' '+t+(h!=null&&b!=null?' '+d2(Math.min(h,b))+' à '+d2(Math.max(h,b)):'')}
   if(alC==='tech')return t+' : '+$('#al-type').selectedOptions[0].text.toLowerCase();const p=num($('#al-p').value);return AL_MSG[alC]+' '+t+(p!=null?' '+(alC==='var'?String(p).replace('.',',')+' %':d2(p)):'')}
 /* le cours se préremplit et suit le titre toutes les 3 s, tant qu'on n'a pas tapé sa propre valeur */
@@ -2537,9 +2538,9 @@ function renderAlerts(){
   const now=Date.now();
   const etat=a=>a.hit?'hit':a.pause?'off':a.exp&&Date.parse(a.exp)<=now?'exp':'on';
   const line=a=>{const s=etat(a);const fr=a.type==='px'?(a.freq==='jour'?'1 fois par jour':a.freq==='chaque'?'À chaque fois'+(a.delai>1?' ('+(a.delai>=60?'1 h':a.delai+' min')+')':''):'Une fois'):'Une fois';
-    const st=s==='hit'?'Terminée, déclenchée le '+new Date(a.hit.at).toLocaleString('fr-FR',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})+(a.hit.p!=null?' à '+d2(a.hit.p):''):{off:'En pause',exp:'Expirée',on:'Active'}[s];
-    return'<div class="alq '+s+'"><span class="alq-f"></span><div class="alq-m"><div class="alq-c"><b>'+esc(a.t)+'</b> '+alTxt(a)+'</div>'+(a.note?'<div class="alq-v">« '+esc(a.note)+' »</div>':'')
-      +'<div class="alq-d"><span class="st-'+s+'">'+esc(st)+'</span>'+'<span>'+fr+'</span>'+(a.n>1||(a.n&&a.type==='px'&&a.freq!=='une')?'<span>'+a.n+' déclenchement'+(a.n>1?'s':'')+'</span>':'')+(a.exp?'<span>Expire le '+esc(alJr(a.exp))+'</span>':'<span>Sans fin</span>')+'<span>'+(a.son===false?'🔕':'🔊')+'</span></div></div>'
+    const st={hit:'Terminée',off:'En pause',exp:'Expirée',on:'Active'}[s];const dec=s==='hit'?'Déclenchée le '+new Date(a.hit.at).toLocaleString('fr-FR',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})+(a.hit.p!=null?' à '+d2(a.hit.p):''):'';const msg=a.note||alMsgDe(a);
+    return'<div class="alq '+s+'"><span class="alq-f"></span><div class="alq-m"><div class="alq-c"><b>'+esc(a.t)+'</b> '+alTxt(a)+'</div>'+(msg?'<div class="alq-v">« '+esc(msg)+' »</div>':'')
+      +'<div class="alq-d"><span class="st-'+s+'">'+esc(st)+'</span>'+'<span>'+fr+'</span>'+(a.n>1||(a.n&&a.type==='px'&&a.freq!=='une')?'<span>'+a.n+' déclenchement'+(a.n>1?'s':'')+'</span>':'')+(a.exp?'<span>Expire le '+esc(alJr(a.exp))+'</span>':'<span>Sans fin</span>')+'<span>'+(a.son===false?'🔕':'🔊')+'</span></div>'+(dec?'<div class="alq-dec">'+esc(dec)+'</div>':'')+'</div>'
       +'<div class="alq-b">'+(s!=='hit'?'<button type="button" data-alpa="'+esc(a.id)+'" aria-label="'+(a.pause?'Reprendre':'Mettre en pause')+'">'+(a.pause?'<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4.5l12 7.5-12 7.5z" fill="currentColor"/></svg>':'<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 5v14M16 5v14"/></svg>')+'</button>':'<button type="button" data-alre="'+esc(a.id)+'" aria-label="Réarmer"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v5h-5"/></svg></button>')+'<button type="button" data-alrm="'+esc(a.id)+'" aria-label="Supprimer"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg></button></div></div>'};
   const L=$('#al-list');if(L){const ord={on:0,hit:1,off:2};const cur=tvChartT;const arr=alerts.items.slice().sort((a,b)=>((b.t===cur)-(a.t===cur))||(ord[etat(a)]-ord[etat(b)])||a.t.localeCompare(b.t));
     L.innerHTML=arr.length?arr.map(line).join(''):'<div class="alc-msg">Aucune alerte pour l\'instant. Choisis une condition et un seuil au-dessus, puis touche « Créer l\'alerte ».</div>'}
@@ -2613,7 +2614,7 @@ $('#cfg-test').onclick=async e=>{
 };
 $('#cfg-show')&&($('#cfg-show').onclick=e=>{const f=[...document.querySelectorAll('#cfg-form input[id^="cfg-"]')].filter(i=>i.id!=='cfg-ghRepo');const vis=f.some(i=>i.type==='text');f.forEach(i=>{i.type=vis?'password':'text';i._eye&&i._eye()});e.target.textContent=vis?'Afficher les clés':'Masquer les clés'});
 /* ---------- Version de l'appli et mise à jour (même site pour le web, l'iPhone et l'APK Android) ---------- */
-const DESK_VER='2026-12-09 d8';
+const DESK_VER='2026-12-09 d9';
 if('serviceWorker' in navigator&&location.protocol==='https:'){
   const hadCtl=!!navigator.serviceWorker.controller;let reloaded=false;
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadCtl&&!reloaded){reloaded=true;location.reload()}});
