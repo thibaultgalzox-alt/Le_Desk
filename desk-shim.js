@@ -1,4 +1,4 @@
-/* Le Desk, version appli : remplace l'environnement claude.ai (base, connecteurs, Claude) par tes propres clés.
+/* TRADY, version appli : remplace l'environnement claude.ai (base, connecteurs, Claude) par tes propres clés.
    - Base : fichiers JSON dans ton dépôt GitHub privé (data/<collection>/<id>.json), via l'API GitHub.
    - Connecteurs : API Twelve Data et Alpha Vantage appelées directement.
    - Claude : API Anthropic avec ta clé.

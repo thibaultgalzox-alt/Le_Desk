@@ -1,4 +1,4 @@
-/* Le Desk, bibliothèque Apprendre (2/4) : résultats, taux, macro, indices, devises. */
+/* TRADY, bibliothèque Apprendre (2/4) : résultats, taux, macro, indices, devises. */
 APPL.F.push(
 /* ================= RESULTATS ET CONSENSUS ================= */
 {id:'publication',p:'publi',n:1,t:'Une publication de résultats',

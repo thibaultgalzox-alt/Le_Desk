@@ -1,4 +1,4 @@
-/* Le Desk, bibliothèque Apprendre (4/4) : battre le marché, psychologie, fiscalité française.
+/* TRADY, bibliothèque Apprendre (4/4) : battre le marché, psychologie, fiscalité française.
    Fiscalité vérifiée le 3 décembre 2026 (service-public.gouv.fr F2385, La Finance pour Tous, Meilleurtaux, Moneyvox). */
 APPL.F.push(
 /* ================= BATTRE LE MARCHE ================= */
@@ -45,7 +45,7 @@ APPL.F.push(
 
 {id:'reversion',p:'edge',n:2,t:'Réversion de court terme',
  s:"Sur une semaine à un mois, les titres qui ont le plus baissé ont tendance à rebondir un peu, et ceux qui ont le plus monté à reculer (Jegadeesh 1990, Lehmann 1990).",
- l:"L'effet vient surtout de pressions de liquidité : des vendeurs forcés poussent le prix trop bas, puis il se corrige. Chan (2003) montre une nuance clé : les fortes baisses sans nouvelle tendent à se corriger, alors que les fortes baisses avec une vraie nouvelle tendent à se prolonger. C'est la logique du « pourquoi ça bouge » du Desk.",
+ l:"L'effet vient surtout de pressions de liquidité : des vendeurs forcés poussent le prix trop bas, puis il se corrige. Chan (2003) montre une nuance clé : les fortes baisses sans nouvelle tendent à se corriger, alors que les fortes baisses avec une vraie nouvelle tendent à se prolonger. C'est la logique du « pourquoi ça bouge » de TRADY.",
  m:"Sans nouvelle, l'excès se corrige ; avec une nouvelle, la tendance se prolonge.",
  e:"Titre -9 % en une séance sans actualité, dans un marché en baisse de 2 % : candidat à une réversion partielle. Titre -9 % après un abaissement de guidance : la dérive post-annonce joue plutôt à la baisse.",
  x:"L'effet est petit, concentré sur les petites valeurs et largement absorbé par les coûts de transaction pour un particulier.",
@@ -86,13 +86,13 @@ APPL.F.push(
 
 {id:'backtest',p:'edge',n:3,t:'Backtest et surapprentissage',
  s:"Un backtest teste une règle sur des données passées. Le surapprentissage (overfitting) consiste à ajuster la règle jusqu'à ce qu'elle colle au passé, en capturant du bruit plutôt qu'un vrai effet.",
- l:"Plus on teste de variantes, plus l'une d'elles semblera excellente par pur hasard. Les bonnes pratiques : définir la règle avant de regarder, garder une période jamais vue (hors échantillon), inclure les coûts, et se méfier de tout résultat trop beau. Le suivi à J+1, J+5, J+10 du scanner du Desk est un test hors échantillon en temps réel.",
+ l:"Plus on teste de variantes, plus l'une d'elles semblera excellente par pur hasard. Les bonnes pratiques : définir la règle avant de regarder, garder une période jamais vue (hors échantillon), inclure les coûts, et se méfier de tout résultat trop beau. Le suivi à J+1, J+5, J+10 du scanner de TRADY est un test hors échantillon en temps réel.",
  m:"Torture les données assez longtemps, elles avoueront n'importe quoi.",
  e:"Tester 100 réglages de moyennes mobiles sur 5 ans de données : statistiquement, quelques-uns auront l'air remarquables même si aucun ne marche. Le meilleur, appliqué l'année suivante, retombe souvent vers la moyenne.",
  v:['survivant','esperance','anomalies'],
  q:[["Pourquoi garder une période hors échantillon ?",["Pour vérifier la règle sur des données qui n'ont pas servi à la régler","Pour payer moins de frais","Pour avoir plus de données"],"Si la règle ne marche que sur les données d'ajustement, c'est du bruit."],
     ["Tu testes 200 variantes d'une stratégie sur le passé et tu gardes celle qui a le mieux marché. Quel est le danger ?",["Un risque majeur de surapprentissage","La meilleure méthode","Sans conséquence"],"Le hasard produit toujours quelques gagnants apparents."],
-    ["Le scanner du Desk enregistre ses signaux en temps réel, sans les modifier après coup. À quoi sert ce suivi ?",["Test hors échantillon","Backtest sur le passé","Calcul fiscal"],"Les signaux sont notés avant de connaître la suite."]]},
+    ["Le scanner de TRADY enregistre ses signaux en temps réel, sans les modifier après coup. À quoi sert ce suivi ?",["Test hors échantillon","Backtest sur le passé","Calcul fiscal"],"Les signaux sont notés avant de connaître la suite."]]},
 
 {id:'survivant',p:'edge',n:3,t:'Biais du survivant',
  s:"Le biais du survivant consiste à n'étudier que ce qui existe encore aujourd'hui, en oubliant les sociétés disparues (faillites, rachats, radiations) et les fonds fermés.",
@@ -117,14 +117,14 @@ APPL.F.push(
 /* ================= PSYCHOLOGIE ================= */
 {id:'confirmation',p:'psy',n:1,t:'Biais de confirmation',
  s:"Chercher et retenir surtout les informations qui confirment ce qu'on pense déjà.",
- l:"Une fois qu'on aime un titre, on lit les bonnes nouvelles en détail et on survole les mauvaises. Les colonnes « thèse baissière » du Desk existent pour ça.",
+ l:"Une fois qu'on aime un titre, on lit les bonnes nouvelles en détail et on survole les mauvaises. Les colonnes « thèse baissière » de TRADY existent pour ça.",
  m:"Avant d'acheter, sois capable d'écrire la thèse baissière mieux que celui qui la défend.",
  e:"Tu détiens IONQ et tu ne lis que les annonces de contrats, pas la dilution (émission de nouvelles actions).",
  x:"Le remède : noter dans le journal ce qui invaliderait ton idée, avant d'acheter.",
  v:['journal_dec','exces'],
  q:[["Meilleur antidote au biais de confirmation ?",["Écrire avant d'agir ce qui invaliderait l'idée","Lire plus d'articles favorables","Suivre un forum de passionnés du titre"],"On fixe le critère de sortie avant d'être émotionnellement engagé."],
     ["Le biais de confirmation est l'un des pièges les plus courants. À quoi pousse-t-il ?",["Surpondérer les informations qui vont dans ton sens","Vendre trop tôt","Oublier ses mots de passe"],"On cherche la validation plutôt que la vérité."],
-    ["À quoi servent les thèses baissières des fiches du Desk ?",["À confronter son idée aux meilleurs arguments contraires","À donner un signal de vente","À calculer l'impôt"],"Elles obligent à regarder l'autre côté."]]},
+    ["À quoi servent les thèses baissières des fiches de TRADY ?",["À confronter son idée aux meilleurs arguments contraires","À donner un signal de vente","À calculer l'impôt"],"Elles obligent à regarder l'autre côté."]]},
 
 {id:'ancrage',p:'psy',n:1,t:'Ancrage',
  s:"Se fixer sur un prix de référence (prix d'achat, plus haut historique) qui n'a aucun rapport avec la valeur actuelle.",
@@ -188,12 +188,12 @@ APPL.F.push(
 
 {id:'journal_dec',p:'psy',n:1,t:'Journal de décisions',
  s:"Noter chaque idée avant d'agir : le pari (hausse, baisse), l'horizon, la raison, ce qui l'invaliderait, puis mesurer le résultat contre l'indice.",
- l:"La mémoire réécrit les décisions : on se souvient de ses réussites et on oublie le raisonnement de ses échecs. Un journal permet de séparer chance et méthode, et de mesurer objectivement si l'on bat le marché. Le Desk mesure chaque idée à J+1, J+5 et J+10 contre QQQ.",
+ l:"La mémoire réécrit les décisions : on se souvient de ses réussites et on oublie le raisonnement de ses échecs. Un journal permet de séparer chance et méthode, et de mesurer objectivement si l'on bat le marché. TRADY mesure chaque idée à J+1, J+5 et J+10 contre QQQ.",
  m:"Ce qui n'est pas écrit n'a pas été décidé, c'est rêvé.",
  e:"Sur 40 idées notées : 55 % gagnantes en absolu, mais seulement 45 % meilleures que QQQ. Le journal montre que la plupart des gains venaient du marché.",
  v:['confirmation','exces','alpha'],
  q:[["Pourquoi écrire l'idée AVANT d'agir ?",["La mémoire réécrit les décisions après coup","Pour payer moins de frais","Par obligation fiscale"],"On ne peut plus arranger le raisonnement après le résultat."],
-    ["Contre quoi le Desk mesure-t-il les idées ?",["Le Nasdaq 100 (QQQ)","Le livret A","Le cours d'achat seulement"],"Battre le marché, c'est faire mieux que le panier passif."],
+    ["Contre quoi TRADY mesure-t-il les idées ?",["Le Nasdaq 100 (QQQ)","Le livret A","Le cours d'achat seulement"],"Battre le marché, c'est faire mieux que le panier passif."],
     ["55 % d'idées gagnantes mais 45 % meilleures que l'indice. Conclusion ?",["Les gains viennent surtout du marché","La méthode bat le marché","Il faut augmenter le levier"],"Le résultat relatif est la vraie mesure du talent."]]},
 
 /* ================= FISCALITE FRANCAISE ================= */

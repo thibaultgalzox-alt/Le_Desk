@@ -1,4 +1,4 @@
-/* Le Desk, moteur de l'onglet Apprendre.
+/* TRADY, moteur de l'onglet Apprendre.
    Chargé après lib-1 à lib-4 et AVANT le script principal d'index.html. Les fonctions utilisent au moment de l'appel
    les globales du script principal : learn, learnSave, LEIT, addDays, TODAY, esc, $, rtMark, seedRand, isWeekday, renderNotions.
    Rien n'est exécuté au chargement sauf la préparation des données : apInit() est appelé par le script principal.
@@ -440,7 +440,7 @@ function aiCtx(){const v=stack[stack.length-1];
   const scr=ecran(document.getElementById('v-'+h));
   if(h==='jour'){const J=learn.jours[TODAY],f=J&&byT[J.t];const rate=f&&J.res&&!J.res.ok;
     return{label:'Accueil'+(f?' · notion du jour « '+f.t+' »'+(rate?', ratée':''):''),fiches:rate?[f]:[],errs:rate?errsOf(f).filter(e=>e.d===TODAY):[],screen:scr,ph:'Une question sur cet écran ?'}}
-  const tk=h==='titre'&&document.querySelector('#v-titre .thead h2');return{label:(VUES[h]||'Le Desk')+(tk&&tk.textContent.trim()?' · '+tk.textContent.trim():'')+' · ce qui est à l\'écran',fiches:[],errs:[],screen:scr,ph:'Une question sur cet écran ?'}}
+  const tk=h==='titre'&&document.querySelector('#v-titre .thead h2');return{label:(VUES[h]||'TRADY')+(tk&&tk.textContent.trim()?' · '+tk.textContent.trim():'')+' · ce qui est à l\'écran',fiches:[],errs:[],screen:scr,ph:'Une question sur cet écran ?'}}
 function aiPrompt(c,question){const r=rang(xpTotal()),vus=Object.keys(learn.cartes).length;
   let t=AP_STYLE+'\n\nMon niveau dans l\'appli : rang « '+r.nom+' », '+pl(vus,'notion')+' travaillée'+(vus>1?'s':'')+' sur '+F.length+'.\nOù je suis dans l\'appli : '+c.label+'.';
   for(const f of (c.fiches||[]).slice(0,3))t+='\n\nNotion : '+f.t+' ('+pc(f.p).t+', niveau '+NIV[f.n]+').\nCe que dit ma fiche : '+f.s+' '+f.l+'\nExemple de ma fiche : '+f.e;
@@ -484,7 +484,7 @@ async function aiSend(){const d=dock(),ta=d.querySelector('textarea'),out=d.quer
     else{m.className='ai-meta';m.innerHTML=esc(modele||'Assistant')+(reste!==''?' · '+esc(reste)+' questions restantes aujourd\'hui':'')+' · <a href="'+lien+'" target="_blank" rel="noopener">Ouvrir dans Claude</a>'}
     out.appendChild(m);out.scrollTop=out.scrollHeight};
   let base='';try{base=srvUrl?await srvUrl():''}catch(e){}
-  if(!base){hist=[];return fin('Le serveur du Desk n\'est pas encore connu (ouvre une fois son adresse avec ?test=1). Tu peux poser la question dans Claude.')}
+  if(!base){hist=[];return fin('Le serveur de TRADY n\'est pas encore connu (ouvre une fois son adresse avec ?test=1). Tu peux poser la question dans Claude.')}
   let r;try{r=await fetch(base+'/ia',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({q:envoi,h:hist})})}
   catch(e){return fin('Pas de connexion au serveur. Réessaie, ou pose la question dans Claude.')}
   if(!r.ok||!r.body){let m='';try{const j=await r.json();m=j.message||''}catch(e){}

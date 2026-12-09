@@ -1,4 +1,4 @@
-/* Le Desk, bibliothèque Apprendre (1/4) : parcours, premiers pas, comptes, valorisation.
+/* TRADY, bibliothèque Apprendre (1/4) : parcours, premiers pas, comptes, valorisation.
    Format d'une fiche : id, p (parcours), n (niveau 1 bases, 2 confirmé, 3 expert), t (titre, sert de clé de progression),
    s (sens), l (logique), m (image à retenir), e (exemple chiffré), x (piège, facultatif), v (fiches liées),
    q : questions [énoncé, [bonne réponse, mauvaises...], explication]. Les réponses sont mélangées à l'affichage.

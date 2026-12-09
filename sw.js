@@ -1,4 +1,4 @@
-/* Le Desk : met en cache l'appli pour l'ouvrir hors ligne. Les données passent par le stockage du navigateur (desk-shim.js). */
+/* TRADY : met en cache l'appli pour l'ouvrir hors ligne. Les données passent par le stockage du navigateur (desk-shim.js). */
 const V='desk-v10';
 const SHELL=['./','index.html','desk-shim.js','apprendre/lib-1.js','apprendre/lib-2.js','apprendre/lib-3.js','apprendre/lib-4.js','apprendre/app.js','testeur/app.js','manifest.webmanifest','icons/icon-192.png','icons/icon-512.png','https://cdn.jsdelivr.net/npm/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(V).then(c=>Promise.allSettled(SHELL.map(u=>c.add(new Request(u,{cache:'reload'}))))).then(()=>self.skipWaiting()))});
@@ -13,8 +13,8 @@ self.addEventListener('fetch',e=>{
 
 /* Notifications de l'Agenda : envoyées par le serveur Cloudflare (chiffre publié, puis analyse) */
 self.addEventListener('push',e=>{
-  let d={};try{d=e.data?e.data.json():{}}catch(x){d={title:'Le Desk',body:e.data?e.data.text():''}}
-  e.waitUntil(self.registration.showNotification(d.title||'Le Desk',{body:d.body||'',tag:d.tag||'desk',renotify:true,icon:'icons/icon-192.png',badge:'icons/badge-96.png',data:{url:d.url||'./#agenda'}}));
+  let d={};try{d=e.data?e.data.json():{}}catch(x){d={title:'TRADY',body:e.data?e.data.text():''}}
+  e.waitUntil(self.registration.showNotification(d.title||'TRADY',{body:d.body||'',tag:d.tag||'desk',renotify:true,icon:'icons/icon-192.png',badge:'icons/badge-96.png',data:{url:d.url||'./#agenda'}}));
 });
 self.addEventListener('notificationclick',e=>{
   e.notification.close();const url=new URL((e.notification.data&&e.notification.data.url)||'./#agenda',self.registration.scope).href;

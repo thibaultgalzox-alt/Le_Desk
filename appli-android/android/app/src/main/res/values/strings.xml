@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">Le Desk</string>
-    <string name="title_activity_main">Le Desk</string>
+    <string name="app_name">TRADY</string>
+    <string name="title_activity_main">TRADY</string>
     <string name="package_name">io.github.thibaultgalzox.ledesk</string>
     <string name="custom_url_scheme">io.github.thibaultgalzox.ledesk</string>
 </resources>

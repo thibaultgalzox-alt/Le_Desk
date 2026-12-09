@@ -1,5 +1,5 @@
 name: Appli Android (APK)
-# Construit l'APK du Desk (coquille Capacitor qui charge l'appli en ligne) et le publie en Release GitHub.
+# Construit l'APK de TRADY (coquille Capacitor qui charge l'appli en ligne) et le publie en Release GitHub.
 # Se lance quand le dossier appli-android change, ou à la main (onglet Actions, « Run workflow »).
 on:
   workflow_dispatch:
@@ -36,5 +36,5 @@ jobs:
         env: { GH_TOKEN: '${{ github.token }}' }
         run: |
           gh release create "appli-v${{ github.run_number }}" "$RUNNER_TEMP/le-desk.apk" --latest \
-            --title "Le Desk Android ${{ github.run_number }}" \
-            --notes "APK du Desk pour Android. Téléchargement direct : https://github.com/${{ github.repository }}/releases/latest/download/le-desk.apk . Signature stable : $SIGNE. L'appli charge le Desk en ligne : les mises à jour habituelles arrivent sans réinstaller."
+            --title "TRADY Android ${{ github.run_number }}" \
+            --notes "APK de TRADY pour Android. Téléchargement direct : https://github.com/${{ github.repository }}/releases/latest/download/le-desk.apk . Signature stable : $SIGNE. L'appli charge TRADY en ligne : les mises à jour habituelles arrivent sans réinstaller."

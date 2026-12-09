@@ -1,4 +1,4 @@
-// Le Desk : serveur « Agenda en direct » (Cloudflare Worker gratuit, déclenché chaque minute ; dans les 15 min qui suivent
+// TRADY : serveur « Agenda en direct » (Cloudflare Worker gratuit, déclenché chaque minute ; dans les 15 min qui suivent
 // une annonce sans chiffre, il relit toutes les 3 s, une source à la fois). Seule dépense possible : l'analyse Claude (clé facultative, plafonnée).
 // Sources des chiffres : TradingView, Nasdaq, et les sources officielles quand elles ont un flux ouvert (BLS pour l'emploi,
 // le chômage, l'inflation et les prix à la production aux États-Unis ; ministère du Travail (DOL) pour les inscriptions hebdomadaires
@@ -126,7 +126,7 @@ export default {
     if (url.pathname === "/inities-notifier") { try { return Response.json(await notifierInities(env), { headers: CORS }); } catch (e) { return Response.json({ erreur: String(e) }, { status: 500, headers: CORS }); } }
     if (url.pathname === "/push-test") {
       // n'envoie qu'à l'appareil qui le demande (identifiant connu), avec un texte fixe
-      try { const err = []; const n = await pousser(env, { title: "Le Desk", body: "Notifications activées : tu seras prévenu à chaque chiffre de l'Agenda, puis à chaque analyse.", tag: "desk-test" }, url.searchParams.get("id") || "-", err);
+      try { const err = []; const n = await pousser(env, { title: "TRADY", body: "Notifications activées : tu seras prévenu à chaque chiffre de l'Agenda, puis à chaque analyse.", tag: "desk-test" }, url.searchParams.get("id") || "-", err);
         return Response.json({ envoyes: n, fcmConfigure: !!env.FCM_SA, erreurs: err }, { headers: CORS }); }
       catch (e) { return Response.json({ erreur: String(e) }, { status: 500, headers: CORS }); }
     }
@@ -145,7 +145,7 @@ export default {
       try { NREQ = 0; const now = Date.now(); return Response.json(await sante(env, now, { ecrire: url.pathname === "/sante-go" }), { headers: CORS }); }
       catch (e) { return Response.json({ erreur: String(e) }, { status: 500, headers: CORS }); }
     }
-    if (!["1", "2"].includes(url.searchParams.get("test"))) return new Response("Le Desk : serveur de l'agenda et des cours. Ajoute ?test=1 pour un diagnostic.");
+    if (!["1", "2"].includes(url.searchParams.get("test"))) return new Response("TRADY : serveur de l'agenda et des cours. Ajoute ?test=1 pour un diagnostic.");
     try {
       const d = await tour(env, Date.now(), false, url.searchParams.get("test") === "2");
       d.adresse = url.origin;
@@ -1172,7 +1172,7 @@ async function prepAnalyse(env, e, r, doc) {
   try { const w = await gh(env, "data/watchlist/main.json"); if (w.ok) { const j = JSON.parse(b64d((await w.json()).content)); tickers = (j.sections || []).flatMap(s => (s.items || []).map(i => i.t)).slice(0, 120); } } catch (x) {}
   const ctx = [].concat((doc && (doc.titre || doc.contexte)) || []).map(x => typeof x === "string" ? x : JSON.stringify(x)).join(" ").slice(0, 600);
   const consigne = [
-    "Tu écris pour Le Desk, l'outil d'un investisseur particulier débutant (semi-conducteurs, tech, logiciels, biotech, quantique, énergie de l'IA). Une annonce économique ou un résultat d'entreprise vient d'être publié.",
+    "Tu écris pour TRADY, l'outil d'un investisseur particulier débutant (semi-conducteurs, tech, logiciels, biotech, quantique, énergie de l'IA). Une annonce économique ou un résultat d'entreprise vient d'être publié.",
     "Écris 3 à 5 phrases simples en français, dans cet ordre : 1) ce que dit le chiffre, comparé à l'attendu et au précédent, et si l'écart est grand ou petit ; 2) la logique économique (taux, dollar, inflation, valorisation, marges) ; 3) l'effet POSSIBLE sur les secteurs et titres concernés de la watchlist, au conditionnel ; 4) la limite de cette lecture (un seul chiffre ne fait pas une tendance, révisions fréquentes, réaction du marché inconnue, autre annonce à venir qui peut confirmer ou contredire).",
     "Pas de jargon de marché : n'écris jamais « le marché du travail se détend » ou « se tend », « risk-on », « dovish », « hawkish » ; écris l'enchaînement concret (par exemple : les entreprises recrutent plus facilement, donc les salaires et l'inflation montent moins vite, ce qui laisse la banque centrale baisser ses taux).",
     "Règles strictes : n'utilise que les chiffres fournis dans les données, n'en invente aucun ; ne décris pas la réaction du marché (tu ne la connais pas) ; explique chaque terme technique en quelques mots ;",
@@ -1272,7 +1272,7 @@ const AN_FORMAT = "Réponds uniquement par un objet JSON {\"texte\": \"...\"}. L
   "4) en une courte phrase, ce qui pourrait nuancer cette lecture (autre explication sérieuse, révision, prochaine publication qui tranchera). " +
   "Pour une société (dépôt officiel, résultats, événement) : parle d'abord de ce que disent les dépêches et le cours fournis sur elle, puis de son secteur et des titres suivis du même secteur ; ne parle de taux, de dollar ou de banque centrale que si les données les relient directement à elle, et s'il n'y a ni attendu ni précédent, ne parle pas d'écart. " +
   "Le lecteur veut absorber une information fiable, pas des questions : tranche quand les données le permettent, nuance seulement quand c'est nécessaire. Pas de titre, pas de liste, pas d'intertitre.";
-const AN_REDAC = "Tu es l'analyste du Desk, l'outil d'un investisseur particulier débutant en progrès dont l'horizon va de 1 jour à 2 semaines. Une annonce de l'agenda économique vient d'être publiée (données JSON : l'annonce, l'attendu, le précédent, les scénarios préparés le matin, le contexte du marché, la watchlist, éventuellement la société et ses publications passées). " +
+const AN_REDAC = "Tu es l'analyste de TRADY, l'outil d'un investisseur particulier débutant en progrès dont l'horizon va de 1 jour à 2 semaines. Une annonce de l'agenda économique vient d'être publiée (données JSON : l'annonce, l'attendu, le précédent, les scénarios préparés le matin, le contexte du marché, la watchlist, éventuellement la société et ses publications passées). " +
   "Prends du recul avant d'écrire : cherche la lecture la plus juste, vérifie qu'elle tient face à une autre explication, puis écris un texte clair et affirmé là où c'est solide. " + AN_FORMAT + " " + AN_REGLES +
   " Si les données contiennent aCorriger, c'est le refus de ta version précédente : corrige exactement ce point.";
 const AN_CONTRA = "Tu es le contradicteur. Un autre modèle a écrit l'analyse d'une annonce économique (champ analyse) à partir des données fournies (champ donnees). Ton rôle : en trouver les failles, sans complaisance et sans chicaner sur le style. " +
@@ -1878,7 +1878,7 @@ async function alertes(env, now, diag = false) {
 const IA_GEMINI = ["gemini-flash-latest", "gemini-flash-lite-latest"];
 const IA_GROQ = ["openai/gpt-oss-120b", "openai/gpt-oss-20b"];
 const IA_ORIG = ["https://thibaultgalzox-alt.github.io", "capacitor://localhost", "https://localhost", "http://localhost"];
-const IA_SYS = "Tu es l'assistant intégré au Desk, une appli d'investissement personnelle. Réponds toujours en français, " +
+const IA_SYS = "Tu es l'assistant intégré à TRADY, une appli d'investissement personnelle. Réponds toujours en français, " +
   "sur un ton sobre et factuel : aucune salutation, aucun prénom, aucune formule d'introduction, de politesse ou de conclusion, " +
   "pas d'enthousiasme ni de compliment ; commence directement par la réponse. " +
   "sans tirets cadratins ni demi-cadratins. Il débute en pratique : explique chaque terme technique simplement, avec un exemple chiffré. " +
@@ -2563,7 +2563,7 @@ async function sante(env, now, opts = {}) {
   if (opts.ecrire === false) return S;
   if (tard.length) {
     try {
-      await pousser(env, { title: "Le Desk : " + (tard.length > 1 ? tard.length + " étapes en retard" : "étape en retard"),
+      await pousser(env, { title: "TRADY : " + (tard.length > 1 ? tard.length + " étapes en retard" : "étape en retard"),
         body: tard.map(e => e.nom + (e.horloge ? " : " + e.horloge.etat : " : attendu " + e.attendu)).join(" ; ").slice(0, 300), tag: "desk-sante" });
       tard.forEach(e => S.notifies[e.id] = jour);
     } catch (x) {}
@@ -2695,7 +2695,7 @@ async function relaisGh(req, env, url) {
 // ---------- Scénarios de l'Agenda (« si plus haut / si plus bas que prévu »), écrits par IA gratuite ----------
 // 8 déc. 2026 : remplace la rédaction par le brief Claude de 7h45. Le serveur assemble lui-même tout le contexte (aucun token
 // Claude) : chiffres de l'événement (attendu, précédent), dernières publications du même indicateur, surprises passées et
-// croissance d'une société (fiche data/lib), macro du jour (data/macro/latest.json), watchlist, objectif du Desk et notions
+// croissance d'une société (fiche data/lib), macro du jour (data/macro/latest.json), watchlist, objectif de TRADY et notions
 // déjà vues dans Apprendre. Un modèle écrit (Gemini gratuit, Groq en secours), un AUTRE modèle relit (sens des effets,
 // chiffres, aucune invention), puis des règles serveur (chiffres présents dans le contexte, pas de conseil, pas de source,
 // pas de tiret). Rien n'est publié si un contrôle échoue ; l'événement est retenté au tour suivant (3 essais au plus).
@@ -2830,7 +2830,7 @@ async function scContexte(env, now) {
     contexteDuBrief: B && B.contexte ? { date: B.date, texte: String(B.contexte).slice(0, 700) } : null
   } : null;
   return {
-    objectif: "Le Desk vise à battre le marché (ou s'en approcher) sur un horizon court : 1 jour à 2 semaines. Le lecteur veut comprendre ce qu'un chiffre change pour les taux, le dollar, les indices, les secteurs et ses titres suivis, pas recevoir un conseil.",
+    objectif: "TRADY vise à battre le marché (ou s'en approcher) sur un horizon court : 1 jour à 2 semaines. Le lecteur veut comprendre ce qu'un chiffre change pour les taux, le dollar, les indices, les secteurs et ses titres suivis, pas recevoir un conseil.",
     lecteur: { niveau: "débutant en progrès", notionsDejaVues: vues.slice(0, 30) },
     marche, watchlist: { explication: "titres suivis par le lecteur (watchlist complète)", titres: wl.filter(w => w.k === "stock").map(w => ({ t: w.t, n: w.n, secteur: w.secteur })), autres: wl.filter(w => w.k !== "stock").map(w => w.n) }, sec: X
   };
@@ -2865,7 +2865,7 @@ async function scEvenement(env, gk, L, S, ctx) {
 }
 
 const SC_SYS = "Tu écris les scénarios de l'agenda économique d'une appli personnelle d'investissement, pour un lecteur débutant en progrès. " +
-  "Tu reçois en JSON : l'objectif du Desk, le niveau du lecteur, l'état du marché, sa watchlist et des événements (clés e1, e2...). " +
+  "Tu reçois en JSON : l'objectif de TRADY, le niveau du lecteur, l'état du marché, sa watchlist et des événements (clés e1, e2...). " +
   "Pour CHAQUE événement, réponds uniquement par un objet JSON {\"e1\": {\"pourquoi\": \"...\", \"haut\": \"...\", \"bas\": \"...\"}, ...}. " +
   "pourquoi : 1 à 2 phrases, pourquoi cet événement peut faire bouger les marchés dans les 1 jour à 2 semaines qui viennent, SANS supposer le résultat (ni « supérieur », ni « inférieur », ni « plus haut que prévu ») : le chiffre n'est pas encore connu. " +
   "haut : ce qui se passe le plus souvent si le résultat sort « plus haut » (voir le champ lecture de l'événement) ; bas : l'inverse. " +

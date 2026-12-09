@@ -442,7 +442,7 @@ def analyser(items, noms, E, lire_jour, maintenant, erreurs, paris):
              "cause": C[0] if C else None, "autres": C[1:], "contexte": X,
              "courbe": [round(v, 2) for _, v in serie[::max(1, len(serie) // 60)]][-60:]}
         evs.append({"id": "mvt:" + t + ":" + R["jour"], "type": "mouvement", "quand": iso(quand),
-                    "titre": titre, "source": "Le Desk (cours Yahoo, toutes les 5 min)", "rang": 1, "tickers": [t],
+                    "titre": titre, "source": "TRADY (cours Yahoo, toutes les 5 min)", "rang": 1, "tickers": [t],
                     "lien": "https://finance.yahoo.com/quote/" + urllib.parse.quote(s), "donnees": d})
     return evs, cpt
 

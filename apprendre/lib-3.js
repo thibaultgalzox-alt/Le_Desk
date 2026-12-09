@@ -1,4 +1,4 @@
-/* Le Desk, bibliothèque Apprendre (3/4) : options, analyse technique, gestion du risque. */
+/* TRADY, bibliothèque Apprendre (3/4) : options, analyse technique, gestion du risque. */
 APPL.F.push(
 /* ================= OPTIONS ================= */
 {id:'call',p:'options',n:1,t:'Option d\'achat (call)',
@@ -239,12 +239,12 @@ APPL.F.push(
 
 {id:'force_rel',p:'technique',n:2,t:'Force relative contre le marché',
  s:"La force relative compare la performance d'un titre à celle d'un indice ou de son secteur sur une même période (à ne pas confondre avec le RSI).",
- l:"Un titre qui monte de 5 % quand le Nasdaq monte de 8 % est faible en relatif. Le scanner du Desk mesure ses signaux contre QQQ pour cette raison : battre le marché, c'est battre le panier qu'on aurait pu acheter sans effort.",
+ l:"Un titre qui monte de 5 % quand le Nasdaq monte de 8 % est faible en relatif. Le scanner de TRADY mesure ses signaux contre QQQ pour cette raison : battre le marché, c'est battre le panier qu'on aurait pu acheter sans effort.",
  m:"Gagner 5 % quand tout le monde gagne 8 %, c'est perdre 3 %.",
  e:"Titre +12 % sur 3 mois, QQQ +4 % : force relative +8 points. Titre +2 % sur la même période : -2 points.",
  v:['momentum','alpha','beta'],
  q:[["Sur la période, un titre monte de 6 % pendant que son indice monte de 9 %. Quelle est sa performance relative ?",["-3 points","+6 %","+15 points"],"6 - 9 = -3 points."],
-    ["Pourquoi le Desk mesure-t-il ses signaux contre QQQ ?",["Pour savoir s'ils font mieux qu'un achat passif du marché","Parce que QQQ verse des dividendes","Par obligation légale"],"Un signal qui monte moins que l'indice n'apporte rien."],
+    ["Pourquoi TRADY mesure-t-il ses signaux contre QQQ ?",["Pour savoir s'ils font mieux qu'un achat passif du marché","Parce que QQQ verse des dividendes","Par obligation légale"],"Un signal qui monte moins que l'indice n'apporte rien."],
     ["Force relative et RSI sont-ils la même chose ?",["Non : le RSI compare le titre à lui-même","Oui","Oui, mais sur 200 jours"],"Le RSI mesure la vitesse des hausses et baisses du titre seul."]]},
 
 /* ================= GESTION DU RISQUE ================= */

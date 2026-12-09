@@ -1,4 +1,4 @@
-/* Le Desk : testeur de règles (chantier 7 de la feuille de route).
+/* TRADY : testeur de règles (chantier 7 de la feuille de route).
    Éprouve une règle simple sur l'historique journalier d'un titre, en euros, après frais et impôts,
    et la compare à « garder QQQ » et à « garder le titre ». Puis la soumet à des contrôles d'honnêteté :
    période de contrôle, comparaison avec des entrées tirées au hasard, nombre de réglages essayés, autres titres.
