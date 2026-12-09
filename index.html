@@ -1182,6 +1182,10 @@ function renderAgJ(){const box=$('#a-journal');if(!box)return;
 /* Rafraîchissement sans déplacer la lecture : rien n'est touché si le contenu n'a pas changé ; sinon on garde
    les cartes dépliées, les blocs « autres » et « plus » ouverts, et la carte en haut de l'écran reste à la même hauteur. */
 let jPosH='';
+/* carte ouverte : on défile juste assez pour la voir en entier ; trop haute, on s'arrête à la fin de l'analyse ; jamais au-delà de son haut */
+function jMontrer(el){requestAnimationFrame(()=>{const r=el.getBoundingClientRect(),vh=innerHeight,hT=12,hB=84,dispo=vh-hT-hB;
+  let bas=r.bottom;if(r.height>dispo){const an=el.querySelector('.evx>.ifs .res:last-child');bas=an?an.getBoundingClientRect().bottom+8:r.top+dispo}
+  let dy=bas-(vh-hB);if(dy<=0)return;dy=Math.min(dy,r.top-hT);if(dy>0)scrollBy({top:dy,behavior:'smooth'})})}
 /* pastille violette : une carte qui reçoit un résultat (publié, déposé, analyse) est marquée jusqu'à ce qu'on l'ouvre ; mémorisé sur l'appareil.
    Au tout premier passage, ce qui existe déjà est considéré comme vu. */
 let jVu=null;function jVuSig(k,sig,vieux){if(!jVu){try{jVu=JSON.parse(localStorage.getItem('desk-jvu')||'null')}catch(e){}if(!jVu){jVu={_init:1};jVuInit=true}}
@@ -2382,7 +2386,7 @@ $('#cfg-test').onclick=async e=>{
 };
 $('#cfg-show')&&($('#cfg-show').onclick=e=>{const f=[...document.querySelectorAll('#cfg-form input[id^="cfg-"]')].filter(i=>i.id!=='cfg-ghRepo');const vis=f.some(i=>i.type==='text');f.forEach(i=>{i.type=vis?'password':'text';i._eye&&i._eye()});e.target.textContent=vis?'Afficher les clés':'Masquer les clés'});
 /* ---------- Version de l'appli et mise à jour (même site pour le web, l'iPhone et l'APK Android) ---------- */
-const DESK_VER='2026-12-09 b2';
+const DESK_VER='2026-12-09 b3';
 if('serviceWorker' in navigator&&location.protocol==='https:'){
   const hadCtl=!!navigator.serviceWorker.controller;let reloaded=false;
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadCtl&&!reloaded){reloaded=true;location.reload()}});
@@ -2517,7 +2521,7 @@ function route(){let v=location.hash.slice(1);if(v==='aujourdhui')v='jour';if(!V
 window.addEventListener('hashchange',route);route();showQuota();
 document.addEventListener('click',e=>{
   const ot=e.target.closest('[data-ot]');if(ot){openTicker(ot.dataset.ot);return}
-  const evb=e.target.closest('[data-ev]');if(evb&&!e.target.closest('a,button,.jplus')){const x=evb.querySelector('.evx');x.hidden=!x.hidden;evb.setAttribute('aria-expanded',!x.hidden);const nw=evb.querySelector(':scope>.jnew');if(nw&&evb.dataset.jsig){nw.remove();if(jVu){jVu[evb.dataset.jk]=evb.dataset.jsig;jVuSave()}}return}
+  const evb=e.target.closest('[data-ev]');if(evb&&!e.target.closest('a,button,.jplus')){const x=evb.querySelector('.evx');x.hidden=!x.hidden;evb.setAttribute('aria-expanded',!x.hidden);if(!x.hidden&&evb.classList.contains('jev'))jMontrer(evb);const nw=evb.querySelector(':scope>.jnew');if(nw&&evb.dataset.jsig){nw.remove();if(jVu){jVu[evb.dataset.jk]=evb.dataset.jsig;jVuSave()}}return}
   const mt=e.target.closest('[data-mt]');if(mt){const l=mt.querySelector('.lec');l.hidden=!l.hidden;mt.setAttribute('aria-expanded',!l.hidden);return}
   const rm=e.target.closest('[data-rm]');if(rm){e.stopPropagation();const[s,i]=rm.dataset.rm.split(':').map(Number);wl.sections[s].items.splice(i,1);renderWL();saveWL();return}
   const pr=e.target.closest('[data-pfrm]');if(pr){pf.positions.splice(+pr.dataset.pfrm,1);savePF();return}
