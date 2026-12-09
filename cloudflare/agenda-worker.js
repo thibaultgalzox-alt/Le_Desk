@@ -1176,7 +1176,7 @@ async function prepAnalyse(env, e, r, doc) {
     "Écris 3 à 5 phrases simples en français, dans cet ordre : 1) ce que dit le chiffre, comparé à l'attendu et au précédent, et si l'écart est grand ou petit ; 2) la logique économique (taux, dollar, inflation, valorisation, marges) ; 3) l'effet POSSIBLE sur les secteurs et titres concernés de la watchlist, au conditionnel ; 4) la limite de cette lecture (un seul chiffre ne fait pas une tendance, révisions fréquentes, réaction du marché inconnue, autre annonce à venir qui peut confirmer ou contredire).",
     "Pas de jargon de marché : n'écris jamais « le marché du travail se détend » ou « se tend », « risk-on », « dovish », « hawkish » ; écris l'enchaînement concret (par exemple : les entreprises recrutent plus facilement, donc les salaires et l'inflation montent moins vite, ce qui laisse la banque centrale baisser ses taux).",
     "Règles strictes : n'utilise que les chiffres fournis dans les données, n'en invente aucun ; ne décris pas la réaction du marché (tu ne la connais pas) ; explique chaque terme technique en quelques mots ;",
-    "jamais de conseil d'achat, de vente, de renforcement ou d'allègement, ni d'objectif de cours : tu expliques des mécanismes, la décision appartient au lecteur ; si l'écart avec l'attendu est faible, dis que l'annonce change peu de choses. Mots interdits même au sens économique (le texte serait jeté) : acheter, achète, achat, vendre, vend, vendant, vente, revendre, renforcer, alléger, recommander, conseiller, opportunité ; dis plutôt exporter, importer, commercialiser, écouler, acquérir, céder, demande, débouchés.",
+    "jamais de conseil d'achat, de vente, de renforcement ou d'allègement, ni d'objectif de cours : tu expliques des mécanismes, la décision appartient au lecteur ; si l'écart avec l'attendu est faible, dis que l'annonce change peu de choses.",
     "Longueur : 3 ou 4 phrases courtes, 600 caractères au plus. Aucun tiret cadratin ni demi-cadratin. Ne cite dans le texte aucune source, aucun média, aucune agence ni aucun titre de dépêche : l'appli les affiche à part. Réponds uniquement par le texte, sans titre ni liste.",
   ].join(" ");
   let donnees = { annonce: e.nom, zone: e.zone, heure: e.heure, attendu: e.consensus || null, precedent: e.precedent || null,
@@ -1229,7 +1229,7 @@ async function envoiClaude(env, sys, donnees) {
 // Contrôle du texte avant affichage
 function controle(t, donnees) {
   if (!t || t.length < 60) return "texte vide";
-  if (/(^|[^\p{L}])(ach[eè]te[rz]?|vendre|vendez|vends|renforcer|all[ée]ger|objectif de cours|point d'entr[ée]e)(?![\p{L}])|recommand|conseill|opportunit[ée] d'achat/iu.test(t)) return "formule de conseil";
+  // filtre anti conseil supprimé le 9 déc. 2026 à la demande de tHIBS (il jetait des textes justes, ex. « achète » au sens économique)
   // chaque nombre avec décimale ou pourcentage doit apparaître dans les données fournies
   const source = JSON.stringify(donnees).replace(/\s/g, "");
   const nombres = (t.match(/\d+(?:[.,]\d+)?\s?%|\d+[.,]\d+/g) || []).map(x => x.replace(/\s/g, "").replace("%", ""));
@@ -1342,7 +1342,6 @@ function anRegles(o, donnees) {
     if (t.length < mi) return { erreur: k + " trop court ou absent" };
     if (t.length > ma) return { erreur: k + " trop long (" + t.length + " caractères, " + ma + " au plus)" };
     const tm = t.replace(AN_NOMS, "");   // le nom officiel d'un indicateur (« ventes au détail ») reste permis
-    if (SC_INTERDIT.test(tm)) return { erreur: k + " : mot interdit (" + (tm.match(SC_INTERDIT) || [])[0].trim() + ")" };
     if (SC_SOURCE.test(t)) return { erreur: k + " : source citée" };
     // un ticker cité (NXPI, MCHP…) doit figurer dans les données : pas de société plaquée
     for (const w of t.match(/\b[A-Z]{2,5}\b/g) || []) if (!/^(PIB|BCE|FED|FMI|USA|UE|IA|CA|BPA|PER|ISM|PMI|IPC|CPI|PCE|NFP|OPEP|ETF|ADR|SEC|ZEW|IFO|EIA|BOJ|BOE|BNS|PDG|TVA|USD|EUR|JPY|GBP|CHF|CNY|RSI|NB|OK)$/.test(w) && !src.includes(w)) return { erreur: k + " : titre absent des données (" + w + ")" };
@@ -2907,7 +2906,6 @@ function scRegles(o, e, entree) {
   for (const [k, n] of [["pourquoi", "p"], ["haut", "h"], ["bas", "b"]]) {
     let t = String(o[k] || "").replace(/\s*[—–]\s*/g, ", ").replace(/(\d)\.(\d)/g, "$1,$2").replace(/\s+/g, " ").trim();
     if (t.length < 40) return { erreur: k + " trop court" };
-    if (SC_INTERDIT.test(t)) return { erreur: k + " : mot interdit (" + (t.match(SC_INTERDIT) || [])[0] + ")" };
     if (SC_SOURCE.test(t)) return { erreur: k + " : source citée" };
     // chaque nombre (décimal, pourcentage ou nombre à plusieurs chiffres) doit figurer dans les données fournies
     for (const m of t.match(/\d+(?:[.,]\d+)?\s?%?/g) || []) {
