@@ -1307,10 +1307,10 @@ function ago(at){const s=(Date.now()-new Date(at).getTime())/1000;if(!isFinite(s
 const closeAt=d=>d?d.slice(0,10)+'T22:00:00':null;
 function tdCount(add){let c={d:TODAY,n:0};try{const x=JSON.parse(localStorage.getItem('desk-td')||'{}');if(x.d===TODAY)c=x}catch(e){}if(add){c.n+=add;try{localStorage.setItem('desk-td',JSON.stringify(c))}catch(e){}}return c.n}
 function canLive(i){if(!mcp||tdBlocked[i.t])return false;return((i.k==='stock'||i.k==='etf')&&!i.eu)||!!TDSYM[i.t]||!!AVSYM[i.t]}
-function bestRow(i){
+function bestRow(i,sansProxy){
   const base=(cIdx&&cIdx[i.t])?Object.assign({},cIdx[i.t],{at:closeAt(cIdx[i.t].d),src:'Clôture stockée'}):(macroRow(i.t)?Object.assign(macroRow(i.t),{at:closeAt(macroRow(i.t).d),src:'Tableau macro'}):null);
   const L=live[i.t];
-  if(L&&(!base||new Date(L.at)>=new Date(base.at||0)))return Object.assign({},base||{},{c:L.p,ch:L.chp,at:L.at,src:L.src,via:L.via||null,fetched:L.fetched||null});
+  if(L&&!(sansProxy&&L.via)&&(!base||new Date(L.at)>=new Date(base.at||0)))return Object.assign({},base||{},{c:L.p,ch:L.chp,at:L.at,src:L.src,via:L.via||null,fetched:L.fetched||null});
   return base;
 }
 function usOpen(){const p=Object.fromEntries(new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',weekday:'short',hour:'numeric',minute:'numeric',hour12:false}).formatToParts(new Date()).map(x=>[x.type,x.value]));const m=(+p.hour%24)*60+(+p.minute);return!['Sat','Sun'].includes(p.weekday)&&m>=570&&m<960}
@@ -2140,7 +2140,7 @@ function nativeVals(i){
     if(q){base=q.pc;c=q.c}
     const Yr=YQ.q&&YQ.q[i.t];if(ss==='reg'&&Yr&&Yr.p!=null&&Yr.fetched&&(!q||Yr.t>=q.t)){c=Yr.p;if(Yr.pc)base=Yr.pc}
     if(ss==='reg'&&fresh&&new Date(fresh.at)>Date.now()-6*36e5&&!(Yr&&Yr.fetched&&Yr.t>new Date(fresh.at).getTime())){c=fresh.p}
-    if(c==null){const x=bestRow(i);if(x&&x.c!=null){c=+x.c;if(x.ch!=null)base=c/(1+x.ch/100)}}
+    if(c==null){const x=bestRow(i,true);if(x&&x.c!=null){c=+x.c;if(x.ch!=null)base=c/(1+x.ch/100)}}
     /* horaires étendus : prix d'un échange hors séance (Finnhub en direct, sinon relevé Yahoo), comparé à la clôture de la séance */
     if(ss!=='reg'){const Y=YQ.q&&YQ.q[i.t];const ci=cIdx&&cIdx[i.t];const reg=(Y&&Y.p)||(q&&q.c)||(ci&&ci.d===nyLastSession()&&ci.c!=null?+ci.c:null);let best=null;
       const cand=[];if(fresh)cand.push({p:fresh.p,at:new Date(fresh.at).getTime()});if(Y&&Y.ex&&Y.ex.p)cand.push({p:Y.ex.p,at:Y.ex.t});
@@ -2150,7 +2150,7 @@ function nativeVals(i){
     return{c,chp,abs,ext,base,liveNow:!!(fresh&&ss==='reg'&&Date.now()-new Date(fresh.at)<120000)}}
   const B=BIN[i.t];if(B&&Date.now()-B.at<5*6e4)return{c:B.p,chp:B.chp,abs:B.abs,ext:null,base:B.p-B.abs,liveNow:true};
   const Y=YQ.q&&YQ.q[i.t];if(Y&&Y.p!=null&&Y.pc){const abs=Y.p-Y.pc;return{c:Y.p,chp:abs/Y.pc*100,abs,ext:null,base:Y.pc,liveNow:!!(Y.fetched&&Date.now()-Y.fetched<90000&&Date.now()-Y.t<20*6e4)}}
-  const x=bestRow(i);const c=x&&x.c!=null?+x.c:null,chp=x&&x.ch!=null?+x.ch:null;const abs=c!=null&&chp!=null&&chp>-100?c-c/(1+chp/100):null;return{c,chp,abs,ext:null,base:c!=null&&abs!=null?c-abs:null,liveNow:false}}
+  const x=bestRow(i,true);const c=x&&x.c!=null?+x.c:null,chp=x&&x.ch!=null?+x.ch:null;const abs=c!=null&&chp!=null&&chp>-100?c-c/(1+chp/100):null;return{c,chp,abs,ext:null,base:c!=null&&abs!=null?c-abs:null,liveNow:false}}
 /* retard des cours chez Yahoo (minutes) : donnée de Yahoo si fournie, sinon règle par place de cotation */
 const YREAL=new Set(['^GSPC','^NDX','^DJI','^RUT','^IXIC']);
 function yDelay(i){const Y=YQ.q&&YQ.q[i.t];if(Y&&Y.dl!=null)return Y.dl;if(binSym(i))return 0;const y=ySym(i);
@@ -2386,7 +2386,7 @@ $('#cfg-test').onclick=async e=>{
 };
 $('#cfg-show')&&($('#cfg-show').onclick=e=>{const f=[...document.querySelectorAll('#cfg-form input[id^="cfg-"]')].filter(i=>i.id!=='cfg-ghRepo');const vis=f.some(i=>i.type==='text');f.forEach(i=>{i.type=vis?'password':'text';i._eye&&i._eye()});e.target.textContent=vis?'Afficher les clés':'Masquer les clés'});
 /* ---------- Version de l'appli et mise à jour (même site pour le web, l'iPhone et l'APK Android) ---------- */
-const DESK_VER='2026-12-09 b3';
+const DESK_VER='2026-12-09 b4';
 if('serviceWorker' in navigator&&location.protocol==='https:'){
   const hadCtl=!!navigator.serviceWorker.controller;let reloaded=false;
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadCtl&&!reloaded){reloaded=true;location.reload()}});
