@@ -1,0 +1,38 @@
+name: Pistes (mesure sur l'historique)
+# Mesure les pistes nouvelles de l'Accueil (scripts/pistes_test.py) : prime d'annonce de résultats, qualité et prix face
+# aux concurrents du secteur. Sans IA ni secret de données : cours Yahoo (ou le serveur Cloudflare), comptes SEC, puis
+# data/meta/pistes_stats.json écrit dans le dépôt de données par le relais du serveur (jeton OIDC de ce workflow).
+# Lancé par l'horloge du serveur le samedi matin ; un envoi sur une branche claude/ qui touche ces fichiers le lance aussi.
+on:
+  workflow_dispatch:
+  push:
+    branches: ['claude/**']
+    paths: ['scripts/pistes_test.py', '.github/workflows/pistes.yml']
+permissions:
+  contents: read
+  id-token: write
+concurrency:
+  group: pistes
+  cancel-in-progress: true
+jobs:
+  pistes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/cache@v4
+        with:
+          path: pistes-donnees
+          key: pistes-${{ github.run_id }}
+          restore-keys: pistes-
+      - name: Collecte (Yahoo, SEC)
+        env:
+          SEC_CONTACT: ${{ secrets.SEC_CONTACT || vars.SEC_CONTACT }}
+        run: python3 scripts/pistes_test.py collecte pistes-donnees
+      - name: Calcul
+        run: python3 scripts/pistes_test.py calcul pistes-donnees
+      - name: Écriture dans le dépôt de données
+        run: python3 scripts/pistes_test.py ecrire pistes-donnees
