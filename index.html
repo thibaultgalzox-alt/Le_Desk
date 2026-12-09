@@ -2449,9 +2449,12 @@ let alerts={items:[]};
 const PX_CANAL=['entre','sort','dans','hors'],PX_CONDS=['croise','croiseH','croiseB','dessus','dessous'].concat(PX_CANAL);
 function alVivante(a,now){return!a.hit&&!a.pause&&!(a.exp&&Date.parse(a.exp)<=(now||Date.now()))}
 function alActive(t){return alerts.items.some(a=>a.t===t&&alVivante(a))}
-async function alOp(fn){if(!db)return;let v;try{const d=await db.doc('alerts/main').get();v=d.exists?JSON.parse(JSON.stringify(d.data())):{items:[]}}catch(e){v=JSON.parse(JSON.stringify(alerts))}
-  v.items=v.items||[];fn(v);alerts=v;renderAlerts();try{renderNative()}catch(e){}try{await db.doc('alerts/main').set(v)}catch(e){}}
-async function alReload(){if(!db||document.visibilityState!=='visible')return;try{const d=await db.doc('alerts/main').get();if(d.exists){const v=JSON.parse(JSON.stringify(d.data()));v.items=v.items||[];if(JSON.stringify(v)!==JSON.stringify(alerts)){alerts=v;renderAlerts();try{renderNative()}catch(e){}}}}catch(e){}}
+/* chaque action s'applique tout de suite à l'écran, puis les écritures partent l'une après l'autre (jamais deux en même temps : sinon la seconde effaçait la première) */
+let alQ=[],alBusy=false;
+function alOp(fn){try{alerts.items=alerts.items||[];fn(alerts)}catch(e){}renderAlerts();try{renderNative()}catch(e){}if(!db)return;alQ.push(fn);alFlush()}
+async function alFlush(){if(alBusy)return;alBusy=true;try{while(alQ.length){const fns=alQ.splice(0);let v;try{const d=await db.doc('alerts/main').get();v=d.exists?JSON.parse(JSON.stringify(d.data())):{items:[]}}catch(e){v=JSON.parse(JSON.stringify(alerts))}
+  v.items=v.items||[];fns.forEach(f=>{try{f(v)}catch(e){}});try{await db.doc('alerts/main').set(v)}catch(e){}if(!alQ.length){alerts=v;renderAlerts();try{renderNative()}catch(e){}}}}finally{alBusy=false}}
+async function alReload(){if(!db||document.visibilityState!=='visible'||alBusy||alQ.length)return;try{const d=await db.doc('alerts/main').get();if(d.exists){const v=JSON.parse(JSON.stringify(d.data()));v.items=v.items||[];if(JSON.stringify(v)!==JSON.stringify(alerts)){alerts=v;renderAlerts();try{renderNative()}catch(e){}}}}catch(e){}}
 setInterval(alReload,60000);
 function alPrice(t){const i=allItems().find(x=>x.t===t);if(!i)return null;const v=nativeVals(i);return v.ext?v.ext.p:v.c}
 /* même logique que le serveur (agenda-worker.js, pxCote/pxEval/pxPret) */
@@ -2561,13 +2564,14 @@ function alSon(nom){nom=AL_SONS[nom]?nom:'carillon';try{if(alAudio){if(!alAudio.
 function alBip(){try{alUnlock();if(!alCtx)return;const t=alCtx.currentTime;[1318.5,1760,2093].forEach((f,k)=>{const o=alCtx.createOscillator(),g=alCtx.createGain();o.frequency.value=f;o.connect(g);g.connect(alCtx.destination);const s=t+k*.16;g.gain.setValueAtTime(0,s);g.gain.linearRampToValueAtTime(.35,s+.01);g.gain.exponentialRampToValueAtTime(.001,s+1);o.start(s);o.stop(s+1.05)})}catch(e){}}
 function alVu(f){if(!alerts.items.some(a=>a.hit&&!a.vu&&f(a))&&!(alerts.recents||[]).some(r=>!r.vu&&f(r)))return;alOp(v=>{v.items.forEach(a=>{if(a.hit&&f(a))a.vu=true});(v.recents||[]).forEach(r=>{if(!r.vu&&f(r))r.vu=true})})}
 /* bandeau collé au-dessus du menu du bas, 4 s avec une barre qui se vide (toucher pour fermer) */
-function alPop(titre,corps){let P=$('#al-pop');if(P)P.remove();P=document.createElement('div');P.id='al-pop';P.setAttribute('role','alert');P.innerHTML='<span class="alp-ic" aria-hidden="true">🔔</span><div class="alp-m"><b>'+esc(titre)+'</b><span>'+esc(corps)+'</span></div><i class="alp-bar"></i>';P.onclick=()=>P.remove();document.body.appendChild(P);setTimeout(()=>P.isConnected&&P.remove(),4200)}
+function alOuvrir(t){if(!t)return;if(location.hash!=='#watchlist')location.hash='watchlist';setTimeout(()=>{try{tvChart(t);const sel=$('#wl-chsel');if(sel)sel.value=t;if(matchMedia('(max-width:900px)').matches)wlOpen(t);alForm();renderAlerts()}catch(e){}},location.hash==='#watchlist'?0:400)}
+function alPop(titre,corps,t){let P=$('#al-pop');if(P)P.remove();P=document.createElement('div');P.id='al-pop';P.setAttribute('role','alert');P.innerHTML='<span class="alp-ic" aria-hidden="true">🔔</span><div class="alp-m"><b>'+esc(titre)+'</b><span>'+esc(corps)+'</span></div><i class="alp-bar"></i>';P.onclick=()=>{P.remove();alOuvrir(t)};document.body.appendChild(P);setTimeout(()=>P.isConnected&&P.remove(),4200)}
 function alFrais(t){const L=live[t],Y=YQ.q&&YQ.q[t],B=BIN[t],n=Date.now();return!!((L&&n-new Date(L.fetched||L.at)<60000)||(Y&&Y.fetched&&n-Y.fetched<60000)||(B&&n-B.at<60000))}
 function alLive(){const now=Date.now();for(const a of alerts.items){if(a.type!=='px'||!alVivante(a,now))continue;if(!alFrais(a.t))continue;const c=alPrice(a.t);if(c==null)continue;
   const ap=pxCote(a,c),av=a.id in alMem?alMem[a.id]:(a.cote||null);alMem[a.id]=ap;
   if(!pxPret(a,now)||!pxEval(a,av,ap)||(alSonne[a.id]&&now-alSonne[a.id]<60000))continue;alSonne[a.id]=now;
   const titre=a.t+' '+alTxt(a).replace(/<[^>]+>/g,''),corps='Cours '+d2(c)+(a.note?'. '+a.note:'');
-  if(a.son!==false)alSon(a.sonNom);try{navigator.vibrate&&navigator.vibrate([0,250,120,250])}catch(e){}alPop(titre,corps);
+  if(a.son!==false)alSon(a.sonNom);try{navigator.vibrate&&navigator.vibrate([0,250,120,250])}catch(e){}alPop(titre,corps,a.t);
   const at=new Date().toISOString();a.cote=ap;if(a.freq==='une'||!a.freq)a.hit={at,p:c,titre,texte:corps};else a.dern=at;
   alOp(v=>{const x=v.items.find(i=>i.id===a.id);if(!x||!pxPret(x,now))return;x.cote=ap;x.n=(x.n||0)+1;if(x.freq==='une'||!x.freq){x.hit={at,p:c,titre,texte:corps+' (vu dans l\'appli)'};x.vu=true}else{x.dern=at;(v.recents=v.recents||[]).push({at,titre,texte:corps,t:x.t,al:x.id,vu:true});v.recents=v.recents.slice(-30)}})}}
 setInterval(()=>{try{if(document.visibilityState==='visible')alLive()}catch(e){}},1000);
@@ -2609,7 +2613,7 @@ $('#cfg-test').onclick=async e=>{
 };
 $('#cfg-show')&&($('#cfg-show').onclick=e=>{const f=[...document.querySelectorAll('#cfg-form input[id^="cfg-"]')].filter(i=>i.id!=='cfg-ghRepo');const vis=f.some(i=>i.type==='text');f.forEach(i=>{i.type=vis?'password':'text';i._eye&&i._eye()});e.target.textContent=vis?'Afficher les clés':'Masquer les clés'});
 /* ---------- Version de l'appli et mise à jour (même site pour le web, l'iPhone et l'APK Android) ---------- */
-const DESK_VER='2026-12-09 d6';
+const DESK_VER='2026-12-09 d7';
 if('serviceWorker' in navigator&&location.protocol==='https:'){
   const hadCtl=!!navigator.serviceWorker.controller;let reloaded=false;
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadCtl&&!reloaded){reloaded=true;location.reload()}});
@@ -2651,7 +2655,7 @@ async function pushNatif(test,dit){
   if(test){const srv=await srvUrl();const t=srv?await (await fetch(srv+'/push-test?id='+id)).json():{};dit(t.envoyes?"C'est activé : une notification de test vient de partir.":"Abonnement enregistré, mais le test n'est pas parti. "+(t.fcmConfigure===undefined?"Le serveur n'a pas encore le dernier code (Cloudflare, Edit code, Deploy).":(t.erreurs&&t.erreurs.length?"Raison : "+t.erreurs.join(" ; "):"Raison inconnue.")))}
   return true;
 }
-if(PN){try{PN.addListener('pushNotificationActionPerformed',a=>{const dd=(a&&a.notification&&a.notification.data)||{};if(dd.al&&dd.t){setTimeout(()=>alReload().then(()=>alVu(a=>(a.id||a.al)===dd.al)),1500);location.hash='watchlist';setTimeout(()=>{try{tvChart(dd.t);const sel=$('#wl-chsel');if(sel)sel.value=dd.t;if(matchMedia('(max-width:900px)').matches)wlOpen(dd.t);alForm();renderAlerts()}catch(e){}},400);return}const u=a&&a.notification&&a.notification.data&&a.notification.data.url;let c=null;try{c=u&&new URL(u,location.href).searchParams.get('carte')}catch(e){}if(c){jFocQ=c;jFocN=0}if(location.hash!=='#agenda')location.hash='agenda';try{if(jVue!=='journal')$('#ag-vue').click()}catch(e){}jLoad(false,jPast);setTimeout(jFocus,1500)});PN.addListener('pushNotificationReceived',n=>{const d=(n&&n.data)||{};if(d.al){if(d.son==='1'&&!(alSonne[d.al]&&Date.now()-alSonne[d.al]<60000)){alSonne[d.al]=Date.now();const x=alerts.items.find(i=>i.id===d.al);alSon(x&&x.sonNom);alPop((n.title||'Alerte de prix').replace(/^🔔 /,''),n.body||'')}setTimeout(()=>alReload().then(()=>alVu(a=>(a.id||a.al)===d.al)),1500);return}window.deskReload&&window.deskReload('briefs/latest')})}catch(e){}}
+if(PN){try{PN.addListener('pushNotificationActionPerformed',a=>{const dd=(a&&a.notification&&a.notification.data)||{};if(dd.al&&dd.t){setTimeout(()=>alReload().then(()=>alVu(a=>(a.id||a.al)===dd.al)),1500);alOuvrir(dd.t);return}const u=a&&a.notification&&a.notification.data&&a.notification.data.url;let c=null;try{c=u&&new URL(u,location.href).searchParams.get('carte')}catch(e){}if(c){jFocQ=c;jFocN=0}if(location.hash!=='#agenda')location.hash='agenda';try{if(jVue!=='journal')$('#ag-vue').click()}catch(e){}jLoad(false,jPast);setTimeout(jFocus,1500)});PN.addListener('pushNotificationReceived',n=>{const d=(n&&n.data)||{};if(d.al){if(d.son==='1'&&!(alSonne[d.al]&&Date.now()-alSonne[d.al]<60000)){alSonne[d.al]=Date.now();const x=alerts.items.find(i=>i.id===d.al);alSon(x&&x.sonNom);alPop((n.title||'Alerte de prix').replace(/^🔔 /,''),n.body||'',d.t)}setTimeout(()=>alReload().then(()=>alVu(a=>(a.id||a.al)===d.al)),1500);return}window.deskReload&&window.deskReload('briefs/latest')})}catch(e){}}
 async function pushEnregistrer(test){
   const out=$('#push-out');const dit=t=>{if(out)out.textContent=t};
   if(NATIF)return pushNatif(test,dit);
