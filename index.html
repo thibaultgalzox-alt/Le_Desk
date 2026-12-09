@@ -2093,7 +2093,8 @@ function marcheOuvert(P){if(nySession()!=='closed')return true;if(P.some(i=>{con
   const p=Object.fromEntries(new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Paris',weekday:'short',hour:'numeric',minute:'numeric',hour12:false}).formatToParts(new Date()).map(x=>[x.type,x.value]));const m=(+p.hour%24)*60+(+p.minute);
   return !['Sat','Sun'].includes(p.weekday)&&m>=540&&m<=1065}
 async function yqLive(force){
-  if(!wl||yqBusy||document.visibilityState!=='visible')return;const now=Date.now();
+  const now=Date.now();if(yqBusy&&now-yqLast>25000)yqBusy=false;/* appel resté bloqué (appli mise en veille pendant la requête) : on repart */
+  if(!wl||yqBusy||document.visibilityState!=='visible')return;
   /* Sondage du serveur (Yahoo) pour tout ce que Finnhub ne fait pas bouger en direct. Un appel /yq = 1 requête Worker pour 25 titres.
      Paliers : intervalle = 5 s par tranche de 25 titres sondés (25 → 5 s, 50 → 10 s, 75 → 15 s, 100 → 20 s…), soit au plus ~720 requêtes par heure d'écran ouvert, quel que soit le nombre de titres. */
   const P=allItems().filter(i=>!fhLive(i)),B=Math.max(1,Math.ceil(new Set(P.map(ySym)).size/25));
@@ -2101,9 +2102,9 @@ async function yqLive(force){
   const base=await srvUrl();if(!base)return;yqBusy=true;yqLast=now;
   try{yqN++;const tout=force||location.hash!=='#watchlist'||now-yqTout>6e4;if(tout)yqTout=now;const its=tout?allItems():P;const by={};its.forEach(i=>{const y=ySym(i);(by[y]=by[y]||[]).push(i.t)});const S=Object.keys(by);
     const parts=[];for(let k=0;k<S.length;k+=25)parts.push(S.slice(k,k+25));
-    await Promise.all(parts.map(async P=>{const r=await fetch(base+'/yq?s='+encodeURIComponent(P.join(',')),{cache:'no-store'});if(!r.ok)return;const a=await r.json();yqOkAt=Date.now();
+    await Promise.all(parts.map(async P=>{const ac=new AbortController(),to=setTimeout(()=>ac.abort(),12000);let r;try{r=await fetch(base+'/yq?s='+encodeURIComponent(P.join(',')),{cache:'no-store',signal:ac.signal})}catch(e){return}finally{clearTimeout(to)}if(!r.ok)return;const a=await r.json();yqOkAt=Date.now();
       for(const x of a){const q=x.d?yParse(x.d):null;const ts=by[x.s]||[];
-        for(const t of ts){if(q){const old=YQ.q[t];if(old&&old.pts&&q.pts.length<2)q.pts=old.pts;q.y=x.s;YQ.q[t]=q;delete yqMiss[t]}else yqMiss[t]=(yqMiss[t]||0)+1}}}));
+        for(const t of ts){if(q){const old=YQ.q[t];if(old&&old.pts&&q.pts.length<2)q.pts=old.pts;q.y=x.s;YQ.q[t]=q;delete yqMiss[t]}else if(!x.err||x.err===404)yqMiss[t]=(yqMiss[t]||0)+1}}}));
     renderNative();try{if(macro&&location.hash!=='#watchlist'&&!document.querySelector('#m-tiles [aria-expanded="true"]'))renderMacro()}catch(x){}
     /* titre introuvable chez Yahoo : on cherche le bon symbole une fois, puis on le retient */
     for(const t of Object.keys(yqMiss)){if(yqMiss[t]!==2)continue;const i=findItem(t);if(!i)continue;
@@ -2369,7 +2370,7 @@ $('#cfg-test').onclick=async e=>{
 };
 $('#cfg-show')&&($('#cfg-show').onclick=e=>{const f=[...document.querySelectorAll('#cfg-form input[id^="cfg-"]')].filter(i=>i.id!=='cfg-ghRepo');const vis=f.some(i=>i.type==='text');f.forEach(i=>{i.type=vis?'password':'text';i._eye&&i._eye()});e.target.textContent=vis?'Afficher les clés':'Masquer les clés'});
 /* ---------- Version de l'appli et mise à jour (même site pour le web, l'iPhone et l'APK Android) ---------- */
-const DESK_VER='2026-12-09 a7';
+const DESK_VER='2026-12-09 a8';
 if('serviceWorker' in navigator&&location.protocol==='https:'){
   const hadCtl=!!navigator.serviceWorker.controller;let reloaded=false;
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadCtl&&!reloaded){reloaded=true;location.reload()}});
