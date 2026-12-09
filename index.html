@@ -3267,7 +3267,7 @@ function renderMeteo(m){const b=$('#mt-btn'),p=$('#mt-pop');if(!b||!p)return;
   const age=(Date.now()-Date.parse(m.maj||0))/60000,vieux=m.jour!==ymd(new Date())||age>180;
   const em=MT_EMO[m.niveau]||m.emoji;b.hidden=false;b.textContent=em;b.style.opacity=vieux?'.5':'1';b.title='Météo du marché : '+(MT_TIT[m.niveau]||m.nom).toLowerCase();b.setAttribute('aria-label',b.title);
   const z=x=>String(x).padStart(2,'0'),h=new Date(m.maj),c=MT_COUL[m.niveau]||MT_COUL[0];
-  p.innerHTML='<div class="mt-hd" style="background:'+c+'"><span class="e">'+esc(m.emoji)+'</span><span>'+esc(MT_TIT[m.niveau]||m.nom)+'</span><small>'+esc(String(m.score).replace('.',','))+' sur 10</small></div>'
+  p.innerHTML='<div class="mt-hd" style="background:'+c+'"><span class="e">'+esc(em)+'</span><span>'+esc(MT_TIT[m.niveau]||m.nom)+'</span><small>'+esc(String(m.score).replace('.',','))+' sur 10</small></div>'
     +'<ul class="mt-r">'+(m.raisons||[]).map(r=>'<li>'+esc(r)+'</li>').join('')+'</ul>'
     +(m.cle?'<div class="mt-k" style="background:'+c+'22;color:inherit">🕐 Heure clé : '+esc(m.cle.heure)+', '+esc(m.cle.quoi.charAt(0).toLowerCase()+m.cle.quoi.slice(1))+'</div>':'')
     +'<p class="mt-n">'+(vieux?'⚠ Météo du '+esc(shortD(m.jour))+' à '+z(h.getHours())+'h'+z(h.getMinutes())+', pas encore recalculée. ':'Calculée à '+z(h.getHours())+'h'+z(h.getMinutes())+' à partir de l\'agenda, de la volatilité et du flux d\'infos. ')+'Elle annonce l\'ampleur probable des mouvements, jamais leur sens.</p>'}
