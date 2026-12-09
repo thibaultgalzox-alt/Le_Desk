@@ -1051,9 +1051,14 @@ async function jLoad(force,past){if(!db)return;etqCharger();lienCharger();const 
   if(force||!jScnD||Date.now()-jScnA>6e5){try{const s2=await db.doc('scenarios/semaine').get();jScnD=s2.exists?s2.data():null;jScnA=Date.now()}catch(e){}}
   jLd=Date.now();renderAgJ();jFocus()}
 /* Notification touchée : ?carte=… ouvre et déplie la carte de l'Agenda correspondante */
-function jFocus(){const q=new URLSearchParams(location.search).get('carte');if(!q)return;const n=q.toLowerCase().slice(0,40);
-  const el=[...document.querySelectorAll('.jev')].find(x=>(x.textContent||'').toLowerCase().includes(n));
-  if(el){el.scrollIntoView({block:'center'});if(el.getAttribute('aria-expanded')==='false')el.click();history.replaceState(null,'',location.pathname+location.hash)}}
+let jFocQ=null,jFocN=0;
+function jFocus(){const q=jFocQ||new URLSearchParams(location.search).get('carte');if(!q)return;jFocQ=q;
+  const n=q.toLowerCase().trim(),C=[...document.querySelectorAll('#a-journal .jev')],tx=el=>(el.textContent||'').toLowerCase();
+  const el=C.find(x=>tx(x).includes(n.slice(0,40)))||C.find(x=>tx(x).includes(n.slice(0,18)))||C.find(x=>{const m=n.split(/[^a-z0-9à-ÿ]+/).filter(w=>w.length>3);return m.length&&m.every(w=>tx(x).includes(w))});
+  if(!el){if(++jFocN>6){jFocQ=null;jFocN=0}return}
+  jFocQ=null;jFocN=0;const au=el.closest('details.jaut');if(au)au.open=true;
+  if(el.getAttribute('aria-expanded')==='false')el.click();history.replaceState(null,'',location.pathname+location.hash);
+  setTimeout(()=>el.scrollIntoView({block:'center',behavior:'smooth'}),60)}
 let jScnD=null,jScnA=0;
 function jScn(E){const S=jScnD;if(!S||!S.ev||!S.sc)return null;for(const x of [E].concat(E.groupe||[])){const g=S.ev[x.id];if(g&&S.sc[g])return S.sc[g]}return null}
 const jParis=q=>{const d=new Date(q);return{d:d.toLocaleDateString('fr-CA',{timeZone:'Europe/Paris'}),h:d.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit',timeZone:'Europe/Paris'})}};
@@ -2364,7 +2369,7 @@ $('#cfg-test').onclick=async e=>{
 };
 $('#cfg-show')&&($('#cfg-show').onclick=e=>{const f=[...document.querySelectorAll('#cfg-form input[id^="cfg-"]')].filter(i=>i.id!=='cfg-ghRepo');const vis=f.some(i=>i.type==='text');f.forEach(i=>{i.type=vis?'password':'text';i._eye&&i._eye()});e.target.textContent=vis?'Afficher les clés':'Masquer les clés'});
 /* ---------- Version de l'appli et mise à jour (même site pour le web, l'iPhone et l'APK Android) ---------- */
-const DESK_VER='2026-12-09 a6';
+const DESK_VER='2026-12-09 a7';
 if('serviceWorker' in navigator&&location.protocol==='https:'){
   const hadCtl=!!navigator.serviceWorker.controller;let reloaded=false;
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadCtl&&!reloaded){reloaded=true;location.reload()}});
@@ -2406,7 +2411,7 @@ async function pushNatif(test,dit){
   if(test){const srv=await srvUrl();const t=srv?await (await fetch(srv+'/push-test?id='+id)).json():{};dit(t.envoyes?"C'est activé : une notification de test vient de partir.":"Abonnement enregistré, mais le test n'est pas parti. "+(t.fcmConfigure===undefined?"Le serveur n'a pas encore le dernier code (Cloudflare, Edit code, Deploy).":(t.erreurs&&t.erreurs.length?"Raison : "+t.erreurs.join(" ; "):"Raison inconnue.")))}
   return true;
 }
-if(PN){try{PN.addListener('pushNotificationActionPerformed',()=>{location.hash='agenda'});PN.addListener('pushNotificationReceived',()=>{window.deskReload&&window.deskReload('briefs/latest')})}catch(e){}}
+if(PN){try{PN.addListener('pushNotificationActionPerformed',a=>{const u=a&&a.notification&&a.notification.data&&a.notification.data.url;let c=null;try{c=u&&new URL(u,location.href).searchParams.get('carte')}catch(e){}if(c){jFocQ=c;jFocN=0}if(location.hash!=='#agenda')location.hash='agenda';try{if(jVue!=='journal')$('#ag-vue').click()}catch(e){}jLoad(false,jPast);setTimeout(jFocus,1500)});PN.addListener('pushNotificationReceived',()=>{window.deskReload&&window.deskReload('briefs/latest')})}catch(e){}}
 async function pushEnregistrer(test){
   const out=$('#push-out');const dit=t=>{if(out)out.textContent=t};
   if(NATIF)return pushNatif(test,dit);
