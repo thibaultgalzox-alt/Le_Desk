@@ -47,7 +47,7 @@ const MOTS = [
 export default {
   async scheduled(event, env, ctx) {
     // Réveil dédié aux alertes de prix : toute la minute pour elles seules (voir alertes)
-    CPT.req++;
+    CPJ.req++;
     if (event.cron === ALERTES_CRON) { ALC_A = Date.now(); ctx.waitUntil(alertes(env, Date.now(), false, 55000).catch(() => {}).then(() => compteursFlush(env))); return; }
     ctx.waitUntil((async () => {
       // Tant qu'une annonce récente attend son chiffre (ou tombe dans la minute) : un tour toutes les 3 s pendant 54 s.
@@ -83,7 +83,7 @@ export default {
   },
   // Diagnostic : https://<worker>.workers.dev/?test=1 (aucune écriture)
   async fetch(req, env, ctx) {
-    CPT.req++; if (Date.now() - CPT_A > CPT_PAS) ctx.waitUntil(compteursFlush(env));
+    CPJ.req++; if (Date.now() - CPT_A > CPT_PAS) ctx.waitUntil(compteursFlush(env));
     const url = new URL(req.url);
     if (url.pathname === "/ia") return assistantIA(req, env, ctx);
     if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
@@ -328,20 +328,20 @@ let ALC_A = 0;   // dernier passage de ce réveil sur cette copie du serveur
 // Compteurs du jour (UTC, comme le quota Cloudflare) : requêtes reçues par le Worker (quota gratuit 100 000 par jour, réveils compris)
 // et appels Yahoo, dont les refus 429. Chaque copie du serveur compte en mémoire et verse ses chiffres dans data/meta/compteurs.json
 // au plus toutes les 15 min (2 requêtes GitHub) : le total peut sous-compter un peu les copies arrêtées avant leur versement.
-let CPT = { req: 0, yreq: 0, y429: 0 }, CPT_A = Date.now();
+let CPJ = { req: 0, yreq: 0, y429: 0 }, CPT_A = Date.now();
 const CPT_PAS = 15 * 60e3;
 const FETCH0 = globalThis.fetch;
 globalThis.fetch = async (u, i) => {
   const s = typeof u === "string" ? u : (u && u.url) || String(u || "");
   const y = s.includes("yahoo.com");
-  if (y) CPT.yreq++;
+  if (y) CPJ.yreq++;
   const r = await FETCH0(u, i);
-  if (y && r.status === 429) CPT.y429++;
+  if (y && r.status === 429) CPJ.y429++;
   return r;
 };
 async function compteursFlush(env) {
   if (Date.now() - CPT_A < CPT_PAS || !env.GH_TOKEN) return;
-  const d = CPT; CPT = { req: 0, yreq: 0, y429: 0 }; CPT_A = Date.now();
+  const d = CPJ; CPJ = { req: 0, yreq: 0, y429: 0 }; CPT_A = Date.now();
   if (!d.req && !d.yreq) return;
   try {
     for (let k = 0; k < 2; k++) {
