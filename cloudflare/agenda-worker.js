@@ -88,6 +88,7 @@ export default {
     if (url.pathname === "/ia") return assistantIA(req, env, ctx);
     if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
     if (url.pathname === "/fh") return chiffresFinnhub(url, env);
+    if (url.pathname === "/fond") return fondamentauxDirect(url, env);
     if (url.pathname === "/yq") return coursYahoo(url);
     if (url.pathname === "/ys") return rechercheYahoo(url);
     if (url.pathname === "/yh") return historiqueYahoo(url);
@@ -2425,6 +2426,43 @@ async function chiffresFinnhub(url, env) {
   const ser = (j && j.series && j.series.quarterly) || {};
   const der = k => { const a = ser[k]; return Array.isArray(a) && a.length ? a[0] : null; };
   return Response.json({ symbole: j && j.symbol, metric: out, trimestre: { eps: der("eps"), bookValue: der("bookValue"), salesPerShare: der("salesPerShare"), netMargin: der("netMargin") } }, { headers: CORS });
+}
+
+// Onglet Fondamentaux d'un titre US sans fiche ouverte (9 déc. 2026) : ratios Finnhub (metric, profil, avis d'analystes)
+// et trimestres lus dans les comptes déposés à la SEC (companyconcept). Mis en cache 12 h. /fond?s=IONQ
+async function fondamentauxDirect(url, env) {
+  const s = (url.searchParams.get("s") || "").toUpperCase();
+  const H = Object.assign({ "Cache-Control": "public, max-age=21600" }, CORS);
+  if (!/^[A-Z][A-Z0-9.\-]{0,9}$/.test(s)) return Response.json({ erreur: "symbole invalide" }, { status: 400, headers: CORS });
+  if (!env.FINNHUB_KEY) return Response.json({ erreur: "pas de clé Finnhub" }, { status: 500, headers: CORS });
+  const C = { cf: { cacheTtl: 43200, cacheEverything: true } };
+  const fh = async ch => { try { const r = await fetch("https://finnhub.io/api/v1/" + ch + (ch.includes("?") ? "&" : "?") + "token=" + env.FINNHUB_KEY, C); return r.ok ? await r.json() : null; } catch (e) { return null; } };
+  const [M, P, R] = await Promise.all([fh("stock/metric?metric=all&symbol=" + encodeURIComponent(s)), fh("stock/profile2?symbol=" + encodeURIComponent(s)), fh("stock/recommendation?symbol=" + encodeURIComponent(s))]);
+  const m = (M && M.metric) || {};
+  if (!Object.keys(m).length && !(P && P.name)) return Response.json({ erreur: "aucune donnée Finnhub pour " + s }, { status: 404, headers: CORS });
+  const n = (...k) => { for (const x of k) if (m[x] != null && isFinite(m[x])) return Number(m[x]); return null; };
+  const pc = (...k) => { const v = n(...k); return v == null ? null : v / 100; };
+  const r0 = Array.isArray(R) && R.length ? R[0] : null;
+  const capi = n("marketCapitalization") ?? (P && P.marketCapitalization) ?? null;
+  const ov = { nom: (P && P.name) || s, secteur: (P && P.finnhubIndustry) || "", industrie: "", capi: capi != null ? capi * 1e6 : null,
+    per: n("peTTM", "peExclExtraTTM", "peBasicExclExtraTTM"), perFwd: n("forwardPE"), peg: n("pegTTM", "peg"), ps: n("psTTM"), pb: n("pbQuarterly", "pb"),
+    evEbitda: n("evEbitdaTTM"), evCa: n("evRevenueTTM"), margeOp: pc("operatingMarginTTM"), margeNette: pc("netProfitMarginTTM"),
+    roe: pc("roeTTM"), croissCa: pc("revenueGrowthQuarterlyYoy"), croissBpa: pc("epsGrowthQuarterlyYoy"), beta: n("beta"), objectif: null,
+    notes: r0 ? { achatFort: r0.strongBuy || 0, achat: r0.buy || 0, conserver: r0.hold || 0, vente: r0.sell || 0, venteForte: r0.strongSell || 0 } : {} };
+  let q = [];
+  try { const cik = await cikDe(env, s); if (cik) q = await trimestresSec(env, cik); } catch (e) {}
+  return Response.json({ t: s, asOf: new Date().toISOString().slice(0, 10), ov, q, src: "Finnhub" + (q.length ? ", comptes SEC" : "") }, { headers: H });
+}
+async function trimestresSec(env, cik) {
+  const c = String(cik).padStart(10, "0");
+  const lire = async noms => { for (const nm of noms) { try { const r = await fetch("https://data.sec.gov/api/xbrl/companyconcept/CIK" + c + "/us-gaap/" + nm + ".json", { headers: SEC_H(env), cf: { cacheTtl: 43200, cacheEverything: true } });
+    if (!r.ok) continue; const u = ((await r.json()).units || {}).USD || []; const o = {};
+    for (const x of u) { if (!x.start || !x.end) continue; const d = (Date.parse(x.end) - Date.parse(x.start)) / 864e5; if (d < 80 || d > 100) continue; if (!o[x.end] || x.filed > o[x.end].filed) o[x.end] = x; }
+    if (Object.keys(o).length) return o; } catch (e) {} } return {}; };
+  const [ca, mb, ro, rn] = await Promise.all([lire(["RevenueFromContractWithCustomerExcludingAssessedTax", "Revenues", "SalesRevenueNet"]), lire(["GrossProfit"]), lire(["OperatingIncomeLoss"]), lire(["NetIncomeLoss"])]);
+  const fins = [...new Set([...Object.keys(ca), ...Object.keys(rn)])].sort().slice(-8);
+  const v = (o, k) => o[k] ? o[k].val : null;
+  return fins.map(fe => ({ fe, ca: v(ca, fe), mb: v(mb, fe), ro: v(ro, fe), rn: v(rn, fe) }));
 }
 
 // ---------- Graphiques du soir (Yahoo Finance, gratuit, sans Claude) ----------

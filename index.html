@@ -1694,7 +1694,7 @@ function drawChart(C,A){
   $('#lg').innerHTML=lg;chartObj.timeScale().fitContent();
 }
 async function loadChartNow(t,btn){
-  btn.disabled=true;btn.textContent='Chargement…';
+  btn.disabled=true;btn.textContent='Chargement…';btn.parentNode.querySelectorAll('.err').forEach(x=>x.remove());
   try{
     const p=await avCall('TIME_SERIES_DAILY',{symbol:t,outputsize:'compact',datatype:'json'});const ts=p&&p['Time Series (Daily)'];if(!ts)throw{code:'tool_error',message:'série illisible'};
     const d=Object.entries(ts).map(([k,v])=>[k,num(v['1. open']),num(v['2. high']),num(v['3. low']),num(v['4. close']),num(v['5. volume'])]).sort((a,b)=>a[0].localeCompare(b[0]));
@@ -1707,7 +1707,11 @@ async function loadChartNow(t,btn){
 function renderFondTab(t,F,A,isMkt){
   const box=$('#sub-fond');
   if(isMkt){box.innerHTML='<div class="empty">Indice, devise, matière première ou titre hors US : pas de fondamentaux d\'entreprise disponibles ici.</div>';return}
-  if(!F||!F.ov){box.innerHTML=`<div class="empty">Fondamentaux pas encore stockés pour ${esc(t)}. Ils sont mis à jour le week-end par rotation, et après chaque publication de résultats. <div class="row" style="margin-top:8px"><button id="ld-fond">Charger maintenant (2 requêtes Alpha Vantage)</button></div></div>`;$('#ld-fond').onclick=e=>loadFondNow(t,e.target);return}
+  if(!F||!F.ov){
+    const vide=m=>{box.innerHTML=`<div class="empty">${m} <div class="row" style="margin-top:8px"><button id="ld-fond">Essayer avec Alpha Vantage (2 requêtes)</button></div></div>`;$('#ld-fond').onclick=e=>loadFondNow(t,e.target)};
+    if(fondSrv[t]===false){vide(`Le serveur n'a pas trouvé de fondamentaux pour ${esc(t)}.`);return}
+    box.innerHTML=`<div class="empty">Chargement des fondamentaux de ${esc(t)} depuis le serveur…</div>`;
+    loadFondSrv(t).then(G=>{if(G&&G.ov){fonds[t]=G;if(box.isConnected)renderFondTab(t,G,A,isMkt)}else if(box.isConnected)vide(`Le serveur n'a pas trouvé de fondamentaux pour ${esc(t)}.`)});return}
   const o=F.ov;const sec=sectionOf(t);const peers=(F.pairs&&F.pairs.length?F.pairs:(sec?sec.items.filter(i=>i.k==='stock'&&!i.eu&&i.t!==t).map(i=>i.t):[])).filter(p=>fonds[p]&&fonds[p].ov);
   const M=[['PER (passé)','per',1,'Cours divisé par le bénéfice des 12 derniers mois.'],['PER attendu','perFwd',1,'Cours divisé par le bénéfice attendu sur 12 mois.'],['PEG','peg',2,'PER divisé par la croissance attendue des bénéfices. Autour de 1 : prix cohérent avec la croissance.'],['EV/Ventes','evCa',1,'Valeur d\'entreprise (dette comprise) divisée par le chiffre d\'affaires.'],['EV/EBITDA','evEbitda',1,'Valeur d\'entreprise divisée par le résultat avant amortissements.'],['Marge opérationnelle','margeOp',1,'Part du chiffre d\'affaires qui reste après les coûts d\'exploitation.',true],['Marge nette','margeNette',1,'Part du chiffre d\'affaires qui reste en bénéfice net.',true],['ROE','roe',1,'Bénéfice rapporté aux fonds propres.',true],['Croissance du CA (1 an)','croissCa',1,'Dernier trimestre contre le même trimestre un an plus tôt.',true],['Croissance du BPA (1 an)','croissBpa',1,'Idem pour le bénéfice par action.',true],['Bêta','beta',2,'Sensibilité au marché : 1,5 = bouge en moyenne 1,5 fois plus que le S&P 500.']];
   const show=(v,d,p)=>v==null?'n.d.':p?fmt(v*100,d)+' %':fmt(v,d);
@@ -1722,10 +1726,12 @@ function renderFondTab(t,F,A,isMkt){
   ${q.length?`<div class="scroll"><table class="tbl" style="margin-top:10px"><thead><tr><th>Trimestre</th><th class="num">CA</th><th class="num">Résultat op.</th><th class="num">Résultat net</th></tr></thead><tbody>${q.slice().reverse().map(x=>`<tr><td>${esc(x.fe)}</td><td class="num">${big(x.ca)}</td><td class="num ${cls(x.ro)}">${big(x.ro)}</td><td class="num ${cls(x.rn)}">${big(x.rn)}</td></tr>`).join('')}</tbody></table></div>`:''}</div>
   <div class="card"><h3>Ce que pensent les analystes</h3>${nt?`<p>${nt} analystes : <b class="up">${(notes.achatFort||0)+(notes.achat||0)} à l'achat</b>, ${notes.conserver||0} neutres, <b class="down">${(notes.vente||0)+(notes.venteForte||0)} à la vente</b>.</p>`:'<p class="muted">Pas de répartition disponible.</p>'}<p>Objectif de cours moyen : <b>${o.objectif?fmt(o.objectif)+' $':'n.d.'}</b>${A&&o.objectif?' soit '+pct((o.objectif/A.last-1)*100,0)+' par rapport à la dernière clôture stockée':''}.</p><p class="note">Les analystes de banques sont rarement à la vente : une majorité « achat » est la norme. Ce qui informe, c'est le changement (relèvements ou abaissements récents) et l'écart entre objectif et cours.</p></div></div>`;
 }
+const fondSrv={};
+async function loadFondSrv(t){if(fondSrv[t])return fondSrv[t];try{const base=await srvUrl();if(!base)return null;const ac=new AbortController(),to=setTimeout(()=>ac.abort(),15000);const r=await fetch(base+'/fond?s='+encodeURIComponent(t),{signal:ac.signal});clearTimeout(to);const j=r.ok?await r.json():null;fondSrv[t]=j&&j.ov?j:false;return fondSrv[t]||null}catch(e){return null}}
 async function loadFondNow(t,btn){
-  btn.disabled=true;btn.textContent='Chargement…';
+  btn.disabled=true;btn.textContent='Chargement…';btn.parentNode.parentNode.querySelectorAll('.err').forEach(x=>x.remove());
   try{
-    const p=await avCall('COMPANY_OVERVIEW',{symbol:t});if(!p||!p.Symbol)throw{code:'tool_error',message:'données illisibles'};
+    const p=await avCall('COMPANY_OVERVIEW',{symbol:t});if(!p||!p.Symbol)throw{code:'tool_error',message:p&&(p.Information||p.Note)?'Alpha Vantage a refusé : limite gratuite du jour atteinte (25 requêtes).':'Alpha Vantage n\'a pas de fondamentaux pour ce titre.'};
     const ov=mapOverview(p);let q=[];
     try{const s=await avCall('INCOME_STATEMENT',{symbol:t});q=((s&&s.quarterlyReports)||[]).slice(0,8).map(x=>({fe:x.fiscalDateEnding,ca:num(x.totalRevenue),mb:num(x.grossProfit),ro:num(x.operatingIncome),rn:num(x.netIncome)})).reverse()}catch(e){}
     const old=fonds[t]||{};const F={t,asOf:TODAY,ov,q,these:old.these||null,pairs:old.pairs||null,src:'Alpha Vantage'};fonds[t]=F;
@@ -2625,7 +2631,7 @@ $('#cfg-test').onclick=async e=>{
 };
 $('#cfg-show')&&($('#cfg-show').onclick=e=>{const f=[...document.querySelectorAll('#cfg-form input[id^="cfg-"]')].filter(i=>i.id!=='cfg-ghRepo');const vis=f.some(i=>i.type==='text');f.forEach(i=>{i.type=vis?'password':'text';i._eye&&i._eye()});e.target.textContent=vis?'Afficher les clés':'Masquer les clés'});
 /* ---------- Version de l'appli et mise à jour (même site pour le web, l'iPhone et l'APK Android) ---------- */
-const DESK_VER='2026-12-09 e4';
+const DESK_VER='2026-12-09 e5';
 if('serviceWorker' in navigator&&location.protocol==='https:'){
   const hadCtl=!!navigator.serviceWorker.controller;let reloaded=false;
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadCtl&&!reloaded){reloaded=true;location.reload()}});
