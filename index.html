@@ -338,35 +338,33 @@ input.rg-sw{appearance:none;-webkit-appearance:none;flex:none;box-sizing:border-
 main{overflow-x:clip}.sc-pile a,.sc-pile button,.sc-pile img{-webkit-user-drag:none;user-drag:none}.view.sw-in{animation:none!important}
 .fc-pile{transition:height .25s ease,opacity .25s,margin .25s}.fc-pile>.fc{margin:0}
 .fc-jet{font-size:12px;color:var(--muted,#888);margin:-10px 0 18px;max-width:720px}.fc-jet button{font:inherit;background:none;border:0;color:inherit;text-decoration:underline;cursor:pointer;padding:0}
-/* Alertes de prix de l'écran d'un titre : bulles repliables en aplats, hauteur réduite */
-.alc{margin-top:12px;background:var(--card);border-radius:18px;padding:12px;border:0}
-.alc-h{display:flex;align-items:center;gap:10px;margin-bottom:8px}.alc-ic{width:34px;height:34px;border-radius:10px;background:#ffb454;display:grid;place-items:center;font-size:17px;flex:none}
-.alc-ht{display:flex;flex-direction:column;min-width:0;flex:1;line-height:1.2}.alc-ht b{font-size:16px}.alc-ht span{font-size:12.5px;color:var(--mute)}
+/* Alertes de prix de l'écran d'un titre : un titre par réglage, une bulle dessous, choix repliés derrière la flèche */
+.alc{margin-top:12px;background:var(--card);border-radius:18px;padding:12px 14px 14px;border:0}
+.alc-h{display:flex;align-items:center;gap:10px}.alc-ic{width:34px;height:34px;border-radius:10px;background:#ffb454;display:grid;place-items:center;font-size:17px;flex:none}
+.alc-ht{flex:1;min-width:0}.alc-ht b{font-size:16px}
 .alc-t{background:var(--ink);color:var(--bg);border-radius:9px;padding:5px 10px;font-size:14px;flex:none}
-.alc-lab{font:800 11.5px/1.2 var(--f-b);text-transform:uppercase;letter-spacing:.06em;color:var(--mute);margin:14px 0 6px}
-.alc-r{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:6px;min-height:40px}
-.alc-k{font:700 13.5px var(--f-b);color:var(--ink);flex:none}
-.alc-b{min-height:38px;padding:4px 12px;border:0;border-radius:999px;background:var(--soft);color:var(--ink);font-size:13.5px;min-width:0;max-width:62%;justify-content:flex-end}
-.alc-b span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.alc-b em{font-style:normal;font-size:12px;opacity:.7;flex:none}.alc-b[aria-expanded="true"] em{transform:rotate(180deg)}
-.alc-bc{background:#2bb0a3;color:#06222e;font-weight:800}.alc-bc i{font-style:normal;width:22px;height:22px;border-radius:7px;background:#06222e;color:#fff;display:grid;place-items:center;font-size:12px;flex:none}
-.alc-conds{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px;background:var(--soft);border-radius:14px;padding:6px}
-.alc-conds button,.alc-more button{justify-content:flex-start;background:var(--card);color:var(--ink);border:0;border-radius:11px;min-height:40px;font-size:13px;padding:4px 8px;text-align:left;line-height:1.15}
-.alc-conds button i{font-style:normal;font-weight:800;width:24px;height:24px;border-radius:7px;background:var(--soft);display:grid;place-items:center;flex:none;font-size:13px}
+.alc-lab{font:800 11.5px/1.2 var(--f-b);text-transform:uppercase;letter-spacing:.06em;color:var(--mute);margin:12px 0 5px}
+.alc-b{min-height:38px;padding:4px 10px 4px 14px;border:0;border-radius:999px;background:var(--soft);color:var(--ink);font-size:14px;max-width:100%;gap:8px}
+.alc-b span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.alc-b em{font-style:normal;font-weight:800;font-size:17px;line-height:1;display:inline-block;transform:rotate(90deg);transition:transform .2s;opacity:.7;flex:none}.alc-b[aria-expanded="true"] em{transform:rotate(-90deg)}
+.alc-bc{background:#2bb0a3;color:#06222e;font-weight:800;padding-left:6px}.alc-bc i{font-style:normal;width:26px;height:26px;border-radius:999px;background:#06222e;color:#fff;display:grid;place-items:center;font-size:13px;flex:none}
+.alc-conds{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px;background:var(--soft);border-radius:14px;padding:6px}.alc-conds[hidden]{display:none}
+.alc-conds button,.alc-more button{justify-content:flex-start;background:var(--card);color:var(--ink);border:0;border-radius:999px;min-height:40px;font-size:13px;padding:4px 10px 4px 6px;text-align:left;line-height:1.15}
+.alc-conds button i{font-style:normal;font-weight:800;width:26px;height:26px;border-radius:999px;background:var(--soft);display:grid;place-items:center;flex:none;font-size:13px}
 .alc-conds button[aria-pressed="true"]{background:#2bb0a3;color:#06222e}.alc-conds button[aria-pressed="true"] i{background:#06222e;color:#fff}
 .alc-plus{background:#cfe8ff!important;color:#06222e!important}.alc-more{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:6px}.alc-more[hidden]{display:none}
-.alc-val{display:flex;gap:6px;margin-top:8px}.alc-val input{flex:1;min-width:0;font:800 20px var(--f-m);text-align:center;min-height:46px;border:0;background:var(--soft);border-radius:12px}
-.alc-st{width:46px;min-height:46px;justify-content:center;font-size:22px;border:0;border-radius:12px;background:var(--ink);color:var(--bg);padding:0}
-.alc-canal{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px}.alc-canal label{display:flex;align-items:center;gap:6px;font:700 12px var(--f-b);border-radius:12px;padding:4px 4px 4px 10px;background:#d3f5e3;color:#06222e}.alc-canal label:last-child{background:#ffd6e5}.alc-canal input{flex:1;min-width:0;font:800 16px var(--f-m);text-align:center;border:0;min-height:38px}
-#al-type{width:100%;margin-top:8px;min-height:44px;border:0;background:var(--soft);font-weight:700}
-.alc-pre{display:flex;gap:6px;overflow-x:auto;margin-top:6px;scrollbar-width:none}.alc-pre:empty{display:none}.alc-pre button{flex:none;min-height:30px;padding:3px 11px;border:0;border-radius:999px;background:var(--soft);color:var(--ink);font-size:12.5px}.alc-pre button.cur{background:#cfe8ff;color:#06222e}
-.alc-seg{display:flex;gap:3px;background:var(--soft);border-radius:999px;padding:3px}.alc-seg button{flex:1 1 0;min-width:0;justify-content:center;border:0;background:transparent;color:var(--ink);border-radius:999px;min-height:34px;padding:3px 10px;font-size:13px;white-space:nowrap}
-.alc-seg button[aria-pressed="true"]{background:var(--ink);color:var(--bg)}.alc-sub{margin-top:6px}
-.alc-del{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:6px;font-size:13px;background:#eadcff;color:#06222e;border-radius:12px;padding:6px 10px}.alc-del select{min-height:32px;padding:3px 8px;border:0}
-#al-expd{margin-top:6px;width:100%}#al-n{width:100%;margin-top:6px;border:0;background:var(--soft);min-height:42px}
-.alc-sw{display:flex;align-items:center;gap:10px}.alc-sw .rg-sw{width:44px;height:26px}
-.alc-sons{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-top:6px;background:var(--soft);border-radius:14px;padding:6px}
-.alc-sons button{justify-content:center;border:0;border-radius:11px;background:var(--card);color:var(--ink);min-height:38px;font-size:13px;padding:3px 6px}.alc-sons button[aria-pressed="true"]{background:#ffb454;color:#06222e;font-weight:800}
-.alc-go{width:100%;justify-content:center;margin-top:10px;min-height:50px;font-size:16.5px;font-weight:800;border:0;border-radius:14px;background:#ff2e7e;color:#fff}
+.alc-in{display:inline-flex;align-items:center;gap:6px;background:#cfe8ff;color:#06222e;border-radius:999px;padding:2px 14px;min-height:42px;font:700 13px var(--f-b);border:0}
+.alc-in input{border:0;background:transparent;color:#06222e;font:800 18px var(--f-m);min-height:38px;padding:0;width:8.5ch;min-width:0}.alc-in input:focus{outline:none}.alc-in:focus-within{box-shadow:0 0 0 3px #2bb0a3}
+#al-pu{font:700 13px var(--f-b)}
+.alc-canal{display:flex;gap:6px;flex-wrap:wrap}.alc-canal[hidden]{display:none}.alc-canal .alc-in:first-child{background:#d3f5e3}.alc-canal .alc-in:last-child{background:#ffd6e5}.alc-canal input{width:7.5ch}
+select.alc-in{padding:4px 14px;font-size:14px;appearance:auto}
+#al-n{width:100%;margin-top:6px;font-weight:500;font-size:14px}
+.alc-opts{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;background:var(--soft);border-radius:14px;padding:6px}.alc-opts[hidden]{display:none}
+.alc-opts>button{border:0;border-radius:999px;background:var(--card);color:var(--ink);min-height:36px;font-size:13px;padding:3px 14px}.alc-opts>button[aria-pressed="true"]{background:var(--ink);color:var(--bg)}
+.alc-sons>button[aria-pressed="true"]{background:#ffb454;color:#06222e;font-weight:800}
+.alc-del{display:flex;align-items:center;gap:6px;flex-wrap:wrap;flex-basis:100%;font-size:13px;background:#eadcff;color:#06222e;border-radius:12px;padding:6px 10px}.alc-del[hidden]{display:none}.alc-del select{min-height:32px;padding:3px 8px;border:0}
+#al-expd{flex-basis:100%}
+.alc-go{width:100%;justify-content:center;margin-top:14px;min-height:50px;font-size:16.5px;font-weight:800;border:0;border-radius:14px;background:#ff2e7e;color:#fff}
 .alc-msg{margin-top:10px;border-radius:12px;padding:10px 12px;font-size:14px;line-height:1.45;background:#d3f5e3;color:#06222e}.alc-msg.ko{background:#ffd6e5}
 .alq{display:flex;gap:10px;align-items:stretch;border-radius:14px;background:var(--soft);margin-bottom:8px;overflow:hidden}
 .alq-f{width:8px;flex:none;background:#2bb0a3}.alq.hit .alq-f{background:#ff2e7e}.alq.off .alq-f{background:#9aa0a6}.alq.off{opacity:.75}
@@ -454,9 +452,10 @@ body.wl-open nav{z-index:70;transform:none}html body.wl-open #ai-dock:not(.x){bo
     <div id="wl-side"><div class="wl-sideh"><button class="ghost" id="wl-back">← Watchlist</button><b id="wl-sidet"></b></div><div class="row" style="margin-bottom:8px;gap:8px"><select id="wl-chsel" aria-label="Titre du graphique" style="flex:1;min-width:0"></select><button class="ghost" id="wl-chgo">Analyse Desk</button><button class="ghost" id="wl-albtn" aria-label="Créer une alerte de prix" title="Alerte de prix">🔔</button></div>
       <div class="card" id="wl-chart" style="padding:0;overflow:hidden;height:min(75vh,660px)"></div>
       <div class="alc" id="al-box">
-        <div class="alc-h"><span class="alc-ic" aria-hidden="true">🔔</span><div class="alc-ht"><b>Alertes de prix</b><span id="al-px"></span></div><b class="alc-t" id="al-t"></b></div>
+        <div class="alc-h"><span class="alc-ic" aria-hidden="true">🔔</span><div class="alc-ht"><b>Alertes de prix</b></div><b class="alc-t" id="al-t"></b></div>
         <form id="al-form" autocomplete="off">
-          <div class="alc-r"><span class="alc-k">Préviens-moi quand le cours</span><button type="button" class="alc-b alc-bc" id="al-cb" aria-expanded="false"><i id="al-ci">⇅</i><span id="al-cl">Franchit</span><em>▾</em></button></div>
+          <div class="alc-lab">Préviens-moi quand le cours</div>
+          <button type="button" class="alc-b alc-bc" id="al-cb" aria-expanded="false"><i id="al-ci">⇅</i><span id="al-cl">Franchit</span><em>›</em></button>
           <div class="alc-conds" id="al-conds" hidden>
             <button type="button" data-c="croise"><i>⇅</i>Franchit</button>
             <button type="button" data-c="croiseH"><i>↗</i>Franchit à la hausse</button>
@@ -473,19 +472,23 @@ body.wl-open nav{z-index:70;transform:none}html body.wl-open #ai-dock:not(.x){bo
               <button type="button" data-c="tech"><i>∿</i>Indicateur technique</button>
             </div>
           </div>
-          <div class="alc-val" id="al-v1"><button type="button" class="alc-st" data-st="-1" aria-label="Baisser">−</button><input id="al-p" inputmode="decimal" placeholder="Prix" aria-label="Seuil"><button type="button" class="alc-st" data-st="1" aria-label="Monter">+</button></div>
-          <div class="alc-canal" id="al-v2" hidden><label>Haut<input id="al-haut" inputmode="decimal" aria-label="Haut du canal"></label><label>Bas<input id="al-bas" inputmode="decimal" aria-label="Bas du canal"></label></div>
-          <select id="al-type" aria-label="Indicateur" hidden><option value="mm50">Croise la moyenne 50 jours</option><option value="mm200">Croise la moyenne 200 jours</option><option value="rsiH">RSI au-dessus de 70</option><option value="rsiB">RSI sous 30</option><option value="vol">Volume 2 fois la normale</option><option value="res">Résultats dans 3 jours</option></select>
-          <div class="alc-pre" id="al-pre"></div>
-          <div class="alc-r"><span class="alc-k">Déclenchement</span><div class="alc-seg" id="al-freq"><button type="button" data-f="une" aria-pressed="true">Une seule fois</button><button type="button" data-f="chaque" aria-pressed="false">À chaque fois</button></div></div>
-          <label class="alc-del" id="al-delw" hidden>Au moins <select id="al-delai" aria-label="Délai minimal"><option value="1">1 minute</option><option value="5">5 minutes</option><option value="15">15 minutes</option><option value="60">1 heure</option></select> entre deux sonneries</label>
-          <div class="alc-r"><span class="alc-k">Expiration</span><button type="button" class="alc-b" id="al-eb" aria-expanded="false"><span id="al-el"></span><em>▾</em></button></div>
-          <div class="alc-seg alc-sub" id="al-exp" hidden><button type="button" data-e="1" aria-pressed="false">1 jour</button><button type="button" data-e="7" aria-pressed="false">7 jours</button><button type="button" data-e="30" aria-pressed="true">30 jours</button><button type="button" data-e="0" aria-pressed="false">Jamais</button><button type="button" data-e="d" aria-pressed="false">Date</button></div>
-          <input type="date" id="al-expd" aria-label="Date d'expiration" hidden>
-          <div class="alc-r"><span class="alc-k">Message</span><button type="button" class="alc-b alc-bm" id="al-mb" aria-expanded="false"><span id="al-ml"></span><em>▾</em></button></div>
-          <input id="al-n" aria-label="Message de l'alerte" hidden>
-          <div class="alc-r"><label class="alc-k alc-sw"><input type="checkbox" class="rg-sw" id="al-son" checked>Sonnerie</label><button type="button" class="alc-b" id="al-sb" aria-expanded="false"><span id="al-sl"></span><em>▾</em></button></div>
-          <div class="alc-sons" id="al-sons" hidden></div>
+          <div class="alc-lab" id="al-alab">À</div>
+          <div class="alc-in" id="al-v1"><input id="al-p" inputmode="decimal" aria-label="Seuil"><span id="al-pu"></span></div>
+          <div class="alc-canal" id="al-v2" hidden><label class="alc-in">Haut<input id="al-haut" inputmode="decimal" aria-label="Haut du canal"></label><label class="alc-in">Bas<input id="al-bas" inputmode="decimal" aria-label="Bas du canal"></label></div>
+          <select id="al-type" class="alc-in" aria-label="Indicateur" hidden><option value="mm50">Croise la moyenne 50 jours</option><option value="mm200">Croise la moyenne 200 jours</option><option value="rsiH">RSI au-dessus de 70</option><option value="rsiB">RSI sous 30</option><option value="vol">Volume 2 fois la normale</option><option value="res">Résultats dans 3 jours</option></select>
+          <div class="alc-lab">Déclenchement</div>
+          <button type="button" class="alc-b" id="al-fb" aria-expanded="false"><span id="al-fl"></span><em>›</em></button>
+          <div class="alc-opts" id="al-freq" hidden><button type="button" data-f="une">Une seule fois</button><button type="button" data-f="chaque">À chaque fois</button>
+            <label class="alc-del" id="al-delw" hidden>Au moins <select id="al-delai" aria-label="Délai minimal"><option value="1">1 minute</option><option value="5">5 minutes</option><option value="15">15 minutes</option><option value="60">1 heure</option></select> entre deux sonneries</label></div>
+          <div class="alc-lab">Expiration</div>
+          <button type="button" class="alc-b" id="al-eb" aria-expanded="false"><span id="al-el"></span><em>›</em></button>
+          <div class="alc-opts" id="al-exp" hidden><button type="button" data-e="1">1 jour</button><button type="button" data-e="7">7 jours</button><button type="button" data-e="30">30 jours</button><button type="button" data-e="0">Jamais</button><button type="button" data-e="d">Date</button><input type="date" id="al-expd" aria-label="Date d'expiration" hidden></div>
+          <div class="alc-lab">Message</div>
+          <button type="button" class="alc-b" id="al-mb" aria-expanded="false"><span id="al-ml"></span><em>›</em></button>
+          <input id="al-n" class="alc-in" aria-label="Message de l'alerte" hidden>
+          <div class="alc-lab">Sonnerie</div>
+          <button type="button" class="alc-b" id="al-sb" aria-expanded="false"><span id="al-sl"></span><em>›</em></button>
+          <div class="alc-opts alc-sons" id="al-sons" hidden></div>
           <button class="alc-go" id="al-go">Créer l'alerte</button>
         </form>
         <div class="alc-msg" id="al-hint" hidden></div>
@@ -2459,36 +2462,39 @@ function alTxt(a){const ty=a.type||'prix';
   if(ty==='vol')return'volume 2 fois la normale';if(ty==='res')return'résultats dans 3 jours';return''}
 const alDt=x=>new Date(x).toLocaleString('fr-FR',{weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
 const alJr=x=>new Date(x).toLocaleDateString('fr-FR',{day:'numeric',month:'long'});
-/* ---- formulaire : bulles repliables ---- */
-let alC='croise',alF='une',alE='30',alFormT=null,alMsgPerso=false,alSonNom=(()=>{try{return localStorage.getItem('desk-al-son')||'carillon'}catch(e){return'carillon'}})();
-const AL_SONS={carillon:'Carillon',cloche:'Cloche',bip:'Bip',sonar:'Sonar',alarme:'Alarme',caisse:'Caisse'};
+/* ---- formulaire : un titre, une bulle, les choix derrière la flèche ---- */
+let alC='croise',alF='une',alE='30',alFormT=null,alMsgPerso=false,alPrixPerso=false,alSonNom=(()=>{try{return localStorage.getItem('desk-al-son')||'carillon'}catch(e){return'carillon'}})();
+const AL_SONS={carillon:'Carillon',cloche:'Cloche',bip:'Bip',sonar:'Sonar',alarme:'Alarme',caisse:'Caisse',muet:'Sans son'};
 const AL_ICO={croise:'⇅',croiseH:'↗',croiseB:'↘',dessus:'▲',dessous:'▼',entre:'⇥',sort:'⇤',dans:'▣',hors:'◫',var:'%',tech:'∿'};
 const AL_LIB={croise:'Franchit',croiseH:'Franchit à la hausse',croiseB:'Franchit à la baisse',dessus:'Au-dessus de',dessous:'En dessous de',entre:'Entre dans un canal',sort:'Sort d\'un canal',dans:'Dans un canal',hors:'Hors d\'un canal',var:'Variation du jour',tech:'Indicateur technique'};
 const AL_MSG={croise:'Croisement',croiseH:'Croisement à la hausse',croiseB:'Croisement à la baisse',dessus:'Au-dessus',dessous:'En dessous',entre:'Entrée dans le canal',sort:'Sortie du canal',dans:'Dans le canal',hors:'Hors du canal',var:'Variation du jour',tech:'Indicateur'};
-function alStep(c){return c==null?1:c<10?.01:c<100?.05:c<1000?.5:1}
 function alSetVal(el,v){el.value=v==null?'':String(+v.toFixed(Math.abs(v)<10?3:2)).replace('.',',')}
 function alPress(box,attr,val){box.querySelectorAll('button[data-'+attr+']').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset[attr]===val)))}
 function alToggle(btn,box,open){const o=open==null?box.hidden:open;box.hidden=!o;btn.setAttribute('aria-expanded',String(o))}
 function alMsgAuto(){const t=tvChartT||'';if(PX_CANAL.includes(alC)){const h=num($('#al-haut').value),b=num($('#al-bas').value);return AL_MSG[alC]+' '+t+(h!=null&&b!=null?' '+d2(Math.min(h,b))+' à '+d2(Math.max(h,b)):'')}
   if(alC==='tech')return t+' : '+$('#al-type').selectedOptions[0].text.toLowerCase();const p=num($('#al-p').value);return AL_MSG[alC]+' '+t+(p!=null?' '+(alC==='var'?String(p).replace('.',',')+' %':d2(p)):'')}
-function alForm(){const t=tvChartT||'';const c=t?alPrice(t):null;
-  if(t!==alFormT){alFormT=t;['#al-p','#al-haut','#al-bas'].forEach(k=>$(k).value='');try{renderAlerts()}catch(e){}}
-  $('#al-t').textContent=t||'?';$('#al-px').textContent=c!=null?'Cours actuel '+d2(c):'Cours en attente';
+/* le cours se préremplit et suit le titre toutes les 3 s, tant qu'on n'a pas tapé sa propre valeur */
+function alPrixAuto(){if(alPrixPerso||!tvChartT)return;const c=alPrice(tvChartT);if(c==null)return;const canal=PX_CANAL.includes(alC);
+  if(alC==='var'||alC==='tech')return;if(canal){alSetVal($('#al-haut'),c*1.03);alSetVal($('#al-bas'),c*.97)}else alSetVal($('#al-p'),c);if(!alMsgPerso)$('#al-ml').textContent=$('#al-n').value=alMsgAuto()}
+setInterval(()=>{try{if(document.body.classList.contains('wl-open')||location.hash==='#watchlist')alPrixAuto()}catch(e){}},3000);
+function alForm(){const t=tvChartT||'';
+  if(t!==alFormT){alFormT=t;alPrixPerso=false;['#al-p','#al-haut','#al-bas'].forEach(k=>$(k).value='');try{renderAlerts()}catch(e){}}
+  $('#al-t').textContent=t||'?';
   $('#al-ci').textContent=AL_ICO[alC];$('#al-cl').textContent=AL_LIB[alC];alPress($('#al-conds'),'c',alC);
   const canal=PX_CANAL.includes(alC),tech=alC==='tech',vr=alC==='var';
-  $('#al-v1').hidden=canal||tech;$('#al-v2').hidden=!canal;$('#al-type').hidden=!tech;
-  $('#al-p').placeholder=vr?'-5 ou +5 (%)':c!=null?d2(c):'Prix';
-  if(canal&&c!=null){if(!$('#al-haut').value)alSetVal($('#al-haut'),c*1.03);if(!$('#al-bas').value)alSetVal($('#al-bas'),c*.97)}
-  const P=$('#al-pre');const ph=tech||canal?'':vr?['-5','-3','+3','+5'].map(x=>'<button type="button" data-pv="'+x+'">'+x+' %</button>').join(''):c!=null?'<button type="button" class="cur" data-pp="0">Cours actuel</button>'+['-5','-2','+2','+5'].map(x=>'<button type="button" data-pp="'+x+'">'+x+' %</button>').join(''):'';if(P._h!==ph){P._h=ph;P.innerHTML=ph}
-  const simple=vr||tech;$('#al-freq').querySelectorAll('button').forEach(b=>b.disabled=simple&&b.dataset.f!=='une');if(simple&&alF!=='une'){alF='une';alPress($('#al-freq'),'f','une')}
-  $('#al-delw').hidden=alF!=='chaque';$('#al-expd').hidden=alE!=='d'||$('#al-exp').hidden;
-  const ex=alExpISO();$('#al-el').textContent=ex?'Le '+alJr(ex):'Jamais';
+  $('#al-v1').hidden=canal||tech;$('#al-v2').hidden=!canal;$('#al-type').hidden=!tech;$('#al-alab').textContent=tech?'Indicateur':vr?'De':canal?'Canal':'À';
+  $('#al-pu').textContent=vr?'%':'';$('#al-p').placeholder=vr?'-5 ou 5':'Prix';
+  if(!alPrixPerso&&!vr&&!tech&&!(canal?$('#al-haut').value:$('#al-p').value))alPrixAuto();
+  if(alC==='tech'||vr){if(alF!=='une')alF='une'}
+  $('#al-fb').hidden=false;$('#al-fl').textContent=alF==='une'?'Une seule fois':'À chaque fois, au moins '+$('#al-delai').selectedOptions[0].text+' entre deux';alPress($('#al-freq'),'f',alF);
+  $('#al-freq').querySelectorAll('button').forEach(b=>b.disabled=(vr||tech)&&b.dataset.f!=='une');$('#al-delw').hidden=alF!=='chaque';
+  alPress($('#al-exp'),'e',alE);$('#al-expd').hidden=alE!=='d';const ex=alExpISO();$('#al-el').textContent=ex?'Le '+alJr(ex):'Jamais';
   if(!alMsgPerso)$('#al-n').value=alMsgAuto();$('#al-ml').textContent=$('#al-n').value||'Sans message';
-  $('#al-sl').textContent=(($('#al-son').checked)?'🔊 ':'🔕 ')+AL_SONS[alSonNom];
-  const S=$('#al-sons');if(!S._ok){S._ok=1;S.innerHTML=Object.entries(AL_SONS).map(([k,l])=>'<button type="button" data-son="'+k+'">▶ '+l+'</button>').join('')}alPress(S,'son',alSonNom)}
+  $('#al-sl').textContent=(alSonNom==='muet'?'🔕 ':'🔊 ')+AL_SONS[alSonNom];
+  const S=$('#al-sons');if(!S._ok){S._ok=1;S.innerHTML=Object.entries(AL_SONS).map(([k,l])=>'<button type="button" data-son="'+k+'">'+(k==='muet'?'🔕 ':'▶ ')+l+'</button>').join('')}alPress(S,'son',alSonNom)}
 function alExpISO(){if(alE==='0')return null;if(alE==='d'){const v=$('#al-expd').value;return v?new Date(v+'T23:59:00').toISOString():null}return new Date(Date.now()+(+alE)*864e5).toISOString()}
 function alBrouillon(){const t=tvChartT;if(!t)return{err:'Choisis d\'abord un titre dans la liste.'};
-  const it=allItems().find(x=>x.t===t);const a={id:Date.now().toString(36),t,y:it?ySym(it):t,note:$('#al-n').value.trim(),cree:new Date().toISOString(),hit:null,exp:alExpISO(),son:$('#al-son').checked,sonNom:alSonNom};
+  const it=allItems().find(x=>x.t===t);const a={id:Date.now().toString(36),t,y:it?ySym(it):t,note:$('#al-n').value.trim(),cree:new Date().toISOString(),hit:null,exp:alExpISO(),son:alSonNom!=='muet',sonNom:alSonNom==='muet'?'carillon':alSonNom};
   if(PX_CONDS.includes(alC)){Object.assign(a,{type:'px',cond:alC,freq:alF});if(alF==='chaque')a.delai=+$('#al-delai').value||1;
     if(PX_CANAL.includes(alC)){let h=num($('#al-haut').value),b=num($('#al-bas').value);if(h==null||b==null||h<=0||b<=0)return{err:'Indique le haut et le bas du canal.'};if(b>h)[h,b]=[b,h];if(b===h)return{err:'Le haut et le bas du canal doivent être différents.'};a.haut=h;a.bas=b}
     else{const p=num($('#al-p').value);if(p==null||p<=0)return{err:'Indique un prix, par exemple 120,50.'};a.p=p}
@@ -2498,21 +2504,21 @@ function alBrouillon(){const t=tvChartT;if(!t)return{err:'Choisis d\'abord un ti
 function alResume(){try{alForm()}catch(e){}}
 $('#al-cb').onclick=()=>alToggle($('#al-cb'),$('#al-conds'));
 $('#al-plus').onclick=()=>{const m=$('#al-more');m.hidden=!m.hidden;$('#al-plus').innerHTML=m.hidden?'<i>+</i>Autres conditions':'<i>−</i>Moins de conditions'};
-$('#al-conds').addEventListener('click',e=>{const b=e.target.closest('[data-c]');if(!b)return;alC=b.dataset.c;alToggle($('#al-cb'),$('#al-conds'),false);alForm();if(!$('#al-v1').hidden)$('#al-p').focus()});
-$('#al-freq').onclick=e=>{const b=e.target.closest('[data-f]');if(!b||b.disabled)return;alF=b.dataset.f;alPress($('#al-freq'),'f',alF);alForm()};
-$('#al-eb').onclick=()=>{alToggle($('#al-eb'),$('#al-exp'));alForm()};
-$('#al-exp').onclick=e=>{const b=e.target.closest('[data-e]');if(!b)return;alE=b.dataset.e;alPress($('#al-exp'),'e',alE);if(alE==='d'){if(!$('#al-expd').value)$('#al-expd').value=ymd(new Date(Date.now()+30*864e5))}else alToggle($('#al-eb'),$('#al-exp'),false);alForm()};
+$('#al-conds').addEventListener('click',e=>{const b=e.target.closest('[data-c]');if(!b)return;const was=alC;alC=b.dataset.c;if((was==='var')!==(alC==='var')){alPrixPerso=false;$('#al-p').value=''}alToggle($('#al-cb'),$('#al-conds'),false);alForm()});
+$('#al-fb').onclick=()=>alToggle($('#al-fb'),$('#al-freq'));
+$('#al-freq').addEventListener('click',e=>{const b=e.target.closest('[data-f]');if(!b||b.disabled)return;alF=b.dataset.f;if(alF==='une')alToggle($('#al-fb'),$('#al-freq'),false);alForm()});
+$('#al-eb').onclick=()=>alToggle($('#al-eb'),$('#al-exp'));
+$('#al-exp').addEventListener('click',e=>{const b=e.target.closest('[data-e]');if(!b)return;alE=b.dataset.e;if(alE==='d'){if(!$('#al-expd').value)$('#al-expd').value=ymd(new Date(Date.now()+30*864e5))}else alToggle($('#al-eb'),$('#al-exp'),false);alForm()});
 $('#al-mb').onclick=()=>{const n=$('#al-n');n.hidden=!n.hidden;$('#al-mb').setAttribute('aria-expanded',String(!n.hidden));if(!n.hidden){n.focus();n.select()}};
 $('#al-n').addEventListener('input',()=>{alMsgPerso=true;$('#al-ml').textContent=$('#al-n').value||'Sans message'});
 $('#al-sb').onclick=()=>alToggle($('#al-sb'),$('#al-sons'));
-$('#al-sons').onclick=e=>{const b=e.target.closest('[data-son]');if(!b)return;alSonNom=b.dataset.son;try{localStorage.setItem('desk-al-son',alSonNom)}catch(x){}alUnlock();alSon(alSonNom);alForm()};
-$('#al-pre').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.pv){$('#al-p').value=b.dataset.pv.replace('+','')}else{const c=alPrice(tvChartT);if(c!=null)alSetVal($('#al-p'),c*(1+(+b.dataset.pp)/100))}alForm()};
-$('#al-v1').onclick=e=>{const b=e.target.closest('[data-st]');if(!b)return;const c=alPrice(tvChartT);const cur=num($('#al-p').value);const base=cur!=null?cur:c;if(base==null)return;const st=alC==='var'?.5:alStep(base);alSetVal($('#al-p'),Math.max(alC==='var'?-99:st,base+(+b.dataset.st)*st));alForm()};
-['#al-p','#al-haut','#al-bas','#al-expd'].forEach(k=>$(k).addEventListener('input',alResume));['#al-type','#al-delai','#al-son'].forEach(k=>$(k).addEventListener('change',alResume));
+$('#al-sons').onclick=e=>{const b=e.target.closest('[data-son]');if(!b)return;alSonNom=b.dataset.son;try{localStorage.setItem('desk-al-son',alSonNom)}catch(x){}if(alSonNom!=='muet'){alUnlock();alSon(alSonNom)}alForm()};
+['#al-p','#al-haut','#al-bas'].forEach(k=>{$(k).addEventListener('input',()=>{alPrixPerso=true;alResume()});$(k).addEventListener('focus',()=>{alPrixPerso=true;try{$(k).select()}catch(e){}})});
+$('#al-expd').addEventListener('input',alResume);['#al-type','#al-delai'].forEach(k=>$(k).addEventListener('change',alResume));
 function alDit(t,ko){const h=$('#al-hint');h.hidden=false;h.className='alc-msg'+(ko?' ko':'');h.innerHTML=t}
 $('#al-form').onsubmit=e=>{e.preventDefault();alUnlock();const x=alBrouillon();if(x.err){alDit(esc(x.err),true);return}const a=x.a;
   const imm=a.type==='px'&&['dessus','dessous','dans','hors'].includes(a.cond)&&a.cote&&pxEval(a,null,a.cote);
-  ['#al-p','#al-haut','#al-bas'].forEach(k=>$(k).value='');alMsgPerso=false;$('#al-n').hidden=true;$('#al-mb').setAttribute('aria-expanded','false');
+  alPrixPerso=false;alMsgPerso=false;['#al-p','#al-haut','#al-bas'].forEach(k=>$(k).value='');$('#al-n').hidden=true;$('#al-mb').setAttribute('aria-expanded','false');
   alDit('Alerte créée : <b>'+esc(a.t)+'</b> '+alTxt(a)+', '+(a.type!=='px'||a.freq==='une'?'une seule fois':'à chaque fois')+', '+(a.exp?'jusqu\'au '+esc(alJr(a.exp)):'sans fin')+'.'+(imm?' La condition est déjà remplie au cours actuel : elle va sonner tout de suite.':''));
   alOp(v=>v.items.push(a));alForm()};
 $('#wl-albtn').onclick=()=>{alForm();$('#al-box').scrollIntoView({behavior:'smooth',block:'start'})};
@@ -2592,7 +2598,7 @@ $('#cfg-test').onclick=async e=>{
 };
 $('#cfg-show')&&($('#cfg-show').onclick=e=>{const f=[...document.querySelectorAll('#cfg-form input[id^="cfg-"]')].filter(i=>i.id!=='cfg-ghRepo');const vis=f.some(i=>i.type==='text');f.forEach(i=>{i.type=vis?'password':'text';i._eye&&i._eye()});e.target.textContent=vis?'Afficher les clés':'Masquer les clés'});
 /* ---------- Version de l'appli et mise à jour (même site pour le web, l'iPhone et l'APK Android) ---------- */
-const DESK_VER='2026-12-09 d3';
+const DESK_VER='2026-12-09 d4';
 if('serviceWorker' in navigator&&location.protocol==='https:'){
   const hadCtl=!!navigator.serviceWorker.controller;let reloaded=false;
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadCtl&&!reloaded){reloaded=true;location.reload()}});
