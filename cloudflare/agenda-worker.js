@@ -246,7 +246,7 @@ async function tour(env, now, ecrire, essaiClaude = false, st = { k: 0 }) {
     evenements: ev.map(e => ({ nom: e.nom, jour: e.jour, heure: e.heure, a: evAtSC(e, now) && new Date(evAtSC(e, now)).toISOString(), importance: e.importance, resultat: !!(e.resultat && e.resultat.valeur) })), essais: [] };
   // En diagnostic, on essaie aussi la dernière annonce passée, pour vérifier la correspondance avec le calendrier
   const essai = ecrire ? dus : ev.filter(e => evAt(e, now) && evAt(e, now) < now && (e.importance || 1) >= IMPORTANCE_MIN).slice(-3)
-    .concat(ev.filter(e => { const h = estDepot(e) && depotEcheance(e, now); return h && now > h - 11 * 36e5 && now < h + 3 * 36e5; }))
+    .concat(ev.filter(e => { const h = estDepot(e) && depotEcheance(e, now); return h && now > h - 11 * 36e5 && now < h + DEPOT_FIN * 60000; }))
     .concat(ev.filter(e => { if (!estSansChiffre(e) || evAt(e, now)) return false; const t = evAtSC(e, now); return t && now > t && now < t + SC_FIN(e) * 60000; }));
   // Une seule source relue par tour (en diagnostic : toutes)
   const macros = essai.filter(estMacro);
@@ -362,11 +362,13 @@ function aTraiter(e, now) {
   if (e.resultat && e.resultat.valeur && !e.resultat.provisoire) return false;
   if ((e.importance || 1) < IMPORTANCE_MIN) return false;
   if (estDepot(e)) {
-    // Dépôt SEC : pas d'heure. Relu toutes les 10 min de 11 h avant la date limite (17h30 à New York) à 3 h après ;
-    // conclusion écrite dès que le rapport (ou l'avis de retard NT) apparaît, sinon 10 min après la limite.
+    // Dépôt SEC : pas d'heure. Relu toutes les 10 min de 11 h avant la date limite (17h30 à New York, 23h30 à Paris),
+    // puis toutes les 2 min de 3 h avant à 4 h 30 après (EDGAR accepte les dépôts jusqu'à 22h à New York, 4h à Paris).
+    // 9 déc. 2026 (NVDA) : une échéance passée sans dépôt est signalée tout de suite (résultat « en cours », notifié),
+    // et la veille continue : un dépôt tardif est notifié dans les 2 min ; conclusion définitive à 22h à New York.
     const h = depotEcheance(e, now); if (!h) return false;
     const m = Math.floor((now - h) / 60000);
-    return m >= -660 && m <= 180 && (m % 10 === 0 || (m >= 10 && m <= 14));
+    return m >= -660 && m <= DEPOT_FIN && (m >= -180 ? m % 2 === 0 || m === DEPOT_FIN : m % 10 === 0);
   }
   if (estSansChiffre(e)) {
     // Événement sans chiffre : suivi dès le début, toutes les 5 min pendant 1 h 30, puis toutes les 10 min jusqu'à la fin du suivi
@@ -988,6 +990,7 @@ async function evenement(env, e, doc, now, ecrire) {
 // a été déposé. Date limite : 17h30 à New York le jour indiqué. Si le rapport est là, on en lit la partie II (procédures judiciaires,
 // facteurs de risque) pour l'analyse Claude, avec les dépêches du jour et le cours.
 const FORMES = /\b(10-Q|10-K|20-F|40-F)\b/i;
+const DEPOT_FIN = 271;   // minutes après la date limite : 22h01 à New York, fin des dépôts acceptés par EDGAR ce jour-là
 // Étape 3 de la refonte : quand le brief donne le type de l'événement (champ type, un des 6 types fixes du journal), il fait foi
 const estDepot = e => e.type ? e.type === "depot_reglementaire" && FORMES.test(e.nom || "") : /watchlist/i.test(e.zone || "") && FORMES.test(e.nom || "") && /d[ée]p[ôo]t|dépos|filing|rapport/i.test(e.nom || "");
 function depotEcheance(e, now) {
@@ -1069,16 +1072,25 @@ async function depot(env, e, doc, now, ecrire) {
   const rap = liste.find(x => x.forme === forme && recent(x) && (!ntAncien || Date.parse(x.accepte) > Date.parse(ntAncien.accepte)));
   const nt = liste.find(x => x.forme === "NT " + forme && autour(x));
   Object.assign(d, { cik, rapport: rap ? rap.accepte : null, avisRetard: nt ? nt.accepte : null, avisAncien: ntAncien ? ntAncien.accepte : null });
-  const fini = rap || nt || now >= ech + 10 * 60000;
+  const mn = (now - ech) / 60000, fini = rap || nt || mn >= 6;   // 6 min : le registre EDGAR met parfois quelques minutes à lister un dépôt
   if (!ecrire || !fini) return d;
-  const statut = rap ? forme + " déposé sur EDGAR le " + hParis(Date.parse(rap.accepte)) + (Date.parse(rap.accepte) > ech ? " (après la date limite)" : "")
+  const limite = hParis(ech).replace(/^.* à /, "").replace(" (Paris)", "");
+  // Échéance passée sans rien : signalé une fois (résultat provisoire, notifié), puis on guette sans réécrire jusqu'à DEPOT_FIN
+  if (!rap && !nt && e.resultat && e.resultat.valeur) {
+    if (mn < DEPOT_FIN - 1) return Object.assign(d, { attente: "échéance passée, veille d'EDGAR jusqu'à 22h à New York" });
+    const r0 = Object.assign({}, e.resultat, { valeur: forme + " toujours pas déposé à la fermeture d'EDGAR (22h à New York, 4h à Paris) ; heure limite SEC dépassée (" + limite + " à Paris)" });
+    delete r0.provisoire; delete r0.par;
+    NREQ += 2; if (await ecrireRes(env, e, r0, now, e.resultat.par || "serveur")) d.fin = r0.valeur;
+    return d;
+  }
+  const statut = rap ? forme + " déposé sur EDGAR le " + hParis(Date.parse(rap.accepte)) + (Date.parse(rap.accepte) > ech ? " (après l'heure limite SEC de " + limite + " à Paris)" : "")
     : nt ? forme + " non déposé ; avis de retard (NT " + forme + ") déposé le " + hParis(Date.parse(nt.accepte)) + " : délai supplémentaire de " + (forme === "10-Q" ? "5" : "15") + " jours"
-    : forme + " non déposé à la date limite" + (ntAncien ? " prolongée (avis de retard du " + hParis(Date.parse(ntAncien.accepte)).replace(/ à .*$/, "") + ")" : "") + " (17h30 à New York, " + hParis(ech).replace(/^.* à /, "").replace(" (Paris)", "") + " à Paris) ; aucun avis de retard (NT " + forme + ") sur EDGAR à cette heure";
+    : "Heure limite SEC passée (" + limite + " à Paris, 17h30 à New York) : " + forme + " non déposé" + (ntAncien ? " malgré le délai prolongé (avis de retard du " + hParis(Date.parse(ntAncien.accepte)).replace(/ à .*$/, "") + ")" : "") + " ; aucun avis de retard (NT " + forme + ") sur EDGAR. Le serveur guette un dépôt tardif jusqu'à 4h à Paris";
   const px = await coursJour(tick);
   const news = await depeches(env, tick, ech - 15 * 36e5);
   const extrait = rap && rap.doc ? await extraitRapport(env, cik, rap) : null;
   const valeur = statut + (px ? " ; " + tick + " " + sg(px.var) + " % sur la séance (" + String(px.avant).replace(".", ",") + " puis " + String(px.dernier).replace(".", ",") + " " + px.devise + ")" : "");
-  const r = { valeur, sens: null, source: (liste.secErreur ? "Dépôts SEC lus chez Finnhub" : "SEC EDGAR") + (news.length ? " ; dépêches " + [...new Set(news.map(x => x.source))].slice(0, 3).join(", ") : "") + (px ? " ; cours Yahoo" : ""),
+  const r = { valeur, sens: null, provisoire: !rap && !nt ? true : undefined, tag: rap && e.resultat && e.resultat.valeur ? "-depose" : "", source: (liste.secErreur ? "Dépôts SEC lus chez Finnhub" : "SEC EDGAR") + (news.length ? " ; dépêches " + [...new Set(news.map(x => x.source))].slice(0, 3).join(", ") : "") + (px ? " ; cours Yahoo" : ""),
     lecture: rap ? "Le rapport est déposé : " + (e.siPlusBas && !extrait ? e.siPlusBas : "voir les procédures judiciaires et les facteurs de risque dans le document.")
       : "Le rapport n'est pas déposé à temps. " + (news.length ? "Dernières dépêches : " + news.slice(0, 3).map(x => x.titre).join(" ; ") : "") };
   Object.assign(d, { depeches: news.length, cours: px, extrait: extrait ? extrait.length : 0 });
@@ -1681,7 +1693,7 @@ async function notifier(env, e, r, quoi) {
     const fleche = r.sens === "haut" ? "▲ " : r.sens === "bas" ? "▼ " : r.sens === "conforme" ? "= " : "";
     const msg = quoi === "analyse"
       ? { title: "Analyse : " + e.nom, body: court(r.lecture), tag: "desk-" + (e.jour + e.nom).replace(/\W+/g, "").slice(0, 40), url: "./?carte=" + encodeURIComponent(String(e.nom).slice(0, 80)) + "#agenda" }
-      : { title: fleche + e.nom, body: court(r.valeur) + (r.divergence ? " (sources en désaccord, à vérifier)" : ""), tag: "desk-" + (e.jour + e.nom).replace(/\W+/g, "").slice(0, 40), url: "./?carte=" + encodeURIComponent(String(e.nom).slice(0, 80)) + "#agenda" };
+      : { title: fleche + e.nom, body: court(r.valeur) + (r.divergence ? " (sources en désaccord, à vérifier)" : ""), tag: "desk-" + (e.jour + e.nom).replace(/\W+/g, "").slice(0, 40) + (r.tag || ""), url: "./?carte=" + encodeURIComponent(String(e.nom).slice(0, 80)) + "#agenda" };
     await pousser(env, msg);
   } catch (x) {}
 }

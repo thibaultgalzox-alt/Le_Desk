@@ -1263,10 +1263,18 @@ function jSorti(E,b,sec){const d=E.donnees||{},r=b&&R(b);
   if(sec)return'Communiqué de résultats déposé à la SEC à '+esc(jParis(sec.quand).h)+(sec.donnees&&sec.donnees.titreOriginal?' : « '+esc(String(sec.donnees.titreOriginal).slice(0,120))+' »':'');
   if(String(E.id).startsWith('sec:'))return'Déposé à '+esc(jParis(E.quand).h);
   return''}
-function jQuand(E){const d=E.donnees||{},P=jParis(E.quand);if(d.sansHeure)return'Dans la journée (heure non précisée)';
+/* Dépôt réglementaire attendu (10-Q, 10-K, 20-F) : heure limite SEC = 17h30 à New York le jour dit, montrée en heure de Paris */
+function jLimSEC(E){if(E.type!=='depot_reglementaire'||String(E.id).startsWith('sec:')||!/\b(10-Q|10-K|20-F|40-F)\b/i.test(E.titre||''))return null;
+  const[y,m,d]=jParis(E.quand).d.split('-').map(Number),g=Date.UTC(y,m-1,d,17,30),o=new Date(g).toLocaleString('en-US',{timeZone:'America/New_York',hour12:false,hour:'2-digit',minute:'2-digit'}).split(':').map(Number);
+  return g-((o[0]%24)*60+o[1]-1050)*60000}
+const jLimH=t=>jParis(t).h.replace(':','h');
+function jLimL(E,sorti){const t=jLimSEC(E);if(!t)return'';
+  if(Date.now()>t+6e4*6&&!sorti)return'<div class="small warn" style="margin:2px 0 4px">⚠ Heure limite SEC passée ('+jLimH(t)+' à Paris) : aucun dépôt repéré sur EDGAR pour l\'instant. Le serveur guette un dépôt tardif jusqu\'à 4h et vous notifie.</div>';
+  return'<div class="small" style="margin:2px 0 4px">⏰ Heure limite SEC : <b>'+jLimH(t)+' à Paris</b> (17h30 à New York). Le dépôt est notifié dans les minutes qui suivent son arrivée sur EDGAR.</div>'}
+function jQuand(E){const d=E.donnees||{},P=jParis(E.quand),L=jLimSEC(E);if(L)return'Heure limite SEC : '+jLimH(L)+' à Paris (17h30 à New York)';if(d.sansHeure)return'Dans la journée (heure non précisée)';
   if(E.type==='resultats'&&d.heureApprox)return/avant/i.test(d.moment||'')?'Avant l\'ouverture de Wall Street (vers 14h à Paris)':/apr/i.test(d.moment||'')?'Après la clôture de Wall Street (vers 22h à Paris)':'Heure non précisée';
   return P.h+' (heure de Paris)'}
-function jT(E){const d=E.donnees||{};if(d.sansHeure)return'<div class="t tx">Journée</div>';if(E.type==='resultats'&&d.heureApprox)return'<div class="t tx">'+(/avant/i.test(d.moment||'')?'☀ Pré-ouv.':/apr/i.test(d.moment||'')?'☾ Après clôt.':'Non précisé')+'</div>';return'<div class="t">'+esc(jParis(E.quand).h)+'</div>'}
+function jT(E){const d=E.donnees||{},L=jLimSEC(E);if(L)return'<div class="t">'+esc(jParis(L).h)+'</div>';if(d.sansHeure)return'<div class="t tx">Journée</div>';if(E.type==='resultats'&&d.heureApprox)return'<div class="t tx">'+(/avant/i.test(d.moment||'')?'☀ Pré-ouv.':/apr/i.test(d.moment||'')?'☾ Après clôt.':'Non précisé')+'</div>';return'<div class="t">'+esc(jParis(E.quand).h)+'</div>'}
 function jCarte(E,b,sec,ctx){const ty=etqLab(E)||['Non classé (brief)','#8a8f93'],imp=jImp(E,b),passe=Date.parse(E.quand)<Date.now();
   const sorti=jSorti(E,b,sec),manque=b?evManque(b):'',lien=safeUrl(E.lien),secl=sec&&safeUrl(sec.lien);
   const st=sorti?'':manque?'':passe&&!(E.donnees&&E.donnees.sansHeure)?'<span class="jst">passé</span>':'<span class="jst">à venir</span>';
@@ -1283,7 +1291,7 @@ function jCarte(E,b,sec,ctx){const ty=etqLab(E)||['Non classé (brief)','#8a8f93
   const sig=(sorti?'p':'')+(jAn?'a':'')+(R(b)&&R(b).lecture?'l':''),jk=etqK(E),nouv=sig&&jVuSig(jk,sig,Date.parse(E.quand)<Date.parse(TODAY+'T00:00:00'));  /* une case sans contenu réel est masquée, jamais remplie d'un texte d'attente */
   const noScen=scen?'':'<p class="small muted" style="margin:6px 0 0">Scénarios pas encore écrits : le serveur les prépare peu à peu pour tout l\'agenda des 7 jours à venir, puis les fait relire avant de les afficher.</p>';
   return`<div class="jev${ctx.td?' td':''}${imp>=3?' imp3':''}" data-jk="${esc(etqK(E))}" data-jty="${esc(etqAu(E)?'p:'+etqAu(E):(E.type||''))}" ${ex||orig||JTY_AIDE[E.type]?'role="button" tabindex="0" aria-expanded="false" data-ev':''}${sig?' data-jsig="'+sig+'"':''}>${nouv?'<span class="jnew" aria-label="Nouveau"></span>':''}<div title="${esc(jQuand(E))}">${jT(E)}<div class="d">${[1,2,3].map(i=>'<span class="imp'+(i<=imp?' on':'')+'"></span>').join('')}</div></div><div style="min-width:0">`
-   +`<div class="jtl"><span class="jty" style="--c:${ty[1]}">${esc(ty[0])}</span>${st}${jWl(jTk(E))?'<span class="jst">watchlist</span>':''}${etqChips(etqK(E))}</div><h3>${esc(E.titre)}</h3>`
+   +`<div class="jtl"><span class="jty" style="--c:${ty[1]}">${esc(ty[0])}</span>${st}${jWl(jTk(E))?'<span class="jst">watchlist</span>':''}${etqChips(etqK(E))}</div><h3>${esc(E.titre)}</h3>${jLimL(E,sorti)}`
    +(manque?'<div class="small warn" style="margin:2px 0 4px">⚠ '+esc(manque)+'</div>':'')
    +(att||sorti?`<dl class="j3">${att?`<div><dt>${E.type==='evenement_societe'||E.type==='conference'||E.type==='depot_reglementaire'||(E.type==='?'&&!(b&&b.consensus))?'Sujet':'Attendu'}${jFlAtt(E)}</dt><dd>${att}</dd></div>`:''}${sorti?'<div class="jso"><dt><span class="jpw">'+(E.type==='depot_reglementaire'||sec?'Déposé':J_AG.slice(0,3).includes(E.type)?'Publié':'Ce qui en sort')+(hasAn||(R(b)&&R(b).analyse)?'<span class="jan" title="Analyse IA disponible, ouvre la carte pour la lire" aria-label="Analyse IA disponible">📰</span>':'')+'</span>'+jFlPub(E,b)+'</dt><dd>'+sorti+'</dd></div>':''}</dl>`:'')
    +`</div><div class="evx" hidden>${jLies(E)}${ex}${passe?'':noScen}${orig}${plus}</div></div>`}
@@ -2614,7 +2622,7 @@ $('#cfg-test').onclick=async e=>{
 };
 $('#cfg-show')&&($('#cfg-show').onclick=e=>{const f=[...document.querySelectorAll('#cfg-form input[id^="cfg-"]')].filter(i=>i.id!=='cfg-ghRepo');const vis=f.some(i=>i.type==='text');f.forEach(i=>{i.type=vis?'password':'text';i._eye&&i._eye()});e.target.textContent=vis?'Afficher les clés':'Masquer les clés'});
 /* ---------- Version de l'appli et mise à jour (même site pour le web, l'iPhone et l'APK Android) ---------- */
-const DESK_VER='2026-12-09 e2';
+const DESK_VER='2026-12-09 e3';
 if('serviceWorker' in navigator&&location.protocol==='https:'){
   const hadCtl=!!navigator.serviceWorker.controller;let reloaded=false;
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadCtl&&!reloaded){reloaded=true;location.reload()}});
