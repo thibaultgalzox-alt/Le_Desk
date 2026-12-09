@@ -801,7 +801,10 @@ async function resultatsEntreprise(env, e, doc, now) {
       if (z) nq = { eps: num(z.eps), est: num(z.consensusForecast) };
     }
   } catch (err) {}
-  if (!x && !nq) return null;
+  // 9 déc. 2026 (AVGO, 3/3) : communiqué déposé à la SEC à 22:17, mais ni Finnhub ni Nasdaq n'avaient le chiffre : la carte est
+  // restée sans résultat ni analyse. Ces agrégateurs se mettent à jour des heures après. On lit donc d'abord le communiqué officiel
+  // (pièce 99.1 du 8-K, rangée dans le journal par le veilleur GitHub, que la SEC laisse passer).
+  if (!x && !nq) return await chiffresCommunique(env, e, tick, now);
   if (!x) {
     const valeur = `${tick} : BPA ${String(nq.eps).replace(".", ",")} $` + (nq.est != null ? ` (attendu ${String(nq.est).replace(".", ",")} $)` : "");
     let sens = null; if (nq.est != null) { const dd2 = nq.eps - nq.est; sens = Math.abs(dd2) <= Math.abs(nq.est) * 0.01 ? "conforme" : dd2 > 0 ? "haut" : "bas"; }
@@ -815,6 +818,61 @@ async function resultatsEntreprise(env, e, doc, now) {
   if (nq && nq.eps != null) { if (Math.abs(nq.eps - x.epsActual) <= Math.max(0.02, Math.abs(x.epsActual) * 0.03)) source += ", BPA confirmé par Nasdaq"; else { divergence = true; source += " ; Nasdaq indique un BPA de " + nq.eps + " $ : sources en désaccord, à vérifier"; } }
   else source += " (non recoupé)";
   return { valeur, sens, lecture: divergence ? "Les deux sources ne donnent pas le même chiffre : prudence, l'analyse attend une vérification." : lecture(e, sens), source, divergence };
+}
+
+// Chiffres d'un communiqué de résultats (8-K rubrique 2.02, pièce 99.1) : lus par une IA gratuite, puis CHAQUE chiffre est vérifié
+// mot à mot dans le texte officiel (preuve recopiée) ; rien n'est écrit si une preuve manque. Un essai toutes les 4 min au plus.
+const CQ = {};
+const CQ_SYS = "Tu lis le communiqué officiel de résultats trimestriels d'une société cotée (texte brut, tableaux aplatis). Extrais les chiffres du trimestre qui vient de se terminer (pas de l'exercice entier, pas de l'an passé, pas des prévisions). " +
+  "Réponds uniquement par un objet JSON {\"periode\": \"trimestre tel qu'écrit\", \"ca\": nombre ou null, \"caUnite\": \"millions\" ou \"milliards\", \"caPreuve\": \"extrait exact du texte contenant ce chiffre\", " +
+  "\"bpaAjuste\": nombre ou null, \"bpaAjustePreuve\": \"extrait exact\", \"bpaGaap\": nombre ou null, \"bpaGaapPreuve\": \"extrait exact\", \"devise\": \"USD\" ou autre, \"prevision\": \"la prévision de chiffre d'affaires du prochain trimestre en une courte phrase française, ou chaîne vide\", \"prevPreuve\": \"extrait exact\"}. " +
+  "ca = chiffre d'affaires total (revenue, net revenue, total revenues). bpaAjuste = bénéfice par action dilué ajusté (non-GAAP, adjusted) ; bpaGaap = bénéfice par action dilué GAAP. " +
+  "Chaque preuve est un passage COPIÉ À L'IDENTIQUE du texte (20 à 160 caractères) où le nombre apparaît tel quel. Si un chiffre n'est pas clairement écrit, mets null : n'en déduis ni n'en calcules aucun.";
+function cqPreuve(T, preuve, v) {
+  if (v == null) return true;
+  const n = s => String(s || "").replace(/\s+/g, " ").trim().toLowerCase();
+  const p = n(preuve); if (p.length < 8 || !n(T).includes(p)) return false;
+  const c = String(v), a = Math.abs(v);
+  // le nombre doit figurer dans la preuve, avec ou sans séparateur de milliers
+  return p.replace(/,(?=\d{3})/g, "").includes(String(a)) || p.replace(/,(?=\d{3})/g, "").includes(a.toFixed(2)) || p.includes(c);
+}
+async function chiffresCommunique(env, e, tick, now, t0 = evAt(e, now)) {
+  if (!t0 || !env.GH_TOKEN) return null;
+  const jour = parisJour(t0);
+  NREQ++; const { v: J } = await lireJson(env, "data/journal/" + jour + ".json").catch(() => ({ v: null }));
+  const E = J && (J.evenements || []);
+  if (!E) return null;
+  const S = E.filter(x => String(x.id).startsWith("sec:") && x.type === "resultats" && (x.tickers || []).includes(tick) && x.donnees && x.donnees.communique
+    && Date.parse(x.quand) > t0 - 14 * 36e5).pop();
+  if (!S) return null;
+  const acc = S.donnees.accession || S.id;
+  if (CQ[acc] && (CQ[acc].r || Date.now() - CQ[acc].at < 4 * 60000)) return CQ[acc].r || null;
+  CQ[acc] = { at: Date.now(), r: null };
+  const T = S.donnees.communique;
+  NREQ++; const { v: P0 } = await lireJson(env, AN_CPT).catch(() => ({ v: null }));
+  const P = Object.assign({ pause: {} }, P0 || {}); P.pause = P.pause || {};
+  const log = [], got = await anEssayer(env, P, [], CQ_SYS, JSON.stringify({ societe: tick, communique: T }), log, new Set());
+  CQ[acc].log = log.slice(-4);
+  if (!got || !got.o) return null;
+  const o = got.o, ok = cqPreuve(T, o.caPreuve, o.ca) && cqPreuve(T, o.bpaAjustePreuve, o.bpaAjuste) && cqPreuve(T, o.bpaGaapPreuve, o.bpaGaap);
+  if (!ok || (o.ca == null && o.bpaAjuste == null && o.bpaGaap == null)) { CQ[acc].rejet = "preuve absente du texte : " + JSON.stringify(o).slice(0, 300); return null; }
+  const cal = E.find(x => x.id === "cal:res:" + tick || (String(x.id).startsWith("cal:res:" + tick + ":")));
+  const att = num(cal && cal.donnees && cal.donnees.bpaAttendu);
+  const fr = v => String(v).replace(".", ",");
+  const dev = o.devise && o.devise !== "USD" ? " " + o.devise : " $";
+  const caMd = o.ca == null ? null : o.caUnite === "milliards" ? o.ca : o.ca / 1000;
+  const bpa = o.bpaAjuste != null ? o.bpaAjuste : o.bpaGaap;
+  let valeur = tick + " : BPA " + (o.bpaAjuste != null ? "ajusté " : "") + (bpa != null ? fr(bpa) + dev : "non lu");
+  if (o.bpaAjuste != null && att != null) valeur += " (attendu " + fr(att) + " $)";
+  if (o.bpaAjuste != null && o.bpaGaap != null) valeur += ", BPA comptable " + fr(o.bpaGaap) + dev;
+  if (caMd != null) valeur += ", CA " + fr(caMd.toFixed(2)) + " Md" + (dev.trim() === "$" ? "$" : dev);
+  { const pv = String(o.prevPreuve || ""), nb = String(o.prevision || "").match(/\d+(?:[.,]\d+)?/g) || [];
+    if (o.prevision && cqPreuve(T, pv, 0) !== false && pv.length >= 8 && nb.every(n => pv.replace(/,(?=\d{3})/g, "").includes(n.replace(",", ".")) || pv.includes(n))) valeur += ". Prévision : " + String(o.prevision).slice(0, 160); }
+  let sens = null;
+  if (o.bpaAjuste != null && att != null) { const dd = o.bpaAjuste - att; sens = Math.abs(dd) <= Math.abs(att) * 0.01 ? "conforme" : dd > 0 ? "haut" : "bas"; }
+  const r = { valeur, sens, lecture: lecture(e, sens), source: "Communiqué officiel déposé à la SEC (8-K) ; chiffres lus par IA et vérifiés mot à mot dans le texte", communique: T.slice(0, 3500) };
+  CQ[acc].r = r;
+  return r;
 }
 
 // ---------- Événements sans chiffre de la watchlist (audition, conférence, journée investisseurs, salon, discours) ----------
@@ -1244,6 +1302,7 @@ async function prepAnalyse(env, e, r, doc) {
   let donnees = { annonce: e.nom, zone: e.zone, heure: e.heure, attendu: e.consensus || null, precedent: e.precedent || null,
     publie: r.valeur, sens: r.sens, pourquoiCestSuivi: e.pourquoi || null, scenarioSiPlusHaut: e.siPlusHaut || null, scenarioSiPlusBas: e.siPlusBas || null,
     contexteDuMatin: ctx, watchlist: tickers.join(" ") };
+  if (r.communique) donnees.extraitDuCommuniqueOfficiel = r.communique;
   let sys = consigne;
   if (r.depeches && !r.depot) {
     // événement sans chiffre : on résume ce que disent les dépêches parues depuis le début, sans rien inventer
@@ -1593,6 +1652,8 @@ async function journalAnalyses(env, now, opts = {}) {
     else if (J_TYPES_SOC.includes(E.type)) { if (!d.important || !wl.has((E.tickers || [])[0]) || (!opts.jour && age < 20 * 60e3)) return false; }
     else return false;
     if (briefIA.some(b => Math.abs(b - t) < 30 * 60e3) && (E.type === "chiffre_macro" || E.type === "banque_centrale")) return false;
+    // résultats d'une société déjà dans le brief : le tour du serveur les chiffre et les analyse (évite une 2e analyse, payante en 3/3)
+    if (E.type === "resultats" && (brief.semaine || []).some(x => x.type === "resultats" && new RegExp("^\\s*" + String((E.tickers || [])[0]).replace(".", "\\.") + "\\b").test(x.nom || "") && parisJour(evAt(x, now) || 0) === jour)) return false;
     const imp = jImpServeur(E, wl); if (opts.jour && imp >= 3) return false;   // rattrapage : jamais d'appel payant
     return true;
   }).sort((a, b) => jImpServeur(b, wl) - jImpServeur(a, wl));
@@ -1603,7 +1664,9 @@ async function journalAnalyses(env, now, opts = {}) {
   const pe = { nom: E.titre, zone: d.pays || ((E.tickers || [])[0] ? "Watchlist" : ""), jour: jour, heure: hm, importance: imp, consensus: f(d.attendu), precedent: f(d.precedent) };
   let r;
   if (d.publie != null) r = { valeur: f(d.publie) + (d.periode ? " (" + d.periode + ")" : ""), sens: d.attendu != null ? (d.publie > d.attendu ? "haut" : d.publie < d.attendu ? "bas" : "conforme") : null };
-  else {
+  else if (E.type === "resultats" && d.communique && (r = await chiffresCommunique(env, pe, E.tickers[0], now, tq))) {
+    const px = await mouvement(E.tickers[0], tq); if (px) r.cours = px;
+  } else {
     const tk = E.tickers[0], news = await depeches(env, tk, tq, { mots: motsCles({ nom: E.titre }) }), px = await mouvement(tk, tq);
     if (!news.length && !px) { await jPoser(env, P_, E.id, { vide: true, a: new Date().toISOString() }); return { rien: "aucune dépêche ni cours pour " + E.titre }; }
     r = { valeur: E.titre + " : déposé à " + hm, sens: null, enCours: false, cours: px,

@@ -279,8 +279,10 @@ def flux(forme, depuis):
     return out
 
 
-def texte_piece(lien, types=("EX-99.1", "EX-99")):
-    """titre du communiqué joint (pièce 99.1) : première ligne utile du document"""
+def texte_piece(lien, types=("EX-99.1", "EX-99"), garder=None):
+    """titre du communiqué joint (pièce 99.1) : première ligne utile du document.
+    garder (dict) : reçoit aussi le début du texte (clé « texte »), pour que le serveur Cloudflare, que la SEC refuse,
+    lise les chiffres publiés (9 déc. 2026, AVGO : sans lui, la carte attendait Finnhub et Nasdaq, à jour des heures plus tard)"""
     b = get(lien)
     if not b:
         return None
@@ -296,6 +298,9 @@ def texte_piece(lien, types=("EX-99.1", "EX-99")):
                 if not d:
                     return None
                 t = html.unescape(re.sub(r"<[^>]+>", "\n", d.decode("utf-8", "replace")[:60000]))
+                if garder is not None:
+                    tx = " ".join(y for y in (re.sub(r"\s+", " ", x).strip() for x in t.split("\n")) if y)
+                    garder["texte"] = tx[:7000]
                 for l in (re.sub(r"\s+", " ", x).strip() for x in t.split("\n")):
                     if 25 <= len(l) <= 220 and not re.search(r"^(exhibit|ex-?99|for immediate release|press release|news release|contact|media|investor|source:|\(?nyse|\(?nasdaq|page \d)", l, re.I) \
                             and not BANAL.search(l) \
@@ -374,9 +379,12 @@ def evenement_sec(f, t, noms, pieces):
         if (ty in ("resultats", "communique") or prin in ("1.01", "2.01", "5.01")) and pieces[0] > 0:
             pieces[0] -= 1
             try:
-                to = texte_piece(f["lien"])
+                g = {} if ty == "resultats" else None
+                to = texte_piece(f["lien"], garder=g)
                 if to:
                     d["titreOriginal"] = to
+                if g and g.get("texte"):
+                    d["communique"] = g["texte"]
             except RuntimeError:
                 pass
         titre = t + " : " + RUB.get(prin, "dépôt") + (" (8-K, rubrique " + prin + ")" if prin in RUB else " (8-K)")
@@ -415,6 +423,38 @@ def evenement_sec(f, t, noms, pieces):
                                                                    montant=round(v), prixMoyen=round(v / n, 2) if n else None,
                                                                    plan10b51=x["plan"], dateTransaction=x["date"]))
     return None
+
+
+def communiques_manquants():
+    jour = JOUR_P(MAINTENANT)
+    J, _ = lire("data/journal/" + jour + ".json")
+    L = [x for x in (J or {}).get("evenements") or [] if str(x.get("id", "")).startswith("sec:") and x.get("type") == "resultats"
+         and x.get("lien") and "communique" not in (x.get("donnees") or {}) and (x.get("donnees") or {}).get("essaisCommunique", 0) < 3][:3]
+    if not L:
+        return 0
+    lus = {}
+    for x in L:
+        g = {}
+        try:
+            texte_piece(x["lien"], garder=g)
+        except RuntimeError:
+            pass
+        lus[x["id"]] = g.get("texte")
+
+    def fusion(v):
+        if not v:
+            return None
+        for y in v.get("evenements") or []:
+            if y.get("id") in lus:
+                d = y.setdefault("donnees", {})
+                if lus[y["id"]]:
+                    d["communique"] = lus[y["id"]]; d.pop("essaisCommunique", None)
+                else:
+                    d["essaisCommunique"] = d.get("essaisCommunique", 0) + 1
+        v["maj"] = ISO(MAINTENANT)
+        return v
+    ecrire("data/journal/" + jour + ".json", fusion, "Journal : texte de " + str(len(lus)) + " communiqué(s) de résultats")
+    return sum(1 for t in lus.values() if t)
 
 
 def veille_sec(E, U, noms):
@@ -683,6 +723,12 @@ def main():
         tous += ev; rapport["sec"] = compte
     except Exception as x:
         E["erreurs"].append("SEC : " + str(x)[:160])
+    # 1 bis. texte des communiqués de résultats du jour encore absent (dépôt rangé avant le 9 déc. 2026 au soir, ou budget de
+    #       pièces épuisé) : le serveur Cloudflare en tire le chiffre publié ; 3 par passage, 3 essais par communiqué
+    try:
+        rapport["communiques"] = communiques_manquants()
+    except Exception as x:
+        E["erreurs"].append("communiqués : " + str(x)[:160])
     # 2. dépêches et communiqués de la watchlist, un passage sur trois
     E["passage"] = (E.get("passage") or 0) + 1
     if MODE in ("matin", "essai") or E["passage"] % 3 == 0:

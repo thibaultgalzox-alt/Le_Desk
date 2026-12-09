@@ -1213,6 +1213,8 @@ function jApparie(d,ev){const M=new Map(),pris=new Set();
   for(const x of(brief&&brief.semaine)||[]){if(evISO(x)!==d&&!x.jid)continue;let best=null;
     if(x.jid)best=ev.find(e=>e.id===x.jid||(e.groupe||[]).some(g=>g.id===x.jid));
     if(!best&&x.type)best=ev.find(e=>e.donnees&&e.donnees.briefNom===x.nom&&e.donnees.briefJour===x.jour);
+    /* 9 déc. 2026 (AVGO) : résultats typés du brief sans lien source, donc absents du journal : rattachés à l'annonce du calendrier Nasdaq du même titre (le chiffre et l'analyse du serveur s'écrivent dans le brief) */
+    if(!best&&x.type==='resultats'&&evISO(x)===d){const t=(String(x.nom||'').match(/^\s*([A-Z][A-Z0-9.\-]{0,9})\s*:/)||[])[1];if(t)best=ev.find(e=>e.type==='resultats'&&jTk(e)===t&&String(e.id).startsWith('cal:')&&!pris.has(e))}
     if(!best&&!x.jid&&!x.type&&evISO(x)===d){
       if(/watchlist/i.test(x.zone||'')){const t=(String(x.nom||'').match(/^\s*([A-Z][A-Z0-9.\-]{0,9})\s*:/)||[])[1];
         if(t&&/r[ée]sultat/i.test(x.nom||''))best=ev.find(e=>e.type==='resultats'&&jTk(e)===t&&String(e.id).startsWith('cal:'))}
@@ -1280,7 +1282,8 @@ function jCarte(E,b,sec,ctx){const ty=etqLab(E)||['Non classé (brief)','#8a8f93
   const st=sorti?'':manque?'':passe&&!(E.donnees&&E.donnees.sansHeure)?'<span class="jst">passé</span>':'<span class="jst">à venir</span>';
   const S0=jScn(E),soc0=E.type==='evenement_societe'||E.type==='conference',hb=b&&(b.siPlusHaut||b.siPlusBas)?b:S0?{pourquoi:(b&&b.pourquoi)||S0.p,siPlusHaut:S0.h,siPlusBas:S0.b}:null,sP=R(b)&&R(b).sens||jSensP(E.donnees||{});
   /* l'analyse (résultat lu, ou analyse du serveur) passe toujours en premier, au-dessus du « pourquoi » et des scénarios */
-  const jAn=E.analyse&&E.analyse.texte&&!(R(b)&&R(b).par==='ia')?'<div class="res"><b>Analyse</b><p style="margin:6px 0 0">'+esc(E.analyse.texte)+'</p></div>':'';
+  const An=E.analyse&&E.analyse.texte?E.analyse:sec&&sec.analyse&&sec.analyse.texte?sec.analyse:null;   /* analyse du communiqué SEC rattaché */
+  const jAn=An&&!(R(b)&&R(b).par==='ia')?'<div class="res"><b>Analyse</b><p style="margin:6px 0 0">'+esc(An.texte)+'</p></div>':'';
   const resA=b?jRes(b)[0]:'',top=resA||jAn?'<div class="ifs">'+resA+jAn+'</div>':'';
   const ex0=hb||b?`<p style="margin:6px 0 0">${esc((hb||b).pourquoi||'')}</p>${hb?`<div class="ifs"><div class="${sP==='haut'?'hit':''}">${soc0?'<b class="up">Si la réponse rassure</b>':'<b class="down">Si plus haut que prévu</b>'}${esc(hb.siPlusHaut||'')}</div><div class="${sP==='bas'?'hit':''}">${soc0?'<b class="down">Si elle déçoit</b>':'<b class="up">Si plus bas que prévu</b>'}${esc(hb.siPlusBas||'')}</div></div>${hb===b?'':'<p class="small muted" style="margin:4px 0 0">Scénarios préparés par le serveur (IA gratuite, relus par un second modèle).</p>'}`:''}`:'';
   const ex=top+ex0;
@@ -2631,7 +2634,7 @@ $('#cfg-test').onclick=async e=>{
 };
 $('#cfg-show')&&($('#cfg-show').onclick=e=>{const f=[...document.querySelectorAll('#cfg-form input[id^="cfg-"]')].filter(i=>i.id!=='cfg-ghRepo');const vis=f.some(i=>i.type==='text');f.forEach(i=>{i.type=vis?'password':'text';i._eye&&i._eye()});e.target.textContent=vis?'Afficher les clés':'Masquer les clés'});
 /* ---------- Version de l'appli et mise à jour (même site pour le web, l'iPhone et l'APK Android) ---------- */
-const DESK_VER='2026-12-09 e5';
+const DESK_VER='2026-12-09 e6';
 if('serviceWorker' in navigator&&location.protocol==='https:'){
   const hadCtl=!!navigator.serviceWorker.controller;let reloaded=false;
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadCtl&&!reloaded){reloaded=true;location.reload()}});
