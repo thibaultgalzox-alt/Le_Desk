@@ -1,0 +1,31 @@
+name: Modèle C (initiés opportunistes)
+on:
+  push:
+    branches: [claude/project-thread-4wzznw]
+    paths: [scripts/modele_c.py, .github/workflows/modele-c.yml]
+  workflow_dispatch:
+jobs:
+  c:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install numpy
+      - uses: actions/cache@v4
+        with:
+          path: retro-donnees
+          key: retro-${{ github.run_id }}
+          restore-keys: retro-
+      - run: ls retro-donnees retro-donnees/cours 2>/dev/null | head -5; ls retro-donnees/cours 2>/dev/null | wc -l
+      - name: Collecte (complète ce qui manque)
+        env:
+          SEC_CONTACT: ${{ secrets.SEC_CONTACT || vars.SEC_CONTACT }}
+        run: python3 scripts/retro.py collecte retro-donnees
+      - name: Historique des initiés 2015 à 2017
+        env:
+          SEC_CONTACT: ${{ secrets.SEC_CONTACT || vars.SEC_CONTACT }}
+        run: python3 scripts/modele_c.py avant retro-donnees
+      - run: python3 scripts/modele_c.py calcul retro-donnees
