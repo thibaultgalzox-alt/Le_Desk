@@ -190,7 +190,7 @@ label.f{display:flex;flex-direction:column;gap:4px;font-size:12.5px;color:var(--
 .jst{display:inline-block;padding:1px 8px;border-radius:999px;font-size:11.5px;border:1px solid var(--line);color:var(--mute)}
 .j3{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:6px;margin:4px 0 0}
 .j3>div{background:var(--soft);border-radius:10px;padding:6px 10px;font-size:13.5px}.j3 dt{font-size:11.5px;font-weight:700;color:var(--mute);text-transform:uppercase;letter-spacing:.04em}.j3 dd{margin:2px 0 0}
-.j3 .jso{background:#f3dfae;color:#3a2a10}a.jso{display:block;text-decoration:none;cursor:pointer}a.jso:active{filter:brightness(.93)}.jso-go{display:inline-block;margin-top:6px;font-size:12px;font-weight:700;background:#3a2a10;color:#f3dfae;padding:3px 9px;border-radius:999px}.j3 .jso dt{color:inherit;opacity:.8}
+.j3 .jso{background:#f3dfae;color:#3a2a10}.jev{position:relative}.jnew{position:absolute;top:-4px;right:-4px;width:13px;height:13px;border-radius:50%;background:#7c3aed;border:2px solid var(--bg,#fff);z-index:2}.jorig{display:inline-block;margin:8px 0 0;font-weight:600}.j3 .jso dt{color:inherit;opacity:.8}
 .jvar{display:block}.j3 dt{display:flex;justify-content:space-between;align-items:center;gap:6px}
 .jvar .jfl{font-size:15px}.jfl{font-size:18px;line-height:1;font-weight:800;text-transform:none;letter-spacing:0;white-space:nowrap}.jfl span{font-size:11px;font-weight:600}
 .jfl-up{color:#1d6fd1}.jfl-down{color:#c25e00}.jfl-eq{color:var(--mute)}.jaut{margin:2px 0 8px}.jaut summary{cursor:pointer;color:var(--mute);padding:4px 2px}.jaut .jev{opacity:.92}
@@ -1141,13 +1141,15 @@ function jCarte(E,b,sec,ctx){const ty=etqLab(E)||['Non classé (brief)','#8a8f93
   const ex=ex0+(jAn?(ex0?'<div class="ifs" style="margin-top:6px">'+jAn+'</div>':'<div class="ifs">'+jAn+'</div>'):'');
   const srcL=`<p class="small" style="margin:6px 0 0">Source de l'événement : ${lien?'<a href="'+esc(lien)+'" target="_blank" rel="noopener">'+esc(E.source)+'</a>':esc(E.source)}${secl?' · <a href="'+esc(secl)+'" target="_blank" rel="noopener">dépôt SEC</a>':''}</p>`;
   const plus='<details class="jplus"><summary>plus</summary>'+(b?jRes(b)[1]:'')+srcL+'</details>';
-  const scen=!!hb,att=jAttendu(E,b),srcU=secl||lien;  /* une case sans contenu réel est masquée, jamais remplie d'un texte d'attente */
+  const scen=!!hb,att=jAttendu(E,b),srcU=secl||lien,hasAn=!!jAn||!!(R(b)&&R(b).lecture);
+  const orig=srcU&&!hasAn?'<p style="margin:0"><a class="jorig" href="'+esc(srcU)+'" target="_blank" rel="noopener">Ouvrir l\'original ↗</a></p>':'';
+  const sig=(sorti?'p':'')+(jAn?'a':'')+(R(b)&&R(b).lecture?'l':''),jk=etqK(E),nouv=sig&&jVuSig(jk,sig,Date.parse(E.quand)<Date.parse(TODAY+'T00:00:00'));  /* une case sans contenu réel est masquée, jamais remplie d'un texte d'attente */
   const noScen=scen?'':'<p class="small muted" style="margin:6px 0 0">Scénarios pas encore écrits : le serveur les prépare peu à peu pour tout l\'agenda des 7 jours à venir, puis les fait relire avant de les afficher.</p>';
-  return`<div class="jev${ctx.td?' td':''}${imp>=3?' imp3':''}" data-jk="${esc(etqK(E))}" data-jty="${esc(etqAu(E)?'p:'+etqAu(E):(E.type||''))}" ${ex||JTY_AIDE[E.type]?'role="button" tabindex="0" aria-expanded="false" data-ev':''}><div title="${esc(jQuand(E))}">${jT(E)}<div class="d">${[1,2,3].map(i=>'<span class="imp'+(i<=imp?' on':'')+'"></span>').join('')}</div></div><div style="min-width:0">`
+  return`<div class="jev${ctx.td?' td':''}${imp>=3?' imp3':''}" data-jk="${esc(etqK(E))}" data-jty="${esc(etqAu(E)?'p:'+etqAu(E):(E.type||''))}" ${ex||orig||JTY_AIDE[E.type]?'role="button" tabindex="0" aria-expanded="false" data-ev':''}${sig?' data-jsig="'+sig+'"':''}>${nouv?'<span class="jnew" aria-label="Nouveau"></span>':''}<div title="${esc(jQuand(E))}">${jT(E)}<div class="d">${[1,2,3].map(i=>'<span class="imp'+(i<=imp?' on':'')+'"></span>').join('')}</div></div><div style="min-width:0">`
    +`<div class="jtl"><span class="jty" style="--c:${ty[1]}">${esc(ty[0])}</span>${st}${jWl(jTk(E))?'<span class="jst">watchlist</span>':''}${etqChips(etqK(E))}</div><h3>${esc(E.titre)}</h3>`
    +(manque?'<div class="small warn" style="margin:2px 0 4px">⚠ '+esc(manque)+'</div>':'')
-   +(att||sorti?`<dl class="j3">${att?`<div><dt>${E.type==='evenement_societe'||E.type==='conference'||E.type==='depot_reglementaire'||(E.type==='?'&&!(b&&b.consensus))?'Sujet':'Attendu'}${jFlAtt(E)}</dt><dd>${att}</dd></div>`:''}${sorti?(srcU?'<a class="jso" href="'+esc(srcU)+'" target="_blank" rel="noopener" title="Ouvrir l\'original">':'<div class="jso">')+'<dt>'+(E.type==='depot_reglementaire'||sec?'Déposé':J_AG.slice(0,3).includes(E.type)?'Publié':'Ce qui en sort')+jFlPub(E,b)+'</dt><dd>'+sorti+'</dd>'+(srcU?'<span class="jso-go">Ouvrir l\'original ↗</span></a>':'</div>'):''}</dl>`:'')
-   +`</div><div class="evx" hidden>${jLies(E)}${ex}${passe?'':noScen}${plus}</div></div>`}
+   +(att||sorti?`<dl class="j3">${att?`<div><dt>${E.type==='evenement_societe'||E.type==='conference'||E.type==='depot_reglementaire'||(E.type==='?'&&!(b&&b.consensus))?'Sujet':'Attendu'}${jFlAtt(E)}</dt><dd>${att}</dd></div>`:''}${sorti?'<div class="jso"><dt>'+(E.type==='depot_reglementaire'||sec?'Déposé':J_AG.slice(0,3).includes(E.type)?'Publié':'Ce qui en sort')+jFlPub(E,b)+'</dt><dd>'+sorti+'</dd></div>':''}</dl>`:'')
+   +`</div><div class="evx" hidden>${jLies(E)}${ex}${passe?'':noScen}${orig}${plus}</div></div>`}
 function jJour(d){const J=jDocs[d],ev=jGrouper(((J&&J.evenements)||[]).filter(e=>J_AG.includes(e.type))),M=jApparie(d,ev),used=new Set(M.values()),main=[],autres=[];
   const secRes={};ev.forEach(e=>{if(e.type==='resultats'&&String(e.id).startsWith('sec:'))secRes[jTk(e)]=e});
   const calTk=new Set(ev.filter(e=>String(e.id).startsWith('cal:res:')).map(jTk));
@@ -1174,11 +1176,16 @@ function renderAgJ(){const box=$('#a-journal');if(!box)return;
     h+=J.main.map(x=>jCarte(x[0],x[1],x[2],{td:j===0})).join('')||'<p class="small muted" style="margin:4px 2px">Rien d\'important ce jour.</p>';
     if(J.autres.length)h+='<details class="jaut"><summary class="small">'+J.autres.length+' autre'+(J.autres.length>1?'s':'')+' (moins suivis ou hors watchlist)</summary>'+J.autres.map(x=>jCarte(x[0],x[1],x[2],{td:false})).join('')+'</details>'}
   const nn=$('#agj-n');if(nn)nn.textContent=nb?nb+' événement'+(nb>1?'s':''):'';
-  jPoser(box,h+(vide?'<p class="muted">Aucun événement dans le journal pour ces jours.</p>':'')+'<p class="small muted" style="margin:14px 2px 0">Chaque carte vient du journal d\'événements : le type est donné par la source (calendrier TradingView, calendrier Nasdaq, SEC, ou annonce citée par le brief), jamais deviné dans le nom. Touche une carte pour le commentaire et les scénarios, appuie longuement pour lui mettre une étiquette.</p>');
+  if(!vide)jVuInit=false;jPoser(box,h+(vide?'<p class="muted">Aucun événement dans le journal pour ces jours.</p>':'')+'<p class="small muted" style="margin:14px 2px 0">Chaque carte vient du journal d\'événements : le type est donné par la source (calendrier TradingView, calendrier Nasdaq, SEC, ou annonce citée par le brief), jamais deviné dans le nom. Touche une carte pour le commentaire et les scénarios, appuie longuement pour lui mettre une étiquette.</p>');
 }
 /* Rafraîchissement sans déplacer la lecture : rien n'est touché si le contenu n'a pas changé ; sinon on garde
    les cartes dépliées, les blocs « autres » et « plus » ouverts, et la carte en haut de l'écran reste à la même hauteur. */
 let jPosH='';
+/* pastille violette : une carte qui reçoit un résultat (publié, déposé, analyse) est marquée jusqu'à ce qu'on l'ouvre ; mémorisé sur l'appareil.
+   Au tout premier passage, ce qui existe déjà est considéré comme vu. */
+let jVu=null;function jVuSig(k,sig,vieux){if(!jVu){try{jVu=JSON.parse(localStorage.getItem('desk-jvu')||'null')}catch(e){}if(!jVu){jVu={_init:1};jVuInit=true}}
+  if(jVuInit||(vieux&&!jVu[k])){if(!jVu[k])jVu[k]=sig;jVuSave();return false}return jVu[k]!==sig&&!(jVu[k]&&sig.split('').every(c=>jVu[k].includes(c)))}
+let jVuInit=false,jVuT=0;function jVuSave(){clearTimeout(jVuT);jVuT=setTimeout(()=>{try{const K=Object.keys(jVu);if(K.length>800)K.slice(1,K.length-600).forEach(x=>delete jVu[x]);localStorage.setItem('desk-jvu',JSON.stringify(jVu))}catch(e){}},300)}
 function jPoser(box,h){if(h===jPosH&&box.firstChild)return;jPosH=h;
   const cle=(el,i)=>(el.dataset.jk||'')+'#'+i,vis=box.offsetParent!==null,O=new Set(),P=new Set(),A=new Set();let anc=null,top=0;
   const lire=()=>{const C=[...box.querySelectorAll('.jev')],D=[...box.querySelectorAll('.jday')],T=[...box.querySelectorAll('details.jaut')];return{C,D,T}};
@@ -2374,7 +2381,7 @@ $('#cfg-test').onclick=async e=>{
 };
 $('#cfg-show')&&($('#cfg-show').onclick=e=>{const f=[...document.querySelectorAll('#cfg-form input[id^="cfg-"]')].filter(i=>i.id!=='cfg-ghRepo');const vis=f.some(i=>i.type==='text');f.forEach(i=>{i.type=vis?'password':'text';i._eye&&i._eye()});e.target.textContent=vis?'Afficher les clés':'Masquer les clés'});
 /* ---------- Version de l'appli et mise à jour (même site pour le web, l'iPhone et l'APK Android) ---------- */
-const DESK_VER='2026-12-09 a9';
+const DESK_VER='2026-12-09 b1';
 if('serviceWorker' in navigator&&location.protocol==='https:'){
   const hadCtl=!!navigator.serviceWorker.controller;let reloaded=false;
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadCtl&&!reloaded){reloaded=true;location.reload()}});
@@ -2509,7 +2516,7 @@ function route(){let v=location.hash.slice(1);if(v==='aujourdhui')v='jour';if(!V
 window.addEventListener('hashchange',route);route();showQuota();
 document.addEventListener('click',e=>{
   const ot=e.target.closest('[data-ot]');if(ot){openTicker(ot.dataset.ot);return}
-  const evb=e.target.closest('[data-ev]');if(evb&&!e.target.closest('a,button,.jplus')){const x=evb.querySelector('.evx');x.hidden=!x.hidden;evb.setAttribute('aria-expanded',!x.hidden);return}
+  const evb=e.target.closest('[data-ev]');if(evb&&!e.target.closest('a,button,.jplus')){const x=evb.querySelector('.evx');x.hidden=!x.hidden;evb.setAttribute('aria-expanded',!x.hidden);const nw=evb.querySelector(':scope>.jnew');if(nw&&evb.dataset.jsig){nw.remove();if(jVu){jVu[evb.dataset.jk]=evb.dataset.jsig;jVuSave()}}return}
   const mt=e.target.closest('[data-mt]');if(mt){const l=mt.querySelector('.lec');l.hidden=!l.hidden;mt.setAttribute('aria-expanded',!l.hidden);return}
   const rm=e.target.closest('[data-rm]');if(rm){e.stopPropagation();const[s,i]=rm.dataset.rm.split(':').map(Number);wl.sections[s].items.splice(i,1);renderWL();saveWL();return}
   const pr=e.target.closest('[data-pfrm]');if(pr){pf.positions.splice(+pr.dataset.pfrm,1);savePF();return}
