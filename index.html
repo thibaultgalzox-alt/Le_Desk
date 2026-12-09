@@ -322,7 +322,7 @@ main{overflow-x:clip}.sc-pile a,.sc-pile button,.sc-pile img{-webkit-user-drag:n
   <div class="grid" style="margin-top:18px">
     <div>
       <div id="att-box"></div>
-      <div class="row sp"><h2 id="b-title" style="margin:0;font-size:19px;max-width:60ch">Brief</h2><div class="seg" role="group" aria-label="Moment"><button id="bm-matin" aria-pressed="true">Matin</button><button id="bm-soir" aria-pressed="false">Soir</button></div></div>
+      <div class="row sp"><h2 id="b-title" style="margin:0;font-size:19px;max-width:60ch">Brief</h2><div class="seg" role="group" aria-label="Moment"><button id="bm-matin" aria-pressed="true">Matin</button><button id="bm-soir" aria-pressed="false">Hier soir</button></div></div>
       <p class="muted" id="b-meta">Chargement du brief…</p>
       <div id="b-context"></div>
       <div class="card" hidden><h3>Ce qui peut bouger le marché</h3><div id="b-events"><p class="muted">Aucun événement pour l'instant.</p></div></div>
@@ -939,9 +939,13 @@ function renderBrief(){
   const ev=(brief&&brief.semaine)||[];
   $('#b-events').innerHTML=evHtml(ev)||'<p class="muted">Aucun événement.</p>';
   renderAgMacro();try{renderAgJ()}catch(x){}
-  if(!B){$('#b-title').textContent=briefMode==='soir'?'Bilan du soir':'Brief du matin';$('#b-meta').textContent=briefMode==='soir'?'Le bilan du soir arrive chaque jour de semaine vers 22h40, après la clôture de Wall Street.':'Le brief arrive chaque jour de semaine à 7h45.';$('#b-context').innerHTML='';renderAttention();return}
-  $('#b-title').textContent=B.titre||(briefMode==='soir'?'Bilan du soir':'Brief du matin');
-  $('#b-meta').textContent=(briefMode==='soir'?'Bilan du ':'Brief du ')+new Date(B.generatedAt||B.date).toLocaleString('fr-FR',{weekday:'long',day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'})+(B.date!==TODAY?' · pas encore mis à jour aujourd\'hui':'');
+  if(!B){$('#b-title').textContent=briefMode==='soir'?'Bilan d\'hier soir':'Brief du matin';$('#b-meta').textContent=briefMode==='soir'?'Le bilan de la séance de la veille arrive chaque matin de semaine avec le brief de 7h45.':'Le brief arrive chaque jour de semaine à 7h45.';$('#b-context').innerHTML='';renderAttention();return}
+  $('#b-title').textContent=B.titre||(briefMode==='soir'?'Bilan d\'hier soir':'Brief du matin');
+  {const g=new Date(B.generatedAt||B.date),fr=o=>g.toLocaleString('fr-FR',o),hm=fr({hour:'2-digit',minute:'2-digit'});
+   /* bilan : il porte sur la séance de la veille et il est rédigé le matin, donc on juge sa fraîcheur sur le jour de rédaction (comme la macro, version a4) */
+   if(briefMode==='soir'){const dj=B.generatedAt?ymd(g):B.date,sd=new Date(B.date+'T12:00:00').toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'});
+     $('#b-meta').textContent='Séance du '+sd+' · rédigé '+(dj===TODAY?'ce matin à '+hm:'le '+fr({weekday:'long',day:'numeric',month:'long'})+' à '+hm+' · pas encore mis à jour aujourd\'hui')}
+   else $('#b-meta').textContent='Brief du '+fr({weekday:'long',day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'})+(B.date!==TODAY?' · pas encore mis à jour aujourd\'hui':'')}
   let h=(B.contexte||B.bilan||[]).map(p=>'<p>'+esc(p)+'</p>').join('');
   if(briefMode==='soir'&&B.mouvements&&B.mouvements.length)h+='<div class="card"><h3>Ce qui a bougé dans ta watchlist</h3>'+B.mouvements.map(m=>`<p><button class="chip" data-t="${esc(m.t)}">${esc(m.t)}</button> <b class="${cls(num(m.var))}">${esc(m.var)}</b> ${esc(m.pourquoi||'')}</p>`).join('')+'</div>';
   if(briefMode==='soir'&&B.retenir)h+='<p class="note"><b>À retenir.</b> '+esc(B.retenir)+'</p>';
@@ -2370,7 +2374,7 @@ $('#cfg-test').onclick=async e=>{
 };
 $('#cfg-show')&&($('#cfg-show').onclick=e=>{const f=[...document.querySelectorAll('#cfg-form input[id^="cfg-"]')].filter(i=>i.id!=='cfg-ghRepo');const vis=f.some(i=>i.type==='text');f.forEach(i=>{i.type=vis?'password':'text';i._eye&&i._eye()});e.target.textContent=vis?'Afficher les clés':'Masquer les clés'});
 /* ---------- Version de l'appli et mise à jour (même site pour le web, l'iPhone et l'APK Android) ---------- */
-const DESK_VER='2026-12-09 a8';
+const DESK_VER='2026-12-09 a9';
 if('serviceWorker' in navigator&&location.protocol==='https:'){
   const hadCtl=!!navigator.serviceWorker.controller;let reloaded=false;
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadCtl&&!reloaded){reloaded=true;location.reload()}});
