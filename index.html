@@ -2413,7 +2413,7 @@ $('#cfg-test').onclick=async e=>{
 };
 $('#cfg-show')&&($('#cfg-show').onclick=e=>{const f=[...document.querySelectorAll('#cfg-form input[id^="cfg-"]')].filter(i=>i.id!=='cfg-ghRepo');const vis=f.some(i=>i.type==='text');f.forEach(i=>{i.type=vis?'password':'text';i._eye&&i._eye()});e.target.textContent=vis?'Afficher les clés':'Masquer les clés'});
 /* ---------- Version de l'appli et mise à jour (même site pour le web, l'iPhone et l'APK Android) ---------- */
-const DESK_VER='2026-12-09 c3';
+const DESK_VER='2026-12-09 c4';
 if('serviceWorker' in navigator&&location.protocol==='https:'){
   const hadCtl=!!navigator.serviceWorker.controller;let reloaded=false;
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadCtl&&!reloaded){reloaded=true;location.reload()}});
@@ -3092,13 +3092,13 @@ setInterval(()=>{if(document.hidden||(location.hash&&location.hash!=='#jour'))re
   const sp=n>=20?4:n>=10?3:n>=5?2:1,fl=n>=20?4:n>=10?3:n>=5?2:n>=3?1:0,hot=n>=10,W=el.offsetWidth||56,H=el.offsetHeight||56;
   const put=(cls,col,x,y,dx,dy)=>{const e=document.createElement('i');e.className=cls;e.style.cssText='left:'+x+'px;top:'+y+'px;background:'+col+';--dx:'+dx+'px;--dy:'+dy+'px';el.appendChild(e);setTimeout(()=>e.remove(),1000)};
   const sc=hot?['#ff2e7e','#ffd43b','#f7931e']:['#f7931e','#ffd43b','#e8590c'],fc=['#e8590c','#f7931e','#ffd43b',hot?'#ff2e7e':'#e8590c'];
-  for(let k=0;k<sp;k++){const a=Math.random()*6.283,R=W/2-2;put('rt-spark',sc[k%3],W/2+Math.cos(a)*R,H/2+Math.sin(a)*R,Math.round(Math.cos(a)*(10+n)),Math.round(Math.sin(a)*(10+n)))}
-  for(let k=0;k<fl;k++)put('rt-flame',fc[k%4],W/2+(Math.random()-.5)*W*.6,H*.15,Math.round((Math.random()-.5)*16),Math.round(-12-Math.random()*(10+n)));
+  for(let k=0;k<sp;k++){const a=Math.random()*6.283,R=W/2-2;put('rt-spark',sc[k%3],W/2+Math.cos(a)*R,H/2+Math.sin(a)*R,Math.round(Math.cos(a)*(5+n*.4)),Math.round(Math.sin(a)*(5+n*.4)))}
+  for(let k=0;k<fl;k++)put('rt-flame',fc[k%4],W/2+(Math.random()-.5)*W*.6,H*.15,Math.round((Math.random()-.5)*10),Math.round(-8-Math.random()*(6+n*.4)));
 },320);
 function rtPop(){let p=$('#rt-pop');if(p){p.remove();return}const j=routine.jours[TODAY]||{},st=rtStreak(),best=rtBest();
   p=document.createElement('div');p.id='rt-pop';p.className='rt-pop';
   p.innerHTML='<div class="rt-pop-in"><div class="row sp" style="align-items:center"><b style="font-size:16px">🔥 Routine de 5 minutes</b><button class="rt-x" aria-label="Fermer">✕</button></div>'
-    +'<p class="small" style="margin:6px 0 10px">Le chiffre au centre, c\'est ta série : le nombre de jours d\'affilée où les 4 tâches sont faites. Chaque tâche remplit un quart du cercle. Un week-end ne casse pas la série.'+(best?' Record : '+best+' jour'+(best>1?'s':'')+'.':'')+'</p>'
+    +'<div style="height:10px"></div>'
     +RT_STEPS.map(s=>{const ok=rtOk(j,s[0]);const aide={agenda:'Ouvre l\'Agenda du jour.',blocs:'Fais défiler au moins la moitié de ta Watchlist.',cartes:'Lis 3 cartes du fil de l\'Accueil ('+Math.min(3,j.cartes||0)+' sur 3).',notion:'Réponds à la notion du jour.'}[s[0]]||'';
       return '<a href="'+s[2]+'" class="rt-l'+(ok?' ok':'')+'"><span>'+(ok?'✅':'⬜')+'</span><span><b>'+esc(s[1])+'</b><br><span class="small">'+esc(aide)+'</span></span></a>'}).join('')+'</div>';
   document.body.appendChild(p);p.onclick=e=>{if(e.target===p||e.target.closest('.rt-x')||e.target.closest('a'))p.remove()}}
