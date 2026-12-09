@@ -1063,6 +1063,16 @@ async function depot(env, e, doc, now, ecrire) {
   let liste;
   try { liste = await depotsEdgar(env, cik, tick); } catch (x) { return Object.assign(d, { erreur: String(x) }); }
   if (liste.secErreur) d.source = "Finnhub (SEC refusée : " + liste.secErreur + ")";
+  // La SEC refuse le serveur Cloudflare (403) et Finnhub liste les dépôts avec retard : on lit aussi le journal, où le veilleur
+  // GitHub (EDGAR en direct, toutes les 5 à 10 min jusqu'à 4h à Paris) range les dépôts des sociétés suivies (id « sec: »)
+  if (liste.secErreur && now > ech - 4 * 36e5) {
+    for (const j of [...new Set([0, 864e5].map(k => new Date(ech + k).toLocaleDateString("en-CA", { timeZone: "Europe/Paris" })))]) {
+      try { NREQ++; const { v } = await lireJson(env, "data/journal/" + j + ".json");
+        for (const x of (v && v.evenements) || []) if (String(x.id).startsWith("sec:") && (x.tickers || []).includes(tick) && x.donnees && x.donnees.forme && !liste.some(y => y.num === x.donnees.accession))
+          liste.unshift({ forme: String(x.donnees.forme).toUpperCase(), accepte: x.quand, date: String(x.quand).slice(0, 10), num: x.donnees.accession || "", doc: null, url: x.lien || null, via: "journal" });
+      } catch (x) {}
+    }
+  }
   const recent = x => Date.parse(x.accepte) > ech - 12 * 864e5;
   // 9 déc. 2026 : un avis de retard (NT) ne compte que s'il est déposé autour de CETTE date limite (2 jours avant au plus).
   // Un avis plus ancien veut dire que l'événement est la date limite PROLONGÉE : l'avis est déjà connu, ce n'est pas l'information
@@ -2575,7 +2585,7 @@ const F_CRENEAUX = [   // heure de Paris ; jours : 1 = lundi … 6 = samedi
   { id: "veilleur", wf: "journal.yml", nom: "Veilleur du journal", hm: "08:00", fin: "22:30", tous: 5, jours: [1, 2, 3, 4, 5], inputs: { mode: "veille" } },
   // 9 déc. 2026 (demande de tHIBS) : la SEC accepte les dépôts jusqu'à 22h à New York (4h à Paris) ; les achats d'initiés
   // du soir américain sont lus toutes les 10 min jusqu'à 4h au lieu d'attendre le lendemain matin
-  { id: "veilleur-soir", wf: "journal.yml", nom: "Veilleur (soir américain)", hm: "22:40", fin: "23:59", tous: 10, jours: [1, 2, 3, 4, 5], inputs: { mode: "veille" } },
+  { id: "veilleur-soir", wf: "journal.yml", nom: "Veilleur (soir américain)", hm: "22:40", fin: "23:59", tous: 5, jours: [1, 2, 3, 4, 5], inputs: { mode: "veille" } },
   { id: "veilleur-nuit", wf: "journal.yml", nom: "Veilleur (nuit, dépôts SEC tardifs)", hm: "00:00", fin: "04:00", tous: 10, jours: [2, 3, 4, 5, 6], inputs: { mode: "veille" } },
 ];
 const F_FERIES_US = ["2026-12-25", "2027-01-01", "2027-01-18", "2027-02-15", "2027-03-26", "2027-05-31", "2027-06-18", "2027-07-05", "2027-09-06", "2027-11-25", "2027-12-24"];
