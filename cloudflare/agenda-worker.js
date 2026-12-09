@@ -71,6 +71,8 @@ export default {
       // Scénarios de l'Agenda (IA gratuite, relue par un autre modèle) : un lot toutes les 12 minutes au plus, quand la minute est calme
       if (st.k <= 1 && NREQ < 10 && Date.now() - SC_A >= SC_PAS) { SC_A = Date.now(); try { await scenarios(env, Date.now()); } catch (x) {} }
       if (st.k <= 1 && NREQ < 22 && sea && G_FINI !== gCle) { try { const g = await graphiquesSoir(env, Date.now()); if (g.etape === "fini") G_FINI = gCle; } catch (x) {} }
+      // Météo du marché : toutes les 30 min au plus, quand la minute est calme (le fichier dit lui-même s'il est à jour)
+      if (st.k <= 1 && NREQ < 12 && Date.now() - MT_A >= 10 * 60e3) { MT_A = Date.now(); try { await meteo(env, Date.now()); } catch (x) {} }
       // Fondations : horloge des tâches GitHub Actions (même pendant une annonce), puis journal et santé quand la minute est calme
       try { await fondations(env, Date.now(), st.k > 1); } catch (x) {}
     })());
@@ -85,6 +87,7 @@ export default {
     if (url.pathname === "/ys") return rechercheYahoo(url);
     if (url.pathname === "/yh") return historiqueYahoo(url);
     if (url.pathname === "/fred") return serieFred(url);
+    if (url.pathname === "/meteo-test" || url.pathname === "/meteo-go") { try { NREQ = 0; return Response.json(await meteo(env, Date.now(), { force: true, ecrire: url.pathname === "/meteo-go" }), { headers: CORS }); } catch (e) { return Response.json({ erreur: String(e) }, { status: 500, headers: CORS }); } }
     if (url.pathname === "/vapid") { try { const c = await clesVapid(env); return Response.json({ cle: c.pub }, { headers: CORS }); } catch (e) { return Response.json({ erreur: String(e) }, { status: 500, headers: CORS }); } }
     if (url.pathname === "/graphiques-test" || url.pathname === "/graphiques-go") {
       try { NREQ = 0; return Response.json(await graphiquesSoir(env, Date.now(), { force: true, ecrire: url.pathname === "/graphiques-go", lot: url.pathname === "/graphiques-go" ? G_LOT : 1 }), { headers: CORS }); }
@@ -2980,4 +2983,136 @@ async function scAppel(env, S, role, sys, user, exclure, log) {
     }
   }
   return null;
+}
+
+// ---------- Météo du marché (9 déc. 2026, demande de tHIBS) ----------
+// Toutes les 30 min (semaine, 6h30 à 22h30 Paris ; toutes les 3 h le week-end), sans IA : data/meta/meteo.json.
+// Trois axes notés sur 10 : agenda du jour (0 à 4), volatilité et stress (0 à 4), flux d'infos (0 à 2).
+// La météo dit l'amplitude probable de la journée, jamais un sens (en 2026, les jours d'orage le Nasdaq avait plutôt rebondi).
+const MT_P = "data/meta/meteo.json";
+const MT_NIV = [["calme", "☀️"], ["nuageux", "⛅"], ["agité", "🌬️"], ["orage", "⛈️"], ["tempête", "🌪️"]];
+let MT_A = 0, MT_HY = { j: "", v: null };
+const mtNum = (x, d = 1) => (Math.round(x * 10 ** d) / 10 ** d).toLocaleString("fr-FR", { minimumFractionDigits: d, maximumFractionDigits: d });
+const mtPct = x => (x > 0 ? "+" : x < 0 ? "−" : "") + mtNum(Math.abs(x)) + " %";
+async function mtLire(env, P) {
+  NREQ++;
+  const r = await gh(env, P);
+  if (!r.ok) return { doc: null, sha: undefined };
+  const j = await r.json();
+  return { doc: j.content ? JSON.parse(b64d(j.content)) : null, sha: j.sha };
+}
+function mtYahoo(t) {
+  try { const x = JSON.parse(t), m = x.d.chart.result[0].meta; return { prix: m.regularMarketPrice, veille: m.chartPreviousClose || m.previousClose }; } catch (e) { return null; }
+}
+// Poids d'un événement du journal dans le flux d'infos
+function mtPoids(e) {
+  const t = e.type;
+  if (t === "mouvement") return 2;
+  if (t === "resultats") return 2;
+  if (t === "communique") return 1;
+  if (t === "depeche") return e.rang <= 2 ? 1 : 0.25;
+  if (t === "depot_reglementaire") return e.donnees && e.donnees.important ? 1 : 0.3;
+  if (t === "initie") return 0.5;
+  return 0;
+}
+const mtSomme = (L, a, b) => L.filter(e => { const q = Date.parse(e.quand || ""); return q >= a && q < b; }).reduce((s, e) => s + mtPoids(e), 0);
+// Heure Paris d'un événement du brief (« 20:00 », « Après clôture US »…)
+function mtHeure(h) {
+  if (/^\d{1,2}:\d{2}$/.test(h || "")) return h.padStart(5, "0");
+  if (/apr[eè]s.*cl[oô]ture/i.test(h || "")) return "22:05";
+  if (/avant.*ouverture/i.test(h || "")) return "13:00";
+  return "";
+}
+const mtH = h => h === "22:05" ? "après la clôture de New York" : h === "13:00" ? "avant l'ouverture de New York" : "à " + h.replace(":", "h").replace(/h00$/, "h");
+async function meteo(env, now, opts = {}) {
+  const offP = fDecal(now, "Europe/Paris"), loc = new Date(now + offP), jour = fYmd(loc), hm = loc.getUTCHours() * 60 + loc.getUTCMinutes(), wd = loc.getUTCDay(), we = wd === 0 || wd === 6;
+  const { doc: ancien, sha } = await mtLire(env, MT_P);
+  if (!opts.force) {
+    const age = ancien && ancien.maj ? now - Date.parse(ancien.maj) : 1e12;
+    if (we ? age < 3 * 3600e3 : (age < 25 * 60e3 || hm < 390 || hm > 1350)) return { saute: "pas l'heure" };
+  }
+  const hier = fJourPrec(jour), raisons = [];
+  const [brief, jA, jH, wl, yq] = await Promise.all([
+    mtLire(env, PATH).then(x => x.doc), mtLire(env, "data/journal/" + jour + ".json").then(x => x.doc), mtLire(env, "data/journal/" + hier + ".json").then(x => x.doc),
+    mtLire(env, "data/watchlist/main.json").then(x => x.doc), Promise.all(["^VIX", "^VIX3M", "NQ=F"].map(s => (NREQ++, graphique(s))))]);
+  const WL = new Set(((wl && wl.sections) || []).flatMap(s => s.items || []).filter(i => i.k === "stock" || i.k === "etf").map(i => String(i.t).toUpperCase()));
+  // 1. Agenda du jour
+  const ev = ((brief && brief.semaine) || []).filter(e => e.date === jour).map(e => Object.assign({ h: mtHeure(e.heure) }, e));
+  const forts = ev.filter(e => e.importance >= 3), moyens = ev.filter(e => e.importance === 2);
+  const tkRes = new Set();
+  ev.forEach(e => { const m = /^([A-Z][A-Z0-9.\-]{0,9}) : r[ée]sultats/.exec(e.nom || ""); if (m && WL.has(m[1])) tkRes.add(m[1]); });
+  ((jA && jA.evenements) || []).forEach(e => { if (e.type === "resultats") (e.tickers || []).forEach(t => { if (WL.has(t)) tkRes.add(t); }); });
+  let pA = Math.min(4, forts.length * 2 + moyens.length * 0.5 + (tkRes.size ? 1 : 0));
+  if (forts.length) {
+    const L = forts.slice().sort((a, b) => (a.h || "99").localeCompare(b.h || "99")), e = L[0];
+    const nm = x => { const r = /^([A-Z][A-Z0-9.\-]{0,9}) : r[ée]sultats/.exec(x.nom || ""); if (r) return "les résultats " + (/^[AEIOUY]/.test(r[1]) ? "d'" : "de ") + r[1]; const n = x.nom.replace(/\s*\(.*$/, "").replace(/,.*$/, ""); return /^[A-Z]/.test(n) && !/^[A-Z]{2,}[A-Z.\-]* :/.test(n) ? n.charAt(0).toLowerCase() + n.slice(1) : n; };
+    const f = L[1];
+    raisons.push({ p: forts.length * 2, axe: "agenda", t: "Rendez-vous majeur " + (e.h ? mtH(e.h) : "aujourd'hui") + " : " + nm(e) + (f ? ", puis " + nm(f) + (f.h ? " " + mtH(f.h) : "") + (L.length > 2 ? " et " + (L.length - 2) + " autre" + (L.length > 3 ? "s" : "") : "") : "") + "." });
+  } else if (moyens.length) raisons.push({ p: moyens.length * 0.5, axe: "agenda", t: "Pas d'annonce majeure aujourd'hui, seulement " + moyens.length + " rendez-vous d'importance moyenne." });
+  else if (!we) raisons.push({ p: 0, axe: "agenda", t: "Aucune annonce importante n'est prévue aujourd'hui à l'agenda." });
+  if (tkRes.size) raisons.push({ p: 1, axe: "agenda", t: "Ta watchlist publie des résultats aujourd'hui : " + [...tkRes].slice(0, 4).join(", ") + ", ce qui peut faire bouger ces titres de plusieurs pour cent." });
+  // 2. Volatilité et stress
+  const [vix, v3, nq] = yq.map(mtYahoo);
+  let pV = 0, hy5 = null;
+  if (vix && vix.prix) {
+    const v = vix.prix; pV = v < 15 ? 0 : v < 20 ? 1 : v < 25 ? 2 : v < 30 ? 3 : 4;
+    const dv = vix.veille ? (v / vix.veille - 1) * 100 : 0;
+    raisons.push({ p: pV + 0.1, axe: "vol", t: v < 15 ? "La peur reste basse : le VIX est à " + mtNum(v) + ", sous le seuil de 15 qui marque un marché tranquille."
+      : v < 20 ? "La nervosité est normale : le VIX est à " + mtNum(v) + ", entre 15 et 20" + (Math.abs(dv) >= 8 ? ", en " + (dv > 0 ? "hausse" : "baisse") + " de " + mtNum(Math.abs(dv), 0) + " % sur la veille." : ".")
+      : "Le marché paie cher pour se protéger : le VIX est à " + mtNum(v) + ", au dessus de " + (v < 25 ? 20 : v < 30 ? 25 : 30) + (Math.abs(dv) >= 8 ? ", en " + (dv > 0 ? "hausse" : "baisse") + " de " + mtNum(Math.abs(dv), 0) + " % sur la veille." : ".") });
+    if (v3 && v3.prix && v > v3.prix) { pV += 1; raisons.push({ p: 1.5, axe: "vol", t: "La peur se concentre sur les prochains jours : le VIX (" + mtNum(v) + ") dépasse le VIX à 3 mois (" + mtNum(v3.prix) + "), ce qui n'arrive qu'en période de tension." }); }
+  }
+  const dnq = nq && nq.prix && nq.veille ? (nq.prix / nq.veille - 1) * 100 : null;
+  if (dnq != null && Math.abs(dnq) >= 1) { pV += 1; raisons.push({ p: 1.2, axe: "vol", t: "Les futures du Nasdaq bougent déjà de " + mtPct(dnq) + " depuis la clôture d'hier, un écart qui annonce une séance mouvementée." }); }
+  try {
+    if (MT_HY.j !== jour) {
+      const c = new Date(now - 30 * 864e5).toISOString().slice(0, 10);
+      const r = await fetch("https://fred.stlouisfed.org/graph/fredgraph.csv?id=BAMLH0A0HYM2&cosd=" + c, { headers: { "User-Agent": UA, Accept: "text/csv,*/*" } }); NREQ++;
+      const L = (await r.text()).trim().split("\n").slice(1).map(l => parseFloat(l.split(",")[1])).filter(x => isFinite(x));
+      MT_HY = { j: jour, v: L.length >= 6 ? L[L.length - 1] - L[L.length - 6] : null, n: L[L.length - 1] };
+    }
+    hy5 = MT_HY.v;
+  } catch (e) {}
+  if (hy5 != null && hy5 >= 0.3) { pV += 1; raisons.push({ p: 1.3, axe: "vol", t: "Les prêteurs deviennent prudents : l'écart de taux des entreprises fragiles s'est élargi de " + mtNum(hy5, 2) + " point en une semaine." }); }
+  pV = Math.min(4, pV);
+  // 3. Flux d'infos (24 dernières heures contre la normale des 5 derniers jours ouvrés)
+  const jours = Object.assign({}, (ancien && ancien.jours) || {});
+  const EH = (jH && jH.evenements) || [], EA = (jA && jA.evenements) || [];
+  if (jH && jours[hier] == null) jours[hier] = Math.round(EH.reduce((s, e) => s + mtPoids(e), 0) * 10) / 10;
+  if (!we && (!ancien || !ancien.amorce)) {
+    // amorce : les journées ouvrées précédentes, lues une seule fois
+    let d = hier, n = 0;
+    while (n < 5) { d = fJourPrec(d); if (fWd(d) === 0 || fWd(d) === 6) continue; n++; if (jours[d] == null) { const x = (await mtLire(env, "data/journal/" + d + ".json")).doc; if (x) jours[d] = Math.round((x.evenements || []).reduce((s, e) => s + mtPoids(e), 0) * 10) / 10; } }
+  }
+  Object.keys(jours).sort().slice(0, -15).forEach(k => delete jours[k]);
+  const base = Object.keys(jours).filter(k => k < jour && fWd(k) !== 0 && fWd(k) !== 6).sort().slice(-5).map(k => jours[k]).sort((a, b) => a - b);
+  const norm = base.length >= 3 ? base[Math.floor(base.length / 2)] : null;
+  const recents = [...EH, ...EA].filter(e => Date.parse(e.quand || "") >= now - 864e5);
+  const flux = mtSomme(recents, now - 864e5, now + 6e4), ratio = norm ? flux / norm : null;
+  let pF = we || ratio == null ? 0 : ratio >= 2 ? 2 : ratio >= 1.5 ? 1 : 0;
+  const mv = recents.filter(e => e.type === "mouvement"), mvT = [...new Set(mv.flatMap(e => e.tickers || []))];
+  const nOff = recents.filter(e => e.type === "resultats" || (e.type === "depot_reglementaire" && e.donnees && e.donnees.important)).length;
+  if (ratio != null && !we) {
+    const qui = mvT.length ? mvT.length + " décrochage" + (mvT.length > 1 ? "s" : "") + " inhabituel" + (mvT.length > 1 ? "s" : "") + " sur ta watchlist (" + mvT.slice(0, 3).join(", ") + ")" : "";
+    const off = nOff ? nOff + " publication" + (nOff > 1 ? "s" : "") + " officielle" + (nOff > 1 ? "s" : "") + " importante" + (nOff > 1 ? "s" : "") : "";
+    const det = [qui, off].filter(Boolean).join(" et ");
+    raisons.push({ p: pF + (mvT.length >= 3 ? 0.8 : 0), axe: "flux", t: (ratio >= 2 ? "Le flux d'infos est deux fois plus dense que d'habitude" : ratio >= 1.5 ? "Le flux d'infos est plus dense que d'habitude" : ratio < 0.7 ? "Le flux d'infos est plus calme que d'habitude" : "Le flux d'infos est dans la normale") + (det ? " : " + det + " depuis hier à la même heure." : ".") });
+  }
+  if (we) raisons.unshift({ p: 9, axe: "agenda", t: "Les Bourses sont fermées aujourd'hui : la météo reprend son sens lundi matin." });
+  // Total, niveau et heure clé
+  const score = Math.round((pA + pV + pF) * 10) / 10, s = Math.round(score);
+  const niv = we ? 0 : s <= 2 ? 0 : s <= 4 ? 1 : s <= 6 ? 2 : s <= 8 ? 3 : 4;
+  const hmS = String(Math.floor(hm / 60)).padStart(2, "0") + ":" + String(hm % 60).padStart(2, "0");
+  const avenir = ev.filter(e => e.h && e.h > hmS && e.importance >= 2).sort((a, b) => (b.importance - a.importance) || a.h.localeCompare(b.h));
+  let cle = null;
+  if (avenir.length) cle = { heure: avenir[0].h === "22:05" ? "22h" : avenir[0].h.replace(":", "h").replace(/h00$/, "h"), quoi: avenir[0].nom.replace(/\s*\(.*\)\s*$/, "") };
+  else if (!we && hmS < "15:30") cle = { heure: "15h30", quoi: "Ouverture de New York" };
+  const R = raisons.sort((a, b) => b.p - a.p).slice(0, 3).map(r => r.t);
+  const out = { maj: new Date(now).toISOString(), jour, niveau: niv, nom: MT_NIV[niv][0], emoji: MT_NIV[niv][1], score, axes: { agenda: pA, vol: pV, flux: pF }, raisons: R, cle,
+    donnees: { vix: vix && vix.prix, vix3m: v3 && v3.prix, nasdaqFutures: dnq != null ? Math.round(dnq * 100) / 100 : null, ecartHy5j: hy5 != null ? Math.round(hy5 * 100) / 100 : null, flux: Math.round(flux * 10) / 10, fluxNormal: norm },
+    jours, amorce: true };
+  if (opts.ecrire === false) return out;
+  const w = await gh(env, MT_P, { method: "PUT", body: JSON.stringify({ message: "Météo du marché : " + out.nom + " (" + score + "/10)", content: b64e(JSON.stringify(out, null, 1) + "\n"), sha }) }); NREQ++;
+  out.ecrit = w.ok || w.status;
+  return out;
 }
