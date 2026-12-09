@@ -852,8 +852,10 @@ async function yahooChart(t){try{const base=await srvUrl();if(!base)return null;
   const W=w.slice(-160);return{t,asOf:d[d.length-1][0],d:d.slice(-300),w:W,wAsOf:W[W.length-1][0],src:'Yahoo Finance'}}catch(e){return null}}
 async function getChartFull(t){const C=await getChart(t);if(C&&C.d&&C.d.length>=20&&days(C.d[C.d.length-1][0])>=-4)return C;
   const Y=await yahooChart(t);if(Y&&(!C||!C.d||!C.d.length||Y.asOf>C.d[C.d.length-1][0])){charts[t]=Y;return Y}return C}
-const libs={};let libIdx=null,libMeta=null,lbSort={k:'score',d:-1};
-async function getLib(t){if(t in libs)return libs[t];libs[t]=null;if(!db)return null;try{const s=await db.doc('lib/'+docId(t)).get();if(s.exists)libs[t]=s.data()}catch(e){}return libs[t]}
+const libs={};let libIdx=null,libIdxAll=null,libMeta=null,lbSort={k:'score',d:-1};
+/* fiches non vertes : gardées dans les données, fermées dans l'appli tant qu'elles ne passent pas au vert */
+function libLocked(t){const r=libIdxAll&&libIdxAll.items&&libIdxAll.items[t];return !!r&&((r.verif||{}).statut)!=='vert'}
+async function getLib(t){if(libLocked(t))return null;if(t in libs)return libs[t];libs[t]=null;if(!db)return null;try{const s=await db.doc('lib/'+docId(t)).get();if(s.exists)libs[t]=s.data()}catch(e){}return libs[t]}
 async function getFond(t){if(t in fonds)return fonds[t];fonds[t]=null;if(!db)return null;try{const s=await db.doc('fond/'+docId(t)).get();if(s.exists)fonds[t]=s.data()}catch(e){}return fonds[t]}
 
 /* ---------- MACRO ---------- */
@@ -1480,7 +1482,7 @@ async function openTicker(t){
   if(location.hash!=='#titre')location.hash='titre';
   $('#t-in').value=t;const body=$('#t-body');const it=findItem(t);try{window.scrollTo({top:0})}catch(e){}
   body.innerHTML='<p class="muted" style="margin-top:16px">Chargement de '+esc(t)+'…</p>';
-  const [C,F0,L0]=await Promise.all([getChartFull(t),getFond(t),getLib(t)]);const F=F0||(L0&&L0.ov?{t,asOf:L0.asOf,ov:L0.ov,q:(L0.fQ||[]).slice(-8),src:'ratios Yahoo Finance, comptes SEC'}:null);if(F&&!fonds[t])fonds[t]=F;if(F&&L0&&L0.these&&(!F.these||String(L0.these.majA||'')>String(F.these.majA||'')))F.these=L0.these;
+  const lk=libLocked(t);const [C,F0,L0]=await Promise.all([getChartFull(t),lk?null:getFond(t),getLib(t)]);const F=F0||(L0&&L0.ov?{t,asOf:L0.asOf,ov:L0.ov,q:(L0.fQ||[]).slice(-8),src:'ratios Yahoo Finance, comptes SEC'}:null);if(F&&!fonds[t])fonds[t]=F;if(F&&L0&&L0.these&&(!F.these||String(L0.these.majA||'')>String(F.these.majA||'')))F.these=L0.these;
   if(current!==t)return;
   renderTitre(t,it,C,F);
 }
@@ -1674,8 +1676,9 @@ function renderFia(all){const n=[0,0,0,0];all.forEach(r=>n[r.fia]++);const T=all
 function renderLib(){try{renderSuivi()}catch(e){}
   const items=(libIdx&&libIdx.items)||{};const U=(libMeta&&libMeta.univers)||[];const done=Object.keys(items);
   const nV=done.filter(t=>((items[t].verif||{}).statut)==='vert').length;
-  $('#lb-meta').textContent=done.length.toLocaleString('fr-FR')+' fiche'+(done.length>1?'s':'')+' · '+nV.toLocaleString('fr-FR')+' vérifiée'+(nV>1?'s':'')+' sans écart';
-  $('#lb-bar').style.width=(done.length?nV/done.length*100:0)+'%';
+  const nAll=Object.keys((libIdxAll&&libIdxAll.items)||{}).length,nHid=nAll-done.length;
+  $('#lb-meta').textContent=nV.toLocaleString('fr-FR')+' fiche'+(nV>1?'s':'')+' vérifiée'+(nV>1?'s':'')+' sans écart'+(nHid>0?' · '+nHid.toLocaleString('fr-FR')+' en vérification, ouvertes dès leur passage au vert':'');
+  $('#lb-bar').style.width=(nAll?nV/nAll*100:0)+'%';
   const secs=[...new Set(done.map(t=>items[t].secteur).filter(Boolean))].sort();const sel=$('#lb-sec');const cur=sel.value;
   sel.innerHTML='<option value="">Tous secteurs</option>'+secs.map(s=>`<option ${s===cur?'selected':''}>${esc(s)}</option>`).join('');
   const q=$('#lb-q').value.trim().toUpperCase();
@@ -1738,7 +1741,8 @@ function renderOCDet(F,N){const det=$('#oc-det');if(!ocSel){det.innerHTML='';ret
   det.innerHTML='<div class="note" style="margin-top:10px"><div class="row sp"><b>'+esc(ocLab(ocDim,ocSel))+' · '+sub.length+' fiche'+(sub.length>1?'s':'')+'</b><button class="ghost" data-ocv="'+esc(ocSel)+'" style="min-height:30px;padding:2px 10px">Fermer</button></div><div class="oc-sub">'+parts.join('')+'</div><h4 style="margin:12px 0 4px">Fiches concernées</h4><div>'+tk.map(([t,f])=>'<button class="chip" data-t="'+esc(t)+'" data-hist="1" title="'+esc(f.st)+'"><span class="dot" style="color:'+(f.st==='rouge'?'var(--down)':f.st==='orange'?'#f0a020':'var(--mute)')+'"></span>&nbsp;'+esc(t)+'</button>').join('')+'</div></div>'}
 let histL=null;
 function renderHist(t){
-  const box=$('#sub-hist');const L=libs[t];histL=L;
+  const box=$('#sub-hist');if(libLocked(t)){histL=null;box.innerHTML='<div class="empty"><b>Fiche en vérification.</b> Ses chiffres ne concordent pas encore entre les sources : elle reste fermée et s\'ouvrira d\'elle même dès qu\'elle passera au vert (vérification du matin).</div>';return}
+  const L=libs[t];histL=L;
   if(!L){box.innerHTML=`<div class="empty">Pas encore de fiche historique pour ${esc(t)}. ${libMeta&&(libMeta.ordre||[]).includes(t)?'Elle est dans la file de la bibliothèque Nasdaq-100.':'Ce titre ne fait pas partie de la bibliothèque.'} ${libMeta&&!(libMeta.ordre||[]).slice(0,1).includes(t)?`<div class="row" style="margin-top:8px"><button id="lb-add">Mettre ${esc(t)} en tête de la file</button></div>`:''}</div>`;const b=$('#lb-add');if(b)b.onclick=async()=>{b.disabled=true;try{const s=await db.doc('meta/library').get();const M=JSON.parse(JSON.stringify(s.data()));M.ordre=[t,...(M.ordre||[]).filter(x=>x!==t)];if(M.echecs)delete M.echecs[t];await db.doc('meta/library').set(M);libMeta=M;b.textContent='Ajouté : prochaine fiche construite';renderLib()}catch(e){b.disabled=false;b.textContent='Échec, réessaie'}};return}
   const P=L.profil||{},R=L.radar||{},fA=L.fA||[],T=L.these;
   const thCard=T?`<div class="card"><h3>Thèses</h3>${T.resume?'<p>'+esc(T.resume)+'</p>':''}<div class="grid2"><div class="th-col"><h4><span class="dot up"></span>Thèse haussière</h4><ul>${(T.haussiere||[]).map(x=>'<li>'+esc(x)+'</li>').join('')}</ul></div><div class="th-col"><h4><span class="dot down"></span>Thèse baissière</h4><ul>${(T.baissiere||[]).map(x=>'<li>'+esc(x)+'</li>').join('')}</ul></div></div>${T.surveiller&&T.surveiller.length?`<div class="th-col" style="margin-top:10px"><h4>Ce qui départagera les deux</h4><ul>${T.surveiller.map(x=>'<li>'+esc(x)+'</li>').join('')}</ul></div>`:''}<p class="small">Rédigé le ${esc(shortD(T.majA||L.asOf))} à partir des comptes de la fiche et de sources publiques. Ce n'est pas une recommandation : ces thèses servent à savoir quoi surveiller.</p></div>`:'';
@@ -2095,7 +2099,7 @@ async function fhRefresh(){
   }finally{fhQBusy=false;renderNative()}
 }
 setTimeout(fhRefresh,2500);setInterval(()=>{const ss=nySession();if(ss!=='closed'||Object.keys(fhQ).length===0)fhRefresh()},180000);
-function fullName(i){const L=libIdx&&libIdx.items&&libIdx.items[i.t];return(FHP[i.t]&&FHP[i.t].n)||(L&&L.nom)||i.n||(YQ.q&&YQ.q[i.t]&&YQ.q[i.t].name)||KLAB[i.k]||''}
+function fullName(i){const L=libIdxAll&&libIdxAll.items&&libIdxAll.items[i.t];return(FHP[i.t]&&FHP[i.t].n)||(L&&L.nom)||i.n||(YQ.q&&YQ.q[i.t]&&YQ.q[i.t].name)||KLAB[i.k]||''}
 /* cours de repli : Yahoo Finance relevé toutes les 10 min par GitHub Actions (cache/yahoo), crypto en direct par Binance */
 let YQ={q:{}};const BIN={};
 async function yqLoad(){if(!db||document.visibilityState!=='visible')return;try{const d=await db.doc('cache/yahoo').get();if(d.exists){const c=JSON.parse(JSON.stringify(d.data()));const q=c.q||{};for(const t in YQ.q){const L=YQ.q[t];if(L&&L.fetched&&(!q[t]||L.t>=(q[t].t||0)))q[t]=L}c.q=q;YQ=c;renderNative()}}catch(e){}}
@@ -2397,7 +2401,7 @@ $('#cfg-test').onclick=async e=>{
 };
 $('#cfg-show')&&($('#cfg-show').onclick=e=>{const f=[...document.querySelectorAll('#cfg-form input[id^="cfg-"]')].filter(i=>i.id!=='cfg-ghRepo');const vis=f.some(i=>i.type==='text');f.forEach(i=>{i.type=vis?'password':'text';i._eye&&i._eye()});e.target.textContent=vis?'Afficher les clés':'Masquer les clés'});
 /* ---------- Version de l'appli et mise à jour (même site pour le web, l'iPhone et l'APK Android) ---------- */
-const DESK_VER='2026-12-09 b6';
+const DESK_VER='2026-12-09 b7';
 if('serviceWorker' in navigator&&location.protocol==='https:'){
   const hadCtl=!!navigator.serviceWorker.controller;let reloaded=false;
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadCtl&&!reloaded){reloaded=true;location.reload()}});
@@ -2745,7 +2749,7 @@ async function trFr(x){if(!x)return'';const k='desk-tr:'+hashS(x);if(TRC[k])retu
 function trFill(root){root.querySelectorAll('[data-tr]').forEach(el=>{const o=el.dataset.tr;el.removeAttribute('data-tr');trFr(o).then(v=>{if(v){el.textContent=v;const m=el.closest('.recap')&&el.closest('.recap').querySelector('.tr-m');if(m)m.hidden=false}})})}
 function chgOf(t){const i=findItem(t);if(i){try{const v=nativeVals(i);if(v.chp!=null&&isFinite(v.chp))return v.chp}catch(e){}}const q=FQ[t]&&FQ[t].q;if(q&&q.pc)return(q.p/q.pc-1)*100;return null}
 function mktChg(){for(const t of['NDQ','QQQ','SPX','SPY']){const c=chgOf(t);if(c!=null)return{t,c}}const m=macro&&(macro.items||[]).find(x=>x.id==='NDQ');const v=m?num(m.var1j):null;return v!=null?{t:'NDQ',c:v}:null}
-const secteurOf=t=>{const L=libIdx&&libIdx.items&&libIdx.items[t];return L&&L.secteur||null};
+const secteurOf=t=>{const L=libIdxAll&&libIdxAll.items&&libIdxAll.items[t];return L&&L.secteur||null};
 function earnDate(t){const r=cal&&(cal.rows||[]).find(x=>x.s===t);if(r&&r.d)return r.d;const L=libs[t];return L&&L.cons&&L.cons.next&&L.cons.next.d||null}
 function whyMove(t,ch){const out=[];let cause='';
   const ed=earnDate(t);if(ed&&days(ed)<=0&&days(ed)>=-3){out.push('Réaction à ses résultats, publiés le '+shortD(ed)+'.');cause='res'}
@@ -3187,7 +3191,7 @@ document.addEventListener('click',e=>{const d=$('#sante-dot'),p=$('#sante-pop');
   db.doc('briefs/soir').onSnapshot(s=>{soir=s.exists?s.data():null;renderBrief()},()=>{});
   db.doc('macro/latest').onSnapshot(s=>{macro=s.exists?s.data():null;renderMacro();renderAttention();renderWL()},()=>{$('#m-meta').textContent='Macro illisible pour le moment'});
   db.doc('meta/audit').get().then(s=>{audit=s.exists?s.data():null}).catch(()=>{});
-  db.doc('meta/libIndex').onSnapshot(s=>{libIdx=s.exists?s.data():null;renderLib();renderTitreHome()},()=>{});
+  db.doc('meta/libIndex').onSnapshot(s=>{libIdxAll=s.exists?s.data():null;libIdx=libIdxAll&&libIdxAll.items?{...libIdxAll,items:Object.fromEntries(Object.entries(libIdxAll.items).filter(([,r])=>((r.verif||{}).statut)==='vert'))}:libIdxAll;renderLib();renderTitreHome()},()=>{});
   db.doc('meta/bourses').get().then(s=>{bourses=s.exists?s.data():null;renderTitreHome()}).catch(()=>{});
   db.doc('meta/library').get().then(s=>{libMeta=s.exists?s.data():null;renderLib()}).catch(()=>{});
   db.doc('meta/coince').onSnapshot(s=>{ocDoc=s.exists?s.data():null;renderOC()},()=>{});
