@@ -839,7 +839,7 @@ const MKT=new Set(['index','fx','crypto','commo']);
 
 let db=null,mcp=null,sample=null;
 let wlErr=null,wl=null,brief=null,soir=null,macro=null,cal=null,pf=null,journal=null,editing=false,current=null,briefMode=null;
-const charts={},fonds={};let cIdx=null;
+const charts={},fonds={};let cIdx=null,cSans=[];
 let quota=0;try{const q=JSON.parse(localStorage.getItem('desk-quota')||'{}');if(q.d===TODAY)quota=q.n}catch(e){}
 const bumpQuota=()=>{quota++;try{localStorage.setItem('desk-quota',JSON.stringify({d:TODAY,n:quota}))}catch(e){};showQuota()};
 const showQuota=()=>{$('#t-quota').textContent=quota+' requête'+(quota>1?'s':'')+' sur 25 aujourd\'hui, depuis cet appareil'};
@@ -1707,7 +1707,7 @@ async function loadChartNow(t,btn){
     const d=Object.entries(ts).map(([k,v])=>[k,num(v['1. open']),num(v['2. high']),num(v['3. low']),num(v['4. close']),num(v['5. volume'])]).sort((a,b)=>a[0].localeCompare(b[0]));
     let w=[];try{const q=await avCall('TIME_SERIES_WEEKLY',{symbol:t,datatype:'json'});const ws=q&&q['Weekly Time Series'];if(ws)w=Object.entries(ws).map(([k,v])=>[k,num(v['4. close'])]).sort((a,b)=>a[0].localeCompare(b[0])).slice(-160)}catch(e){}
     const C={t,asOf:d[d.length-1][0],d,w,wAsOf:w.length?w[w.length-1][0]:null,src:'Alpha Vantage'};charts[t]=C;
-    if(db){db.doc('charts/'+docId(t)).set(C).catch(()=>{});const A=analyse(C);if(A){cIdx=cIdx||{};cIdx[t]={c:A.last,ch:A.ch,p1m:A.p1m,rsi:A.rsi,tr:A.trend.t,trc:A.trend.c,d:A.date};db.doc('meta/chartsIndex').set({items:cIdx}).catch(()=>{})}}
+    if(db){db.doc('charts/'+docId(t)).set(C).catch(()=>{});const A=analyse(C);if(A){cIdx=cIdx||{};cIdx[t]={c:A.last,ch:A.ch,p1m:A.p1m,rsi:A.rsi,tr:A.trend.t,trc:A.trend.c,d:A.date};db.doc('meta/chartsIndex').set({items:cIdx,sansHisto:cSans}).catch(()=>{})}}
     openTicker(t);
   }catch(e){btn.disabled=false;btn.textContent='Réessayer';btn.insertAdjacentHTML('afterend','<p class="err">'+esc(connMsg(e))+'</p>')}
 }
@@ -2388,7 +2388,7 @@ $('#wl-addp').onsubmit=e=>{e.preventDefault();const v=$('#wl-addin').value.trim(
   if(m&&!allItems().some(i=>i.t===m.symbol))wlAdd(m);else $('#wl-addmsg').textContent='Choisis un titre dans la liste de suggestions pour être sûr qu\'il existe.'};
 function wlAdd(x){if(!wl||wlErr){$('#wl-addmsg').textContent='Watchlist pas encore chargée, réessaie dans un instant.';return}
   const v=x.symbol;if(allItems().some(i=>i.t===v)){$('#wl-addmsg').textContent=v+' est déjà dans ta watchlist.';return}
-  const sc=wl.sections[wl.sections.length-1];sc.items.push(Object.assign({t:v,k:/ETF|ETP/i.test(x.type||'')?'etf':/crypto/i.test(x.type||'')?'crypto':'stock',n:x.description},/\.[A-Z]{2,}$/.test(v)?{eu:true}:{}));tvColl=tvColl.filter(x=>x!==sc.name);
+  const sc=wl.sections[wl.sections.length-1];sc.items.push(Object.assign({t:v,a:Date.now(),k:/ETF|ETP/i.test(x.type||'')?'etf':/crypto/i.test(x.type||'')?'crypto':'stock',n:x.description},/\.[A-Z]{2,}$/.test(v)?{eu:true}:{}));tvColl=tvColl.filter(x=>x!==sc.name);
   saveWL();renderWL();try{renderTVWL()}catch(x){}renderNative();wlAddOpen(false);
   try{if(fh&&fh.readyState===1)fh.send(JSON.stringify({type:'subscribe',symbol:v}))}catch(x){}setTimeout(fhRefresh,500);
   // descend jusqu'au nouveau titre (en bas de la liste) une fois la liste redessinée, et le fait clignoter
@@ -2639,7 +2639,7 @@ $('#cfg-test').onclick=async e=>{
 };
 $('#cfg-show')&&($('#cfg-show').onclick=e=>{const f=[...document.querySelectorAll('#cfg-form input[id^="cfg-"]')].filter(i=>i.id!=='cfg-ghRepo');const vis=f.some(i=>i.type==='text');f.forEach(i=>{i.type=vis?'password':'text';i._eye&&i._eye()});e.target.textContent=vis?'Afficher les clés':'Masquer les clés'});
 /* ---------- Version de l'appli et mise à jour (même site pour le web, l'iPhone et l'APK Android) ---------- */
-const DESK_VER='2026-12-10 a';
+const DESK_VER='2026-12-10 b';
 if('serviceWorker' in navigator&&location.protocol==='https:'){
   const hadCtl=!!navigator.serviceWorker.controller;let reloaded=false;
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadCtl&&!reloaded){reloaded=true;location.reload()}});
@@ -2787,7 +2787,7 @@ document.addEventListener('click',e=>{
   const c=e.target.closest('[data-t]');if(c&&!editing){if(c.dataset.hist)sub='hist';else if(c.closest('#wl'))sub='graph';openTicker(c.dataset.t);return}
 });
 document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches('[data-ev]')){e.preventDefault();e.target.click();return}if((e.key==='Enter'||e.key===' ')&&e.target.matches('tr.r[data-t]')&&!editing){e.preventDefault();openTicker(e.target.dataset.t)}});
-document.addEventListener('submit',e=>{const f=e.target.closest('[data-add]');if(!f)return;e.preventDefault();const v=f.querySelector('input').value.trim().toUpperCase();if(!v)return;wl.sections[+f.dataset.add].items.push({t:v,k:'stock'});renderWL();saveWL()});
+document.addEventListener('submit',e=>{const f=e.target.closest('[data-add]');if(!f)return;e.preventDefault();const v=f.querySelector('input').value.trim().toUpperCase();if(!v)return;wl.sections[+f.dataset.add].items.push({t:v,k:'stock',a:Date.now()});renderWL();saveWL()});
 
 /* recherche de la page Analyse : watchlist et bibliothèque d'abord, puis Finnhub */
 let tSugg=[],tSuggT=null,tSuggQ='';
@@ -3443,8 +3443,11 @@ function renderFrais(){const box=$('#frais');if(!box||!db)return;const L=[];
   if(brief)chk('Brief du matin',brief.date,jourOuvre(9.5),'',FORCER);else L.push('<b>Brief du matin</b> : pas de brief du jour'+FORCER);
   if(brief&&brief.date===TODAY)((brief.semaine)||[]).forEach(e=>{if(!evIsToday(e)||(e.importance||1)<2)return;const w=evManque(e);if(w)L.push('<b>Agenda</b> : '+esc(e.nom)+(e.heure?' ('+esc(e.heure)+')':'')+'. '+esc(w))});
   if(macro)chk('Macro en un coup d\'oeil',macro.generatedAt?ymd(new Date(macro.generatedAt)):macro.asOf,jourOuvre(9.5));
-  if(cIdx&&Object.keys(cIdx).length){const att=seanceUS(90),ts=allItems().filter(i=>(i.k==='stock'||i.k==='etf')&&!i.eu).map(i=>i.t);
-    const vieux=ts.filter(t=>!cIdx[t]||String(cIdx[t].d||'')<att);
+  if(cIdx&&Object.keys(cIdx).length){const att=seanceUS(90),its=allItems().filter(i=>(i.k==='stock'||i.k==='etf')&&!i.eu),ts=its.map(i=>i.t);
+    /* 10 déc. 2026 : pas d'alerte pour un titre pas encore coté chez Yahoo (cSans, noté par le serveur) ni pour un titre ajouté
+       depuis moins d'une heure (le serveur le rattrape seul dans les 15 min) ; un titre récent a son graphique depuis sa première séance */
+    const neuf={};its.forEach(i=>{if(i.a&&Date.now()-i.a<36e5)neuf[i.t]=1});
+    const vieux=ts.filter(t=>!cSans.includes(t)&&!neuf[t]&&(!cIdx[t]||String(cIdx[t].d||'')<att));
     if(vieux.length){const ds=vieux.map(t=>cIdx[t]&&cIdx[t].d).filter(Boolean).sort();L.push('<b>Graphiques et indicateurs</b> : '+vieux.length+' titre'+(vieux.length>1?'s':'')+' de la watchlist sur '+ts.length+' sans la séance du '+esc(shortD(att))+(ds.length?' (le plus ancien au '+esc(shortD(ds[0]))+')':'')+' : '+esc(vieux.slice(0,8).join(', '))+(vieux.length>8?'…':''))}}
   if(veilleDoc&&veilleDoc.etat)chk('Veille événements',veilleDoc.etat.etape==='fini'?veilleDoc.etat.jour:jPrec(veilleDoc.etat.jour||'2000-01-02'),seanceUS(120),'dernière séance relevée');
   if(scanDoc)chk('Scanner',scanDoc.date,jourOuvre(9.5),'dernier calcul');
@@ -3508,7 +3511,7 @@ document.addEventListener('click',e=>{const d=$('#sante-dot'),p=$('#sante-pop');
   db.doc('meta/mesure').onSnapshot(s=>{mesureDoc=s.exists?s.data():null;renderScan();renderJournal()},()=>{});
   routineLoad();learnLoad();
   setTimeout(()=>{try{renderFrais()}catch(e){}},5000);
-  db.doc('meta/chartsIndex').onSnapshot(s=>{cIdx=s.exists?JSON.parse(JSON.stringify(s.data().items||{})):{};renderWL();renderMovers()},()=>{});
+  db.doc('meta/chartsIndex').onSnapshot(s=>{cIdx=s.exists?JSON.parse(JSON.stringify(s.data().items||{})):{};cSans=s.exists&&Array.isArray(s.data().sansHisto)?s.data().sansHisto.slice():[];renderWL();renderMovers()},()=>{});
   const loadWL=async()=>{try{const w=await db.doc('watchlist/main').get();wl=w.exists?JSON.parse(JSON.stringify(w.data())):{sections:[{name:'Ma liste',items:[]}]};wlErr=null}catch(e){wlErr=(window.DESK_LASTERR||e.message||String(e));if(!wl)wl=null;setTimeout(()=>loadWL().then(()=>{renderWL()}),30000)}};
   await loadWL();
   profLoad();yqLoad();

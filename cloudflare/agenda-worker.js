@@ -76,7 +76,8 @@ export default {
         if (!fait && NREQ < 16) { try { await journalAnalyses(env, Date.now()); } catch (x) {} } }
       // Scénarios de l'Agenda (IA gratuite, relue par un autre modèle) : un lot toutes les 12 minutes au plus, quand la minute est calme
       if (st.k <= 1 && NREQ < 10 && Date.now() - SC_A >= SC_PAS) { SC_A = Date.now(); try { await scenarios(env, Date.now()); } catch (x) {} }
-      if (st.k <= 1 && NREQ < 22 && sea && G_FINI !== gCle) { try { const g = await graphiquesSoir(env, Date.now()); if (g.etape === "fini") G_FINI = gCle; } catch (x) {} }
+      // 10 déc. 2026 : en plus du passage du soir, un rattrapage toutes les 15 min (titre ajouté à la watchlist dans la journée ou le week-end)
+      if (st.k <= 1 && NREQ < 22 && ((sea && G_FINI !== gCle) || Date.now() - G_RATT > 15 * 60e3)) { G_RATT = Date.now(); try { const g = await graphiquesSoir(env, Date.now()); if (g.etape === "fini") G_FINI = gCle; } catch (x) {} }
       // Météo du marché : toutes les 30 min au plus, quand la minute est calme (le fichier dit lui-même s'il est à jour)
       if (st.k <= 1 && NREQ < 12 && Date.now() - MT_A >= 10 * 60e3) { MT_A = Date.now(); try { await meteo(env, Date.now()); } catch (x) {} }
       // Fondations : horloge des tâches GitHub Actions (même pendant une annonce), puis journal et santé quand la minute est calme
@@ -2549,7 +2550,7 @@ async function trimestresSec(env, cik) {
 // avant la fin de la séance (volume du jour encore incomplet dans la source). Diagnostic : /graphiques-test ; passage forcé : /graphiques-go.
 const G_ETAT = "data/meta/graphiques.json";
 const G_LOT = 5;
-let G_FINI = null;
+let G_FINI = null, G_RATT = 0;
 function nyMinutes(now) {
   const [h, m] = new Date(now).toLocaleTimeString("en-GB", { timeZone: "America/New_York", hour12: false }).split(":").map(Number);
   return h * 60 + m;
@@ -2599,23 +2600,27 @@ function gCalcul(t, D, W0, dev, provisoire) {
   let tr, trc;
   if (mm50 != null && mm40w != null) { const a = last > mm50, b = last > mm40w; tr = a && b ? "Haussière" : !a && !b ? "Baissière" : b ? "Correction" : "Rebond"; trc = a && b ? "up" : !a && !b ? "down" : "warn"; }
   else if (mm50 != null) { tr = last > mm50 ? "Haussière (50 j)" : "Baissière (50 j)"; trc = last > mm50 ? "up" : "down"; }
-  else { tr = "Historique trop court"; trc = "warn"; }
+  else { tr = "Titre récent"; trc = "warn"; }
   let depuis = 0; if (mm50 != null) { const cote = last > mm50; let sm = c.slice(-50).reduce((a, v) => a + v, 0); for (let i = n - 1; i >= 49; i--) { if ((c[i] > sm / 50) !== cote) break; depuis++; if (i >= 50) sm += c[i - 50] - c[i]; } }
   const u = gDev[dev] || dev, P = x => gNb(x) + " " + u, pc = x => (x >= 0 ? "+" : "") + gNb(x, 1) + " %";
   const pos = (m, nom) => m == null ? "" : (last > m ? "au-dessus" : "en dessous") + " de la moyenne " + nom + " (" + P(m) + ", écart " + pc((last / m - 1) * 100) + ")";
   const tendance = "Clôture à " + P(last) + (ch != null ? " (" + pc(ch) + " sur la séance)" : "") + ", " + [pos(mm50, "50 jours"), pos(mm40w, "40 semaines")].filter(Boolean).join(" et ") + "." +
     (mm50 != null ? " Le cours est " + (last > mm50 ? "au-dessus" : "en dessous") + " de sa moyenne 50 jours depuis " + depuis + " séance" + (depuis > 1 ? "s" : "") + "." : "");
+  const court = n < 50 ? " Titre coté depuis le " + gDate(D[0][0]) + " (" + n + " séance" + (n > 1 ? "s" : "") + ") : trop récent pour les moyennes 50 jours et 40 semaines, qui s'afficheront d'elles-mêmes avec le temps." : "";
   const momentum = (rsi != null ? "RSI 14 à " + Math.round(rsi) + ", " + (rsi >= 70 ? "zone de surachat (au-dessus de 70 : la hausse a été rapide, sans dire qu'elle s'arrête)" : rsi <= 30 ? "zone de survente (sous 30 : la baisse a été rapide, sans dire qu'elle s'arrête)" : "élan neutre (entre 30 et 70)") + ". " : "") +
     (p1m != null ? "Sur un mois (21 séances), le titre fait " + pc(p1m) + ". " : "") +
     (provisoire ? "Volume du jour encore incomplet dans la source au moment du calcul : volume relatif à confirmer dans la nuit." : vRel != null ? "Volume de la séance égal à " + gNb(vRel, 1) + " fois la moyenne des 20 précédentes" + (vRel >= 1.5 ? " : mouvement suivi par beaucoup d'échanges." : vRel <= 0.6 ? " : séance calme." : ".") : "");
   const niveaux = "Sur 20 séances, le cours évolue entre " + P(b20) + " (plus bas, premier support) et " + P(h20) + " (plus haut, première résistance) ; sur 100 séances, entre " + P(b100) + " et " + P(h100) + ". " +
     "Le cours est " + gNb(Math.abs(last / hi[2] - 1) * 100, 1) + " % sous son plus haut 52 semaines (" + P(hi[2]) + ", " + gDate(hi[0]) + ") et " + gNb((last / lo[3] - 1) * 100, 1) + " % au-dessus de son plus bas 52 semaines (" + P(lo[3]) + ", " + gDate(lo[0]) + ").";
   const r2 = x => x == null ? null : Math.round(x * 100) / 100;
+  const tendanceF = court ? "Clôture à " + P(last) + (ch != null ? " (" + pc(ch) + " sur la séance)" : "") + "." + court : tendance;
+  const niveauxF = n < 100 ? "Depuis son introduction (" + n + " séance" + (n > 1 ? "s" : "") + "), le cours évolue entre " + P(lo[3]) + " (plus bas, le " + gDate(lo[0]) + ") et " + P(hi[2]) + " (plus haut, le " + gDate(hi[0]) + ")" + (n >= 20 ? " ; sur les 20 dernières séances, entre " + P(b20) + " (premier support) et " + P(h20) + " (première résistance)" : "") + "." : niveaux;
   const doc = { t, asOf: dl, d: D.slice(-100), w: W.slice(-160), wAsOf: W[W.length - 1][0], src: "Yahoo Finance (serveur, chaque soir)", dev, majA: new Date().toISOString(),
-    lecture: { tendance, momentum: momentum.trim(), niveaux } };
+    lecture: { tendance: tendanceF, momentum: momentum.trim(), niveaux: niveauxF } };
   if (provisoire) doc.volProvisoire = true;
   const idx = { c: r2(last), ch: r2(ch), p1m: r2(p1m), rsi: rsi == null ? null : Math.round(rsi * 10) / 10, tr, trc, d: dl };
   if (provisoire) idx.vp = 1;
+  if (n < 50) idx.court = n;
   return { doc, idx };
 }
 async function gCommit(env, fichiers, message) {
@@ -2634,9 +2639,11 @@ async function gCommit(env, fichiers, message) {
 }
 async function graphiquesSoir(env, now, opts = {}) {
   let jour = opts.jour || seanceUS(now);
-  for (let k = 1; !jour && opts.force && k < 4; k++) jour = seanceUS(now - k * 864e5);
+  // 10 déc. 2026 : hors du soir (journée, week-end), on vise la dernière séance close et on ne traite que les titres
+  // qui ne l'ont pas encore (titre ajouté à la watchlist après le passage du soir) : rattrapage automatique
+  for (let k = 1; !jour && k < 4; k++) jour = seanceUS(now - k * 864e5);
   const mn = nyMinutes(now), apres = mn >= 16 * 60 + 8 || mn < 9 * 60;
-  if (!opts.force && (!jour || !apres)) return { saute: "heures de Bourse ou week-end" };
+  if (!jour) return { saute: "pas de séance" };
   if (!env.GH_TOKEN) return { saute: "pas de jeton GitHub" };
   const nuit = mn >= 20 * 60 || mn < 9 * 60;   // second passage : volumes définitifs
   NREQ += 4;
@@ -2644,25 +2651,33 @@ async function graphiquesSoir(env, now, opts = {}) {
   const E = E0.ok ? await E0.json() : {}, I = I0.ok ? await I0.json() : { items: {} }, R = R0.ok ? await R0.json() : {};
   I.items = I.items || {}; R.charts = R.charts || {};
   if (E.jour !== jour) Object.assign(E, { jour, faits: [], echecs: {}, debut: new Date(now).toISOString(), fin: null, passe2: [] });
-  E.faits = E.faits || []; E.echecs = E.echecs || {}; E.passe2 = E.passe2 || [];
+  E.faits = E.faits || []; E.echecs = E.echecs || {}; E.passe2 = E.passe2 || []; I.sansHisto = I.sansHisto || [];
   const cibles = new Set();
   if (Ls.ok) for (const f of await Ls.json()) if (/\.json$/.test(f.name)) cibles.add(f.name.slice(0, -5));
   if (W.ok) for (const s of (await W.json()).sections || []) for (const i of s.items || []) if ((i.k === "stock" || i.k === "etf") && !i.eu && /^[A-Z][A-Z0-9.\-]{0,9}$/.test(i.t)) cibles.add(i.t);
   const tous = [...cibles].sort();
-  let aFaire = tous.filter(t => !E.faits.includes(t) && (E.echecs[t] || 0) < 3);
-  if (!aFaire.length && nuit) aFaire = tous.filter(t => I.items[t] && I.items[t].vp && I.items[t].d === jour && !E.passe2.includes(t));
+  // 9 = ancienne marque « historique trop court » (avant le 10 déc.) : on retente, un titre récent a désormais son graphique
+  let aFaire = tous.filter(t => !E.faits.includes(t) && ((E.echecs[t] || 0) < 3 || E.echecs[t] === 9));
+  if (!apres && !opts.force) { if (!aFaire.length) return { saute: "rien à rattraper", jour }; }
+  else if (!aFaire.length && nuit) aFaire = tous.filter(t => I.items[t] && I.items[t].vp && I.items[t].d === jour && !E.passe2.includes(t));
   if (!aFaire.length) { if (!E.fin) { E.fin = new Date(now).toISOString(); if (opts.ecrire !== false) await gCommit(env, { [G_ETAT]: E }, "Graphiques : séance du " + jour + " terminée"); } return { etape: "fini", jour, faits: E.faits.length, sur: tous.length, echecs: E.echecs }; }
   const lot = aFaire.slice(0, opts.lot || G_LOT), fichiers = {}, log = [];
   const res = await Promise.all(lot.map(t => gHistorique(t).then(h => ({ t, h }), e => ({ t, e: String(e.message || e) }))));
   for (const { t, h, e } of res) {
-    if (e) { E.echecs[t] = (E.echecs[t] || 0) + 1; log.push(t + " : " + e); continue; }
+    if (e) { E.echecs[t] = E.echecs[t] === 9 ? 1 : (E.echecs[t] || 0) + 1; log.push(t + " : " + e);
+      // symbole encore sans cotation chez Yahoo (introduction en Bourse à venir) : noté à part, l'appli ne le compte pas comme un retard
+      if (/pas de données|Yahoo 404/.test(e) && E.echecs[t] >= 3 && !I.sansHisto.includes(t)) I.sansHisto.push(t);
+      continue; }
     while (h.D.length && h.D[h.D.length - 1][0] > jour) h.D.pop();   // séance suivante déjà ouverte : on s'arrête à la séance visée
-    if (h.D.length < 30) { E.echecs[t] = 9; log.push(t + " : historique trop court"); continue; }
+    // 10 déc. 2026 : un titre récemment introduit (moins de 30 séances) a quand même son graphique ; les indicateurs
+    // qui demandent plus d'historique (moyennes, RSI) restent vides et la lecture le dit
+    if (!h.D.length) { E.echecs[t] = 3; if (!I.sansHisto.includes(t)) I.sansHisto.push(t); log.push(t + " : aucune séance avant le " + jour); continue; }
+    I.sansHisto = I.sansHisto.filter(x => x !== t); delete E.echecs[t];
     const fin = h.D[h.D.length - 1][0];
     // jamais de retour en arrière : si Yahoo renvoie une série plus courte que celle déjà stockée (constaté la nuit du 7 au 8 déc.,
     // la séance du jour manquait après la clôture), on garde le graphique existant
     if (I.items[t] && I.items[t].d && fin < I.items[t].d) { log.push(t + " : Yahoo s'arrête au " + fin + ", graphique du " + I.items[t].d + " gardé"); if (E.faits.includes(t)) E.passe2.push(t); else E.faits.push(t); continue; }
-    const prov = !nuit && fin === jour && !/\./.test(t);
+    const prov = apres && !nuit && fin === jour && !/\./.test(t);
     const { doc, idx } = gCalcul(t, h.D, h.W, h.dev, prov);
     fichiers["data/charts/" + t + ".json"] = doc; I.items[t] = idx; R.charts[t] = nyJour(now);
     if (E.faits.includes(t)) E.passe2.push(t); else E.faits.push(t);
