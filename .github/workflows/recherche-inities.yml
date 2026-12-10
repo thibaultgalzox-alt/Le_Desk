@@ -1,0 +1,49 @@
+name: Recherche initiés v2 (collecte)
+# Collecte l'historique complet (formulaires 4 de 2007 à aujourd'hui, cours Yahoo) pour le test à l'aveugle
+# du modèle initiés groupés v2, et le dépose dans la branche recherche-inities-donnees (scripts/recherche_inities.py).
+on:
+  push:
+    branches: ['claude/project-thread-jyh1ve']
+    paths: ['scripts/recherche_inities.py', '.github/workflows/recherche-inities.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: recherche-inities
+  cancel-in-progress: false
+jobs:
+  collecte:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install numpy
+      - uses: actions/cache/restore@v4
+        with:
+          path: ri-cache
+          key: ri-${{ github.run_id }}
+          restore-keys: ri-
+      - name: Collecte
+        id: col
+        env:
+          SEC_CONTACT: ${{ secrets.SEC_CONTACT || vars.SEC_CONTACT }}
+        run: |
+          python3 -u scripts/recherche_inities.py collecte ri-cache ri-sortie | tee journal.txt
+          grep -q COLLECTE_COMPLETE journal.txt && echo "ok=1" >> $GITHUB_OUTPUT || true
+      - uses: actions/cache/save@v4
+        if: always()
+        with:
+          path: ri-cache
+          key: ri-${{ github.run_id }}
+      - name: Dépôt dans la branche recherche-inities-donnees
+        if: steps.col.outputs.ok == '1'
+        run: |
+          ls -la ri-sortie
+          cd ri-sortie
+          git init -q -b recherche-inities-donnees
+          git config user.name "github-actions"; git config user.email "github-actions@users.noreply.github.com"
+          git add -A; git commit -qm "Données de recherche initiés v2 $(date -u +%F)"
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" recherche-inities-donnees
