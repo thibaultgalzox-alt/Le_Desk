@@ -1124,11 +1124,13 @@ async function evenement(env, e, doc, now, ecrire) {
     s.essais++; s.tE = new Date(now).toISOString();
     const eA = Object.assign({}, e, { nom: e.nom + " (point " + s.essais + ")" });
     const dep = (pert.length ? pert.concat(news.filter(x => !x.pertinent).slice(0, 3)) : news).slice(0, 12)
-      .map(x => ({ titre: x.titre, resume: x.resume || undefined, heure: hP(x.quand), apresLeDebut: x.quand >= t, surLEvenement: x.pertinent, extraitDuContenu: x.extrait }));
+      .map(x => ({ titre: x.titre, resume: x.resume || undefined, heure: hP(x.quand), apresLeDebut: x.quand >= t, surLEvenement: x.pertinent, nouvelle: s.analyses ? !s.vus.includes(cle(x)) : undefined, extraitDuContenu: x.extrait }));
+    // 10 déc. 2026 (demande de tHIBS) : après le 1er compte rendu, chaque point COMPLÈTE le texte déjà écrit au lieu de le réécrire
+    const deja = s.analyses && prec && prec.par === "ia" ? { resume: s.resume || null, texte: String(prec.lecture || "").slice(-1500) } : null;
     const a = await analyseGratuite(env, eA, { valeur: coursTxt + " ; " + compte, sens: null, source: srcTxt, enCours: !final, debut: hP(t), maintenant: hP(now),
-      depeches: dep, reseaux: soc.map(x => ({ texte: x.texte, heure: hP(x.quand), reseau: x.reseau })), cours: px }, doc, 1, true);
+      depeches: dep, reseaux: soc.map(x => ({ texte: x.texte, heure: hP(x.quand), reseau: x.reseau, nouvelle: s.analyses ? !s.vus.includes(cle(x)) : undefined })), cours: px, dejaEcrit: deja }, doc, 1, deja ? "complement" : true);
     d.ia = { ok: !!a.texte, articlesLus: lus, bloque: a.bloque, rejet: a.rejet, modeles: a.modeles };
-    if (a.texte) { lecture = a.texte; par = "ia"; nouvelle = true; s.analyses++; s.tA = s.tE; s.vus = pert.concat(soc).map(cle).slice(0, 40); s.resume = a.resume || null; s.filtre = a.filtre || null; etq = a.etiquette || etq; }
+    if (a.texte) { lecture = deja && a.texte ? String(prec.lecture).replace(/\s+$/, "") + "\n\nComplément de " + new Date(now).toLocaleTimeString("fr-FR", { timeZone: "Europe/Paris", hour: "2-digit", minute: "2-digit" }).replace(":", "h") + " : " + a.texte : a.texte; par = "ia"; nouvelle = true; s.analyses++; s.tA = s.tE; s.vus = pert.concat(soc).map(cle).slice(0, 40); s.resume = a.resume || null; s.filtre = a.filtre || null; etq = a.etiquette || etq; }
   }
   // pas encore de bilan écrit à la fin du suivi : on laisse 40 min de plus aux essais
   if (final && !s.analyses && (news.length || soc.length) && s.essais < 8 && min < fin + 40) final = false;
@@ -1422,7 +1424,7 @@ async function prepAnalyse(env, e, r, doc) {
     sys = consigne.replace(/Une annonce économique[^.]*\./, "Un événement sans chiffre (audition, conférence, journée investisseurs, discours) a commencé" + (r.enCours ? " et peut être encore en cours : dis-le si les dépêches ne couvrent qu'une partie." : "."))
       .replace(/dans cet ordre : 1\)[^;]*;/, "dans cet ordre : 1) ce qui ressort de l'événement selon les dépêches fournies (seulement celles qui en parlent), comparé aux deux scénarios préparés le matin ;")
       .replace("ne décris pas la réaction du marché (tu ne la connais pas)", "pour la réaction du marché, cite seulement la variation du cours fournie, sans en déduire de cause certaine ; si aucune dépêche ne parle vraiment de l'événement, dis-le simplement");
-    donnees = Object.assign(donnees, { publie: null, depeches: r.depeches, reseaux: r.reseaux && r.reseaux.length ? r.reseaux : undefined, debut: r.debut, maintenant: r.maintenant, consigneDepeches: "surLEvenement vrai : la dépêche cite l'événement ; faux : actualité du titre le même jour, à ne pas présenter comme le contenu de l'événement", coursDepuisLeDebut: r.cours ? { variationPct: r.cours.var, avant: r.cours.avant, dernier: r.cours.dernier, devise: r.cours.devise } : null });
+    donnees = Object.assign(donnees, { publie: null, depeches: r.depeches, reseaux: r.reseaux && r.reseaux.length ? r.reseaux : undefined, dejaEcrit: r.dejaEcrit || undefined, debut: r.debut, maintenant: r.maintenant, consigneDepeches: "surLEvenement vrai : la dépêche cite l'événement ; faux : actualité du titre le même jour, à ne pas présenter comme le contenu de l'événement", coursDepuisLeDebut: r.cours ? { variationPct: r.cours.var, avant: r.cours.avant, dernier: r.cours.dernier, devise: r.cours.devise } : null });
   }
   if (r.depot) {
     // dépôt réglementaire (10-Q, 10-K) : statut vérifié sur EDGAR, extrait de la partie II du rapport s'il est déposé, dépêches du jour
@@ -1543,6 +1545,17 @@ const AN_RELIRE_EV = "Tu relis, avant publication, le compte rendu d'un événem
   "c) une rumeur des réseaux n'est pas présentée comme un fait ; d) si rien de réel n'a filtré, le texte et le resume le disent clairement, et filtre vaut non ; e) la variation du cours n'est pas attribuée avec certitude à l'événement ; " +
   "f) aucun conseil d'achat ou de vente, aucune source citée. Ne refuse pas pour le style, ni parce qu'il manque un contexte économique général. Réponds uniquement par un objet JSON {\"ok\": true} ou {\"ok\": false, \"raison\": \"le point précis à corriger\"}.";
 
+// Complément d'un compte rendu déjà publié (donnees.dejaEcrit) : seulement ce qui est neuf, sans répéter
+const AN_L_CPL = { resume: [30, 200], texte: [80, 700] };
+const AN_FORMAT_CPL = "Réponds uniquement par un objet JSON {\"filtre\": \"oui|partiel|non\", \"resume\": \"...\", \"texte\": \"...\"}. Un compte rendu a déjà été publié (donnees.dejaEcrit) : ne le réécris pas et ne le répète pas. " +
+  "texte : 2 à 4 phrases, 600 caractères au plus, qui COMPLÈTENT ce compte rendu avec seulement ce qu'apportent de neuf les dépêches et messages marqués nouvelle (faits précis, qui a dit quoi), en disant si cela confirme, précise ou contredit ce qui était déjà écrit, et la variation du cours si elle a nettement changé. " +
+  "Si les nouveautés n'apportent rien de neuf sur l'événement, dis-le en une phrase. resume : une phrase de 180 caractères au plus qui dit ce qui en sort au total, compte rendu déjà publié compris. filtre : pour l'ensemble, oui, partiel ou non. Pas de titre, pas de liste.";
+const AN_REDAC_CPL = AN_REDAC_EV.replace(/Ta tâche : [\s\S]*$/, "Ta tâche : compléter le compte rendu déjà publié. " + AN_FORMAT_CPL + " " + AN_REGLES_EV + " Si les données contiennent aCorriger, c'est le refus de ta version précédente : corrige exactement ce point.");
+const AN_SYNTH_CPL = "Tu reçois les données d'un événement sans chiffre (donnees, avec le compte rendu déjà publié dans dejaEcrit), un complément (analyse) et une critique (objections). Écris la version finale du complément en corrigeant ce que la critique montre, sans la mentionner. " + AN_FORMAT_CPL + " " + AN_REGLES_EV +
+  " Si les données contiennent aCorriger, c'est le refus de ta version précédente par le relecteur : corrige exactement ce point.";
+const AN_RELIRE_CPL = AN_RELIRE_EV.replace("le compte rendu d'un événement sans chiffre écrit par un autre modèle (champ analyse)", "le complément au compte rendu déjà publié (donnees.dejaEcrit) d'un événement sans chiffre, écrit par un autre modèle (champ analyse)")
+  .replace("Ne refuse pas pour le style", "Refuse aussi un complément qui répète surtout le compte rendu déjà publié. Ne refuse pas pour le style");
+
 // Un appel à un modèle gratuit (JSON attendu). 429 : le modèle est mis en pause (jusqu'au lendemain 9h10 à Paris si quota du jour).
 async function anAppel(env, P, f, m, sys, user, log) {
   if (NREQ > 46) { log.push("budget de requêtes de la minute atteint"); return null; }
@@ -1638,8 +1651,9 @@ async function analyseLibre(env, e, r, doc, P, imp, ev = false) {
   const log = [], rates = new Set(), donnees = await anDonnees(env, e, r, doc), modeles = [];
   // Événement sans chiffre (10 déc. 2026) : consignes propres (« ce qui en sort »), sans le contexte macro qui noyait l'analyse
   // (l'audition de NVDA était commentée avec la Fed et l'indice des prix), et une seule rédaction relue
+  const cpl = ev === "complement";
   if (ev) { delete donnees.marche; delete donnees.contexteDuMatin; delete donnees.attendu; delete donnees.precedent; delete donnees.societe; imp = 1; }
-  const S_REDAC = ev ? AN_REDAC_EV : AN_REDAC, S_SYNTH = ev ? AN_SYNTH_EV : AN_SYNTH, S_RELIRE = ev ? AN_RELIRE_EV : AN_RELIRE, L = ev ? AN_L_EV : undefined;
+  const S_REDAC = cpl ? AN_REDAC_CPL : ev ? AN_REDAC_EV : AN_REDAC, S_SYNTH = cpl ? AN_SYNTH_CPL : ev ? AN_SYNTH_EV : AN_SYNTH, S_RELIRE = cpl ? AN_RELIRE_CPL : ev ? AN_RELIRE_EV : AN_RELIRE, L = cpl ? AN_L_CPL : ev ? AN_L_EV : undefined;
   const D = JSON.stringify(donnees);
   const rediger = async (sys, extra, excl, err = null) => {
     // 2 essais : la 2e fois, la règle serveur refusée est renvoyée au rédacteur (err : critique du relecteur, s'il y en a une)

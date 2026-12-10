@@ -1010,7 +1010,7 @@ function renderAttention(){
 }
 const R=e=>e&&e.resultat&&e.resultat.valeur?e.resultat:null;
 /* Analyse structurée des IA gratuites (annonces 1/3 et 2/3) : thèse, contre-thèse, ce qui confirmerait ou invaliderait, confiance. Sinon le texte (Claude pour le 3/3). */
-function lecHtml(r,cl){const a=r&&r.analyse;if(!a||!a.these)return r&&r.lecture?'<p class="'+(cl||'')+'" style="margin:6px 0 0">'+esc(r.lecture)+'</p>':'';
+function lecHtml(r,cl){const a=r&&r.analyse;if(!a||!a.these)return r&&r.lecture?String(r.lecture).split(/\n\s*\n/).map(x=>'<p class="'+(cl||'')+'" style="margin:6px 0 0">'+esc(x.trim()).replace(/^(Complément de \d{1,2}h\d{2}) :/,'<b>$1 :</b>')+'</p>').join(''):'';
   const b=(c,t,x,w)=>x?'<div class="'+c+(w?' w':'')+'"><b>'+t+'</b>'+esc(x)+'</div>':'';
   return'<div class="an">'+b('an-f','■ Les faits',a.faits,1)+b('an-t','◆ Thèse',a.these,1)+b('an-c','⚑ Contre-thèse',a.contre,1)+b('an-o','✓ Confirmerait',a.confirmerait)+b('an-x','✗ Invaliderait',a.invaliderait)+b('an-s','? Le soupçon du matin',a.soupcon,1)
     +'<div class="an-k w"><i class="'+esc(a.confiance)+'">Confiance '+esc(a.confiance)+'</i><span>'+esc(a.pourquoiConfiance||'')+'</span></div></div>'}
@@ -2700,7 +2700,7 @@ $('#cfg-test').onclick=async e=>{
 };
 $('#cfg-show')&&($('#cfg-show').onclick=e=>{const f=[...document.querySelectorAll('#cfg-form input[id^="cfg-"]')].filter(i=>i.id!=='cfg-ghRepo');const vis=f.some(i=>i.type==='text');f.forEach(i=>{i.type=vis?'password':'text';i._eye&&i._eye()});e.target.textContent=vis?'Afficher les clés':'Masquer les clés'});
 /* ---------- Version de l'appli et mise à jour (même site pour le web, l'iPhone et l'APK Android) ---------- */
-const DESK_VER='2026-12-10 h';
+const DESK_VER='2026-12-10 i';
 if('serviceWorker' in navigator&&location.protocol==='https:'){
   const hadCtl=!!navigator.serviceWorker.controller;let reloaded=false;
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadCtl&&!reloaded){reloaded=true;location.reload()}});
