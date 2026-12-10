@@ -467,15 +467,40 @@ def extrait_rapport(lien):
     if k < 0:
         m = list(re.finditer(r"Item 1A\W{0,5}Risk Factors", t, re.I))
         k = m[-1].start() if m else -1
-    partie2 = t[k:k + 6000] if k >= 0 else ""
+    partie2 = t[k:k + 5000] if k >= 0 else ""
+    # 10 déc. 2026 : la lecture se limitait aux procès et risques. On y ajoute la conclusion sur le contrôle interne des comptes
+    # (Item 4 / Item 9A) et le début du rapport de gestion (chiffres du trimestre comparés à l'an passé). Dernière occurrence :
+    # la première est le sommaire.
+    def section(motif, n):
+        m = [x for x in re.finditer(motif, t, re.I) if k < 0 or x.start() < k]
+        if not m:
+            return ""
+        d = m[-1].start()
+        return t[d:min(d + n, k if k > d else d + n)]
+    controle = section(r"Item\W{0,3}(4|9A)\W{0,5}Controls and Procedures", 1800)
+    gestion = ""
+    g = section(r"Item\W{0,3}(2|7)\W{0,5}Management.s Discussion and Analysis", 60000)
+    if g:
+        m = re.search(r"(Fiscal Year \d{4} Summary|Quarter(ly)? Summary|Summary of (Our )?Results|Results of Operations|Overview)", g[200:], re.I)
+        d0 = 200 + m.start() if m else 0
+        gestion = g[d0:d0 + 2500]
+        chiffres = []
+        for p in re.split(r"(?<=[.;])\s+", g[:40000]):
+            if 40 <= len(p) <= 400 and re.search(r"\$\s?[\d.,]+\s?(billion|million)|\d+(\.\d+)?\s?%", p) and re.search(r"revenue|net income|gross margin|operating income|cash|earnings per", p, re.I) and p not in gestion:
+                chiffres.append(p)
+            if sum(len(x) for x in chiffres) > 1200:
+                break
+        if chiffres:
+            gestion += " | " + " | ".join(chiffres)
     phrases, vus = [], set()
     for p in re.split(r"(?<=[.;])\s+", t):
         if 40 <= len(p) <= 600 and MOTS_RAPPORT.search(p) and p[:80] not in vus and p not in partie2:
             vus.add(p[:80]); phrases.append(p)
-        if sum(len(x) for x in phrases) > 3500:
+        if sum(len(x) for x in phrases) > 3000:
             break
-    out = ("PARTIE II : " + partie2 if partie2 else "") + (" || PHRASES CLÉS : " + " | ".join(phrases) if phrases else "")
-    return out[:10000] or None
+    out = ("RAPPORT DE GESTION : " + gestion + " || " if gestion else "") + ("CONTRÔLE INTERNE : " + controle + " || " if controle else "") \
+        + ("PARTIE II : " + partie2 if partie2 else "") + (" || PHRASES CLÉS : " + " | ".join(phrases) if phrases else "")
+    return out[:14000] or None
 
 
 def communiques_manquants():
@@ -717,6 +742,15 @@ def date_brief(e, ref):
     return min(cands, key=lambda d: abs((d - ref).days))
 
 
+def resultat_brief(e):
+    """Résultat et analyse écrits par le serveur sur la carte du brief : recopiés dans le journal, car le brief du lendemain
+    remplace celui du jour et l'analyse disparaissait de l'Agenda (10 déc. 2026, 10-Q de NVDA analysé à 23h02 puis invisible)."""
+    r = e.get("resultat")
+    if not isinstance(r, dict) or not (r.get("valeur") or r.get("lecture")) or r.get("essai"):
+        return None
+    return {k: r[k] for k in ("valeur", "lecture", "sens", "source", "par", "provisoire", "suivi", "reaction", "majA", "chiffreA") if r.get(k) not in (None, "")}
+
+
 def evenements_brief():
     B, _ = lire("data/briefs/latest.json")
     if not B:
@@ -750,7 +784,8 @@ def evenements_brief():
                     "rang": 2, "tickers": [t] if t else [], "lien": lien,
                     "donnees": {k: v for k, v in {"sansHeure": sans or None, "heureTexte": hs or None, "attente": e.get("attente") or e.get("consensus") or None,
                                                     "precedent": e.get("precedent") or None, "importance": e.get("importance"),
-                                                    "briefNom": nom, "briefJour": e.get("jour")}.items() if v not in (None, "")}})
+                                                    "briefNom": nom, "briefJour": e.get("jour"),
+                                                    "resultat": resultat_brief(e)}.items() if v not in (None, "")}})
         jours.add(d.isoformat())
     # le brief couvre aujourd'hui et les jours qu'il cite : un événement retiré du brief disparaît de ces jours-là
     auj = JOUR_P(MAINTENANT)

@@ -1328,7 +1328,7 @@ async function prepAnalyse(env, e, r, doc) {
   if (r.depot) {
     // dépôt réglementaire (10-Q, 10-K) : statut vérifié sur EDGAR, extrait de la partie II du rapport s'il est déposé, dépêches du jour
     sys = consigne.replace(/Une annonce économique[^.]*\./, "Un dépôt réglementaire attendu (rapport trimestriel ou annuel auprès de la SEC, le gendarme de la Bourse américaine) vient d'être vérifié sur EDGAR, le registre officiel de la SEC.")
-      .replace(/dans cet ordre : 1\)[^;]*;/, "dans cet ordre : 1) le statut du dépôt (déposé ou non à la date limite, avis de retard) et, si un extrait du rapport est fourni, ce qu'il dit des procédures judiciaires et des risques nouveaux ; sinon ce qu'en disent les dépêches fournies (seulement celles qui en parlent), comparé aux deux scénarios préparés le matin ;")
+      .replace(/dans cet ordre : 1\)[^;]*;/, "dans cet ordre : 1) le statut du dépôt (déposé ou non à la date limite, avis de retard) et, si un extrait du rapport est fourni, ce qu'il apprend de neuf : chiffres clés du trimestre comparés à l'an passé, conclusion sur le contrôle interne des comptes, procédures judiciaires et enquêtes, risques nouveaux (garde les deux ou trois points les plus lourds) ; sinon ce qu'en disent les dépêches fournies (seulement celles qui en parlent), comparé aux deux scénarios préparés le matin ;")
       .replace("ne décris pas la réaction du marché (tu ne la connais pas)", "pour la réaction du marché, cite seulement la variation du cours fournie, sans en déduire de cause certaine ; distingue ce qui est officiel (EDGAR, extrait du rapport) de ce que rapportent les dépêches");
     donnees = Object.assign(donnees, { publie: r.depot.statut, extraitDuRapport: r.depot.extraitDuRapport, depeches: r.depeches,
       coursDeLaSeance: r.cours ? { variationPct: r.cours.var, veille: r.cours.avant, dernier: r.cours.dernier, devise: r.cours.devise } : null });
@@ -1649,6 +1649,18 @@ function jImpServeur(E, wl) {
   const tk = (E.tickers || [])[0];
   return tk && wl.has(tk) ? (E.type === "resultats" || d.comptes ? 3 : 2) : 1;
 }
+// Une publication = un seul appel d'analyse (10 déc. 2026, CPI US en 4 lignes, MBA en 7, EIA en 5 : chaque ligne était analysée à part).
+// Même heure, même pays, même organisme : c'est le même communiqué. L'analyse est posée sur la ligne la plus suivie, les autres
+// lignes reçoivent un renvoi { ref } que l'appli suit pour afficher le même texte.
+const jPubCle = E => (E.type === "chiffre_macro" || E.type === "banque_centrale") ? [E.quand, (E.donnees || {}).pays || "", String(E.source || "").replace(/^TradingView \(calendrier\),\s*/, "")].join("|") : null;
+const J_MOTS_VIDES = new Set(["zone", "euro", "etats", "unis", "allemagne", "france", "royaume", "chine", "japon", "des", "les", "une", "sur", "aux", "par", "pour", "avec", "dans", "mois", "trimestre", "estimation", "novembre", "decembre", "octobre", "janvier", "fevrier", "mars", "avril", "mai", "juin", "juillet", "aout", "septembre", "rate", "the", "and"]);
+const jMotsS = x => new Set(String(x || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").split(/[^a-z0-9]+/).filter(w => w.length >= 3 && !J_MOTS_VIDES.has(w)));
+// carte macro du brief qui couvre la même publication (même minute, mots en commun) : son tour l'analyse, on ne paie pas deux fois
+function jBriefMacro(brief, mates, now) {
+  const t = Date.parse(mates[0].quand), me = new Set();
+  for (const x of mates) for (const w of jMotsS(x.titre + " " + ((x.donnees || {}).titreOriginal || ""))) me.add(w);
+  return (brief.semaine || []).find(x => estMacro(x) && Math.abs((evAt(x, now) || 0) - t) <= 2 * 60e3 && [...jMotsS(x.nom)].some(w => me.has(w))) || null;
+}
 async function journalAnalyses(env, now, opts = {}) {
   if (!env.GH_TOKEN) return null;
   const offP = fDecal(now, "Europe/Paris"), jour = opts.jour || fYmd(now + offP), P_ = "data/journal/" + jour + ".json";
@@ -1656,30 +1668,59 @@ async function journalAnalyses(env, now, opts = {}) {
   const { v: J } = await lireJson(env, P_); if (!J) return { rien: "pas de journal " + jour };
   const C = await scContexte(env, now), wl = new Set(C.watchlist.titres.map(w => w.t));
   const brief = (await lire(env)).doc; NREQ++;
-  // cartes du brief déjà analysées (l'appli affiche alors leur analyse) : on ne double pas
-  const briefIA = (brief.semaine || []).filter(x => x.resultat && x.resultat.par === "ia").map(x => evAt(x, now)).filter(Boolean);
+  const pubs = new Map();
+  for (const E of J.evenements) { const k = jPubCle(E); if (k) { if (!pubs.has(k)) pubs.set(k, []); pubs.get(k).push(E); } }
+  const impPub = E => { const k = jPubCle(E); return k ? Math.max(...pubs.get(k).map(x => jImpServeur(x, wl))) : jImpServeur(E, wl); };
   const cands = J.evenements.filter(E => {
     if (E.analyse) return false;
     const d = E.donnees || {}, t = Date.parse(E.quand), age = now - t;
     if (!opts.jour && (age < 0 || age > 6 * 36e5)) return false;
-    if (E.type === "chiffre_macro" || E.type === "banque_centrale") { if (d.publie == null) return false; }
-    else if (J_TYPES_SOC.includes(E.type)) { if (!d.important || !wl.has((E.tickers || [])[0]) || (!opts.jour && age < 20 * 60e3)) return false; }
+    if (E.type === "chiffre_macro" || E.type === "banque_centrale") {
+      if (d.publie == null) return false;
+      const mates = pubs.get(jPubCle(E));
+      if (mates.some(x => x.analyse)) return false;                     // publication déjà analysée (ou refusée) par une autre ligne
+      // attendre que toutes les lignes attendues du communiqué soient publiées (10 min au plus)
+      if (!opts.jour && age < 10 * 60e3 && mates.some(x => (x.donnees || {}).attendu != null && (x.donnees || {}).publie == null)) return false;
+      const b = jBriefMacro(brief, mates, now);
+      if (b && b.resultat && b.resultat.par === "ia") return false;     // la carte du brief l'a déjà analysée
+      if (b && !opts.jour && age < 45 * 60e3) return false;              // la carte du brief s'en charge ; filet au bout de 45 min
+    } else if (J_TYPES_SOC.includes(E.type)) {
+      const tk = (E.tickers || [])[0];
+      if (!(d.important || d.comptes) || !wl.has(tk) || (!opts.jour && age < 20 * 60e3)) return false;
+      // rapport 10-Q, 10-K, 20-F attendu par une carte du brief : depot() et la vigie l'analysent ; filet au bout de 60 min
+      if (d.comptes) {
+        const b = (brief.semaine || []).find(x => estDepot(x) && new RegExp("^\\s*" + String(tk).replace(".", "\\.") + "\\b").test(x.nom || "") && [jour, parisJour(t - 864e5)].includes(String(x.date || "").slice(0, 10)));
+        if (b && ((b.resultat && b.resultat.par === "ia") || (!opts.jour && age < 60 * 60e3))) return false;
+      }
+    }
     else return false;
-    if (briefIA.some(b => Math.abs(b - t) < 30 * 60e3) && (E.type === "chiffre_macro" || E.type === "banque_centrale")) return false;
     // résultats d'une société déjà dans le brief : le tour du serveur les chiffre et les analyse (évite une 2e analyse, payante en 3/3)
     if (E.type === "resultats" && (brief.semaine || []).some(x => x.type === "resultats" && new RegExp("^\\s*" + String((E.tickers || [])[0]).replace(".", "\\.") + "\\b").test(x.nom || "") && parisJour(evAt(x, now) || 0) === jour)) return false;
-    const imp = jImpServeur(E, wl); if (opts.jour && imp >= 3) return false;   // rattrapage : jamais d'appel payant
+    const imp = impPub(E); if (opts.jour && imp >= 3) return false;   // rattrapage : jamais d'appel payant
     return true;
-  }).sort((a, b) => jImpServeur(b, wl) - jImpServeur(a, wl));
+  }).sort((a, b) => impPub(b) - impPub(a) || jImpServeur(b, wl) - jImpServeur(a, wl) || ((b.donnees || {}).importance ?? -1) - ((a.donnees || {}).importance ?? -1));
   if (!cands.length) return { rien: "aucune carte à analyser", jour };
-  const E = cands[0], d = E.donnees || {}, imp = jImpServeur(E, wl), tq = Date.parse(E.quand);
-  const hm = new Date(tq + offP).toISOString().slice(11, 16), u = d.unite ? (d.unite === "%" ? " %" : " " + d.unite) : "";
-  const f = x => x == null ? null : String(x).replace(".", ",") + u;
-  const pe = { nom: E.titre, zone: d.pays || ((E.tickers || [])[0] ? "Watchlist" : ""), jour: jour, heure: hm, importance: imp, consensus: f(d.attendu), precedent: f(d.precedent) };
+  const E = cands[0], d = E.donnees || {}, imp = impPub(E), tq = Date.parse(E.quand);
+  const hm = new Date(tq + offP).toISOString().slice(11, 16);
+  const fu = (x, y) => x == null ? null : String(x).replace(".", ",") + (y.unite ? (y.unite === "%" ? " %" : " " + y.unite) : "");
+  const f = x => fu(x, d);
+  // toutes les lignes publiées du même communiqué, la plus suivie d'abord
+  const mates = jPubCle(E) ? pubs.get(jPubCle(E)).filter(x => (x.donnees || {}).publie != null).sort((a, b) => ((b.donnees || {}).importance ?? -1) - ((a.donnees || {}).importance ?? -1)).slice(0, 10) : [E];
+  const lab = x => String(x.titre || "").replace(/^[^:]+:\s*/, "").replace(/\s*\([^()]*\)\s*$/, "");
+  const lignes = (k) => mates.filter(x => (x.donnees || {})[k] != null).map(x => (mates.length > 1 ? lab(x) + " : " : "") + fu(x.donnees[k], x.donnees)).join(" ; ") || null;
+  const noms = [...new Set(mates.map(x => String(x.titre || "").replace(/,\s*[^()]*?(?=\s*\(|$)/, "")))];
+  const pe = { nom: noms.length > 1 ? noms.slice(0, 3).join(" et ") : E.titre, zone: d.pays || ((E.tickers || [])[0] ? "Watchlist" : ""), jour: jour, heure: hm, importance: imp,
+    consensus: mates.length > 1 ? lignes("attendu") : f(d.attendu), precedent: mates.length > 1 ? lignes("precedent") : f(d.precedent) };
   let r;
-  if (d.publie != null) r = { valeur: f(d.publie) + (d.periode ? " (" + d.periode + ")" : ""), sens: d.attendu != null ? (d.publie > d.attendu ? "haut" : d.publie < d.attendu ? "bas" : "conforme") : null };
+  if (d.publie != null) r = { valeur: (mates.length > 1 ? lignes("publie") : f(d.publie)) + (d.periode ? " (" + d.periode + ")" : ""), sens: d.attendu != null ? (d.publie > d.attendu ? "haut" : d.publie < d.attendu ? "bas" : "conforme") : null };
   else if (E.type === "resultats" && d.communique && (r = await chiffresCommunique(env, pe, E.tickers[0], now, tq))) {
     const px = await mouvement(E.tickers[0], tq); if (px) r.cours = px;
+  } else if (d.comptes) {
+    // rapport trimestriel ou annuel : le texte du rapport (rangé par le veilleur GitHub) est lu, pas seulement les dépêches
+    if (!d.extrait && now - tq < 90 * 60e3) return { rien: "extrait du rapport attendu (veilleur GitHub) pour " + E.titre };
+    const tk = E.tickers[0], news = await depeches(env, tk, tq, { mots: motsCles({ nom: E.titre }) }), px = await mouvement(tk, tq);
+    r = { valeur: E.titre + " : déposé sur EDGAR à " + hm, sens: null, cours: px, depeches: news.slice(0, 10).map(x => ({ titre: x.titre, resume: x.resume, heure: x.heure, source: x.source, surLEvenement: x.pertinent })),
+      depot: { statut: (d.forme || "Rapport") + " déposé sur EDGAR à " + hm + " (Paris)", extraitDuRapport: d.extrait || null, lien: E.lien || null } };
   } else {
     const tk = E.tickers[0], news = await depeches(env, tk, tq, { mots: motsCles({ nom: E.titre }) }), px = await mouvement(tk, tq);
     if (!news.length && !px) { await jPoser(env, P_, E.id, { vide: true, a: new Date().toISOString() }); return { rien: "aucune dépêche ni cours pour " + E.titre }; }
@@ -1688,18 +1729,20 @@ async function journalAnalyses(env, now, opts = {}) {
   }
   const a = await analyser(env, pe, r, brief, "annonce");
   if (!a.texte) {
-    if (a.bloque || a.rejet) await jPoser(env, P_, E.id, { refus: String(a.rejet || a.bloque).slice(0, 200), a: new Date().toISOString() });
+    if (a.bloque || a.rejet) await jPoser(env, P_, E.id, { refus: String(a.rejet || a.bloque).slice(0, 200), a: new Date().toISOString() }, jPubCle(E));
     return { carte: E.titre, importance: imp, echec: a.rejet || a.bloque || a.erreur, log: a.log };
   }
-  await jPoser(env, P_, E.id, { texte: a.texte, etiquette: a.etiquette, a: new Date().toISOString() });
+  await jPoser(env, P_, E.id, { texte: a.texte, etiquette: a.etiquette, a: new Date().toISOString() }, jPubCle(E));
   if (imp >= 2) { try { await notifier(env, pe, Object.assign({}, r, { lecture: a.texte }), "analyse"); } catch (x) {} }
   return { carte: E.titre, importance: imp, texte: a.texte, modeles: a.modeles, etiquette: a.etiquette };
 }
 // Écrit le champ analyse d'un événement du journal (relu juste avant, car le veilleur écrit aussi ce fichier)
-async function jPoser(env, P_, id, an) {
+// pub : clé de publication ; les autres lignes du même communiqué reçoivent un renvoi vers cette analyse
+async function jPoser(env, P_, id, an, pub = null) {
   for (let k = 0; k < 3; k++) {
     NREQ++; const { v: J, sha } = await lireJson(env, P_); const E = J && J.evenements.find(x => x.id === id); if (!E) return false;
     E.analyse = an; NREQ++;
+    if (pub) for (const x of J.evenements) if (x !== E && !x.analyse && jPubCle(x) === pub) x.analyse = { ref: id, a: an.a };
     const w = await gh(env, P_, { method: "PUT", body: JSON.stringify({ message: "Journal : analyse " + String(E.titre || "").slice(0, 60), content: b64e(JSON.stringify(J, null, 1) + "\n"), sha }) });
     if (w.ok) return true;
   }

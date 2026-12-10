@@ -1186,10 +1186,13 @@ function lienDe(T,e){const d=e.donnees||{},out=[],vu=new Set(e.tickers||[]),add=
 function jLies(E){const L=[],vu=new Set(),add=(t,r)=>{if(t&&!vu.has(t)&&jWl(t)){vu.add(t);L.push([t,r])}};(E.tickers||[]).forEach(t=>add(t,''));
   (Array.isArray(E.lies)?E.lies:LIENS?lienDe(LIENS,E):[]).forEach(x=>add(x[0],String(x[1]).replace('{s}',(E.tickers||[])[0]||'')));
   if(!L.length)return'';return'<div class="jlies"><p class="small muted" style="margin:8px 0 4px">Dans ta watchlist</p>'+L.map(([t,r])=>{const f=logoOf(t),ini=esc(String(t).replace(/[^A-Z0-9]/gi,'').slice(0,2));return'<button type="button" class="jlie" data-ot="'+esc(t)+'" title="Ouvrir la fiche '+esc(t)+'"><span class="jav">'+(f?'<img src="'+esc(f)+'" alt="" onerror="this.replaceWith(document.createTextNode(\''+ini+'\'))">':ini)+'</span><span><b>'+esc(t)+'</b>'+(r?'<em>'+esc(r)+'</em>':'')+'</span></button>'}).join('')+'</div>'}
+let jPre=false;const jManque=()=>[-7,-6,-5,-4,-3,-2,-1].some(k=>!(jIso(k) in jDocs));
 async function jLoad(force,past){if(!db)return;etqCharger();lienCharger();const L=[];for(let k=past?-7:0;k<=14;k++)L.push(jIso(k));
   await Promise.all(L.map(async d=>{if(!force&&d in jDocs&&d!==TODAY)return;try{const s=await db.doc('journal/'+d).get();jDocs[d]=s.exists?s.data():null}catch(e){if(!(d in jDocs))jDocs[d]=null}}));
   if(force||!jScnD||Date.now()-jScnA>6e5){try{const s2=await db.doc('scenarios/semaine').get();jScnD=s2.exists?s2.data():null;jScnA=Date.now()}catch(e){}}
-  jLd=Date.now();renderAgJ();jFocus()}
+  jLd=Date.now();renderAgJ();jFocus();
+  /* bouton « jours passés » sans attente (10 déc. 2026) : les 7 jours passés sont lus en arrière-plan juste après l'affichage */
+  if(!past&&!jPre){jPre=true;setTimeout(async()=>{await Promise.all([-7,-6,-5,-4,-3,-2,-1].map(async k=>{const d=jIso(k);if(d in jDocs)return;try{const s=await db.doc('journal/'+d).get();jDocs[d]=s.exists?s.data():null}catch(e){}}));if(jPast)renderAgJ()},400)}}
 /* Notification touchée : ?carte=… ouvre et déplie la carte de l'Agenda correspondante */
 let jFocQ=null,jFocN=0;
 function jFocus(){const q=jFocQ||new URLSearchParams(location.search).get('carte');if(!q)return;jFocQ=q;
@@ -1215,24 +1218,32 @@ function jApparie(d,ev){const M=new Map(),pris=new Set();
     if(!best&&x.type)best=ev.find(e=>e.donnees&&e.donnees.briefNom===x.nom&&e.donnees.briefJour===x.jour);
     /* 9 déc. 2026 (AVGO) : résultats typés du brief sans lien source, donc absents du journal : rattachés à l'annonce du calendrier Nasdaq du même titre (le chiffre et l'analyse du serveur s'écrivent dans le brief) */
     if(!best&&x.type==='resultats'&&evISO(x)===d){const t=(String(x.nom||'').match(/^\s*([A-Z][A-Z0-9.\-]{0,9})\s*:/)||[])[1];if(t)best=ev.find(e=>e.type==='resultats'&&jTk(e)===t&&String(e.id).startsWith('cal:')&&!pris.has(e))}
-    if(!best&&!x.jid&&!x.type&&evISO(x)===d){
+    if(!best&&!x.jid&&(!x.type||x.type==='chiffre_macro'||x.type==='banque_centrale')&&evISO(x)===d){
       if(/watchlist/i.test(x.zone||'')){const t=(String(x.nom||'').match(/^\s*([A-Z][A-Z0-9.\-]{0,9})\s*:/)||[])[1];
         if(t&&/r[ée]sultat/i.test(x.nom||''))best=ev.find(e=>e.type==='resultats'&&jTk(e)===t&&String(e.id).startsWith('cal:'))}
       else{const h=String(x.heure||'').match(/(\d{1,2})[:h](\d{2})/),z=String(x.zone||'').toLowerCase(),mx=jMots(x.nom);let sc=-1;
         if(h)for(const e of ev){if((e.type!=='chiffre_macro'&&e.type!=='banque_centrale')||pris.has(e))continue;if(jParis(e.quand).h!==h[1].padStart(2,'0')+':'+h[2])continue;
           if(z&&!String(e.titre||'').toLowerCase().startsWith(z))continue;
-          const me=jMots(e.titre+' '+((e.donnees||{}).titreOriginal||''));let n=0;mx.forEach(w=>{if(me.has(w))n++});if(!n)continue;const v=n*10+((e.donnees||{}).importance||0);if(v>sc){sc=v;best=e}}}}
+          const me=jMots([e].concat(e.groupe||[]).map(g=>g.titre+' '+((g.donnees||{}).titreOriginal||'')).join(' '));let n=0;mx.forEach(w=>{if(me.has(w))n++});if(!n)continue;const v=n*10+((e.donnees||{}).importance||0);if(v>sc){sc=v;best=e}}}}
     if(best&&!pris.has(best)){pris.add(best);M.set(best,x)}}
   return M}
 const J_VAR=[[/\bMoM\b/,'sur un mois'],[/\bYoY\b/,'sur un an'],[/\bQoQ\b/,'sur un trimestre'],[/Deposit Facility/i,'taux de dépôt'],[/Main Refinancing/i,'taux de refinancement'],[/Interest Rate Decision|^Interest Rate$/i,'taux directeur'],[/\bNSA\b/,'non corrigé'],[/Flash/,'première estimation']];
 function jVar(e){const m=String(e.titre||'').match(/^[^:]+:[^,(]+,\s*([^()]+?)\s*(\(|$)/);if(m)return m[1];const o=String((e.donnees||{}).titreOriginal||'');const v=J_VAR.filter(x=>x[0].test(o)).map(x=>x[1]);return v.length?v.join(', '):o}
 const jBase=e=>String(e.titre||'').replace(/,\s*[^()]*?(?=\s*\(|$)/,'');
+/* famille d'un chiffre : l'inflation et l'inflation sous-jacente sortent dans le même communiqué (10 déc. 2026, CPI US en 3 cartes) */
+const jFam=e=>jBase(e).replace(/\s+sous-jacente\b/i,'');
+function jVarG(x,E){return(/sous-jacente/i.test(jBase(x))&&!/sous-jacente/i.test(E.titre||'')?'sous-jacente, ':'')+jVar(x)}
 function jGrouper(ev){const G=new Map(),out=[];for(const e of ev){if(e.type!=='chiffre_macro'&&e.type!=='banque_centrale'){out.push(e);continue}
-    const k=e.quand+'|'+jBase(e);const g=G.get(k);if(g){g.groupe.push(e);continue}const c=Object.assign({},e,{groupe:[e]});G.set(k,c);out.push(c)}
-  /* dans un groupe, seules les variantes les plus suivies restent (l'indice brut du CPI, par exemple, est retiré) */
-  for(const c of G.values())if(c.groupe.length>1){const imp=Math.max(...c.groupe.map(x=>(x.donnees||{}).importance??-1));c.groupe=c.groupe.filter(x=>((x.donnees||{}).importance??-1)===imp);
-    Object.assign(c,c.groupe[0],{groupe:c.groupe,titre:jBase(c.groupe[0])})}
-  return out}
+    const k=e.quand+'|'+jBase(e);let g=G.get(k);if(!g){g=[];G.set(k,g);out.push(g)}g.push(e)}
+  /* dans une variante, seules les lignes les plus suivies restent (l'indice brut du CPI, par exemple, est retiré) ;
+     puis les variantes d'un même communiqué (même heure, même pays, même famille) forment une seule carte, chaque ligne gardée */
+  const F=new Map(),res=[];
+  for(const g of out){if(!Array.isArray(g)){res.push(g);continue}
+    const imp=Math.max(...g.map(x=>(x.donnees||{}).importance??-1)),k=g.filter(x=>((x.donnees||{}).importance??-1)===imp);
+    const fk=g[0].quand+'|'+((g[0].donnees||{}).pays||'')+'|'+jFam(g[0]),f=F.get(fk);
+    if(f){f.l.push(...k);f.n++;continue}const c={l:k.slice(),n:1};F.set(fk,c);res.push(c)}
+  return res.map(c=>{if(!c.l)return c;const L=c.l;if(c.n>1)L.sort((a,b)=>(/sous-jacente/i.test(jBase(a))?1:0)-(/sous-jacente/i.test(jBase(b))?1:0));
+    const h=L[0];return L.length>1||c.n>1?Object.assign({},h,{groupe:L,titre:c.n>1?jFam(h):jBase(h)}):Object.assign({},h,{groupe:L})})}
 function jImp(E,b){const d=E.donnees||{};
   /* résultats et dépôts de comptes (10-Q, 10-K, 20-F) d'un titre de la watchlist : toujours 3/3, comme sur le serveur */
   if(b&&/watchlist/i.test(b.zone||'')&&(b.type==='resultats'||/\b(10-Q|10-K|20-F|40-F)\b/.test(b.nom||'')))return 3;
@@ -1243,7 +1254,7 @@ function jImp(E,b){const d=E.donnees||{};
   return jWl(jTk(E))?(E.type==='resultats'?3:2):1}
 /* Ce qu'on attend : un chiffre (macro, résultats) ou une question (événement sans chiffre) */
 function jAttendu(E,b){const d=E.donnees||{};
-  if((E.type==='chiffre_macro'||E.type==='banque_centrale')&&E.groupe&&E.groupe.length>1)return E.groupe.map(x=>{const y=x.donnees||{},a=jNum(y.attendu,y.unite,y.echelle),p=jNum(y.precedent,y.unite,y.echelle);const k=jSensA(y);return'<span class="jvar">'+jFlMini(k,J_MA[k])+esc(jVar(x))+' : '+(a?'<b>'+a+'</b>':'n.d.')+(p?' <span class="muted">(préc. '+p+')</span>':'')+'</span>'}).join('');
+  if((E.type==='chiffre_macro'||E.type==='banque_centrale')&&E.groupe&&E.groupe.length>1)return E.groupe.map(x=>{const y=x.donnees||{},a=jNum(y.attendu,y.unite,y.echelle),p=jNum(y.precedent,y.unite,y.echelle);const k=jSensA(y);return'<span class="jvar">'+jFlMini(k,J_MA[k])+esc(jVarG(x,E))+' : '+(a?'<b>'+a+'</b>':'n.d.')+(p?' <span class="muted">(préc. '+p+')</span>':'')+'</span>'}).join('');
   if(E.type==='chiffre_macro'||E.type==='banque_centrale'){const a=jNum(d.attendu,d.unite,d.echelle),p=jNum(d.precedent,d.unite,d.echelle);
     if(a||p)return(a?'<b>'+a+'</b>':'<span class="muted">pas de prévision</span>')+(p?' · précédent '+p:'');return b&&b.consensus?esc(b.consensus):''}
   if(E.type==='resultats')return d.bpaAttendu?'Bénéfice par action <b>'+esc(d.bpaAttendu)+'</b>'+(d.nbAnalystes?' ('+esc(d.nbAnalystes)+' analystes)':'')+(d.bpaAnPasse?' · il y a un an '+esc(d.bpaAnPasse):''):b&&b.consensus?esc(b.consensus):d.attente?esc(d.attente):'';
@@ -1264,8 +1275,9 @@ function jFlPub(E,b){if(E.type!=='chiffre_macro'&&E.type!=='banque_centrale')ret
   if(E.groupe&&E.groupe.length>1)return'';const k=jSensP(E.donnees||{});return k?jFl(k,J_MP[k]):''}
 function jSorti(E,b,sec){const d=E.donnees||{},r=b&&R(b);
   if(r)return(r.provisoire?'<span style="color:var(--up)">● En cours</span> : ':'')+esc(r.valeur);
-  if((E.type==='chiffre_macro'||E.type==='banque_centrale')&&E.groupe&&E.groupe.length>1){const L=E.groupe.filter(x=>(x.donnees||{}).publie!=null&&(x.donnees||{}).publie!=='');return L.length?L.map(x=>{const y=x.donnees,k=jSensP(y);return'<span class="jvar">'+jFlMini(k,J_MP[k])+esc(jVar(x))+' : <b>'+jNum(y.publie,y.unite,y.echelle)+'</b>'+(typeof y.publie==='number'&&typeof y.attendu==='number'?(y.publie>y.attendu?' (plus haut que prévu)':y.publie<y.attendu?' (plus bas que prévu)':' (conforme)'):'')+'</span>'}).join(''):''}
+  if((E.type==='chiffre_macro'||E.type==='banque_centrale')&&E.groupe&&E.groupe.length>1){const L=E.groupe.filter(x=>(x.donnees||{}).publie!=null&&(x.donnees||{}).publie!=='');return L.length?L.map(x=>{const y=x.donnees,k=jSensP(y);return'<span class="jvar">'+jFlMini(k,J_MP[k])+esc(jVarG(x,E))+' : <b>'+jNum(y.publie,y.unite,y.echelle)+'</b>'+(typeof y.publie==='number'&&typeof y.attendu==='number'?(y.publie>y.attendu?' (plus haut que prévu)':y.publie<y.attendu?' (plus bas que prévu)':' (conforme)'):'')+'</span>'}).join(''):''}
   if((E.type==='chiffre_macro'||E.type==='banque_centrale')&&d.publie!=null&&d.publie!=='')return'<b>'+jNum(d.publie,d.unite,d.echelle)+'</b>'+(typeof d.publie==='number'&&typeof d.attendu==='number'?(d.publie>d.attendu?' (plus haut que prévu)':d.publie<d.attendu?' (plus bas que prévu)':' (conforme)'):'');
+  if(sec&&E.type==='depot_reglementaire')return esc((sec.donnees||{}).forme||'Rapport')+' déposé sur EDGAR à '+esc(jParis(sec.quand).h)+(jParis(sec.quand).d!==jParis(E.quand).d?' (le '+esc(jParis(sec.quand).d.slice(8,10))+')':'');
   if(sec)return'Communiqué de résultats déposé à la SEC à '+esc(jParis(sec.quand).h)+(sec.donnees&&sec.donnees.titreOriginal?' : « '+esc(String(sec.donnees.titreOriginal).slice(0,120))+' »':'');
   if(String(E.id).startsWith('sec:'))return'Déposé à '+esc(jParis(E.quand).h);
   return''}
@@ -1274,19 +1286,37 @@ function jLimSEC(E){if(E.type!=='depot_reglementaire'||String(E.id).startsWith('
   const[y,m,d]=jParis(E.quand).d.split('-').map(Number),g=Date.UTC(y,m-1,d,17,30),o=new Date(g).toLocaleString('en-US',{timeZone:'America/New_York',hour12:false,hour:'2-digit',minute:'2-digit'}).split(':').map(Number);
   return g-((o[0]%24)*60+o[1]-1050)*60000}
 const jLimH=t=>jParis(t).h.replace(':','h');
-function jLimL(E,sorti){const t=jLimSEC(E);if(!t)return'';
+function jLimL(E,sorti,sec){const t=jLimSEC(E);if(!t)return'';
+  if(sec)return'<div class="small" style="margin:2px 0 4px">✓ Déposé sur EDGAR à <b>'+esc(jParis(sec.quand).h)+'</b>, '+(Date.parse(sec.quand)<=t?'avant':'après')+' l\'heure limite ('+jLimH(t)+' à Paris).</div>';
   if(Date.now()>t+6e4*6&&!sorti)return'<div class="small warn" style="margin:2px 0 4px">⚠ Heure limite SEC passée ('+jLimH(t)+' à Paris) : aucun dépôt repéré sur EDGAR pour l\'instant. Le serveur guette un dépôt tardif jusqu\'à 4h et vous notifie.</div>';
   return'<div class="small" style="margin:2px 0 4px">⏰ Heure limite SEC : <b>'+jLimH(t)+' à Paris</b> (17h30 à New York). Le dépôt est notifié dans les minutes qui suivent son arrivée sur EDGAR.</div>'}
 function jQuand(E){const d=E.donnees||{},P=jParis(E.quand),L=jLimSEC(E);if(L)return'Heure limite SEC : '+jLimH(L)+' à Paris (17h30 à New York)';if(d.sansHeure)return'Dans la journée (heure non précisée)';
   if(E.type==='resultats'&&d.heureApprox)return/avant/i.test(d.moment||'')?'Avant l\'ouverture de Wall Street (vers 14h à Paris)':/apr/i.test(d.moment||'')?'Après la clôture de Wall Street (vers 22h à Paris)':'Heure non précisée';
   return P.h+' (heure de Paris)'}
 function jT(E){const d=E.donnees||{},L=jLimSEC(E);if(L)return'<div class="t">'+esc(jParis(L).h)+'</div>';if(d.sansHeure)return'<div class="t tx">Journée</div>';if(E.type==='resultats'&&d.heureApprox)return'<div class="t tx">'+(/avant/i.test(d.moment||'')?'☀ Pré-ouv.':/apr/i.test(d.moment||'')?'☾ Après clôt.':'Non précisé')+'</div>';return'<div class="t">'+esc(jParis(E.quand).h)+'</div>'}
+function jAnDe(E,sec){const D=jDocs[jParis(E.quand).d],ev=(D&&D.evenements)||[];
+  for(const x of [E].concat(E.groupe||[],sec?[sec]:[])){const a=x.analyse;if(!a)continue;if(a.texte)return a;
+    if(a.ref){const y=ev.find(z=>z.id===a.ref);if(y&&y.analyse&&y.analyse.texte)return y.analyse}}
+  return null}
+/* carte du brief d'un jour passé : le brief du lendemain l'a remplacée, le journal en garde une copie avec son résultat et son analyse */
+function jBriefCopie(e){const d=e.donnees||{};if(!d.resultat||!String(e.id).startsWith('brief:'))return null;
+  return{nom:d.briefNom||e.titre,jour:d.briefJour,type:e.type,zone:jTk(e)?'Watchlist':'',importance:d.importance,attente:d.attente,resultat:d.resultat}}
+/* rapport 10-Q, 10-K, 20-F attendu (carte de la date limite) et dépôt SEC réel : un seul événement, une seule carte (10 déc. 2026, NVDA) */
+const jForme=e=>((String(e.titre||'').match(/\b(10-Q|10-K|20-F|40-F)\b/i)||[])[1]||'').toUpperCase();
+const jSuiv=(d,n=1)=>{const x=new Date(d+'T12:00:00Z');x.setUTCDate(x.getUTCDate()+n);return x.toISOString().slice(0,10)};
+function jSecDe(E){if(!jLimSEC(E))return null;const t=jTk(E),f=jForme(E),d=jParis(E.quand).d,lim=jLimSEC(E);if(!t||!f)return null;
+  for(const j of[d,jSuiv(d)])for(const x of((jDocs[j]&&jDocs[j].evenements)||[]))
+    if(String(x.id).startsWith('sec:')&&jTk(x)===t&&String((x.donnees||{}).forme||'').toUpperCase().replace(/\/A$/,'')===f&&Date.parse(x.quand)<lim+6*36e5&&(j===d||Date.parse(x.quand)>Date.parse(d+'T12:00:00Z')))return x;
+  return null}
+function jAttenduPar(x){const t=jTk(x),f=String((x.donnees||{}).forme||'').toUpperCase().replace(/\/A$/,''),d=jParis(x.quand).d;if(!/^(10-Q|10-K|20-F|40-F)$/.test(f))return false;
+  for(const j of[d,jSuiv(d,-1)])for(const e of((jDocs[j]&&jDocs[j].evenements)||[]))if(e.type==='depot_reglementaire'&&!String(e.id).startsWith('sec:')&&jTk(e)===t&&jForme(e)===f&&jSecDe(e)===x)return true;
+  return false}
 function jCarte(E,b,sec,ctx){const ty=etqLab(E)||['Non classé (brief)','#8a8f93'],imp=jImp(E,b),passe=Date.parse(E.quand)<Date.now();
   const sorti=jSorti(E,b,sec),manque=b?evManque(b):'',lien=safeUrl(E.lien),secl=sec&&safeUrl(sec.lien);
   const st=sorti?'':manque?'':passe&&!(E.donnees&&E.donnees.sansHeure)?'<span class="jst">passé</span>':'<span class="jst">à venir</span>';
   const S0=jScn(E),soc0=E.type==='evenement_societe'||E.type==='conference',hb=b&&(b.siPlusHaut||b.siPlusBas)?b:S0?{pourquoi:(b&&b.pourquoi)||S0.p,siPlusHaut:S0.h,siPlusBas:S0.b}:null,sP=R(b)&&R(b).sens||jSensP(E.donnees||{});
   /* l'analyse (résultat lu, ou analyse du serveur) passe toujours en premier, au-dessus du « pourquoi » et des scénarios */
-  const An=E.analyse&&E.analyse.texte?E.analyse:sec&&sec.analyse&&sec.analyse.texte?sec.analyse:null;   /* analyse du communiqué SEC rattaché */
+  const An=jAnDe(E,sec);   /* analyse de la carte, d'une de ses lignes (renvoi vers l'analyse du communiqué) ou du dépôt SEC rattaché */
   const jAn=An&&!(R(b)&&R(b).par==='ia')?'<div class="res"><b>Analyse</b><p style="margin:6px 0 0">'+esc(An.texte)+'</p></div>':'';
   const resA=b?jRes(b)[0]:'',top=resA||jAn?'<div class="ifs">'+resA+jAn+'</div>':'';
   const ex0=hb||b?`<p style="margin:6px 0 0">${esc((hb||b).pourquoi||'')}</p>${hb?`<div class="ifs"><div class="${sP==='haut'?'hit':''}">${soc0?'<b class="up">Si la réponse rassure</b>':'<b class="down">Si plus haut que prévu</b>'}${esc(hb.siPlusHaut||'')}</div><div class="${sP==='bas'?'hit':''}">${soc0?'<b class="down">Si elle déçoit</b>':'<b class="up">Si plus bas que prévu</b>'}${esc(hb.siPlusBas||'')}</div></div>${hb===b?'':'<p class="small muted" style="margin:4px 0 0">Scénarios préparés par le serveur (IA gratuite, relus par un second modèle).</p>'}`:''}`:'';
@@ -1298,7 +1328,7 @@ function jCarte(E,b,sec,ctx){const ty=etqLab(E)||['Non classé (brief)','#8a8f93
   const sig=(sorti?'p':'')+(jAn?'a':'')+(R(b)&&R(b).lecture?'l':''),jk=etqK(E),nouv=sig&&jVuSig(jk,sig,Date.parse(E.quand)<Date.parse(TODAY+'T00:00:00'));  /* une case sans contenu réel est masquée, jamais remplie d'un texte d'attente */
   const noScen=scen?'':'<p class="small muted" style="margin:6px 0 0">Scénarios pas encore écrits : le serveur les prépare peu à peu pour tout l\'agenda des 7 jours à venir, puis les fait relire avant de les afficher.</p>';
   return`<div class="jev${ctx.td?' td':''}${imp>=3?' imp3':''}" data-jk="${esc(etqK(E))}" data-jty="${esc(etqAu(E)?'p:'+etqAu(E):(E.type||''))}" ${ex||orig||JTY_AIDE[E.type]?'role="button" tabindex="0" aria-expanded="false" data-ev':''}${sig?' data-jsig="'+sig+'"':''}>${nouv?'<span class="jnew" aria-label="Nouveau"></span>':''}<div title="${esc(jQuand(E))}">${jT(E)}<div class="d">${[1,2,3].map(i=>'<span class="imp'+(i<=imp?' on':'')+'"></span>').join('')}</div></div><div style="min-width:0">`
-   +`<div class="jtl"><span class="jty" style="--c:${ty[1]}">${esc(ty[0])}</span>${st}${jWl(jTk(E))?'<span class="jst">watchlist</span>':''}${etqChips(etqK(E))}</div><h3>${esc(E.titre)}</h3>${jLimL(E,sorti)}`
+   +`<div class="jtl"><span class="jty" style="--c:${ty[1]}">${esc(ty[0])}</span>${st}${jWl(jTk(E))?'<span class="jst">watchlist</span>':''}${etqChips(etqK(E))}</div><h3>${esc(E.titre)}</h3>${jLimL(E,sorti,sec)}`
    +(manque?'<div class="small warn" style="margin:2px 0 4px">⚠ '+esc(manque)+'</div>':'')
    +(att||sorti?`<dl class="j3">${att?`<div><dt>${E.type==='evenement_societe'||E.type==='conference'||E.type==='depot_reglementaire'||(E.type==='?'&&!(b&&b.consensus))?'Sujet':'Attendu'}${jFlAtt(E)}</dt><dd>${att}</dd></div>`:''}${sorti?'<div class="jso"><dt><span class="jpw">'+(E.type==='depot_reglementaire'||sec?'Déposé':J_AG.slice(0,3).includes(E.type)?'Publié':'Ce qui en sort')+(hasAn||(R(b)&&R(b).analyse)?'<span class="jan" title="Analyse IA disponible, ouvre la carte pour la lire" aria-label="Analyse IA disponible">📰</span>':'')+'</span>'+jFlPub(E,b)+'</dt><dd>'+sorti+'</dd></div>':''}</dl>`:'')
    +`</div><div class="evx" hidden>${jLies(E)}${ex}${passe?'':noScen}${orig}${plus}</div></div>`}
@@ -1306,7 +1336,8 @@ function jJour(d){const J=jDocs[d],ev=jGrouper(((J&&J.evenements)||[]).filter(e=
   const secRes={};ev.forEach(e=>{if(e.type==='resultats'&&String(e.id).startsWith('sec:'))secRes[jTk(e)]=e});
   const calTk=new Set(ev.filter(e=>String(e.id).startsWith('cal:res:')).map(jTk));
   for(const e of ev){if(e.type==='resultats'&&String(e.id).startsWith('sec:')&&calTk.has(jTk(e)))continue;   // rattaché à l'annonce du calendrier
-    const b=M.get(e)||null,sec=e.type==='resultats'&&String(e.id).startsWith('cal:')?secRes[jTk(e)]:null;
+    if(String(e.id).startsWith('sec:')&&jAttenduPar(e))continue;   // rapport rattaché à la carte de sa date limite
+    const b=M.get(e)||jBriefCopie(e),sec=e.type==='resultats'&&String(e.id).startsWith('cal:')?secRes[jTk(e)]:jSecDe(e);
     const imp=jImp(e,b),et=etqTy(e),soc=!(et==='chiffre_macro'||et==='banque_centrale');
     if(jFiltre==='macro'&&soc||jFiltre==='soc'&&!soc)continue;
     const fort=b||imp>=3||e.type==='evenement_societe'||e.type==='conference'||(soc&&jWl(jTk(e)))||(e.donnees&&e.donnees.important&&jWl(jTk(e)));
@@ -1319,7 +1350,7 @@ function jJour(d){const J=jDocs[d],ev=jGrouper(((J&&J.evenements)||[]).filter(e=
   main.sort((a,b)=>a[0].quand<b[0].quand?-1:1);return{main,autres,n:ev.length}}
 function renderAgJ(){const box=$('#a-journal');if(!box)return;
   document.querySelectorAll('#agj-f button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.f===jFiltre));
-  const pb=$('#agj-past');if(pb){pb.setAttribute('aria-pressed',jPast);pb.setAttribute('aria-label',jPast?'Masquer les jours passés':'Afficher les 7 derniers jours');pb.onclick=()=>{jPast=!jPast;if(jPast)jLoad(false,true);else renderAgJ()}}
+  const pb=$('#agj-past');if(pb){pb.setAttribute('aria-pressed',jPast);pb.setAttribute('aria-label',jPast?'Masquer les jours passés':'Afficher les 7 derniers jours');pb.onclick=()=>{jPast=!jPast;renderAgJ();if(jPast&&jManque())jLoad(false,true)}}
   if(!db){box.innerHTML='<p class="muted">Journal non disponible.</p>';return}
   const ds=Object.keys(jDocs).sort().filter(d=>d>=TODAY||jPast);if(!ds.length){box.innerHTML='<p class="muted">Chargement du journal…</p>';return}
   let h='',vide=true,nb=0;const FL={tout:'Tout',macro:'Macro',soc:'Sociétés'};const cy=$('#agj-cyc');if(cy){cy.textContent=FL[jFiltre];cy.setAttribute('aria-label','Filtre : '+FL[jFiltre]+'. Toucher pour changer')}
@@ -2639,7 +2670,7 @@ $('#cfg-test').onclick=async e=>{
 };
 $('#cfg-show')&&($('#cfg-show').onclick=e=>{const f=[...document.querySelectorAll('#cfg-form input[id^="cfg-"]')].filter(i=>i.id!=='cfg-ghRepo');const vis=f.some(i=>i.type==='text');f.forEach(i=>{i.type=vis?'password':'text';i._eye&&i._eye()});e.target.textContent=vis?'Afficher les clés':'Masquer les clés'});
 /* ---------- Version de l'appli et mise à jour (même site pour le web, l'iPhone et l'APK Android) ---------- */
-const DESK_VER='2026-12-10 b';
+const DESK_VER='2026-12-10 c';
 if('serviceWorker' in navigator&&location.protocol==='https:'){
   const hadCtl=!!navigator.serviceWorker.controller;let reloaded=false;
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadCtl&&!reloaded){reloaded=true;location.reload()}});
