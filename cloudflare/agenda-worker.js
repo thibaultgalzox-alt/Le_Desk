@@ -1671,6 +1671,9 @@ async function journalAnalyses(env, now, opts = {}) {
   const pubs = new Map();
   for (const E of J.evenements) { const k = jPubCle(E); if (k) { if (!pubs.has(k)) pubs.set(k, []); pubs.get(k).push(E); } }
   const impPub = E => { const k = jPubCle(E); return k ? Math.max(...pubs.get(k).map(x => jImpServeur(x, wl))) : jImpServeur(E, wl); };
+  // 10 déc. 2026 (CPI) : une carte du brief déjà analysée par Claude gardait son analyse pour elle seule ; les lignes du journal
+  // restaient sans analyse et la vigie passait la pastille au rouge. Son analyse est désormais recopiée dans le journal.
+  const copies = [];
   const cands = J.evenements.filter(E => {
     if (E.analyse) return false;
     const d = E.donnees || {}, t = Date.parse(E.quand), age = now - t;
@@ -1682,7 +1685,7 @@ async function journalAnalyses(env, now, opts = {}) {
       // attendre que toutes les lignes attendues du communiqué soient publiées (10 min au plus)
       if (!opts.jour && age < 10 * 60e3 && mates.some(x => (x.donnees || {}).attendu != null && (x.donnees || {}).publie == null)) return false;
       const b = jBriefMacro(brief, mates, now);
-      if (b && b.resultat && b.resultat.par === "ia") return false;     // la carte du brief l'a déjà analysée
+      if (b && b.resultat && b.resultat.par === "ia") { copies.push([E, b]); return false; }     // la carte du brief l'a déjà analysée : recopiée plus bas
       if (b && !opts.jour && age < 45 * 60e3) return false;              // la carte du brief s'en charge ; filet au bout de 45 min
     } else if (J_TYPES_SOC.includes(E.type)) {
       const tk = (E.tickers || [])[0];
@@ -1690,7 +1693,8 @@ async function journalAnalyses(env, now, opts = {}) {
       // rapport 10-Q, 10-K, 20-F attendu par une carte du brief : depot() et la vigie l'analysent ; filet au bout de 60 min
       if (d.comptes) {
         const b = (brief.semaine || []).find(x => estDepot(x) && new RegExp("^\\s*" + String(tk).replace(".", "\\.") + "\\b").test(x.nom || "") && [jour, parisJour(t - 864e5)].includes(String(x.date || "").slice(0, 10)));
-        if (b && ((b.resultat && b.resultat.par === "ia") || (!opts.jour && age < 60 * 60e3))) return false;
+        if (b && b.resultat && b.resultat.par === "ia") { copies.push([E, b]); return false; }
+        if (b && !opts.jour && age < 60 * 60e3) return false;
       }
     }
     else return false;
@@ -1699,6 +1703,12 @@ async function journalAnalyses(env, now, opts = {}) {
     const imp = impPub(E); if (opts.jour && imp >= 3) return false;   // rattrapage : jamais d'appel payant
     return true;
   }).sort((a, b) => impPub(b) - impPub(a) || jImpServeur(b, wl) - jImpServeur(a, wl) || ((b.donnees || {}).importance ?? -1) - ((a.donnees || {}).importance ?? -1));
+  const vus = new Set(), recopiees = [];
+  for (const [E, b] of copies) {
+    const k = jPubCle(E) || E.id; if (vus.has(k) || !b.resultat.lecture) continue; vus.add(k);
+    if (await jPoser(env, P_, E.id, { texte: b.resultat.lecture, etiquette: "analyse Claude (carte du brief)", brief: true, a: b.resultat.majA || new Date().toISOString() }, jPubCle(E))) recopiees.push(E.titre);
+  }
+  if (recopiees.length) return { recopiees, jour };
   if (!cands.length) return { rien: "aucune carte à analyser", jour };
   const E = cands[0], d = E.donnees || {}, imp = impPub(E), tq = Date.parse(E.quand);
   const hm = new Date(tq + offP).toISOString().slice(11, 16);
