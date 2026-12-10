@@ -1853,10 +1853,11 @@ async function notifierInities(env) {
   const nv = (I.signaux || []).filter(s => (I.nouveaux || []).includes(s.id) && !deja.has(s.id));
   if (!nv.length) return { envoyes: 0, copie, raison: "rien de nouveau" };
   const m = x => x >= 1e6 ? (Math.round(x / 1e5) / 10).toString().replace(".", ",") + " M$" : Math.round(x / 1e3) + " k$";
-  const lig = s => s.t + " : " + s.personnes + " initié" + (s.personnes > 1 ? "s" : "") + ", " + m(s.montant) + " en 30 jours";
-  const R = I.rappel || {};
+  // radar v2 (10 déc. 2026) : qui a acquis et à quel prix ; testé de 2010 à 2026, ne bat pas l'indice après frais
+  const qui = s => s.pdg && s.daf ? "PDG et dir. financier" : s.pdg ? "PDG" : s.daf ? "dir. financier" : s.personnes + " initiés";
+  const lig = s => s.t + " : " + qui(s) + ", " + m(s.montant) + (s.prix ? " à " + String(s.prix).replace(".", ",") + " $ en moyenne" : "");
   const msg = { title: nv.length === 1 ? "Initiés groupés : " + nv[0].t + (nv[0].nom ? " (" + nv[0].nom + ")" : "") : "Initiés groupés : " + nv.map(s => s.t).join(", "),
-    body: nv.slice(0, 4).map(lig).join(" ; ") + ". Bilan sur 8 ans : +" + String(R.j1 || 0.25).replace(".", ",") + " pt contre QQQ le lendemain en moyenne. Une piste mesurée, pas un conseil.",
+    body: nv.slice(0, 4).map(lig).join(" ; ") + ". Radar d'information : testé de 2010 à 2026, ce signal ne bat pas l'indice après frais.",
     tag: "desk-inities-" + nv.map(s => s.id).join("").replace(/\W+/g, "").slice(0, 40), url: "./#jour" };
   const err = [];
   const n = await pousser(env, msg, null, err);

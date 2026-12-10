@@ -1,6 +1,6 @@
 name: Initiés groupés
 # Chaque matin de semaine avant l'ouverture de New York : lit les formulaires 4 déposés la veille à la SEC,
-# détecte les grappes d'achats d'initiés (mêmes critères que le bilan rétrospectif), suit les grappes contre QQQ et écrit
+# construit le radar des grappes d'achats d'initiés (toutes les sociétés cotées US, prix payé et écart du cours) et écrit
 # data/meta/inities.json dans la branche donnees-inities ; le serveur Cloudflare le recopie dans le dépôt de données et notifie.
 # Le premier passage rattrape depuis mars 2026 (une à deux heures), les suivants une minute.
 on:

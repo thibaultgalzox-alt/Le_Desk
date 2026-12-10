@@ -1,49 +1,55 @@
 #!/usr/bin/env python3
-"""Achats d'initiés groupés, détectés chaque matin (GitHub Actions, workflow « Initiés groupés »).
+"""Radar des achats d'initiés groupés, v2 (10 déc. 2026), chaque matin de semaine sur GitHub Actions (workflow « Initiés groupés »).
 
-Mêmes critères que le bilan rétrospectif (scripts/retro.py, branche du 4 déc. 2026) :
-  * univers : les 1 034 actions américaines de scripts/retro_univers.txt ;
-  * faits : formulaire 4 de la SEC (et 4/A), transaction sur le marché code P, sens A (acquisition),
-    montant = nombre d'actions x prix, daté du jour de DÉPÔT à la SEC, personne = premier déclarant ;
-  * grappe : au moins 2 personnes différentes, ou au moins 250 000 $ cumulés, sur les dépôts des 30 derniers jours ;
-  * signal : le jour (séance) où la condition devient vraie, seulement si elle n'a pas déjà été vraie dans
-    les 21 séances de la fenêtre active précédente (même règle « ins_actif » que retro.py) ;
-  * mesure : entrée à l'ouverture de la séance suivante, clôture de la 1re, 5e et 10e séance, écart avec QQQ
-    sur les mêmes séances (cours ajustés Yahoo). Frais 0,4 % aller-retour pour le portefeuille gardé 10 séances.
+Ce n'est plus présenté comme un signal gagnant : testé à l'aveugle de 2010 à 2026 sur 6 032 sociétés américaines
+(scripts/inities_test.py et scripts/recherche/), il ne bat pas l'indice une fois les frais de Trade Republic payés.
+C'est un radar d'information : qui, parmi les dirigeants, met son propre argent dans sa société, à quel prix, et où en est le cours.
 
-Source : index quotidien d'EDGAR (form.AAAAMMJJ.idx) puis le dépôt complet de chaque formulaire 4 des sociétés de
-l'univers. Rien de payant. Écrit data/meta/inities.json dans la branche donnees-inities, puis demande au serveur
-Cloudflare de le recopier dans le dépôt de données et de notifier les nouvelles grappes (route /inities-notifier).
+  * univers : toutes les sociétés cotées sur Nasdaq, NYSE, NYSE American et Cboe (liste SEC company_tickers_exchange.json) ;
+  * faits : formulaire 4 (et 4/A), transaction sur le marché code P, sens A, au moins 10 000 $, hors plans programmés 10b5-1 ;
+  * grappe : achats d'une même société espacés de moins de 30 jours ; elle apparaît le jour de dépôt où, sur 30 jours,
+    au moins 2 personnes ont acquis, ou au moins 250 000 $ au total ;
+  * prix payé : moyenne des prix déclarés pondérée par les montants, corrigée des divisions d'actions ;
+  * radar : grappes de moins de 30 jours, plus les grappes de moins d'un an dont le cours n'a pas dépassé de plus de 10 %
+    le prix payé (idée de tHIBS ; le test montre qu'aucun seuil ne gagne après frais, c'est affiché tel quel).
 
-Usage : python3 scripts/inities.py            (GITHUB_TOKEN de l'Action et secret SEC_CONTACT dans l'environnement)
-        python3 scripts/inities.py --sans-ecrire  (calcule et affiche, n'écrit rien, ne notifie pas)
+Rattrapage : jeux trimestriels de la SEC (rapides) puis l'index quotidien d'EDGAR pour les jours suivants.
+État complet dans data/meta/inities_etat.json (branche donnees-inities) ; version allégée pour l'appli dans data/meta/inities.json,
+recopiée dans le dépôt de données par le serveur Cloudflare (route /inities-notifier), qui notifie les nouvelles grappes retenues.
+
+Usage : python3 scripts/inities.py              (GITHUB_TOKEN de l'Action et secret SEC_CONTACT dans l'environnement)
+        python3 scripts/inities.py --sans-ecrire (calcule et affiche, n'écrit rien, ne notifie pas)
 """
-import base64, bisect, datetime, json, os, re, sys, threading, time, urllib.error, urllib.parse, urllib.request
+import base64, bisect, csv, datetime, io, json, os, re, sys, threading, time, urllib.error, urllib.parse, urllib.request, zipfile
 import xml.etree.ElementTree as ET
 from concurrent.futures import ThreadPoolExecutor
 
 ICI = os.path.dirname(os.path.abspath(__file__))
-# L'état est gardé dans la branche donnees-inities de ce dépôt (jeton GITHUB_TOKEN de l'Action, aucun secret à créer) ;
-# le serveur Cloudflare le recopie dans le dépôt privé de données (data/meta/inities.json), où l'appli le lit.
 TOK = os.environ.get("GITHUB_TOKEN", "")
 REPO = os.environ.get("GITHUB_REPOSITORY", "thibaultgalzox-alt/Le_Desk")
 BRANCHE = "donnees-inities"
-OUT = "data/meta/inities.json"
+OUT = "data/meta/inities_etat.json"     # état complet (faits d'un an), lu et écrit par ce script
+PUB = "data/meta/inities.json"          # version allégée lue par l'appli
 CONTACT = os.environ.get("SEC_CONTACT", "").strip()
 UA_SEC = {"User-Agent": ("LeDesk personal research " + CONTACT).strip(), "Accept-Encoding": "identity"}
 UA_WEB = {"User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124 Safari/537.36"}
-DEPUIS = "2026-03-02"      # lecture des dépôts depuis cette date (un mois de contexte avant la mesure)
-HORS_ECH = "2026-04-01"    # le bilan s'arrête aux données SEC de 2026 T1 : tout signal à partir d'ici est hors échantillon
-SEUIL_P, SEUIL_V, FEN_J, ACTIF = 2, 250000, 30, 21
-HORIZONS, GARDE, FRAIS = (1, 5, 10), 10, 0.4
-GARDER_FAITS = 100         # jours de faits gardés dans le fichier (fenêtre de 30 jours et règle des 21 séances)
+VERSION = 2
+GARDE_J = 400              # jours de faits gardés (grappes d'un an + fenêtre de 30 jours)
+FEN_J, SEUIL_P, SEUIL_V, MIN_V = 30, 2, 250000, 10000
+RECENT_J, AGE_MAX_J, ECART_MAX = 30, 365, 0.10
+BOURSES = {"Nasdaq", "NYSE", "NYSE American", "CBOE", "NYSE Arca"}
 SERVEUR = os.environ.get("DESK_SERVEUR", "https://desk-agenda.thibault-galzox-f8f.workers.dev")
-# Rappel chiffré du bilan rétrospectif (retro.py, 4 déc. 2026, 1 032 titres, 2019 à 2026 T1)
-RAPPEL = {"periode": "2019 à 2026 T1", "titres": 1032, "j1": 0.25, "z": 4.7, "garde10": 20.1, "qqq": 20.8,
-          "texte": "Sur 2019 à 2026 T1 (1 032 actions américaines), le lendemain d'une grappe le titre a fait en moyenne 0,25 point de mieux que QQQ (z 4,7, tient sur les deux moitiés de la période). Gardé 10 séances, frais déduits : 20,1 % par an contre 20,8 % pour QQQ, réglage choisi après coup, donc à confirmer hors échantillon."}
-METHODE = ("Formulaire 4 de la SEC, transactions sur le marché (code P), datées du jour de dépôt. Grappe : au moins 2 initiés, ou 250 000 $, "
-           "sur 30 jours, signal le jour où la condition devient vraie. Mesure : entrée à l'ouverture de la séance suivante, écart avec QQQ "
-           "sur les mêmes séances. Portefeuille : parts égales gardées 10 séances, le reste dans QQQ, frais 0,4 % aller-retour.")
+TEST = {"periode": "2010 à 2026", "societes": 6032, "achats": 342000,
+        "j1": 0.36, "frais": 1.1, "regles": 3312, "parOperation": -0.8,
+        "pf2019": {"v1": -13.1, "ancre": 6.6, "spy": 16.0, "qqq": 20.7},
+        "texte": ("Testé à l'aveugle de 2010 à 2026 sur 6 032 sociétés américaines : le lendemain de l'annonce, le titre fait en moyenne "
+                  "0,36 point de mieux que le S&P 500, puis plus rien, et les frais (1,1 % aller-retour en moyenne sur ces valeurs) effacent l'écart. "
+                  "L'effet était net de 2010 à 2014 et a disparu depuis 2019. Garder les grappes anciennes dont le cours est resté proche du prix "
+                  "payé ne fait pas mieux : aucun seuil ne gagne après frais. De 2019 à 2026, un portefeuille de 10 lignes construit ainsi a fait "
+                  "+6,6 % par an contre +16 % pour le S&P 500. Un radar d'information, pas un signal ni un conseil.")}
+METHODE = ("Formulaires 4 de la SEC, toutes les sociétés cotées aux États-Unis, opérations sur le marché d'au moins 10 000 $, hors plans programmés. "
+           "Grappe : au moins 2 initiés, ou 250 000 $, sur 30 jours. Prix payé : moyenne des prix déclarés pondérée par les montants. "
+           "Restent affichées les grappes de moins de 30 jours, et celles de moins d'un an dont le cours n'a pas dépassé de plus de 10 % le prix payé.")
 
 
 # ---------------------------------------------------------------- réseau
@@ -153,30 +159,95 @@ def ecrire_etat(E, sha, msg):
 
 
 # ---------------------------------------------------------------- SEC
-def ciks_univers(univ):
-    b = get("https://www.sec.gov/files/company_tickers.json")
+def societes():
+    b = get("https://www.sec.gov/files/company_tickers_exchange.json")
     if not b:
         raise SystemExit("SEC : liste des sociétés illisible (contact SEC_CONTACT ?)")
     m = {}
-    for x in json.loads(b).values():
-        t = str(x.get("ticker", "")).upper().replace("-", ".")
-        if t in univ:
-            m.setdefault(int(x["cik_str"]), t)
+    for cik, nom, t, ex in json.loads(b)["data"]:
+        if ex in BOURSES and t and int(cik) not in m:
+            m[int(cik)] = [t.upper().replace("-", "."), (nom or "")[:60]]
     return m
 
 
-def jours_ouvres(a, b):
-    d, out = datetime.date.fromisoformat(a), []
-    fin = datetime.date.fromisoformat(b)
-    while d <= fin:
-        if d.weekday() < 5:
-            out.append(d.isoformat())
-        d += datetime.timedelta(days=1)
+def rel_code(rel, titre):
+    """D administrateur, O dirigeant, T plus de 10 %, C PDG, F directeur financier, X autre"""
+    r, t = (rel or "").lower(), (titre or "").lower()
+    out = ("D" if "director" in r else "") + ("O" if "officer" in r or titre else "") + ("T" if "ten" in r or "10%" in r else "")
+    tt = t.replace(".", "")
+    if "chief executive" in t or re.search(r"\bceo\b", tt) or t.strip() in ("president", "president and director"):
+        out += "C"
+    if "chief financial" in t or re.search(r"\bcfo\b", tt):
+        out += "F"
+    return out or "X"
+
+
+def qualite(code, titre):
+    q = []
+    if titre:
+        q.append(titre)
+    elif "O" in code:
+        q.append("dirigeant")
+    if "D" in code:
+        q.append("administrateur")
+    if "T" in code:
+        q.append("détient plus de 10 %")
+    return ", ".join(q)[:60]
+
+
+def flt(s):
+    try:
+        return float(s)
+    except Exception:
+        return 0.0
+
+
+def trimestre(cle, soc, depuis):
+    """jeu trimestriel de la SEC : faits P du trimestre (None si le fichier n'existe pas encore)"""
+    b = None
+    for rep in ("datastandardsinnovation", "structureddata", "dera"):
+        b = get(f"https://www.sec.gov/files/{rep}/data/insider-transactions-data-sets/{cle}_form345.zip", essais=2)
+        if b:
+            break
+    if not b:
+        return None
+    z = zipfile.ZipFile(io.BytesIO(b))
+    nom = {n.split("/")[-1].upper(): n for n in z.namelist()}
+    tsv = lambda n: csv.DictReader(io.TextIOWrapper(z.open(nom[n]), encoding="utf-8", errors="replace"), delimiter="\t")
+    iso = lambda s: datetime.datetime.strptime(s.strip(), "%d-%b-%Y").date().isoformat()
+    sub = {}
+    for r in tsv("SUBMISSION.TSV"):
+        try:
+            c, d = int(r.get("ISSUERCIK") or 0), iso(r["FILING_DATE"])
+        except Exception:
+            continue
+        if c in soc and (r.get("DOCUMENT_TYPE") or "").startswith("4") and d >= depuis:
+            sub[r["ACCESSION_NUMBER"]] = [c, d, int((r.get("AFF10B5ONE") or "").strip().lower() in ("1", "true", "y", "yes"))]
+    own = {}
+    for r in tsv("REPORTINGOWNER.TSV"):
+        a = r["ACCESSION_NUMBER"]
+        if a in sub and a not in own:
+            code = rel_code(r.get("RPTOWNER_RELATIONSHIP"), r.get("RPTOWNER_TITLE"))
+            own[a] = [r.get("RPTOWNERCIK", "") or a, (r.get("RPTOWNERNAME") or "")[:60], code, qualite(code, (r.get("RPTOWNER_TITLE") or "").strip())]
+    out = []
+    for r in tsv("NONDERIV_TRANS.TSV"):
+        a = r["ACCESSION_NUMBER"]
+        if a not in sub or r.get("TRANS_CODE") != "P" or (r.get("TRANS_ACQUIRED_DISP_CD") or "A") != "A":
+            continue
+        c, d, plan = sub[a]
+        o = own.get(a, [a, "", "X", ""])
+        n, px = flt(r.get("TRANS_SHARES")), flt(r.get("TRANS_PRICEPERSHARE"))
+        try:
+            dT = iso(r.get("TRANS_DATE", ""))
+        except Exception:
+            dT = d
+        out.append([soc[c][0], d, o[0], round(n * px), o[1], o[3], dT, soc[c][1], o[2], round(n), round(px, 4),
+                    round(flt(r.get("SHRS_OWND_FOLWNG_TRANS"))), plan])
     return out
 
 
 def index_du_jour(jour, ciks):
-    """formulaires 4 du jour dont l'émetteur (ou un déclarant) est une société de l'univers : liste de chemins .txt"""
+    """formulaires 4 du jour dont l'émetteur (ou un déclarant) est une société cotée : liste de chemins .txt"""
     d = datetime.date.fromisoformat(jour)
     u = f"https://www.sec.gov/Archives/edgar/daily-index/{d.year}/QTR{(d.month - 1) // 3 + 1}/form.{d.strftime('%Y%m%d')}.idx"
     b = get(u)
@@ -200,12 +271,12 @@ def index_du_jour(jour, ciks):
 
 
 def txt(e, chemin):
-    x = e.find(chemin)
+    x = e.find(chemin) if e is not None else None
     return (x.text or "").strip() if x is not None and x.text else ""
 
 
-def lire_formulaire(chemin, jour, univ):
-    """transactions P (acquisition) d'un formulaire 4 : liste de faits [t, dépôt, personne, montant, nom, qualité, date]"""
+def lire_formulaire(chemin, jour, soc):
+    """transactions P (acquisition) d'un formulaire 4, au format des faits"""
     b = get("https://www.sec.gov/Archives/" + chemin)
     if not b:
         return None
@@ -217,154 +288,144 @@ def lire_formulaire(chemin, jour, univ):
         doc = ET.fromstring(s[i:j + len("</ownershipDocument>")])
     except ET.ParseError:
         return []
-    t = txt(doc, "issuer/issuerTradingSymbol").upper().replace("-", ".")
-    soc = txt(doc, "issuer/issuerName")[:60]
-    if t not in univ:
+    try:
+        c = int(txt(doc, "issuer/issuerCik") or 0)
+    except ValueError:
+        return []
+    if c not in soc:
         return []
     ro = doc.find("reportingOwner")
-    qui = txt(ro, "reportingOwnerId/rptOwnerCik") if ro is not None else ""
-    nom = txt(ro, "reportingOwnerId/rptOwnerName") if ro is not None else ""
-    q = []
-    if ro is not None:
-        rel = ro.find("reportingOwnerRelationship")
-        if rel is not None:
-            oui = lambda k: txt(rel, k) in ("1", "true", "True")
-            if txt(rel, "officerTitle"):
-                q.append(txt(rel, "officerTitle"))
-            elif oui("isOfficer"):
-                q.append("dirigeant")
-            if oui("isDirector"):
-                q.append("administrateur")
-            if oui("isTenPercentOwner"):
-                q.append("détient plus de 10 %")
+    qui, nom = txt(ro, "reportingOwnerId/rptOwnerCik"), txt(ro, "reportingOwnerId/rptOwnerName")[:60]
+    rel = ro.find("reportingOwnerRelationship") if ro is not None else None
+    oui = lambda k: txt(rel, k) in ("1", "true", "True")
+    titre = txt(rel, "officerTitle")[:40]
+    code = rel_code(",".join(x for x, k in (("Director", "isDirector"), ("Officer", "isOfficer"), ("TenPercentOwner", "isTenPercentOwner")) if oui(k)), titre)
+    plan = int(txt(doc, "aff10b5One") in ("1", "true", "True"))
     out = []
     for tr in doc.findall("nonDerivativeTable/nonDerivativeTransaction"):
         if txt(tr, "transactionCoding/transactionCode") != "P":
             continue
         if (txt(tr, "transactionAmounts/transactionAcquiredDisposedCode/value") or "A") != "A":
             continue
-        try:
-            v = float(txt(tr, "transactionAmounts/transactionShares/value") or 0) * float(txt(tr, "transactionAmounts/transactionPricePerShare/value") or 0)
-        except ValueError:
-            v = 0
-        out.append([t, jour, qui or chemin, round(v), nom[:60], ", ".join(q)[:60], txt(tr, "transactionDate/value")[:10], soc])
+        n, px = flt(txt(tr, "transactionAmounts/transactionShares/value")), flt(txt(tr, "transactionAmounts/transactionPricePerShare/value"))
+        out.append([soc[c][0], jour, qui or chemin, round(n * px), nom, qualite(code, titre), txt(tr, "transactionDate/value")[:10] or jour,
+                    soc[c][1], code, round(n), round(px, 4), round(flt(txt(tr, "postTransactionAmounts/sharesOwnedFollowingTransaction/value"))), plan])
     return out
 
 
-# ---------------------------------------------------------------- cours (Yahoo, ajustés)
-YAHOO_DIRECT = True
+def jours_ouvres(a, b):
+    d, out = datetime.date.fromisoformat(a), []
+    fin = datetime.date.fromisoformat(b)
+    while d <= fin:
+        if d.weekday() < 5:
+            out.append(d.isoformat())
+        d += datetime.timedelta(days=1)
+    return out
+
+
+# ---------------------------------------------------------------- cours (Yahoo : dernière clôture et divisions d'actions)
+YAHOO_DIRECT = [True]
+
+
 def yahoo(t, p1):
-    q = f"/v8/finance/chart/{urllib.parse.quote(t.replace('.', '-'))}?period1={p1}&period2={int(time.time())}&interval=1d&events=div%2Csplit"
-    global YAHOO_DIRECT
-    b = get("https://query2.finance.yahoo.com" + q, essais=2) if YAHOO_DIRECT else None
-    if not b:   # Yahoo refuse souvent GitHub Actions (429) : au premier refus, tout passe par le serveur Cloudflare (route /yh)
-        YAHOO_DIRECT = False
-        b = get(SERVEUR + "/yh?" + urllib.parse.urlencode({"s": t.replace(".", "-"), "d": p1}))
+    s = t.replace(".", "-")
+    b = None
+    if YAHOO_DIRECT[0]:
+        b = get(f"https://query2.finance.yahoo.com/v8/finance/chart/{urllib.parse.quote(s)}?period1={p1}&period2={int(time.time())}&interval=1d&events=split", essais=1)
+        if not b:      # Yahoo refuse souvent GitHub Actions (429) : tout passe alors par le serveur Cloudflare (route /yh)
+            YAHOO_DIRECT[0] = False
     if not b:
-        return {}
+        b = get(SERVEUR + "/yh?" + urllib.parse.urlencode({"s": s, "d": p1}), essais=3)
+    if not b:
+        return None
     try:
         r = json.loads(b)["chart"]["result"][0]
         off = r["meta"].get("gmtoffset", 0)
-        q = r["indicators"]["quote"][0]
-        adj = r["indicators"].get("adjclose", [{}])[0].get("adjclose") or q["close"]
-        out = {}
-        for i, ts in enumerate(r["timestamp"]):
-            c, o, a = q["close"][i], q["open"][i], adj[i]
-            if c is None or o is None or a is None or c <= 0:
-                continue
-            out[datetime.datetime.utcfromtimestamp(ts + off).strftime("%Y-%m-%d")] = (o * a / c, a)
-        return out
+        cl = r["indicators"]["quote"][0]["close"]
+        L = [(datetime.datetime.utcfromtimestamp(ts + off).strftime("%Y-%m-%d"), c) for ts, c in zip(r.get("timestamp") or [], cl) if c]
+        sp = sorted((datetime.datetime.utcfromtimestamp(x["date"] + off).strftime("%Y-%m-%d"), x["numerator"] / x["denominator"])
+                    for x in (r.get("events", {}).get("splits") or {}).values() if x.get("denominator"))
+        return {"l": L, "sp": sp} if L else None
     except Exception:
-        return {}
+        return None
 
 
-# ---------------------------------------------------------------- grappes
-def grappes(faits, dates):
-    """signaux au sens de retro.py : [(t, jour de dépôt, indice de séance, personnes, montant, faits de la fenêtre)]"""
+def facteur_division(sp, dT):
+    """nombre d'actions d'aujourd'hui pour une action détenue le jour dT (divisions et regroupements après dT)"""
+    f = 1.0
+    for d, r in sp:
+        if d > dT:
+            f *= r
+    return f
+
+
+# ---------------------------------------------------------------- grappes et radar
+def grappes(faits, auj):
+    """grappes d'achats (épisodes espacés de moins de 30 jours), signal le jour de dépôt où la condition devient vraie"""
+    D = datetime.date.fromisoformat
     par = {}
     for f in faits:
-        par.setdefault(f[0], []).append(f)
-    D, out = len(dates), []
+        if f[3] >= MIN_V and not f[12] and f[9] > 0 and f[10] > 0:
+            par.setdefault(f[0], []).append(f)
+    lim = (D(auj) - datetime.timedelta(days=AGE_MAX_J)).isoformat()
+    out = []
     for t, L in par.items():
-        L.sort(key=lambda x: x[1])
-        actif = set()
-        for d in sorted({x[1] for x in L}):
-            lim = (datetime.date.fromisoformat(d) - datetime.timedelta(days=FEN_J)).isoformat()
-            fen = [x for x in L if lim < x[1] <= d]
-            pers, mont = len({x[2] for x in fen}), sum(x[3] for x in fen)
-            if pers >= SEUIL_P or mont >= SEUIL_V:
-                j = bisect.bisect_left(dates, d)
-                if j >= D:                       # dépôt du jour même, séance pas encore dans le calendrier
-                    j = D
-                if not any(k in actif for k in range(max(0, j - ACTIF), j)):
-                    out.append((t, d, j, pers, mont, fen))
-                actif.update(range(j, j + ACTIF))
+        L.sort(key=lambda f: f[1])
+        i = 0
+        while i < len(L):
+            j = i + 1
+            while j < len(L) and (D(L[j][1]) - D(L[j - 1][1])).days < FEN_J:
+                j += 1
+            ep, i = L[i:j], j
+            sig = None
+            for d in sorted({f[1] for f in ep}):
+                l30 = (D(d) - datetime.timedelta(days=FEN_J)).isoformat()
+                fen = [f for f in ep if l30 < f[1] <= d]
+                if len({f[2] for f in fen}) >= SEUIL_P or sum(f[3] for f in fen) >= SEUIL_V:
+                    sig = d
+                    break
+            if not sig or sig < lim:
+                continue
+            pers = {f[2] for f in ep}
+            parts = [f[9] / (f[11] - f[9]) for f in ep if f[11] > f[9] * 1.001]
+            codes = "".join(f[8] for f in ep)
+            out.append({"id": t + "-" + sig, "t": t, "nom": next((f[7] for f in ep if f[7]), ""), "d": sig, "seance": sig,
+                        "dernier": ep[-1][1], "personnes": len(pers), "montant": round(sum(f[3] for f in ep)),
+                        "pdg": int("C" in codes), "daf": int("F" in codes),
+                        "dirigeants": len({f[2] for f in ep if any(c in f[8] for c in "OCF")}),
+                        "fonds": int(all(f[8] == "T" for f in ep)), "part": round(100 * min(max(parts), 10)) if parts else None,
+                        "achats": [{"nom": f[4], "q": f[5], "v": f[3], "dT": f[6], "dep": f[1], "px": f[10]} for f in sorted(ep, key=lambda f: -f[3])][:8],
+                        "_ep": ep})
     return out
 
 
-def suivi(sig, cours, Q, dates):
-    """écart avec QQQ à J+1, J+5, J+10, et l'écart du moment pour un signal en cours"""
-    j, D, c = sig["_j"], len(dates), cours.get(sig["t"], {})
-    e = j + 1
-    if e >= D or dates[e] not in c:
-        return {"k": 0}
-    o0, q0 = c[dates[e]][0], Q[dates[e]][0]
-    res, k = {}, 0
-    for h in range(1, GARDE + 1):
-        d = e + h - 1
-        if d >= D or dates[d] not in c:
-            break
-        k = h
-        ecart = round(((c[dates[d]][1] / o0 - 1) - (Q[dates[d]][1] / q0 - 1)) * 100, 2)
-        res["now"], res["titre"] = ecart, round((c[dates[d]][1] / o0 - 1) * 100, 2)
-        if h in HORIZONS:
-            res[str(h)] = ecart
-    res["k"], res["entree"] = k, dates[e]
-    return res
-
-
-def stats(S):
-    out = {}
-    for h in HORIZONS:
-        v = [s["suivi"][str(h)] for s in S if str(h) in s.get("suivi", {})]
-        if v:
-            out[str(h)] = {"n": len(v), "ecart": round(sum(v) / len(v), 2), "justes": round(100 * sum(x > 0 for x in v) / len(v)),
-                           "net": round(sum(v) / len(v) - FRAIS, 2) if h == GARDE else None}
-    return out
-
-
-def portefeuille(S, cours, Q, dates):
-    """même calcul que retro.py : chaque soir, parts égales sur les signaux de la séance, gardées 10 séances ;
-    chaque cohorte pèse 1/10 du capital, la part sans signal reste dans QQQ ; frais 0,2 % à l'entrée et 0,2 % à la sortie"""
-    D = len(dates)
-    coh = {}
-    for s in S:
-        if s["_j"] + 1 < D:
-            coh.setdefault(s["_j"] + 1, []).append(s["t"])
-    if not coh:
-        return None
-    tot, poids = [0.0] * D, [0.0] * D
-    for e, ts in coh.items():
-        for d in range(e, min(D, e + GARDE)):
-            r = []
-            for t in ts:
-                c = cours.get(t, {})
-                if dates[d] in c and (d == e or dates[d - 1] in c):
-                    r.append(c[dates[d]][1] / c[dates[d]][0] - 1 if d == e else c[dates[d]][1] / c[dates[d - 1]][1] - 1)
-            m = sum(r) / len(r) if r else 0.0
-            fr = (FRAIS / 2 / 100 if d == e else 0) + (FRAIS / 2 / 100 if d == e + GARDE - 1 else 0)
-            tot[d] += (m - fr) / GARDE; poids[d] += 1 / GARDE
-    debut = min(coh)
-    cs = cq = pic = 1.0; creux = 0.0; inv = 0.0; serie = []
-    for d in range(debut, D):
-        dq = Q[dates[d]][1] / Q[dates[d - 1]][1] - 1
-        p = min(poids[d], 1.0)
-        cs *= 1 + tot[d] + (1 - p) * dq; cq *= 1 + dq; inv += p
-        pic = max(pic, cs); creux = min(creux, cs / pic - 1)
-        serie.append([dates[d], round((cs - 1) * 100, 2), round((cq - 1) * 100, 2)])
-    n = D - debut
-    return {"debut": dates[debut], "au": dates[-1], "seances": n, "total": round((cs - 1) * 100, 1), "qqqTotal": round((cq - 1) * 100, 1),
-            "baisseMax": round(creux * 100, 1), "investi": round(inv / max(1, n) * 100), "serie": serie[-260:]}
+def radar(G, auj):
+    """prix moyen payé, cours actuel et écart ; garde les grappes récentes et les anciennes restées proches du prix payé"""
+    p1 = int(time.time()) - (AGE_MAX_J + 40) * 86400
+    cours = {}
+    tick = sorted({g["t"] for g in G})
+    print(f"Cours Yahoo : {len(tick)} titres", flush=True)
+    with ThreadPoolExecutor(3) as pool:
+        for t, c in zip(tick, pool.map(lambda t: yahoo(t, p1), tick)):
+            cours[t] = c
+    D = datetime.date.fromisoformat
+    R = []
+    for g in G:
+        c = cours.get(g["t"])
+        age = (D(auj) - D(g["d"])).days
+        g["age"] = age
+        g["ancien"] = age > RECENT_J
+        if c:
+            ep = g["_ep"]
+            n = sum(f[9] * facteur_division(c["sp"], f[6]) for f in ep)
+            prix = sum(f[3] for f in ep) / n if n else None
+            dj, cur = c["l"][-1]
+            e = cur / prix - 1 if prix else None
+            if e is not None and -0.95 < e < 20:
+                g.update({"prix": round(prix, 2), "cours": round(cur, 2), "coursLe": dj, "ecart": round(100 * e, 1)})
+        if age <= RECENT_J or (g.get("ecart") is not None and g["ecart"] <= 100 * ECART_MAX):
+            R.append(g)
+    return R
 
 
 # ---------------------------------------------------------------- principal
@@ -378,95 +439,99 @@ def main():
         return
     if TOK and not sans_ecrire:
         branche()
-    univ = {l.strip() for l in open(os.path.join(ICI, "retro_univers.txt")) if l.strip()}
     E, sha = (lire_etat() if TOK else (None, None))
-    E = E or {}
-    E.setdefault("lus", []); E.setdefault("faits", []); E.setdefault("signaux", [])
+    if not E or E.get("version") != VERSION:      # passage à la v2 : on repart de zéro (univers et format des faits changent)
+        E = {"version": VERSION, "lus": [], "trimestres": [], "faits": [], "vus": []}
     auj = datetime.date.today().isoformat()
-    ciks = ciks_univers(univ)
-    print(f"Univers : {len(univ)} titres, {len(ciks)} identifiants SEC", flush=True)
-
-    # 1. dépôts pas encore lus, du plus ancien au plus récent (rattrapage la première fois, puis la veille)
+    depuis = (datetime.date.today() - datetime.timedelta(days=GARDE_J)).isoformat()
+    soc = societes()
+    ciks = set(soc)
+    print(f"Sociétés cotées : {len(soc)}", flush=True)
+    t0 = time.time()
+    # 1a. rattrapage rapide par les jeux trimestriels de la SEC (fichiers publiés quelques semaines après la fin du trimestre)
+    d0 = datetime.date.fromisoformat(depuis)
+    y, q = d0.year, (d0.month - 1) // 3 + 1
     lus = set(E["lus"])
-    a_lire = [d for d in jours_ouvres(DEPUIS, auj) if d not in lus]
+    while datetime.date(y, 3 * q, 28) < datetime.date.today():
+        cle = f"{y}q{q}"
+        if cle not in E["trimestres"]:
+            F = trimestre(cle, soc, depuis)
+            if F is not None:
+                fin = datetime.date(y, 3 * q, 30 if q in (2, 3) else 31)
+                E["faits"] = [f for f in E["faits"] if not (f"{y}-{3 * q - 2:02d}-01" <= f[1] <= fin.isoformat())] + F
+                E["trimestres"].append(cle)
+                lus.update(jours_ouvres(f"{y}-{3 * q - 2:02d}-01", fin.isoformat()))
+                print(f"  trimestre {cle} : {len(F)} transactions P ({time.time() - t0:.0f} s)", flush=True)
+            else:
+                print(f"  trimestre {cle} : pas encore publié, lecture jour par jour", flush=True)
+        q += 1
+        if q == 5:
+            y, q = y + 1, 1
+    # 1b. jours suivants par l'index quotidien d'EDGAR
+    a_lire = [d for d in jours_ouvres(depuis, auj) if d not in lus]
     print(f"Jours à lire : {len(a_lire)}" + (f" ({a_lire[0]} à {a_lire[-1]})" if a_lire else ""), flush=True)
-    t0, nf = time.time(), 0
     with ThreadPoolExecutor(8) as pool:
         for n, d in enumerate(a_lire):
             chemins = index_du_jour(d, ciks)
             if chemins is None or chemins == "absent":
-                # index absent (404) : jour férié s'il est ancien, pas encore publié s'il est récent ; autre échec : relu au prochain passage
                 if chemins == "absent" and d < (datetime.date.today() - datetime.timedelta(days=4)).isoformat():
                     lus.add(d)
                 print(f"  {d} : pas d'index" + ("" if chemins == "absent" else " (échec, relu au prochain passage)"), flush=True)
                 continue
-            res = list(pool.map(lambda c: lire_formulaire(c, d, univ), chemins))
+            res = list(pool.map(lambda c: lire_formulaire(c, d, soc), chemins))
             if any(r is None for r in res) and d >= (datetime.date.today() - datetime.timedelta(days=4)).isoformat():
                 print(f"  {d} : {sum(r is None for r in res)} dépôts illisibles, jour relu au prochain passage", flush=True)
                 continue
             E["faits"] = [f for f in E["faits"] if f[1] != d] + [f for r in res if r for f in r]
-            nf += sum(len(r) for r in res if r)
             lus.add(d)
             print(f"  {d} : {len(chemins)} formulaires 4, {sum(len(r) for r in res if r)} transactions P ({time.time() - t0:.0f} s)", flush=True)
-            if TOK and not sans_ecrire and n % 15 == 14:      # sauvegarde d'étape pendant un long rattrapage
-                E["lus"] = sorted(lus)
+            if TOK and not sans_ecrire and n % 10 == 9:      # sauvegarde d'étape pendant un long rattrapage
+                E["lus"] = sorted(x for x in lus if x >= depuis)
                 sha = ecrire_etat(E, sha, f"Initiés : lecture jusqu'au {d}")
-            if time.time() - t0 > 4.5 * 3600:
+            if time.time() - t0 > 4.3 * 3600:
                 print("  arrêt avant la limite de temps, la suite au prochain passage", flush=True)
                 break
-    E["lus"] = sorted(lus)
-    if TOK and not sans_ecrire and a_lire:
-        sha = ecrire_etat(E, sha, f"Initiés : lecture jusqu'au {max(lus) if lus else ''}")
-
-    # 2. calendrier des séances et grappes
-    p1 = int(datetime.datetime.fromisoformat(DEPUIS).timestamp()) - 40 * 86400
-    Q = yahoo("QQQ", p1)
-    if not Q:
-        raise SystemExit("Yahoo : pas de cours de QQQ (lecture SEC gardée, calcul au prochain passage)")
-    dates = sorted(Q)
-    G = grappes(E["faits"], dates)
-    # les faits ne sont gardés que 100 jours : au-delà de 40 jours, un signal n'est plus recalculable, on garde celui enregistré
-    fige = max(HORS_ECH, (datetime.date.today() - datetime.timedelta(days=GARDER_FAITS - 60)).isoformat()) if E.get("premierCalcul") else HORS_ECH
-    E["premierCalcul"] = E.get("premierCalcul") or auj
-    anciens = {s["id"]: s for s in E["signaux"]}
-    S = [dict(s, _j=bisect.bisect_left(dates, s["d"])) for s in E["signaux"] if s["d"] < fige]
+    E["lus"] = sorted(x for x in lus if x >= depuis)
+    E["faits"] = [f for f in E["faits"] if f[1] >= depuis]
+    # 2. grappes et radar
+    G = grappes(E["faits"], auj)
+    R = radar(G, auj)
+    vus = set(E.get("vus", []))
     limR = (datetime.date.today() - datetime.timedelta(days=4)).isoformat()
-    for t, d, j, pers, mont, fen in G:
-        if d < fige:
-            continue
-        nouveau = d >= limR and j >= len(dates) - 2
-        ide = t + "-" + d
-        S.append({"id": ide, "t": t, "nom": next((x[7] for x in fen if len(x) > 7 and x[7]), ""), "d": d,
-                  "seance": dates[j] if j < len(dates) else d, "personnes": pers, "montant": round(mont),
-                  "achats": [{"nom": x[4], "q": x[5], "v": x[3], "dT": x[6], "dep": x[1]} for x in sorted(fen, key=lambda x: -x[3])][:8],
-                  "nouveau": nouveau or bool(anciens.get(ide, {}).get("nouveau") and d >= limR), "_j": j})
-    # 3. suivi : cours des titres signalés
-    cours = {}
-    for t in sorted({s["t"] for s in S}):
-        cours[t] = yahoo(t, p1)
-        time.sleep(0.2)
-    for s in S:
-        s["suivi"] = suivi(s, cours, Q, dates)
-    fini = [s for s in S if s["suivi"].get("k", 0) >= GARDE]
-    E["stats"] = stats(S)
-    E["pf"] = portefeuille(S, cours, Q, dates)
-    for s in S:
-        s.pop("_j", None)
-    S.sort(key=lambda s: (s["d"], s["montant"]), reverse=True)
-    E["signaux"] = S
-    lim = (datetime.date.today() - datetime.timedelta(days=GARDER_FAITS)).isoformat()
-    E["faits"] = [f for f in E["faits"] if f[1] >= lim]
-    E.update({"maj": datetime.datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%SZ"), "derniereSeance": dates[-1], "rappel": RAPPEL,
-              "methode": METHODE, "horsEchantillon": HORS_ECH, "lusJusqua": max(lus) if lus else None,
-              "nFinis": len(fini), "nouveaux": [s["id"] for s in S if s.get("nouveau")]})
-    print(f"Grappes hors échantillon : {len(S)} (dont {len(fini)} mesurées sur 10 séances), nouvelles : {E['nouveaux']}", flush=True)
-    print("Stats :", json.dumps(E["stats"]), flush=True)
-    if E["pf"]:
-        print("Portefeuille :", {k: v for k, v in E["pf"].items() if k != "serie"}, flush=True)
+    premier = not vus
+    for g in R:
+        g["nouveau"] = (g["id"] not in vus) and g["d"] >= limR and not premier
+    # notification : seulement les nouvelles grappes où le PDG ou le directeur financier a acquis, ou au moins 3 initiés
+    notif = [g["id"] for g in R if g["nouveau"] and (g["pdg"] or g["daf"] or g["personnes"] >= 3)]
+    E["vus"] = sorted(vus | {g["id"] for g in G})[-6000:]
+    for g in R:
+        g.pop("_ep", None)
+    R.sort(key=lambda g: (g["ancien"], -int(g["d"].replace("-", "")) if not g["ancien"] else g.get("ecart", 99)))
+    recents = [g for g in R if not g["ancien"]]
+    anciens = [g for g in R if g["ancien"]]
+    P = {"version": VERSION, "maj": datetime.datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%SZ"), "lusJusqua": max(lus) if lus else None,
+         "societes": len(soc), "nGrappesAn": len(G), "test": TEST, "methode": METHODE,
+         "seuils": {"recentJ": RECENT_J, "ageMaxJ": AGE_MAX_J, "ecartMax": round(100 * ECART_MAX)},
+         "signaux": R, "nouveaux": notif}
+    print(f"Grappes sur un an : {len(G)} ; radar : {len(recents)} récentes, {len(anciens)} anciennes proches du prix payé ; à notifier : {notif}", flush=True)
     if sans_ecrire or not TOK:
+        print(json.dumps(R[:3], ensure_ascii=False)[:1500])
         return
-    sha = ecrire_etat(E, sha, f"Initiés : {E['lusJusqua']}, {len(E['nouveaux'])} nouvelle(s) grappe(s)")
-    if os.environ.get("DESK_NOTIFIER", "1") == "1":   # recopie dans le dépôt de données, puis notification des nouvelles grappes
+    E["maj"] = P["maj"]
+    sha = ecrire_etat(E, sha, f"Initiés : état au {P['lusJusqua']}")
+    # version allégée pour l'appli (recopiée dans le dépôt de données par le serveur)
+    corps = json.dumps(P, ensure_ascii=False, separators=(",", ":")) + "\n"
+    j = gh(PUB)
+    for k in range(3):
+        try:
+            gh(PUB, "PUT", {"message": f"Initiés : radar au {P['lusJusqua']}, {len(notif)} à notifier",
+                            "content": base64.b64encode(corps.encode()).decode(), **({"sha": j["sha"]} if j else {})})
+            break
+        except urllib.error.HTTPError as e:
+            if e.code in (409, 422) and k < 2:
+                j = gh(PUB); continue
+            raise
+    if os.environ.get("DESK_NOTIFIER", "1") == "1":
         try:
             with urllib.request.urlopen(urllib.request.Request(SERVEUR + "/inities-notifier", headers=UA_WEB), timeout=60) as r:
                 print("Notification :", r.read().decode()[:300], flush=True)

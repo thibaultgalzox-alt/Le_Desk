@@ -169,6 +169,8 @@ def positions(cle, donnees, inities, dates):
                 P.append((s["t"], s["dir"], i, int(s.get("h") or 5), s.get("p") if not tard else None))
     elif cle == "inities":
         for s in inities:
+            if s.get("ancien"):      # radar v2 : grappe ancienne gardée parce que son cours est resté bas, choisie après coup, pas mesurable
+                continue
             i = apres(s.get("seance") or s["d"])
             if i is not None:
                 P.append((s["t"], 1, i, GARDE[cle], None))

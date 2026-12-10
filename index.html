@@ -419,7 +419,7 @@ body.wl-open nav{z-index:70;transform:none}html body.wl-open #ai-dock:not(.x){bo
     <aside>
       <div class="card" hidden><h3>Ta watchlist publie bientôt</h3><div id="b-earn"><p class="muted">Calendrier en cours de chargement…</p></div></div>
       <div class="card" id="scan-card"><h3>Scanner du soir</h3><div id="b-scan"><p class="muted">Le scanner passe chaque soir après la clôture.</p></div></div>
-      <div class="card" id="init-card"><h3>Initiés groupés</h3><div id="b-init"><p class="muted">Relevé chaque matin de semaine dans les dépôts de la SEC, avant l'ouverture de New York.</p></div></div>
+      <div class="card" id="init-card"><h3>Initiés groupés · radar</h3><div id="b-init"><p class="muted">Relevé chaque matin de semaine dans les dépôts de la SEC, avant l'ouverture de New York.</p></div></div>
       <div class="card" id="veille-card"><h3>Veille événements</h3><div id="b-veille"><p class="muted">Relevé chaque soir après la clôture de New York.</p></div></div>
       <div class="card" hidden><h3>Mouvements notables</h3><div id="b-movers"><p class="muted">Calculés à partir des graphiques stockés.</p></div></div>
       <div class="card"><h3>Le concept du jour</h3><div id="b-lesson"></div></div>
@@ -2698,7 +2698,7 @@ $('#cfg-test').onclick=async e=>{
 };
 $('#cfg-show')&&($('#cfg-show').onclick=e=>{const f=[...document.querySelectorAll('#cfg-form input[id^="cfg-"]')].filter(i=>i.id!=='cfg-ghRepo');const vis=f.some(i=>i.type==='text');f.forEach(i=>{i.type=vis?'password':'text';i._eye&&i._eye()});e.target.textContent=vis?'Afficher les clés':'Masquer les clés'});
 /* ---------- Version de l'appli et mise à jour (même site pour le web, l'iPhone et l'APK Android) ---------- */
-const DESK_VER='2026-12-10 e';
+const DESK_VER='2026-12-10 f';
 if('serviceWorker' in navigator&&location.protocol==='https:'){
   const hadCtl=!!navigator.serviceWorker.controller;let reloaded=false;
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadCtl&&!reloaded){reloaded=true;location.reload()}});
@@ -3321,22 +3321,24 @@ function ficheVeille(t){const box=$('#veille-box');if(!box)return;const V=veille
    Seul signal du bilan rétrospectif qui bat le hasard. Détecté chaque matin de semaine par GitHub Actions (scripts/inities.py)
    dans les formulaires 4 de la SEC, mêmes critères que le bilan, puis suivi en direct contre QQQ (data/meta/inities.json). */
 let initDoc=null;
+/* Radar des initiés groupés v2 (10 déc. 2026) : toutes les sociétés cotées aux États-Unis, prix moyen payé par les initiés
+   et écart avec le cours. Testé à l'aveugle de 2010 à 2026 : ne bat pas l'indice après frais, donc présenté comme une information. */
 const inPts=v=>v==null?'n.d.':(v>0?'+':'')+fmt(v,2)+' pt';
-function initLigne(s,detail){const u=s.suivi||{};
-  const mes=u.k?(u.k>=10?'10 séances mesurées depuis l\'ouverture du '+esc(shortD(u.entree))+' : <b class="'+cls(u['10'])+'">'+inPts(u['10'])+'</b> contre QQQ'+(u['1']!=null?' (J+1 '+inPts(u['1'])+')':''):'J+'+u.k+' sur 10 depuis l\'ouverture du '+esc(shortD(u.entree))+' : <b class="'+cls(u.now)+'">'+inPts(u.now)+'</b> contre QQQ')
-    :'Mesure à partir de l\'ouverture de la séance qui suit le dépôt';
+const inUsd=v=>v==null?'n.d.':Number(v).toLocaleString('fr-FR',{minimumFractionDigits:2,maximumFractionDigits:2})+' $';
+function initBadges(s){const B=[];
+  if(s.pdg)B.push(['PDG','#2f5fb3']);if(s.daf)B.push(['Dir. financier','#1f7a6d']);
+  if(s.personnes>=2)B.push([s.personnes+' initiés','#4b3f8f']);if(s.fonds)B.push(['Fonds actionnaire','#6b7480']);
+  if(s.part!=null&&s.part>=20)B.push(['Part +'+s.part+' %','#a3542a']);
+  return B.map(b=>'<span class="tag" style="background:'+b[1]+';color:#fff">'+esc(b[0])+'</span>').join('')}
+function initLigne(s,detail){
+  const e=s.ecart,prix=s.prix!=null?'Prix moyen payé par les initiés : <b>'+inUsd(s.prix)+'</b>'+(s.cours!=null?', cours du '+esc(shortD(s.coursLe))+' : <b>'+inUsd(s.cours)+'</b> (<b class="'+cls(e)+'">'+(e>0?'+':'')+fmt(e,1)+' %</b>)':''):'Cours pas encore lu.';
+  const quand=s.ancien?'Grappe formée le '+esc(shortD(s.d))+', il y a '+Math.round((s.age||0)/30.4)+' mois':'Grappe formée par le dépôt du '+esc(shortD(s.d));
   return'<div style="margin:8px 0"><button class="chip" data-t="'+esc(s.t)+'">'+esc(s.t)+'</button> '+(s.nouveau?'<span class="tag up">Nouveau</span> ':'')+'<span class="small">'+esc(s.nom||nameOf(s.t)||'')+'</span>'
-    +'<p class="small" style="margin:3px 0">'+s.personnes+' initié'+(s.personnes>1?'s':'')+' ont acquis pour <b>'+veMoney(s.montant||0)+'</b> d\'actions sur le marché en 30 jours, grappe formée par le dépôt du '+esc(shortD(s.d))+'<br>'+mes+'</p>'
-    +(detail?'<ul class="small" style="margin:2px 0 6px">'+(s.achats||[]).map(a=>'<li>'+esc(a.nom||'n.d.')+(a.q?' ('+esc(a.q)+')':'')+' : '+veMoney(a.v||0)+(a.dT?', opération du '+esc(shortD(a.dT)):'')+', déposé le '+esc(shortD(a.dep))+'</li>').join('')+'</ul>':'')+'</div>'}
-function initCourbe(pf){const S=(pf&&pf.serie)||[];if(S.length<3)return'';const W=320,H=90;const v=S.flatMap(x=>[x[1],x[2]]);const lo=Math.min(0,...v),hi=Math.max(0,...v),sp=hi-lo||1;
-  const pts=k=>S.map((x,i)=>(i/(S.length-1)*W).toFixed(1)+','+(H-(x[k]-lo)/sp*H).toFixed(1)).join(' ');const z=(H-(0-lo)/sp*H).toFixed(1);
-  return'<svg viewBox="0 0 '+W+' '+H+'" style="width:100%;max-width:420px;height:auto;display:block;margin:6px 0" role="img" aria-label="Grappes gardées 10 séances contre QQQ"><line x1="0" x2="'+W+'" y1="'+z+'" y2="'+z+'" style="stroke:var(--line)"/><polyline fill="none" style="stroke:var(--mute)" stroke-width="1.5" points="'+pts(2)+'"/><polyline fill="none" style="stroke:var(--up)" stroke-width="2" points="'+pts(1)+'"/></svg>'
-    +'<p class="small muted" style="margin:0">Trait vert : grappes gardées 10 séances, frais déduits, le reste dans QQQ. Trait gris : QQQ seul.</p>'}
-function initStats(){const D=initDoc,S=D.stats||{},R=D.rappel||{},pf=D.pf;const hs=['1','5','10'].filter(h=>S[h]);
-  const tab=hs.length?'<div class="scroll"><table class="tbl"><thead><tr><th>Horizon</th><th class="num">Grappes</th><th class="num">Écart vs QQQ</th><th class="num">Gagnantes</th><th class="num">Bilan 8 ans</th></tr></thead><tbody>'
-    +hs.map(h=>'<tr><td>J+'+h+'</td><td class="num">'+S[h].n+'</td><td class="num '+cls(S[h].ecart)+'">'+inPts(S[h].ecart)+'</td><td class="num">'+S[h].justes+' %</td><td class="num">'+(h==='1'?inPts(R.j1):'')+'</td></tr>').join('')+'</tbody></table></div>':'<p class="small">Pas encore de grappe mesurée.</p>';
-  return'<p class="small" style="margin:6px 0 4px"><b>Hors échantillon, depuis le '+esc(shortD(D.horsEchantillon))+'</b> (des données que le bilan n\'a jamais vues)</p>'+tab
-    +(pf?'<p class="small" style="margin:6px 0">Gardées 10 séances depuis le '+esc(shortD(pf.debut))+' : <b class="'+cls(pf.total-pf.qqqTotal)+'">'+pct(pf.total,1)+'</b> contre '+pct(pf.qqqTotal,1)+' pour QQQ, baisse maximale '+pct(pf.baisseMax,1)+', investi en moyenne à '+pf.investi+' % (le reste dans QQQ).</p>'+initCourbe(pf):'')}
+    +'<div style="margin:3px 0">'+initBadges(s)+'</div>'
+    +'<p class="small" style="margin:3px 0">'+s.personnes+' initié'+(s.personnes>1?'s ont':' a')+' acquis pour <b>'+veMoney(s.montant||0)+'</b> d\'actions sur le marché. '+quand+'.<br>'+prix+'</p>'
+    +(detail?'<ul class="small" style="margin:2px 0 6px">'+(s.achats||[]).map(a=>'<li>'+esc(a.nom||'n.d.')+(a.q?' ('+esc(a.q)+')':'')+' : '+veMoney(a.v||0)+(a.px?' à '+inUsd(a.px):'')+(a.dT?', opération du '+esc(shortD(a.dT)):'')+', déposé le '+esc(shortD(a.dep))+'</li>').join('')+'</ul>':'')+'</div>'}
+function initTest(D){const T=D.test||{};if(!T.texte)return'';
+  return'<div class="att att-c" style="margin:6px 0 10px"><b>🧪 Testé sur 16 ans : pas de quoi battre l\'indice</b><div>'+esc(T.texte)+'</div></div>'}
 /* Accueil « Bonjour Thibault, » (9 déc. 2026) : pistes du jour triées par le serveur (scripts/pistes.py, data/meta/pistes.json),
    chacune avec le taux de réussite MESURÉ de son signal. En tête : seulement les signaux qui ont fait leurs preuves. */
 let pistesDoc=null;
@@ -3359,7 +3361,7 @@ function bjSommaire(){const T=[];
   T.push(['soir','🌙','Hier soir',S&&S.titre?S.titre:'Le bilan de la veille arrive avec le brief.','#4b3f8f']);
   const R=(typeof scanDoc!=='undefined'&&scanDoc&&scanDoc.retenus)||[];
   T.push(['scan','🔎','Scanner',R.length?R.length+' retenu'+(R.length>1?'s':'')+' : '+R.map(r=>r.t).join(', '):'Il passe chaque matin vers 7h10.','#1f7a6d']);
-  const I=(typeof initDoc!=='undefined'&&initDoc&&initDoc.signaux)?initDoc.signaux.filter(x=>days(x.d)>=-7):[];
+  const I=(typeof initDoc!=='undefined'&&initDoc&&initDoc.signaux)?initDoc.signaux.filter(x=>!x.ancien&&days(x.d)>=-7):[];
   T.push(['init','🕴️','Initiés groupés',I.length?I.length+' grappe'+(I.length>1?'s':'')+' sur 7 jours : '+[...new Set(I.map(x=>x.t))].join(', '):'Aucune grappe sur 7 jours.','#a3542a']);
   return '<div class="bj-som">'+T.map(t=>'<button data-som="'+t[0]+'" style="background:'+t[4]+'"><span class="ic">'+t[1]+'</span><b>'+esc(t[2])+'</b><span>'+esc(t[3])+'</span></button>').join('')+'</div>'}
 function bjSomClic(box){box.querySelectorAll('[data-som]').forEach(el=>el.onclick=()=>{const k=el.dataset.som;
@@ -3412,18 +3414,22 @@ function renderBonjour(){const box=$('#bonjour');if(!box)return;
   bjSomClic(box);
   box.querySelectorAll('[data-ag]').forEach(el=>el.onclick=()=>{location.hash='agenda'})}
 function renderInit(){const box=$('#b-init');if(!box)return;const D=initDoc;
-  if(!D||!D.signaux){box.innerHTML='<p class="muted">Premier relevé en cours : la lecture des dépôts de la SEC depuis mars 2026 prend une à deux heures.</p>';return}
-  const R=D.rappel||{},L=D.signaux.filter(s=>days(s.d)>=-21);
-  box.innerHTML='<p class="small muted" style="margin-top:0">Dépôts lus jusqu\'au '+esc(shortD(D.lusJusqua))+' · '+D.signaux.length+' grappes depuis le '+esc(shortD(D.horsEchantillon))+'</p>'
-    +(L.length?L.slice(0,6).map(s=>initLigne(s,false)).join(''):'<p>Aucune grappe dans les trois dernières semaines. C\'est un signal rare : quelques-uns par semaine sur un millier de titres.</p>')
-    +(L.length>6?'<details><summary class="small">'+(L.length-6)+' autres grappes récentes</summary>'+L.slice(6).map(s=>initLigne(s,false)).join('')+'</details>':'')
-    +'<details class="fc-more"><summary class="small">Le signal tient-il hors échantillon ? '+(D.stats&&D.stats['1']?'J+1 <b class="'+cls(D.stats['1'].ecart)+'">'+inPts(D.stats['1'].ecart)+'</b> sur '+D.stats['1'].n+' grappes':'')+'</summary>'+initStats()+'</details>'
-    +'<p class="small" style="margin:8px 0 4px"><b>Ce que dit le bilan.</b> '+esc(R.texte||'')+'</p>'
-    +'<p class="small muted">'+esc(D.methode||'')+' Les dirigeants qui engagent leur propre argent, à plusieurs en peu de temps, ont historiquement précédé de meilleurs rendements (Lakonishok et Lee, 2001 ; Cohen, Malloy et Pomorski, 2012). Une piste mesurée, jamais un conseil.</p>'}
-function initFeed(C){const D=initDoc;if(!D||!D.signaux)return;const L=D.signaux.filter(s=>s.nouveau||days(s.d)>=-3).slice(0,3);if(!L.length)return;
-  C.push(fc('in'+L.map(s=>s.id).join(),'Initiés groupés · dépôts SEC',L.map(s=>initLigne(s,true)).join('')+'<p class="small muted" style="margin:4px 0 0">Bilan 2019 à 2026 T1 : '+inPts((D.rappel||{}).j1)+' contre QQQ le lendemain en moyenne. '+(D.stats&&D.stats['1']?'Hors échantillon : '+inPts(D.stats['1'].ecart)+' sur '+D.stats['1'].n+' grappes. ':'')+'Une piste mesurée, pas un conseil.</p>'))}
+  if(!D||!D.signaux){box.innerHTML='<p class="muted">Premier relevé en cours : la lecture des dépôts de la SEC de l\'année écoulée prend une à deux heures.</p>';return}
+  if(D.version!==2){box.innerHTML='<p class="muted">Le nouveau radar (toutes les sociétés cotées aux États-Unis) se construit : premier relevé dans quelques heures.</p>';return}
+  const S=D.seuils||{},Rc=D.signaux.filter(s=>!s.ancien),An=D.signaux.filter(s=>s.ancien);
+  const liste=(L,n)=>L.slice(0,n).map(s=>initLigne(s,false)).join('')+(L.length>n?'<details><summary class="small">'+(L.length-n)+' autres</summary>'+L.slice(n).map(s=>initLigne(s,false)).join('')+'</details>':'');
+  box.innerHTML='<p class="small muted" style="margin-top:0">Dépôts lus jusqu\'au '+esc(shortD(D.lusJusqua))+' · '+Number(D.societes||0).toLocaleString('fr-FR')+' sociétés suivies · '+(D.nGrappesAn||0)+' grappes en un an</p>'
+    +initTest(D)
+    +'<div class="bj-t" style="font-size:16px;margin:8px 0 2px">🆕 Les '+(S.recentJ||30)+' derniers jours</div>'
+    +(Rc.length?liste(Rc,6):'<p class="small">Aucune grappe sur la période.</p>')
+    +'<div class="bj-t" style="font-size:16px;margin:12px 0 2px">⏳ Plus anciennes, cours resté proche du prix payé</div>'
+    +'<p class="small muted" style="margin:0 0 4px">Grappes de moins d\'un an dont le cours n\'a pas dépassé de plus de '+(S.ecartMax||10)+' % le prix moyen payé par les initiés, de la plus basse à la plus haute.</p>'
+    +(An.length?liste(An,6):'<p class="small">Aucune.</p>')
+    +'<p class="small muted" style="margin-top:8px">'+esc(D.methode||'')+' Une information, jamais un conseil.</p>'}
+function initFeed(C){const D=initDoc;if(!D||!D.signaux||D.version!==2)return;const L=D.signaux.filter(s=>s.nouveau).slice(0,3);if(!L.length)return;
+  C.push(fc('in'+L.map(s=>s.id).join(),'Initiés groupés · dépôts SEC',L.map(s=>initLigne(s,true)).join('')+'<p class="small muted" style="margin:4px 0 0">Testé de 2010 à 2026 : ce signal ne bat pas l\'indice après frais. Une information, pas un conseil.</p>'))}
 function ficheInit(t){const box=$('#veille-box');if(!box||!initDoc||!initDoc.signaux)return;const L=initDoc.signaux.filter(s=>s.t===t).slice(0,2);if(!L.length||box.querySelector('[data-init]'))return;
-  box.insertAdjacentHTML('beforeend','<div class="card" data-init style="margin:10px 0"><b>Initiés groupés</b>'+L.map(s=>initLigne(s,true)).join('')+'<p class="small muted" style="margin:6px 0 0">'+esc((initDoc.rappel||{}).texte||'')+'</p></div>')}
+  box.insertAdjacentHTML('beforeend','<div class="card" data-init style="margin:10px 0"><b>Initiés groupés</b>'+L.map(s=>initLigne(s,true)).join('')+'<p class="small muted" style="margin:6px 0 0">'+esc((initDoc.test||{}).texte||'')+'</p></div>')}
 /* ---------- fil « Aujourd'hui » ---------- */
 let feedT=null,feedSeen=lsGet('desk-feed-'+TODAY,[]),feedObs=null;
 let feedPret=false;setTimeout(()=>{if(!feedPret){feedPret=true;feedSoon()}},5000);
