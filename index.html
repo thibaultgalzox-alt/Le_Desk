@@ -1812,7 +1812,8 @@ function verifCard(L){
 let lbMax=100;
 const FIA=[['up','Sûr'],['warn','À éclaircir'],['down','À refaire'],['','Non vérifié']];
 function fiaErr(v){if(!v||!v.statut)return null;return v.err!=null?v.err:Math.max(0,(v.total||0)-(v.ok||0))}
-function fiaOf(v){if(!v||!v.statut)return 3;const e=fiaErr(v);if(e===0&&v.statut==='vert')return 0;return e>2?2:1}
+function fiaOf(v){if(!v||!v.statut)return 3;const e=fiaErr(v);if(v.statut==='vert')return 0;   // vert = Sûr (même règle que les fiches ouvertes)
+return e>2?2:1}
 function fiaBadge(r){const L=FIA[r.fia];return'<span class="pill '+L[0]+'" title="'+esc((r.verif&&r.verif.ok!=null?r.verif.ok+' contrôles concordants sur '+r.verif.total:'pas encore contrôlée'))+'"><span class="dot"></span>'+L[1]+(r.fia===1||r.fia===2?' · '+r.err:'')+'</span>'+(r.verif&&r.verif.statut==='rouge'?' <span class="dot" style="color:var(--down)" title="Un chiffre clé hors tolérance"></span>':'')}
 function renderFia(all){const n=[0,0,0,0];all.forEach(r=>n[r.fia]++);const T=all.length||1,f=$('#lb-fia').value;
   $('#fia-k').innerHTML=[0,1,2,3].filter(i=>i<3||n[i]).map(i=>'<button class="fia-t'+(f===String(i)?' on':'')+'" data-fia="'+i+'"><b class="'+FIA[i][0]+'">'+n[i].toLocaleString('fr-FR')+'</b><span>'+FIA[i][1]+'</span><small>'+Math.round(n[i]/T*100)+' %</small></button>').join('');
@@ -2638,7 +2639,7 @@ $('#cfg-test').onclick=async e=>{
 };
 $('#cfg-show')&&($('#cfg-show').onclick=e=>{const f=[...document.querySelectorAll('#cfg-form input[id^="cfg-"]')].filter(i=>i.id!=='cfg-ghRepo');const vis=f.some(i=>i.type==='text');f.forEach(i=>{i.type=vis?'password':'text';i._eye&&i._eye()});e.target.textContent=vis?'Afficher les clés':'Masquer les clés'});
 /* ---------- Version de l'appli et mise à jour (même site pour le web, l'iPhone et l'APK Android) ---------- */
-const DESK_VER='2026-12-09 e7';
+const DESK_VER='2026-12-10 a';
 if('serviceWorker' in navigator&&location.protocol==='https:'){
   const hadCtl=!!navigator.serviceWorker.controller;let reloaded=false;
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadCtl&&!reloaded){reloaded=true;location.reload()}});
@@ -3446,7 +3447,6 @@ function renderFrais(){const box=$('#frais');if(!box||!db)return;const L=[];
     const vieux=ts.filter(t=>!cIdx[t]||String(cIdx[t].d||'')<att);
     if(vieux.length){const ds=vieux.map(t=>cIdx[t]&&cIdx[t].d).filter(Boolean).sort();L.push('<b>Graphiques et indicateurs</b> : '+vieux.length+' titre'+(vieux.length>1?'s':'')+' de la watchlist sur '+ts.length+' sans la séance du '+esc(shortD(att))+(ds.length?' (le plus ancien au '+esc(shortD(ds[0]))+')':'')+' : '+esc(vieux.slice(0,8).join(', '))+(vieux.length>8?'…':''))}}
   if(veilleDoc&&veilleDoc.etat)chk('Veille événements',veilleDoc.etat.etape==='fini'?veilleDoc.etat.jour:jPrec(veilleDoc.etat.jour||'2000-01-02'),seanceUS(120),'dernière séance relevée');
-  if(soir)chk('Bilan du soir',soir.date,seanceUS(150),'dernier bilan');
   if(scanDoc)chk('Scanner',scanDoc.date,jourOuvre(9.5),'dernier calcul');
   if(initDoc&&initDoc.maj)chk('Initiés groupés',ymd(new Date(initDoc.maj)),jourOuvre(15),'dernier relevé SEC');
   if(santeDoc&&santeDoc.maj){const age=Math.round((Date.now()-Date.parse(santeDoc.maj))/60000);if(age>45)L.push('<b>Serveur</b> : dernier contrôle de santé il y a '+(age>=120?Math.round(age/60)+' h':age+' min')+' (attendu toutes les 15 min) : le serveur Cloudflare ne tourne peut-être plus');
