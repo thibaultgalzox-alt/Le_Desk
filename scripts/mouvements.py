@@ -35,7 +35,13 @@ SEUIL_SIGMA = 2.5         # … et au moins 2,5 fois l'écart quotidien habituel
 FEN = 15 * 60             # fenêtre du décrochage, en secondes
 AVANT, APRES = 45 * 60, 10 * 60   # tolérance autour de la fenêtre pour rattacher un événement du journal
 RESUME = re.compile(r"\b(why (is|are|did)|what'?s going on|here'?s why|stock (is )?(soar|jump|surg|plung|tumbl|sink|fall|drop|rall|climb|slid)\w*|shares (are )?(soar|jump|surg|plung|tumbl|sink|fall|drop|rall|climb|slid)\w*|(is|are) (up|down|higher|lower) today|trending|movers?)\b", re.I)
-OPINION = re.compile(r"\b(should you|is it time|buy now|could|prediction|top \d+|best stocks?|stocks? to (buy|watch)|why I|I'm|my |motley|reddit contributors|famous investor|hedge fund (took|bought|sold)|own .* here'?s who|takeaways|long-term investors|things to know|reasons? (to|why)|\d+ (key|things|reasons|stocks)|vs\.?|or\b.*\bwhich|buying opportunity|millionaire|retire|dividend stocks?|forever)\b|\?\s*$", re.I)
+OPINION = re.compile(r"\b(should you|is it time|buy now|could|prediction|top \d+|best stocks?|stocks? to (buy|watch)|why I|I'm|my |motley|reddit contributors|famous investor|hedge fund (took|bought|sold)|own .* here'?s who|takeaways|long-term investors|things to know|reasons? (to|why)|\d+ (key|things|reasons|stocks)|vs\.?|or\b.*\bwhich|buying opportunity|millionaire|retire|dividend stocks?|forever|before you buy|turned \$|\$[\d,]+ (invested|investment)|history says|here'?s (what|how|why)|what to know|facts to know|explained|compared|is it (cheap|a buy|too late)|cheap for a reason|stock has been|cut in half|all-time|in \d+ years|valuation|bull case|bear case|analysis:|opinion|commentary|column|watchlist|sees (a )?(more|less) significant)\b|\?\s*$", re.I)
+# sens d'une dépêche : bonne ou mauvaise nouvelle pour la société (titre seul) ; une dépêche nettement de sens contraire au mouvement n'en est pas la cause
+POS = re.compile(r"\b(beats?|tops|surpass\w*|exceed\w*|raises?|raised|lifts?|boosts?|upgrad\w*|outperform|overweight|record|wins?|won|awarded|selected|approv\w*|clearance|cleared|breakthrough|expan\w*|buyback|repurchase|soar\w*|surg\w*|jump\w*|rall\w*|spik\w*|climb\w*|rocket\w*|higher|gains?|rises?|rose|strong|ends? (restriction|ban|probe))\b", re.I)
+NEG = re.compile(r"\b(miss(es|ed)?|cuts?|lowers?|lowered|downgrad\w*|underperform|underweight|weak\w*|warn\w*|disappoint\w*|delay\w*|recall\w*|halt\w*|suspend\w*|lawsuit|sued|probe|investigat\w*|subpoena|fraud|short seller|offering|dilut\w*|resign\w*|steps down|layoffs?|plung\w*|tumbl\w*|sink\w*|sank|slid\w*|slump\w*|drops?|dropped|falls?|fell|crash\w*|lower|declin\w*|reject\w*|fail\w*|terminat\w*|fines?|penalt\w*|risks?|collapse\w*)\b", re.I)
+def sens_titre(brut):
+    p, n = len(POS.findall(brut)), len(NEG.findall(brut))
+    return 1 if p > n else -1 if n > p else 0
 FAIT = re.compile(r"\b(announc\w*|report\w*|results?|earnings|revenue|guidance|forecast|outlook|contract|deal|agreement|acqui\w*|merger|takeover|buyout|partner\w*|upgrad\w*|downgrad\w*|price target|rating|initiat\w*|fda|approv\w*|clearance|trial|recall|lawsuit|sue[sd]?|probe|investigat\w*|subpoena|settle\w*|offering|stake|buyback|repurchase|dividend|split|launch\w*|unveil\w*|order|award\w*|wins?|won|selected|cuts?|raises?|lifts?|lowers?|layoffs?|resign\w*|steps down|appoint\w*|ceo|tariff\w*|ban\w*|sanction\w*|halt\w*|suspend\w*|delist\w*|bankrupt\w*|default|downturn|warn\w*|short seller|hack\w*|breach|outage|data|sales|deliveries|shipments?|miss\w*|filing|deadline|delay\w*|weakness\w*|restat\w*|accounting|talks|call(s|ed)? off|ends?|terminat\w*|cancel\w*)\b", re.I)
 MOUV = re.compile(r"\b(soar|jump|surg|plung|tumbl|sink|sank|fall|fell|drop|rall|climb|slid|slump|rise|rises|rose|gain|spike|pop|crater|dive|dip|down \d|up \d)\w*", re.I)
 EXPLI = 150 * 60          # une dépêche qui explique le mouvement (« X chute de 6 % après … ») peut paraître jusqu'à 2 h 30 après
@@ -130,6 +136,9 @@ def profils(items, anciens, jour, erreurs):
             continue
         ms, mn = marche_de(s)
         m = reg(a, serie(ms)) or {"beta": 1.0, "corr": None, "sig": None}
+        # 10 déc. 2026 : bêta brut sur 6 mois trop haut pour les titres agités (MU 2,67 : un repli de 4,2 % devenait « +5,9 points propres »).
+        # Bêta ajusté de Blume (2/3 du brut + 1/3 de 1), borné entre 0 et 2
+        m["beta"] = round(max(0.0, min(2.0, 0.67 * m["beta"] + 0.33)), 3)
         meilleur = None
         for g in GROUPES:
             r = reg(a, serie(g))
@@ -137,7 +146,7 @@ def profils(items, anciens, jour, erreurs):
                 meilleur = (g, r)
         p = {"jour": jour, "y": s, "marche": ms, "marcheNom": mn, "beta": m["beta"], "sig": m["sig"]}
         if meilleur and meilleur[1]["corr"] >= 0.45:
-            p.update(groupe=meilleur[0], groupeNom=GROUPES[meilleur[0]], betaG=meilleur[1]["beta"], corrG=meilleur[1]["corr"], sigG=meilleur[1]["sig"])
+            p.update(groupe=meilleur[0], groupeNom=GROUPES[meilleur[0]], betaG=round(max(0.0, min(2.0, 0.67 * meilleur[1]["beta"] + 0.33)), 3), corrG=meilleur[1]["corr"], sigG=meilleur[1]["sig"])
         P[t] = p
     if sum(1 for t in manque if P[t].get("ko")) > len(manque) / 2:
         erreurs.append("mouvements : historiques Yahoo illisibles pour " + str(sum(1 for t in manque if P[t].get("ko"))) + " titres")
@@ -254,7 +263,7 @@ def sujet(brut, t, nom):
     return bool(mots) and re.search(r"\b" + re.escape(mots[0]) + r"\b", debut, re.I) is not None
 
 
-def poids(e, t="", nom=""):
+def poids(e, t="", nom="", sens=0):
     d = e.get("donnees") or {}
     ty, ti = e.get("type"), e.get("titre") or ""
     if ty == "initie" or d.get("routine"):
@@ -276,10 +285,14 @@ def poids(e, t="", nom=""):
             return None    # la société n'est citée qu'en passant (« trivago … sur Muse, de Meta »)
         if (e.get("rang") or 3) >= 3 and not FAIT.search(brut) and not resume:
             return None    # presse sans fait daté (annonce, chiffre, décision) : pas une cause
+        if sens and sens_titre(brut) == -sens:
+            return None    # 10 déc. 2026 : MU +10,5 % « expliqué » par une baisse d'objectif de cours ; une nouvelle de sens contraire n'est pas la cause
     p = {1: 30, 2: 20, 3: 10}.get(e.get("rang") or 3, 10)
     if ty == "resultats":
         p += 25
     elif ty == "depot_reglementaire":
+        if re.search(r"rubrique 5\.07|assembl", ti):
+            return None    # votes d'assemblée : routine, jamais la cause d'un mouvement (MSFT, 8 et 9 déc.)
         p += 15 if d.get("important") else 0
         if d.get("comptes") and not d.get("important"):
             p -= 10
@@ -293,11 +306,17 @@ def poids(e, t="", nom=""):
     return p
 
 
-def cause(t, deb, fin, ferme, lire_jour, nom="", macro=False):
-    """événements du titre publiés dans la fenêtre du décrochage (élargie de 45 min avant et 10 min après)"""
+def cause(t, deb, fin, ferme, lire_jour, nom="", macro=False, sens=0, t0=None):
+    """événements du titre publiés dans la fenêtre du décrochage (élargie de 45 min avant et 10 min après).
+    10 déc. 2026 : un décrochage au pré-marché ou dans les 20 premières minutes de séance est un trou d'ouverture, qui digère tout
+    ce qui est paru depuis la clôture précédente (IREN : l'avertissement de Nvidia à 5h, décrochage à 15h35) : fenêtre depuis cette clôture."""
     a, b = deb - AVANT, fin + (APRES if macro else EXPLI)
     if ferme:
         a = deb - 15 * 60
+    if t0 and not macro and deb - t0 < 18 * 3600:
+        ouv = ouverture_apres(t0)
+        if ouv and deb <= ouv + 20 * 60:
+            a = min(a, t0 - 30 * 60)
     jours = sorted({datetime.datetime.fromtimestamp(x, NY).astimezone(PARIS).strftime("%Y-%m-%d") for x in (a, b, (a + b) / 2)})
     cand = []
     for j in jours:
@@ -318,7 +337,7 @@ def cause(t, deb, fin, ferme, lire_jour, nom="", macro=False):
                 continue
             # résultats au calendrier : heure approchée (8h00 ou 16h05 à New York), acceptée dans une fenêtre fermée ou proche
             e.pop("_expli", None)
-            p = (20 + 5 * int((e.get("donnees") or {}).get("importance") or 0)) if macro else poids(e, t, nom)
+            p = (20 + 5 * int((e.get("donnees") or {}).get("importance") or 0)) if macro else poids(e, t, nom, sens)
             expli = bool(e.pop("_expli", False))
             if p is None or (q > fin + APRES and not expli):
                 continue
@@ -339,6 +358,16 @@ def cause(t, deb, fin, ferme, lire_jour, nom="", macro=False):
 
 
 PARIS = None
+
+
+def ouverture_apres(t0):
+    """ouverture de la séance de New York qui suit la clôture t0 (9h30, jour ouvré suivant)"""
+    d = datetime.datetime.fromtimestamp(t0, NY)
+    for k in range(1, 5):
+        j = (d + datetime.timedelta(days=k)).replace(hour=9, minute=30, second=0, microsecond=0)
+        if j.weekday() < 5:
+            return j.timestamp()
+    return None
 
 
 def fr(x, n=1):
@@ -393,7 +422,10 @@ def analyser(items, noms, E, lire_jour, maintenant, erreurs, paris):
         serie = [(t0, 0.0)] + [(tt, (pp / R["ref"] - 1) * 100 - be * (rdt(M, t0, tt) or 0.0)) for tt, pp in R["pts"]]
         # verdict : propre au titre, porté par son groupe, ou par le marché
         expl_m = be * rm
-        if abs(anorm) < 1.0 or (abs(expl_m) >= 0.5 * abs(brut) and expl_m * brut > 0 and abs(anorm) < (sig or 1.5)):
+        resiste = anorm * brut < 0
+        if resiste:
+            verdict = "marche"   # le titre recule avec le marché mais moins que son habitude (ou l'inverse) : le mouvement vient du marché
+        elif abs(anorm) < 1.0 or (abs(expl_m) >= 0.5 * abs(brut) and expl_m * brut > 0 and abs(anorm) < (sig or 1.5)):
             verdict = "marche"
         elif anorm_g is not None and abs(anorm_g) < max(1.0, (p.get("sigG") or 1.5)) and rg is not None and rg * anorm > 0:
             verdict = "groupe"
@@ -406,10 +438,11 @@ def analyser(items, noms, E, lire_jour, maintenant, erreurs, paris):
         # puis, toujours, les événements du titre autour de cette heure (une nouvelle propre peut entraîner tout un secteur)
         brute = [(t0, 0.0)] + [(tt, (pp / R["ref"] - 1) * 100) for tt, pp in R["pts"]]
         D = decrochage(serie, anorm) if verdict != "marche" else decrochage(brute, brut)
+        sgc = (1 if anorm > 0 else -1) if verdict != "marche" or resiste else (1 if brut > 0 else -1)
         if D and D["part"] >= 0.3:
-            C, F = cause(t, D["debut"], D["fin"], D["ferme"], lire_jour, noms.get(t, ""))
+            C, F = cause(t, D["debut"], D["fin"], D["ferme"], lire_jour, noms.get(t, ""), sens=sgc, t0=t0)
         else:
-            C, F = cause(t, t0, der_t, True, lire_jour, noms.get(t, ""))   # mouvement progressif : toute la période
+            C, F = cause(t, t0, der_t, True, lire_jour, noms.get(t, ""), sens=sgc, t0=t0)   # mouvement progressif : toute la période
         # ce qui a fait bouger le marché (ou le groupe) : son propre décrochage et un chiffre macro publié autour
         if verdict in ("marche", "groupe"):
             B, nomB = (M, p.get("marcheNom") or MARCHE_US[1]) if verdict == "marche" else (G, p.get("groupeNom"))
@@ -427,15 +460,17 @@ def analyser(items, noms, E, lire_jour, maintenant, erreurs, paris):
         cpt["avecCause"] += 1 if C else 0
         quand = D["debut"] if net else t0
         mn = p.get("marcheNom") or MARCHE_US[1]
-        if verdict == "marche":
+        if resiste:
+            titre = t + " : " + fr(brut) + " %, porté par le marché (" + mn + " " + fr(rm) + " %), mais " + ("moins" if abs(brut) < abs(be * rm) else "plus") + " que son habitude face à lui"
+        elif verdict == "marche":
             titre = t + " : " + fr(brut) + " %, dans la ligne du marché (" + mn + " " + fr(rm) + " %, " + t + " bouge d'habitude " + ("%.1f" % be).replace(".", ",") + " fois plus)"
         else:
             titre = t + " : " + fr(brut) + " %, dont " + fr(anorm) + " points hors effet du " + mn \
                 + (", décrochage " + ("Bourse fermée, entre " if D["ferme"] else "entre ") + heure(D["debut"]) + " et " + heure(D["fin"]) if net else ", mouvement progressif")
         iso = lambda x: ISO(datetime.datetime.fromtimestamp(x, UTC))
-        d = {"seance": R["jour"], "ref": round(R["ref"], 4), "dernier": round(der_p, 4), "depuis": iso(t0), "a": iso(der_t),
+        d = {"seance": R["jour"], "nom": noms.get(t, ""), "ref": round(R["ref"], 4), "dernier": round(der_p, 4), "depuis": iso(t0), "a": iso(der_t),
              "var": round(brut, 2), "marche": {"sym": p.get("marche") or MARCHE_US[0], "nom": mn, "var": round(rm, 2), "beta": round(be, 2)},
-             "anormal": round(anorm, 2), "habituel": sig, "multiple": round(mult, 1) if mult else None, "verdict": verdict,
+             "anormal": round(anorm, 2), "habituel": sig, "resiste": resiste, "multiple": round(mult, 1) if mult else None, "verdict": verdict,
              "groupe": {"sym": p["groupe"], "nom": p["groupeNom"], "var": round(rg, 2), "anormal": round(anorm_g, 2), "corr": p.get("corrG")} if rg is not None else None,
              "decrochage": {"debut": iso(D["debut"]), "fin": iso(D["fin"]), "part": D["part"], "ferme": D["ferme"]} if D else None,
              "net": net, "fenetre": [iso(F[0]), iso(F[1])] if F else None,

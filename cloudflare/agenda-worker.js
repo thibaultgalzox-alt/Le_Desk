@@ -74,6 +74,8 @@ export default {
       // Analyses écrites des annonces 1/3 et 2/3 (IA gratuites, relues) : une par minute au plus, dès que la minute le permet
       if (NREQ < 20) { let fait = null; try { fait = await analysesLibres(env, Date.now(), st); } catch (x) {}
         if (!fait && NREQ < 16) { try { await journalAnalyses(env, Date.now()); } catch (x) {} } }
+      // Pourquoi ça bouge (10 déc. 2026) : mesure du veilleur relue, cause lue dans les articles et vérifiée ; un mouvement par passage, toutes les 2 min au plus
+      if (st.k <= 1 && NREQ < 14 && Date.now() - PQ_T >= 110e3) { PQ_T = Date.now(); try { await pourquoi(env, Date.now()); } catch (x) {} }
       // Scénarios de l'Agenda (IA gratuite, relue par un autre modèle) : un lot toutes les 12 minutes au plus, quand la minute est calme
       if (st.k <= 1 && NREQ < 10 && Date.now() - SC_A >= SC_PAS) { SC_A = Date.now(); try { await scenarios(env, Date.now()); } catch (x) {} }
       // 10 déc. 2026 : en plus du passage du soir, un rattrapage toutes les 15 min (titre ajouté à la watchlist dans la journée ou le week-end)
@@ -135,6 +137,11 @@ export default {
     // Mesure honnête (scripts/mesure.py, GitHub Actions) : lecture des signaux et des idées, puis recopie du résultat
     if (url.pathname === "/mesure-donnees") { try { return Response.json(await donneesMesure(env), { headers: CORS }); } catch (e) { return Response.json({ erreur: String(e) }, { status: 500, headers: CORS }); } }
     if (url.pathname === "/mesure-copier") { try { return Response.json(await copierMesure(env), { headers: CORS }); } catch (e) { return Response.json({ erreur: String(e) }, { status: 500, headers: CORS }); } }
+    // Pourquoi ça bouge : /pourquoi-test?id=mvt:MU:2026-12-09&jour=2026-12-09 analyse un mouvement sans rien écrire ; /pourquoi-go fait un passage et écrit
+    if (url.pathname === "/pourquoi-test") { try { NREQ = 0; const jour = url.searchParams.get("jour"), id = url.searchParams.get("id"); const v = await ghBrut(env, "data/journal/" + jour + ".json").then(r => r.json());
+      const J = { [jour]: v.evenements || [] }, mv = new Map(J[jour].filter(e => e.type === "mouvement").map(e => [e.id, e])); const e = mv.get(id); if (!e) return Response.json({ erreur: "mouvement absent" }, { headers: CORS });
+      return Response.json(await pqAnalyser(env, e, J, mv, Date.now()), { headers: CORS }); } catch (e) { return Response.json({ erreur: String(e).slice(0, 300) }, { headers: CORS }); } }
+    if (url.pathname === "/pourquoi-go") { try { NREQ = 0; return Response.json(await pourquoi(env, Date.now(), { force: true, jour: url.searchParams.get("jour") || undefined }), { headers: CORS }); } catch (e) { return Response.json({ erreur: String(e).slice(0, 300) }, { headers: CORS }); } }
     if (url.pathname === "/inities-notifier") { try { return Response.json(await notifierInities(env), { headers: CORS }); } catch (e) { return Response.json({ erreur: String(e) }, { status: 500, headers: CORS }); } }
     if (url.pathname === "/push-test") {
       // n'envoie qu'à l'appareil qui le demande (identifiant connu), avec un texte fixe
@@ -2408,6 +2415,185 @@ async function assistantIA(req, env, ctx) {
   return json({ erreur: quota ? "quota" : "modeles", essais,
     message: quota ? "Les quotas gratuits de Gemini et Groq sont épuisés pour le moment. Réessaie dans quelques minutes, ou ouvre la question dans Claude."
       : "Aucun modèle n'a répondu (" + essais.join(" ; ") + ")." }, quota ? 429 : 502);
+}
+
+// ---------- « Pourquoi ça bouge » : cause lue, vérifiée et journalisée (10 déc. 2026) ----------
+// tHIBS : « LA fonctionnalité la plus importante, et les raisons données sont fausses ou à côté ». Causes du 9 déc. : MU +10,5 % « expliqué »
+// par une baisse d'objectif de cours, MSFT −3 % par « 1 000 $ devenus 8 049 $ en 10 ans », WDAY par « Before You Buy Workday Stock ».
+// Le veilleur (scripts/mouvements.py) mesure le mouvement (rendement anormal, heure du décrochage) ; ici, pour chaque mouvement qui n'est pas
+// celui du marché, on rassemble ce qui est paru depuis la clôture précédente (journal : dépôts SEC, communiqués, dépêches ; plus Finnhub,
+// Yahoo, Nasdaq, Google Actualités avec leurs résumés), on LIT les articles les plus proches de l'heure du décrochage, puis une IA gratuite
+// désigne la cause avec une preuve copiée mot à mot. Le serveur vérifie la preuve, le sens (bonne nouvelle pour une hausse), l'heure
+// (paru avant ou pendant le décrochage, sinon « rapporté après coup ») ; un relecteur d'une autre famille confirme. Sinon : « cause inconnue ».
+// Chaque attribution est gardée (data/pourquoi/<séance>.json : première et dernière, historique, sources, confiance, et le soir la raison du
+// bilan Claude du brief pour comparaison) : bilan sérieux prévu vers le 10 janv. 2027 (scripts/bilan_pourquoi.py).
+const PQ_DIR = "data/pourquoi/";
+const PQ_MAX_JOUR = 90;   // appels d'IA gratuits par jour pour cette fonction
+let PQ_A = 0, PQ_BRIEF_A = 0, PQ_T = 0;
+const PQ_OPINION = /\b(should you|is it time|buy now|prediction|top \d+|best stocks?|stocks? to (buy|watch)|why I|I'm|motley|millionaire|retire|forever|before you buy|turned \$|\$[\d,]+ (invested|investment)|history says|what to know|facts to know|is it (cheap|a buy|too late)|cheap for a reason|cut in half|bull case|bear case|opinion|column)\b|\?\s*$/i;
+const PQ_SYS = "Tu es le vérificateur de TRADY, l'outil d'un investisseur particulier débutant. Une action a bougé (données : mouvement) et tu reçois TOUT ce qui est paru sur elle depuis la clôture précédente (sources numérotées : titre, extrait, parfois le texte de l'article, heure, minutes par rapport au début du décrochage). " +
+  "Ta seule tâche : dire quelle information explique le mouvement, ou dire franchement qu'aucune ne l'explique. Méthode : " +
+  "1) Une cause est un FAIT daté et précis : résultats ou prévisions, annonce de la société (contrat, rachat, produit, financement, dirigeant), décision d'une autorité ou d'un tribunal, action d'un analyste (relèvement, abaissement, objectif), nouvelle d'un client, d'un fournisseur ou d'un concurrent qui la touche directement, événement de son secteur. " +
+  "2) Ne sont JAMAIS une cause : un article d'opinion ou de conseil, un article sur les performances passées, un récapitulatif qui décrit la hausse ou la baisse sans dire pourquoi, un article sur une autre société qui la cite en passant, une rumeur de réseau social. " +
+  "3) Un article paru APRÈS le décrochage qui écrit « X recule après Y » ne cause rien lui-même, mais il rapporte le fait Y : tu peux retenir Y si l'article le dit clairement (apresCoup = true). " +
+  "4) Le sens doit coller : une bonne nouvelle pour une hausse, une mauvaise pour une baisse. Une nouvelle mixte (chiffres meilleurs mais prévision en baisse) doit être expliquée. Une nouvelle de sens contraire n'est pas la cause. " +
+  "5) La taille doit coller : une petite annonce de routine n'explique pas un mouvement de 8 % ; dans ce cas confiance faible ou cause inconnue. " +
+  "6) Si le mouvement est surtout celui de son groupe (champ groupe, titres semblables qui bougent dans le même sens) et qu'aucune nouvelle propre n'existe, la cause est sectorielle : dis-le, en citant la source qui explique le mouvement du secteur s'il y en a une. " +
+  "7) Dans le doute, réponds cause non. Une cause inventée est bien pire qu'une cause inconnue. " +
+  "Réponds uniquement par un objet JSON {\"cause\": \"oui|non\", \"source\": numéro de la source principale ou null, \"autres\": [numéros qui confirment], \"preuve\": \"passage COPIÉ À L'IDENTIQUE du titre, de l'extrait ou de l'article de la source principale (20 à 200 caractères) qui énonce le fait\", " +
+  "\"categorie\": \"resultats|prevision|analyste|annonce|financement|dirigeant|autorite|justice|client_concurrent|secteur|marche|inconnue\", \"sensNouvelle\": \"bonne|mauvaise|mixte\", \"apresCoup\": true ou false, \"confiance\": \"forte|moyenne|faible\", " +
+  "\"texte\": \"en français, une ou deux phrases complètes (300 caractères au plus) qui disent ce qui s'est passé et pourquoi cela fait bouger le titre, sans nom de média, sans tiret, sans conseil\", \"ecartees\": \"une phrase sur les sources écartées et pourquoi\"}. " +
+  "Confiance forte seulement si le fait est publié avant ou pendant le décrochage, cite la société comme sujet principal, et colle au sens et à la taille du mouvement. Si cause vaut non, texte dit en une phrase qu'aucune information publiée n'explique le mouvement (et, si c'est le cas, que son groupe bouge aussi).";
+const PQ_RELIRE = "Tu relis, avant publication, la cause qu'un autre modèle a attribuée au mouvement d'une action (champ reponse) à partir des données (champ donnees, sources numérotées). Vérifie avec sévérité : " +
+  "a) la source retenue énonce bien un fait daté (pas une opinion, pas un récapitulatif sans cause, pas un article sur les performances passées) ; b) ce fait concerne directement la société ou son secteur ; " +
+  "c) il va dans le sens du mouvement et sa taille est plausible ; d) il est paru avant ou pendant le décrochage, ou bien il est rapporté après coup comme raison par un article (apresCoup vrai) ; " +
+  "e) le texte n'invente rien qui ne soit dans les sources ; f) si la réponse dit cause non, vérifie qu'aucune source ne donne clairement un fait daté qui l'explique (sinon refuse en le nommant). " +
+  "Réponds uniquement par un objet JSON {\"ok\": true} ou {\"ok\": false, \"raison\": \"le point précis\"}.";
+const pqNorm = s => String(s || "").replace(/[’‘]/g, "'").replace(/[“”]/g, '"').replace(/\s+/g, " ").trim().toLowerCase();
+const pqH = t => new Date(t).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Paris" }).replace(":", "h");
+const pqJH = t => new Date(t).toLocaleString("fr-FR", { weekday: "short", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Paris" });
+const pqFr = (x, n = 1) => (x > 0 ? "+" : "") + Number(x).toFixed(n).replace(".", ",").replace("-", "−");
+// Ce que le marché explique : sans IA (verdict « marche » du veilleur)
+function pqMarche(e) {
+  const d = e.donnees || {}, M = d.marche || {}, t = e.tickers[0], X = d.contexte;
+  let txt = d.resiste
+    ? t + " recule ou monte avec le marché (" + M.nom + " " + pqFr(M.var) + " %), mais " + (Math.abs(d.var) < Math.abs(M.var * (M.beta || 1)) ? "moins" : "plus") + " que d'habitude face à lui : la variation elle même vient du marché."
+    : t + " suit le marché : le " + M.nom + " fait " + pqFr(M.var) + " % et " + t + " bouge d'habitude " + String((M.beta || 1).toFixed(1)).replace(".", ",") + " fois plus que lui ; il ne reste que " + pqFr(d.anormal) + " point propre au titre.";
+  if (X && X.macro && X.macro.length) txt += " Publié au moment du décrochage du marché : " + X.macro.map(m => m.titre).join(", ") + ".";
+  return { oui: true, categorie: "marche", confiance: Math.abs(d.anormal) < (d.habituel || 1.5) ? "forte" : "moyenne", texte: txt, sens: null, par: "calcul" };
+}
+async function pourquoi(env, now, opts = {}) {
+  if (!env.GH_TOKEN) return { rien: "pas de jeton" };
+  const offP = fDecal(now, "Europe/Paris"), jours = opts.jour ? [opts.jour] : [fYmd(now + offP), fYmd(now + offP - 864e5)];
+  const mv = new Map(), J = {};
+  for (const j of jours) { NREQ++; const v = await ghBrut(env, "data/journal/" + j + ".json").then(r => r.ok ? r.json() : null).catch(() => null); J[j] = (v && v.evenements) || [];
+    for (const e of J[j]) if (e.type === "mouvement" && e.tickers && e.tickers[0]) { const o = mv.get(e.id); if (!o || (e.donnees.a || "") > (o.donnees.a || "")) mv.set(e.id, e); } }
+  if (!mv.size) return { rien: "aucun mouvement" };
+  // un fichier par séance (date de New York, prise dans l'id mvt:<titre>:<séance>)
+  const seances = [...new Set([...mv.keys()].map(k => k.split(":").pop()))].sort().reverse().slice(0, 2);
+  const F = {};
+  for (const s of seances) { NREQ++; const { v, sha } = await lireJson(env, PQ_DIR + s + ".json").catch(() => ({ v: null })); F[s] = { v: v || { seance: s, items: {}, ia: {} }, sha, chg: false }; }
+  const jourP = fYmd(now + offP);
+  const cleDe = d => [Math.round(d.var), d.verdict, (d.decrochage || {}).debut || ""].join("|");
+  const aFaire = [];
+  for (const e of mv.values()) {
+    const s = e.id.split(":").pop(), f = F[s]; if (!f) continue;
+    const d = e.donnees || {}, it = f.v.items[e.id], cle = cleDe(d);
+    if (it && (it.mesure || {}).a === d.a) continue;
+    const base = { t: e.tickers[0], seance: s, mesure: { var: d.var, anormal: d.anormal, habituel: d.habituel, multiple: d.multiple, verdict: d.verdict, resiste: !!d.resiste, marche: d.marche, groupe: d.groupe ? { sym: d.groupe.sym, nom: d.groupe.nom, var: d.groupe.var } : null, decrochage: d.decrochage, depuis: d.depuis, a: d.a, ref: d.ref, dernier: d.dernier } };
+    if (d.verdict === "marche") {
+      const c = pqMarche(e), n = Object.assign(it || {}, base, { cle, a: new Date(now).toISOString() });
+      const der = (n.historique || []).slice(-1)[0];
+      n.cause = c; if (!der || der.categorie !== "marche") { n.historique = (n.historique || []).concat([{ a: n.a, var: d.var, categorie: c.categorie, confiance: c.confiance, texte: c.texte }]).slice(-8); n.premiere = n.premiere || n.historique[0]; }
+      f.v.items[e.id] = n; f.chg = true; continue;
+    }
+    // analyse IA : nouveau mouvement, ou mouvement qui a changé (décrochage, 2 points de plus), ou cause encore inconnue (nouvelles plus tardives)
+    const age = it && it.a ? now - Date.parse(it.a) : 1e12, ess = (it && it.essais) || 0;
+    const refaire = !it || !it.cause || (ess < 4 && age > 40 * 60e3 && (it.cle !== cle || Math.abs((it.mesure || {}).var - d.var) >= 2 || (it.cause.categorie === "inconnue" && age > 60 * 60e3)));
+    if (!refaire) { f.v.items[e.id] = Object.assign(it, { mesure: base.mesure }); f.chg = true; continue; }
+    aFaire.push({ e, s, it, base, cle, prio: Math.abs(d.anormal || 0) + (it ? 0 : 5) });
+  }
+  let fait = null;
+  aFaire.sort((a, b) => b.prio - a.prio);
+  const ia = F[seances[0]].v.ia = F[seances[0]].v.ia || {};
+  if (ia.jour !== jourP) { ia.jour = jourP; ia.n = 0; }
+  if (aFaire.length && anListe(env).length && ia.n < PQ_MAX_JOUR && NREQ < 26 && (opts.force || now - PQ_A > 50e3)) {
+    PQ_A = now;
+    const x = aFaire[0];
+    const r = await pqAnalyser(env, x.e, J, mv, now);
+    ia.n += r.appels || 0;
+    const it = Object.assign(x.it || {}, x.base, { cle: x.cle, a: new Date(now).toISOString(), essais: ((x.it && x.it.essais) || 0) + 1 });
+    if (r.cause) {
+      it.cause = r.cause; it.sources = r.sources; it.verif = r.verif;
+      it.historique = (it.historique || []).concat([{ a: it.a, var: x.e.donnees.var, categorie: r.cause.categorie, confiance: r.cause.confiance, texte: r.cause.texte, source: r.cause.source ? r.cause.source.titre : null }]).slice(-8);
+      it.premiere = it.premiere || it.historique[0];
+    } else it.erreur = r.erreur || "échec";
+    F[x.s].v.items[x.e.id] = it; F[x.s].chg = true; fait = { t: x.e.tickers[0], cause: r.cause, erreur: r.erreur, journal: (r.log || []).slice(-6) };
+  }
+  // le soir : raison donnée par le bilan Claude du brief, gardée à côté pour la comparaison à 30 jours
+  if (now - PQ_BRIEF_A > 30 * 60e3 && NREQ < 40) { PQ_BRIEF_A = now;
+    try { NREQ++; const { v: S } = await lireJson(env, "data/briefs/soir.json"); const f = S && F[S.date];
+      if (f) for (const m of S.mouvements || []) for (const [id, it] of Object.entries(f.v.items)) if (it.t === m.t && (!it.brief || it.brief.pourquoi !== m.pourquoi)) { it.brief = { pourquoi: m.pourquoi, var: m.var }; f.chg = true; } } catch (x) {} }
+  if (opts.ecrire !== false) for (const s of seances) { const f = F[s]; if (!f.chg) continue; f.v.maj = new Date(now).toISOString(); NREQ++;
+    await gh(env, PQ_DIR + s + ".json", { method: "PUT", body: JSON.stringify({ message: "Pourquoi ça bouge : " + s, content: b64e(JSON.stringify(f.v) + "\n"), sha: f.sha }) }); }
+  return { mouvements: mv.size, enAttente: aFaire.length, fait, ia: ia.n };
+}
+async function pqAnalyser(env, e, J, mv, now) {
+  const d = e.donnees || {}, t = e.tickers[0], t0 = Date.parse(d.depuis), tA = Date.parse(d.a);
+  const D = d.decrochage || {}, deb = D.debut ? Date.parse(D.debut) : t0, fin = D.fin ? Date.parse(D.fin) : tA;
+  const sg = (d.verdict === "marche" && !d.resiste) ? Math.sign(d.var) : Math.sign(d.anormal || d.var);
+  let nom = d.nom ? nomCourt(d.nom) : "";
+  // 1. ce qui est paru : journal du titre, puis dépêches multi sources avec résumés
+  const S = [], vu = new Set();
+  const ajoute = (x) => { const k = pqNorm(x.titre).replace(/[^a-z0-9]/g, "").slice(0, 60); if (!k || vu.has(k)) return; if (!(x.quand >= t0 - 60 * 60e3 && x.quand <= tA + 10 * 60e3)) return; vu.add(k); S.push(x); };
+  for (const L of Object.values(J)) for (const x of L) {
+    if (!(x.tickers || []).includes(t) || ["mouvement", "initie", "chiffre_macro", "banque_centrale"].includes(x.type)) continue;
+    const dd = x.donnees || {};
+    ajoute({ titre: String(x.titre || "").replace(/^[A-Z0-9._-]+ : /, ""), resume: String(dd.communique || dd.extrait || dd.resume || "").slice(0, 1200), quand: Date.parse(x.quand), media: x.source || "", lien: x.lien || null,
+      origine: x.type === "depeche" ? "dépêche" : x.type === "communique" ? "communiqué de la société" : x.type === "resultats" ? "résultats" : "dépôt officiel ou événement de la société", rang: x.rang || 3 });
+  }
+  const o = { nom: nom || undefined, sansReseaux: true };
+  try { for (const x of await depeches(env, t, t0, o)) ajoute({ titre: x.titre, resume: x.resume || "", quand: x.quand, media: x.source || "", lien: x.lien, origine: "dépêche", rang: 3 }); } catch (x) {}
+  if (!nom && o.nom) nom = o.nom;
+  // 2. tri : la société comme sujet, proche du décrochage, faits plutôt qu'opinions
+  const tk = t.split(".")[0], reT = new RegExp("(^|[^A-Za-z])\\(?\\$?" + tk.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\)?([^A-Za-z]|$)"), mots = String(nom || "").split(/\s+/).filter(w => w.length >= 4).slice(0, 2), reN = mots.length ? new RegExp("\\b" + mots[0].replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\b", "i") : null;
+  for (const x of S) { const h = x.titre, sujet = reT.test(h.slice(0, 45)) || (reN && reN.test(h.slice(0, 45))), cite = sujet || reT.test(h + " " + x.resume) || (reN && reN.test(h + " " + x.resume));
+    x.score = (sujet ? 4 : cite ? 1 : -3) + (x.rang <= 1 ? 3 : x.rang === 2 ? 1 : 0) + (PQ_OPINION.test(h) ? -5 : 0) + (x.quand >= deb - 3 * 36e5 && x.quand <= fin + 15 * 60e3 ? 2 : 0) + (x.resume ? 1 : 0); }
+  const L = S.filter(x => x.score > -2).sort((a, b) => b.score - a.score).slice(0, 14);
+  // 3. lecture des articles les plus prometteurs (le texte, pas seulement le titre)
+  let lus = 0;
+  for (const x of L) { if (lus >= 3 || NREQ > 30) break; if (!x.lien || x.origine !== "dépêche" || x.score < 3) continue; lus++;
+    const a = await lireArticle(x.lien, null, nom, t); if (a && a.texte) x.article = a.texte.slice(0, 1400); }
+  L.sort((a, b) => a.quand - b.quand);
+  // 4. contexte : groupe et titres semblables qui bougent dans le même sens
+  const pairs = [...mv.values()].filter(m => m.tickers[0] !== t && m.id.split(":").pop() === e.id.split(":").pop() && ((m.donnees.groupe || {}).sym && (m.donnees.groupe || {}).sym === (d.groupe || {}).sym) && Math.sign(m.donnees.var) === Math.sign(d.var))
+    .map(m => ({ titre: m.tickers[0], variationPct: m.donnees.var })).slice(0, 6);
+  const donnees = { societe: { ticker: t, nom }, mouvement: { variationPct: d.var, sens: d.var > 0 ? "hausse" : "baisse", ecartPropreFaceAuMarchePoints: d.anormal, ecartHabituelUnJourOrdinaire: d.habituel, marche: { nom: (d.marche || {}).nom, variationPct: (d.marche || {}).var },
+      groupe: d.groupe ? { nom: d.groupe.nom, variationPct: d.groupe.var, ecartFaceAuGroupe: d.groupe.anormal } : null, verdictDuCalcul: { propre: "propre au titre", groupe: "porté par son groupe", habituel: "dans la marge d'un jour ordinaire" }[d.verdict] || d.verdict,
+      depuisLaCloturePrecedente: pqJH(t0), decrochage: D.debut ? (D.ferme ? "Bourse fermée, entre " + pqJH(deb) + " et " + pqJH(fin) : "entre " + pqJH(deb) + " et " + pqH(fin)) + " (heure de Paris)" : "progressif, sans décrochage net", derniereMesure: pqJH(tA) },
+    titresSemblablesQuiBougentAussi: pairs,
+    sources: L.map((x, i) => ({ n: i + 1, heureParis: pqJH(x.quand), minutesParRapportAuDecrochage: Math.round((x.quand - deb) / 60e3), origine: x.origine, media: x.media, titre: x.titre, extrait: x.resume ? x.resume.slice(0, 600) : undefined, article: x.article })) };
+  if (!L.length) return { cause: { oui: false, categorie: "inconnue", confiance: "forte", texte: "Aucune information publiée sur " + t + " depuis la clôture précédente n'a été trouvée" + (pairs.length ? ", alors que des titres semblables (" + pairs.map(p => p.titre).join(", ") + ") bougent aussi : la cause est sans doute commune à son secteur." : ".") , par: "calcul" }, sources: [], appels: 0 };
+  // 5. IA gratuite, puis contrôles du serveur, puis relecteur d'une autre famille
+  const { P, sha } = await anCompteur(env).catch(() => ({ P: { pause: {} }, sha: null })); NREQ++;
+  const pause0 = JSON.stringify(P.pause || {}), log = [], rates = new Set();
+  let appels = 0, aCorriger = null, verif = null, res = null;
+  for (let k = 0; k < 2 && !res; k++) {
+    const g = await anEssayer(env, P, [], PQ_SYS, JSON.stringify(aCorriger ? Object.assign({ aCorriger }, donnees) : donnees), log, rates); appels++;
+    if (!g || !g.o) { log.push("aucune réponse"); break; }
+    const c = pqControle(g.o, L, deb, fin, sg);
+    if (c.erreur) { aCorriger = c.erreur; log.push(g.k + " refusé : " + c.erreur); continue; }
+    const rl = await anEssayer(env, P, [g.fam], PQ_RELIRE, JSON.stringify({ donnees, reponse: g.o }), log, new Set()); appels++;
+    if (rl && rl.o && rl.o.ok === false) { aCorriger = "relecteur : " + String(rl.o.raison || "").slice(0, 300); log.push(g.k + " " + aCorriger); verif = { redacteur: g.k, relecteur: rl.k, ok: false, raison: rl.o.raison }; if (k === 1) res = Object.assign(c.cause, { conteste: String(rl.o.raison || "").slice(0, 300) }); continue; }
+    verif = { redacteur: g.k, relecteur: rl ? rl.k : null, ok: rl ? true : null };
+    res = c.cause;
+  }
+  if (JSON.stringify(P.pause || {}) !== pause0) await anEcrire(env, P, sha).catch(() => {});
+  if (!res) return { erreur: aCorriger || "aucune IA n'a répondu", log, appels };
+  // une cause contestée deux fois par le relecteur devient une piste non confirmée
+  if (res.conteste && res.oui) res = { oui: false, categorie: "inconnue", confiance: "faible", texte: "Pas de cause confirmée : une piste existe, mais la vérification n'a pas pu la confirmer.", piste: { texte: res.texte, source: res.source, raison: res.conteste }, par: res.par };
+  return { cause: res, sources: L.map(x => ({ titre: x.titre, quand: new Date(x.quand).toISOString(), media: x.media, lien: x.lien, origine: x.origine, lu: !!x.article })), verif, log, appels };
+}
+function pqControle(o, L, deb, fin, sg) {
+  const oui = o.cause === "oui", cats = /^(resultats|prevision|analyste|annonce|financement|dirigeant|autorite|justice|client_concurrent|secteur|marche|inconnue)$/;
+  let texte = String(o.texte || "").replace(/\s*[—–]\s*/g, ", ").replace(/\s+/g, " ").trim();
+  if (texte.length < 30 || texte.length > 420) return { erreur: "texte trop court ou trop long (" + texte.length + " caractères, 30 à 300 attendus)" };
+  if (!/^(forte|moyenne|faible)$/.test(o.confiance)) return { erreur: "confiance absente" };
+  if (!oui) return { cause: { oui: false, categorie: "inconnue", confiance: o.confiance, texte, ecartees: String(o.ecartees || "").slice(0, 300), par: "ia" } };
+  const x = L[(Number(o.source) || 0) - 1];
+  if (!x) return { erreur: "numéro de source absent ou invalide" };
+  const p = pqNorm(o.preuve), T = pqNorm(x.titre + " \n " + (x.resume || "") + " \n " + (x.article || ""));
+  if (p.length < 15 || !T.includes(p)) return { erreur: "la preuve n'est pas copiée mot à mot de la source " + o.source };
+  const sn = o.sensNouvelle === "bonne" ? 1 : o.sensNouvelle === "mauvaise" ? -1 : 0;
+  if (sn && sg && sn === -sg) return { erreur: "nouvelle de sens contraire au mouvement (" + o.sensNouvelle + " pour une " + (sg > 0 ? "hausse" : "baisse") + ")" };
+  if (!cats.test(o.categorie) || o.categorie === "inconnue") return { erreur: "catégorie invalide pour une cause trouvée" };
+  if (PQ_OPINION.test(x.titre) && !o.apresCoup) return { erreur: "la source retenue est un article d'opinion" };
+  // heure : paru plus de 15 min après la fin du décrochage = rapporté après coup ; la confiance ne peut pas être forte
+  const apres = x.quand > fin + 15 * 60e3, avantFenetre = x.quand < deb - 18 * 36e5;
+  let conf = o.confiance; if ((apres || o.apresCoup) && conf === "forte") conf = "moyenne"; if (avantFenetre) conf = "faible";
+  const src = y => ({ titre: y.titre, lien: y.lien, media: y.media, quand: new Date(y.quand).toISOString(), origine: y.origine, minutes: Math.round((y.quand - deb) / 60e3) });
+  return { cause: { oui: true, categorie: o.categorie, confiance: conf, sens: o.sensNouvelle, apresCoup: !!(apres || o.apresCoup), texte, preuve: String(o.preuve).slice(0, 220), source: src(x),
+    autres: (o.autres || []).map(n => L[Number(n) - 1]).filter(y => y && y !== x).slice(0, 3).map(src), ecartees: String(o.ecartees || "").slice(0, 300), par: "ia" } };
 }
 
 // ---------- Veille événements (chantier 6 de la feuille de route) ----------

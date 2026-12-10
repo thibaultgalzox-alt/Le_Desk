@@ -3127,9 +3127,10 @@ function ficheWhy(t,q){const box=$('#why-box');if(!box||!q||!q.pc)return;const c
    Le veilleur (scripts/mouvements.py) écrit toutes les 5 min un événement « mouvement » par titre qui bouge :
    rendement face au Nasdaq 100 (QQQ) et à son groupe, heure du décrochage, cause datée prise dans le journal
    (dépôt SEC, communiqué, résultats, dépêche qui cite la société), sinon « cause non trouvée ». L'appli ne fait que lire. */
-const MVJ={docs:{},at:0,busy:null};
+const MVJ={docs:{},pq:{},at:0,busy:null};
 async function mvLoad(force){if(!db)return;if(MVJ.busy)return MVJ.busy;if(!force&&Date.now()-MVJ.at<120000)return;
-  MVJ.busy=(async()=>{const L=[0,-1,-2,-3].map(isoAdd);await Promise.all(L.map(async d=>{if(d!==TODAY&&d in MVJ.docs&&Date.now()-MVJ.at<9e5)return;try{const s=await db.doc('journal/'+d).get();MVJ.docs[d]=s.exists?s.data():null}catch(e){}}));
+  MVJ.busy=(async()=>{const L=[0,-1,-2,-3].map(isoAdd);await Promise.all(L.map(async d=>{if(d!==TODAY&&d in MVJ.docs&&Date.now()-MVJ.at<9e5)return;try{const s=await db.doc('journal/'+d).get();MVJ.docs[d]=s.exists?s.data():null}catch(e){}
+      try{const s=await db.doc('pourquoi/'+d).get();MVJ.pq[d]=s.exists?s.data():null}catch(e){}}));
     MVJ.at=Date.now();MVJ.busy=null;feedSoon();const w=$('#why-box');if(w&&whyT&&whyFor){const t=whyT;whyFor='';const q=FQ[t]&&FQ[t].q;if(q)ficheWhy(t,q)}})();return MVJ.busy}
 /* dernier mouvement d'un titre (moins de 20 h) ; tous : ceux de la dernière séance */
 function mvtOf(t){let best=null;for(const J of Object.values(MVJ.docs))for(const e of(J&&J.evenements)||[]){if(e.type!=='mouvement'||!(e.tickers||[]).includes(t))continue;const d=e.donnees||{};if(!best||(d.a||'')>(best.donnees.a||''))best=e}
@@ -3145,7 +3146,7 @@ function mvCause(c,lead){const brut=String(c.titre||'').replace(/^[A-Z0-9._-]+ :
   const quand=c.ecartMin<0?'publié '+mvDur(c.ecartMin)+' avant le décrochage':c.ecartMin>0?(c.apresCoup?'paru '+mvDur(c.ecartMin)+' après : la presse explique le mouvement après coup':'publié '+mvDur(c.ecartMin)+' après le début du décrochage'):'publié pendant le décrochage';
   return'<div class="rc-i'+(lead?'':' rc-s')+'"><p class="rc-h"'+(en?' data-tr="'+esc(brut)+'"':'')+'>'+esc(brut)+'</p>'+(c.titreOriginal?'<p class="rc-r">'+esc(c.titreOriginal)+'</p>':'')
     +'<p class="small muted" style="margin:3px 0 0">'+(safeUrl(c.lien)?'<a href="'+esc(c.lien)+'" target="_blank" rel="noopener">'+esc(c.source||'source')+'</a>':esc(c.source||''))+', '+esc(mvJ(c.quand)+mvH(c.quand))+' · '+esc(MV_TYPE[c.type]||c.type||'')+' · '+esc(MV_RANG[c.rang]||'')+' · '+esc(quand)+'</p></div>'}
-function mvtHtml(e,ch){const d=e.donnees||{},t=(e.tickers||[])[0]||'',M=d.marche||{},G=d.groupe,D=d.decrochage,X=d.contexte,f=(v,n)=>fmt(Math.abs(v),n==null?1:n);
+function mvtHtml(e,ch,sansCause){const d=e.donnees||{},t=(e.tickers||[])[0]||'',M=d.marche||{},G=d.groupe,D=d.decrochage,X=d.contexte,f=(v,n)=>fmt(Math.abs(v),n==null?1:n);
   const sg=v=>(v>0?'+':v<0?'−':'')+f(v);let h='<div class="why mvt">';
   /* 1. ce que le marché explique, ce qui reste */
   const lM=M.nom+' ('+pct(M.var,1)+(Math.abs(M.beta-1)>=.15?' ; '+t+' bouge d\'habitude '+fmt(M.beta,1)+' fois '+(M.beta>1?'plus':'moins')+' que lui':'')+')';
@@ -3155,8 +3156,8 @@ function mvtHtml(e,ch){const d=e.donnees||{},t=(e.tickers||[])[0]||'',M=d.marche
   /* 2. heure du décrochage */
   if(d.verdict==='marche'&&!d.cause);else if(d.net&&D)h+='<p class="small"><b>Décrochage</b> '+(D.ferme?'Bourse fermée, entre '+esc(mvJ(D.debut)+mvH(D.debut))+' et '+esc(mvJ(D.fin)+mvH(D.fin))+' : l\'information est tombée hors séance':'entre '+esc(mvJ(D.debut)+mvH(D.debut))+' et '+esc(mvH(D.fin)))+(D.part>=.95?', l\'essentiel du mouvement.':', '+esc(fmt(D.part*100,0))+' % du mouvement.')+'</p>';
   else h+='<p class="small"><b>Pas de décrochage net</b> : le mouvement s\'est fait progressivement depuis '+esc(mvJ(d.depuis)+mvH(d.depuis))+'.</p>';
-  /* 3. cause datée */
-  if(d.cause){h+='<div class="recap"><p class="rc-k">'+(d.cause.apresCoup?'Cause rapportée par la presse':'Cause datée')+(d.verdict==='marche'?' (le marché a aussi bougé, mais une nouvelle propre est datée)':'')+'</p>'+mvCause(d.cause,true)
+  /* 3. cause datée (remplacée par la cause lue et vérifiée quand elle existe) */
+  if(sansCause);else if(d.cause){h+='<div class="recap"><p class="rc-k">'+(d.cause.apresCoup?'Cause rapportée par la presse':'Cause datée')+(d.verdict==='marche'?' (le marché a aussi bougé, mais une nouvelle propre est datée)':'')+'</p>'+mvCause(d.cause,true)
       +((d.autres||[]).length?'<p class="rc-k" style="margin-top:10px">Autour de la même heure</p>'+d.autres.map(c=>mvCause(c,false)).join(''):'')
       +'<p class="small muted" style="margin:6px 0 0">Retenu parce que publié autour de l\'heure du décrochage et qu\'il concerne '+esc(t)+' directement.<span class="tr-m" hidden> Traduction automatique.</span></p></div>'}
   else if(d.verdict==='marche'){h+='<p class="small" style="margin:6px 0"><b>Pas de nouvelle propre à '+esc(t)+'.</b>'+(X&&X.decrochage?' Le '+esc(X.nom)+' a décroché entre '+esc(mvH(X.decrochage.debut))+' et '+esc(mvH(X.decrochage.fin))+(X.macro&&X.macro.length?' ; publié autour : '+X.macro.map(m=>esc(m.titre)).join(', ')+'.':', sans chiffre macro publié autour dans le journal.'):'')+'</p>'}
@@ -3165,10 +3166,32 @@ function mvtHtml(e,ch){const d=e.donnees||{},t=(e.tickers||[])[0]||'',M=d.marche
   h+='<p class="small muted" style="margin:6px 0 0">Calcul du '+esc(mvJ(d.a)+mvH(d.a))+' sur les cours Yahoo'+(ch!=null&&Math.abs(ch-d.var)>=1?' ('+esc(pct(d.var,1))+' à ce moment)':'')+'. Ce que dit la recherche : '+(d.cause?'un mouvement fort justifié par une vraie information a tendance à se prolonger.':d.verdict==='marche'||d.verdict==='groupe'?'un mouvement porté par le marché ou le groupe, sans nouvelle propre, a plus de chances de s\'effacer en partie.':'sans nouvelle identifiable, un mouvement fort a tendance à se corriger en partie dans le mois (Chan, 2003).')+'</p>';
   return h+'</div>'}
 /* bloc complet : le journal s'il a parlé, sinon l'ancienne recherche (dépêches Finnhub) en attendant */
+/* « Pourquoi ça bouge » lu et vérifié par le serveur (data/pourquoi/<séance>.json, 10 déc. 2026) : cause tirée des articles lus,
+   preuve copiée mot à mot, sens et heure contrôlés, relue par un second modèle ; sinon « cause inconnue », dit franchement */
+function pqOf(e){if(!e)return null;const s=String(e.id).split(':').pop();const D=MVJ.pq[s];return D&&D.items&&D.items[e.id]||null}
+const PQ_CAT={resultats:'Résultats',prevision:'Prévisions',analyste:'Avis d\'analyste',annonce:'Annonce de la société',financement:'Financement',dirigeant:'Dirigeants',autorite:'Autorité',justice:'Justice',client_concurrent:'Client ou concurrent',secteur:'Secteur',marche:'Marché',inconnue:'Cause inconnue'};
+const PQ_CONF={forte:['Sûr','up'],moyenne:['Probable',''],faible:['Fragile','down']};
+function pqSrc(x,lead){if(!x)return'';const m=x.minutes;const q=m==null?'':m<-5?'paru '+mvDur(m)+' avant le décrochage':m>15?'paru '+mvDur(m)+' après le début du décrochage':'paru au moment du décrochage';
+  return'<p class="small muted" style="margin:3px 0 0">'+(lead?'':'Aussi : ')+(safeUrl(x.lien)?'<a href="'+esc(x.lien)+'" target="_blank" rel="noopener">'+esc(x.media||x.origine||'source')+'</a>':esc(x.media||x.origine||''))+', '+esc(mvJ(x.quand)+mvH(x.quand))+(q?' · '+esc(q):'')+(lead?'':' · <span data-tr="'+esc(x.titre)+'">'+esc(x.titre)+'</span>')+'</p>'}
+function pqHtml(P,e){const d=(e&&e.donnees)||{},t=(e&&e.tickers||[])[0]||'';
+  if(!P)return d.verdict==='marche'?'':'<p class="small muted" style="margin:6px 0">Recherche de la cause en cours : lecture des articles parus depuis la clôture, vérification, environ 2 minutes.</p>';
+  const c=P.cause||{};const cf=PQ_CONF[c.confiance]||['',''];let h='<div class="recap pq">';
+  if(c.oui&&c.categorie!=='marche'){
+    h+='<p class="rc-k">Pourquoi ça bouge · '+esc(PQ_CAT[c.categorie]||c.categorie||'')+' <span class="tag '+cf[1]+'">'+esc(cf[0])+'</span>'+(c.apresCoup?' <span class="tag">rapporté après coup</span>':'')+'</p>'
+      +'<p class="rc-r" style="font-weight:600">'+esc(c.texte)+'</p>'+pqSrc(c.source,true)+(c.autres||[]).map(x=>pqSrc(x,false)).join('')
+      +(c.preuve?'<details class="fc-more"><summary class="small">Le passage qui le prouve</summary><p class="small">« '+esc(c.preuve)+' »</p><p class="small muted">Copié mot à mot de la source, contrôlé par le serveur.</p></details>':'')}
+  else if(c.categorie==='marche')h+='<p class="rc-k">Pourquoi ça bouge · Marché <span class="tag '+cf[1]+'">'+esc(cf[0])+'</span></p><p class="rc-r">'+esc(c.texte)+'</p>';
+  else{h+='<p class="rc-k">Pourquoi ça bouge · Cause inconnue</p><p class="rc-r">'+esc(c.texte||'Aucune information publiée n\'explique ce mouvement.')+'</p>'
+      +(c.piste?'<p class="small" style="margin-top:6px"><b>Piste non confirmée</b> : '+esc(c.piste.texte)+'</p>'+pqSrc(c.piste.source,true):'')
+      +'<p class="small muted" style="margin:4px 0 0">Mieux vaut ne rien conclure : un mouvement sans nouvelle a tendance à se corriger en partie dans le mois.</p>'}
+  const S=P.sources||[];if(S.length)h+='<p class="small muted" style="margin:6px 0 0">'+S.length+' publication'+(S.length>1?'s':'')+' examinée'+(S.length>1?'s':'')+' depuis la clôture précédente, dont '+S.filter(x=>x.lu).length+' article'+(S.filter(x=>x.lu).length>1?'s':'')+' lu'+(S.filter(x=>x.lu).length>1?'s':'')+' en entier. Analyse de '+esc(mvH(P.a))+(P.verif&&P.verif.ok?', confirmée par un second modèle':'')+'.<span class="tr-m" hidden> Traduction automatique.</span></p>';
+  return h+'</div>'}
+/* bloc complet : la cause vérifiée, puis le calcul du veilleur ; l'ancienne recherche (non vérifiée) reste repliée */
 function bougeHtml(t,ch,head){const e=mvtOf(t);if(!MVJ.at)mvLoad();
-  const old='<details class="fc-more" data-mvold="'+esc(t)+'" data-ch="'+(+ch||0)+'"><summary class="small">Ancienne recherche (dépêches Finnhub)</summary><div class="mvold"></div></details>';
-  if(!e)return(head?'':'')+'<p class="small muted" style="margin:6px 0">'+(MVJ.at?'Le veilleur n\'a pas encore analysé ce mouvement (passage toutes les 5 min, de 8h à 22h30 en semaine). Ancienne recherche en attendant :':'Lecture du journal…')+'</p>'+whyHtml(t,ch,head);
-  return(head?'<b>Pourquoi ça bouge : '+esc(t)+' <span class="'+cls(ch)+'">'+pct(ch,1)+'</span></b>':'')+mvtHtml(e,ch)+old}
+  const old='<details class="fc-more" data-mvold="'+esc(t)+'" data-ch="'+(+ch||0)+'"><summary class="small">Recherche rapide dans les dépêches (non vérifiée)</summary><div class="mvold"></div></details>';
+  const hd=head?'<b>Pourquoi ça bouge : '+esc(t)+' <span class="'+cls(ch)+'">'+pct(ch,1)+'</span></b>':'';
+  if(!e)return hd+'<p class="small muted" style="margin:6px 0">'+(MVJ.at?'Le veilleur n\'a pas encore mesuré ce mouvement (passage toutes les 5 min, de 8h à 22h30 en semaine) : la cause vérifiée suivra.':'Lecture du journal…')+'</p>'+old;
+  const P=pqOf(e);return hd+pqHtml(P,e)+mvtHtml(e,ch,!!P)+old}
 document.addEventListener('toggle',ev=>{const x=ev.target;if(!x.matches||!x.matches('details[data-mvold]')||!x.open)return;const b=x.querySelector('.mvold');if(b&&!b.dataset.f){b.dataset.f=1;b.innerHTML=whyHtml(x.dataset.mvold,+x.dataset.ch||0,false);fillNews(b)}},true);
 setInterval(()=>{if(document.visibilityState==='visible')mvLoad()},180000);
 /* ---------- suivi des idées du journal : mesure à J+1, J+5, J+10 contre QQQ ---------- */
