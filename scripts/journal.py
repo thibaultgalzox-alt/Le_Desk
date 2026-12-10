@@ -94,14 +94,31 @@ def relais(path, method="GET", body=None, brut=False):
 
 
 def gh(path, method="GET", body=None):
-    req = relais(path, method, body)
-    try:
-        with urllib.request.urlopen(req, timeout=60) as r:
-            return json.loads(r.read())
-    except urllib.error.HTTPError as e:
-        if e.code == 404 and method == "GET":
-            return None
-        raise
+    # 10 déc. 2026 : GitHub (ou le relais) répond parfois 500, 502, 503 ou coupe la connexion quand plusieurs écritures
+    # touchent le dépôt de données au même moment ; on reprend jusqu'à 4 fois avec une attente croissante au lieu d'échouer.
+    for k in range(5):
+        req = relais(path, method, body)
+        try:
+            with urllib.request.urlopen(req, timeout=60) as r:
+                return json.loads(r.read())
+        except urllib.error.HTTPError as e:
+            if e.code == 404 and method == "GET":
+                return None
+            if e.code >= 500 and k < 4:
+                try:
+                    detail = e.read()[:200].decode("utf-8", "replace")
+                except Exception:
+                    detail = ""
+                print("relais " + method + " " + path + " : HTTP " + str(e.code) + " " + detail + ", nouvel essai", flush=True)
+                time.sleep(3 * (k + 1))
+                continue
+            raise
+        except (urllib.error.URLError, TimeoutError, ConnectionError) as e:
+            if k < 4:
+                print("relais " + method + " " + path + " : " + str(e)[:120] + ", nouvel essai", flush=True)
+                time.sleep(3 * (k + 1))
+                continue
+            raise
 
 
 def lire(path):
@@ -126,7 +143,7 @@ def ecrire(path, fusion, message):
             gh(path, "PUT", {"message": message, "content": base64.b64encode(corps.encode()).decode(), **({"sha": sha} if sha else {})})
             return True
         except urllib.error.HTTPError as e:
-            if e.code in (409, 422) and k < 4:
+            if e.code in (409, 422, 500, 502, 503, 504) and k < 4:
                 time.sleep(1 + k)
                 continue
             raise
