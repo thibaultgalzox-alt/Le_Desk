@@ -37,6 +37,7 @@ VERSION = 2
 GARDE_J = 400              # jours de faits gardés (grappes d'un an + fenêtre de 30 jours)
 FEN_J, SEUIL_P, SEUIL_V, MIN_V = 30, 2, 250000, 10000
 RECENT_J, AGE_MAX_J, ECART_MAX = 30, 365, 0.10
+COURS_MIN, MAX_ANCIENS = 1.0, 80     # sous 1 $ : titres trop spéculatifs ; liste des anciennes limitée pour l'appli
 BOURSES = {"Nasdaq", "NYSE", "NYSE American", "CBOE", "NYSE Arca"}
 SERVEUR = os.environ.get("DESK_SERVEUR", "https://desk-agenda.thibault-galzox-f8f.workers.dev")
 TEST = {"periode": "2010 à 2026", "societes": 6032, "achats": 342000,
@@ -246,13 +247,46 @@ def trimestre(cle, soc, depuis):
     return out
 
 
+PLEIN = {}
+
+
+def index_trimestre(d):
+    """index complet du trimestre (full-index, mis à jour chaque nuit par la SEC) : {date: [(type, cik, chemin)]}, dernière date"""
+    cle = (d.year, (d.month - 1) // 3 + 1)
+    if cle not in PLEIN:
+        b = get(f"https://www.sec.gov/Archives/edgar/full-index/{cle[0]}/QTR{cle[1]}/form.idx")
+        par, corps = {}, False
+        for l in (b or b"").decode("latin-1").splitlines():
+            if not corps:
+                corps = l.startswith("-----")
+                continue
+            p = l.split()
+            if len(p) < 5 or p[0] not in ("4", "4/A"):
+                continue
+            try:
+                par.setdefault(p[-2], []).append((p[0], int(p[-3]), p[-1]))
+            except ValueError:
+                continue
+        PLEIN[cle] = (par, max(par) if par else "")
+        print(f"  index complet {cle[0]} T{cle[1]} : {sum(len(v) for v in par.values())} formulaires 4, jusqu'au {PLEIN[cle][1]}", flush=True)
+    return PLEIN[cle]
+
+
 def index_du_jour(jour, ciks):
-    """formulaires 4 du jour dont l'émetteur (ou un déclarant) est une société cotée : liste de chemins .txt"""
+    """formulaires 4 du jour dont l'émetteur (ou un déclarant) est une société cotée : liste de chemins .txt.
+    Index quotidien d'EDGAR ; s'il est refusé (403 depuis le 7 déc. 2026, et les jours fériés), index complet du trimestre."""
     d = datetime.date.fromisoformat(jour)
     u = f"https://www.sec.gov/Archives/edgar/daily-index/{d.year}/QTR{(d.month - 1) // 3 + 1}/form.{d.strftime('%Y%m%d')}.idx"
-    b = get(u)
+    b = get(u, essais=2)
     if b is None:
-        return "absent" if u in ABSENT else None
+        par, der = index_trimestre(d)
+        if jour in par:
+            vus, out = set(), []
+            for ty, cik, ch in par[jour]:
+                if cik in ciks and ch not in vus:
+                    vus.add(ch); out.append(ch)
+            return out
+        return "absent" if (u in ABSENT or (der and der > jour)) else None
     vus, out, corps = set(), [], False
     for l in b.decode("latin-1").splitlines():
         if not corps:
@@ -416,13 +450,27 @@ def radar(G, auj):
         g["age"] = age
         g["ancien"] = age > RECENT_J
         if c:
-            ep = g["_ep"]
+            # prix déclarés aberrants (faute de frappe dans le formulaire, placement privé) : écartés s'ils s'éloignent de plus de 40 %
+            # du cours de clôture du jour de l'opération
+            dates = [x[0] for x in c["l"]]
+            ep = []
+            for f in g["_ep"]:
+                k = bisect.bisect_right(dates, f[6]) - 1
+                p = f[10] / facteur_division(c["sp"], f[6])
+                if k < 0 or 0.6 <= p / c["l"][k][1] <= 1.67:
+                    ep.append(f)
             n = sum(f[9] * facteur_division(c["sp"], f[6]) for f in ep)
             prix = sum(f[3] for f in ep) / n if n else None
             dj, cur = c["l"][-1]
             e = cur / prix - 1 if prix else None
             if e is not None and -0.95 < e < 20:
-                g.update({"prix": round(prix, 2), "cours": round(cur, 2), "coursLe": dj, "ecart": round(100 * e, 1)})
+                g.update({"prix": round(prix, 2), "cours": round(cur, 2), "coursLe": dj, "ecart": round(100 * e, 1),
+                          "montant": round(sum(f[3] for f in ep)), "personnes": len({f[2] for f in ep}) or g["personnes"]})
+                g["achats"] = [a for a in g["achats"] if any(f[1] == a["dep"] and f[3] == a["v"] for f in ep)]
+        if g.get("prix") and g["personnes"] < SEUIL_P and g["montant"] < SEUIL_V:   # la grappe ne tenait qu'à un prix aberrant
+            continue
+        if g.get("cours") is not None and g["cours"] < COURS_MIN:
+            continue
         if age <= RECENT_J or (g.get("ecart") is not None and g["ecart"] <= 100 * ECART_MAX):
             R.append(g)
     return R
@@ -507,10 +555,16 @@ def main():
     for g in R:
         g.pop("_ep", None)
     R.sort(key=lambda g: (g["ancien"], -int(g["d"].replace("-", "")) if not g["ancien"] else g.get("ecart", 99)))
+    nA = sum(1 for g in R if g["ancien"])
     recents = [g for g in R if not g["ancien"]]
-    anciens = [g for g in R if g["ancien"]]
+    # anciennes : les plus solides d'abord (PDG ou directeur financier, nombre d'initiés, montant), puis triées par écart
+    anciens = sorted([g for g in R if g["ancien"]], key=lambda g: -(2 * (g["pdg"] + g["daf"]) + min(g["personnes"], 5) + min(g["montant"], 5e6) / 1e6))[:MAX_ANCIENS]
+    anciens.sort(key=lambda g: g["ecart"])
+    for g in anciens:
+        g["achats"] = g["achats"][:3]
+    R = recents + anciens
     P = {"version": VERSION, "maj": datetime.datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%SZ"), "lusJusqua": max(lus) if lus else None,
-         "societes": len(soc), "nGrappesAn": len(G), "test": TEST, "methode": METHODE,
+         "societes": len(soc), "nGrappesAn": len(G), "nAnciens": nA, "test": TEST, "methode": METHODE,
          "seuils": {"recentJ": RECENT_J, "ageMaxJ": AGE_MAX_J, "ecartMax": round(100 * ECART_MAX)},
          "signaux": R, "nouveaux": notif}
     print(f"Grappes sur un an : {len(G)} ; radar : {len(recents)} récentes, {len(anciens)} anciennes proches du prix payé ; à notifier : {notif}", flush=True)

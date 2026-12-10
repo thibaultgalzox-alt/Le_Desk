@@ -2698,7 +2698,7 @@ $('#cfg-test').onclick=async e=>{
 };
 $('#cfg-show')&&($('#cfg-show').onclick=e=>{const f=[...document.querySelectorAll('#cfg-form input[id^="cfg-"]')].filter(i=>i.id!=='cfg-ghRepo');const vis=f.some(i=>i.type==='text');f.forEach(i=>{i.type=vis?'password':'text';i._eye&&i._eye()});e.target.textContent=vis?'Afficher les clés':'Masquer les clés'});
 /* ---------- Version de l'appli et mise à jour (même site pour le web, l'iPhone et l'APK Android) ---------- */
-const DESK_VER='2026-12-10 f';
+const DESK_VER='2026-12-10 g';
 if('serviceWorker' in navigator&&location.protocol==='https:'){
   const hadCtl=!!navigator.serviceWorker.controller;let reloaded=false;
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadCtl&&!reloaded){reloaded=true;location.reload()}});
@@ -3423,7 +3423,7 @@ function renderInit(){const box=$('#b-init');if(!box)return;const D=initDoc;
     +'<div class="bj-t" style="font-size:16px;margin:8px 0 2px">🆕 Les '+(S.recentJ||30)+' derniers jours</div>'
     +(Rc.length?liste(Rc,6):'<p class="small">Aucune grappe sur la période.</p>')
     +'<div class="bj-t" style="font-size:16px;margin:12px 0 2px">⏳ Plus anciennes, cours resté proche du prix payé</div>'
-    +'<p class="small muted" style="margin:0 0 4px">Grappes de moins d\'un an dont le cours n\'a pas dépassé de plus de '+(S.ecartMax||10)+' % le prix moyen payé par les initiés, de la plus basse à la plus haute.</p>'
+    +'<p class="small muted" style="margin:0 0 4px">Grappes de moins d\'un an dont le cours n\'a pas dépassé de plus de '+(S.ecartMax||10)+' % le prix moyen payé par les initiés'+(D.nAnciens>An.length?' : les '+An.length+' plus solides sur '+D.nAnciens+' (PDG, directeur financier, nombre d\'initiés, montant)':'')+', de la plus basse à la plus haute.</p>'
     +(An.length?liste(An,6):'<p class="small">Aucune.</p>')
     +'<p class="small muted" style="margin-top:8px">'+esc(D.methode||'')+' Une information, jamais un conseil.</p>'}
 function initFeed(C){const D=initDoc;if(!D||!D.signaux||D.version!==2)return;const L=D.signaux.filter(s=>s.nouveau).slice(0,3);if(!L.length)return;
