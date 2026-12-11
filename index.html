@@ -440,7 +440,7 @@ body.wl-open nav{z-index:70;transform:none}html body.wl-open #ai-dock:not(.x){bo
 <!-- ============ AGENDA ============ -->
 <section class="view band" id="v-agenda">
   <div id="ag-new"><div class="ag-hd"><h2 style="margin:0" id="agj-h"><span id="agj-lab">Agenda<span id="agj-n"></span></span><input id="agj-q" type="search" enterkeyhint="search" autocomplete="off" placeholder="Rechercher : CPI, NVDA, Fed…" aria-label="Rechercher dans l'Agenda" hidden><button class="ag-ic" id="agj-s" aria-label="Rechercher dans l'Agenda" title="Rechercher"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg></button></h2><div class="ag-hd-d"><button class="agj-cyc" id="agj-cyc">Tout</button><button class="ag-ic" id="agj-past" aria-label="Afficher les 7 derniers jours" title="7 derniers jours"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></svg></button></div></div><div class="seg" role="group" aria-label="Type d'événements" id="agj-f" hidden><button data-f="tout" aria-pressed="true">Tout</button><button data-f="macro" aria-pressed="false">Macro</button><button data-f="soc" aria-pressed="false">Sociétés</button></div>
-  <div id="a-journal" style="margin-top:0"></div></div>
+  <div id="a-journal" style="margin-top:0"></div><details class="card" id="agb" style="margin-top:14px"><summary style="cursor:pointer;font-weight:700">📒 Journal de l'Agenda</summary><div id="agb-c" class="small" style="margin-top:8px">Chargement…</div></details></div>
   <div id="ag-old" hidden><div class="row sp"><h2 style="margin:0">Agenda <span class="small muted">(ancienne vue)</span></h2><div class="seg" role="group" aria-label="Type d'annonces"><button id="ag-macro" aria-pressed="true">Macro</button><button id="ag-res" aria-pressed="false">Résultats</button></div></div>
   <div id="ag-p-macro" style="margin-top:4px"><div id="a-macro"></div></div>
   <div id="ag-p-res" hidden style="margin-top:12px"><div class="row sp"><p class="small" id="cal-meta" style="margin:0"></p><button class="ghost" id="cal-refresh">Rafraîchir</button></div><div id="a-cal"></div></div></div>
@@ -1369,6 +1369,22 @@ function jJour(d){const J=jDocs[d],ev=jGrouper(((J&&J.evenements)||[]).filter(e=
     const at=evT(x),E={id:'brief-seul',type:x.type&&JTY[x.type]?x.type:'?',quand:new Date(at||Date.parse(d+'T15:30:00')).toISOString(),titre:x.nom,source:'Brief du matin (pas encore dans le journal)',donnees:{sansHeure:!evAt(x),attente:x.attente||x.consensus,importance:x.importance}};
     main.push([E,x,null])});
   main.sort((a,b)=>a[0].quand<b[0].quand?-1:1);return{main,autres,n:ev.length}}
+/* Journal de l'Agenda (11 déc. 2026) : data/meta/agenda_bilan.json, calculé par scripts/agenda_bilan.py (veilleur GitHub, chaque heure et à 7h) */
+const agbMin=m=>m==null?'n.d.':m<60?Math.round(m)+' min':Math.floor(m/60)+' h '+String(Math.round(m%60)).padStart(2,'0');
+const agbPc=(a,b)=>b?a+' sur '+b+' ('+Math.round(100*a/b)+' %)':'aucune';
+function agbJour(j,t){const D=j.delaiPublieMin||{},A=j.delaiAnalyseMin||{},I=j.parImportance||{};
+  return'<div class="card" style="margin:8px 0;padding:10px 12px"><b>'+esc(t)+'</b>'+(j.fige?'':' <span class="muted">(en cours)</span>')
+   +'<p style="margin:6px 0 0">Ont reçu leur « Publié » ou « Déposé » : <b>'+agbPc(j.publies,j.total)+'</b>.</p>'
+   +'<p style="margin:4px 0 0">Analyse détaillée reçue quand elle était due : <b>'+agbPc(j.analysees,j.doivent)+'</b>, soit '+agbPc(j.analysees,j.total)+' de toutes les infos.</p>'
+   +'<p style="margin:4px 0 0">Délai moyen du « Publié » après la parution : <b>'+agbMin(D.moy)+'</b>'+(D.n?' (médiane '+agbMin(D.med)+', pire '+agbMin(D.max)+')':'')+'.</p>'
+   +'<p style="margin:4px 0 0">Délai moyen de l\'analyse après la parution : <b>'+agbMin(A.moy)+'</b>'+(A.n?' (médiane '+agbMin(A.med)+', pire '+agbMin(A.max)+')':'')+'.</p>'
+   +'<p style="margin:4px 0 0" class="muted">'+[3,2,1].map(i=>{const x=I[i]||{};return i+'/3 : '+(x.publies||0)+' publiés sur '+(x.total||0)+', '+(x.analysees||0)+' analyses sur '+(x.doivent||0)+' dues'}).join(' · ')+'</p>'
+   +((j.duesSansAnalyse||[]).length?'<p style="margin:6px 0 0" class="warn">Sans analyse : '+j.duesSansAnalyse.map(x=>esc(x.titre)+' ('+esc(x.raison)+')').join(' ; ')+'</p>':'')+'</div>'}
+async function agbCharger(){const c=$('#agb-c');if(!c||!db)return;try{const d=await db.doc('meta/agenda_bilan').get();if(!d.exists){c.textContent='Pas encore de relevé : le premier arrive avec le prochain passage du veilleur.';return}
+  const B=d.data(),J=B.jours||{},ks=Object.keys(J).sort().reverse(),C=B.cumul||{};
+  c.innerHTML=(C.jours?'<div class="card" style="margin:8px 0;padding:10px 12px"><b>Depuis le '+esc(frDate(B.debut))+' ('+C.jours+' jour'+(C.jours>1?'s':'')+' figé'+(C.jours>1?'s':'')+')</b><p style="margin:6px 0 0">Publiés : <b>'+agbPc(C.publies,C.total)+'</b> · analyses dues reçues : <b>'+agbPc(C.analysees,C.doivent)+'</b></p><p style="margin:4px 0 0">Délais moyens : « Publié » <b>'+agbMin(C.delaiPublieMoyMin)+'</b>, analyse <b>'+agbMin(C.delaiAnalyseMoyMin)+'</b></p></div>':'')
+   +ks.slice(0,7).filter(k=>J[k].total).map(k=>agbJour(J[k],frDate(k))).join('')||'Aucune info relevée pour l\'instant.'}catch(e){c.textContent='Journal illisible pour l\'instant.'}}
+$('#agb')&&$('#agb').addEventListener('toggle',e=>{if(e.target.open)agbCharger()});
 function renderAgJ(){const box=$('#a-journal');if(!box)return;
   document.querySelectorAll('#agj-f button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.f===jFiltre));
   const pb=$('#agj-past');if(pb){pb.setAttribute('aria-pressed',jPast);pb.setAttribute('aria-label',jPast?'Masquer les jours passés':'Afficher les 7 derniers jours');pb.onclick=()=>{jPast=!jPast;renderAgJ();if(jPast&&jManque())jLoad(false,true)}}
@@ -2713,7 +2729,7 @@ $('#cfg-test').onclick=async e=>{
 };
 $('#cfg-show')&&($('#cfg-show').onclick=e=>{const f=[...document.querySelectorAll('#cfg-form input[id^="cfg-"]')].filter(i=>i.id!=='cfg-ghRepo');const vis=f.some(i=>i.type==='text');f.forEach(i=>{i.type=vis?'password':'text';i._eye&&i._eye()});e.target.textContent=vis?'Afficher les clés':'Masquer les clés'});
 /* ---------- Version de l'appli et mise à jour (même site pour le web, l'iPhone et l'APK Android) ---------- */
-const DESK_VER='2026-12-11 i';
+const DESK_VER='2026-12-11 j';
 if('serviceWorker' in navigator&&location.protocol==='https:'){
   const hadCtl=!!navigator.serviceWorker.controller;let reloaded=false;
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadCtl&&!reloaded){reloaded=true;location.reload()}});

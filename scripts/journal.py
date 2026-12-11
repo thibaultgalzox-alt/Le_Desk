@@ -16,7 +16,8 @@ déjà vues, compteurs, erreurs) est dans data/meta/veilleur.json ; le tableau d
 
 Les journaux d'un dépôt public étant publics, ce script n'affiche que des nombres : jamais un titre ni une société.
 
-Usage : python3 scripts/journal.py [veille|matin|essai]   (SEC_CONTACT dans l'environnement, permission id-token: write)
+Usage : python3 scripts/journal.py [veille|matin|bilan|essai]   (bilan : recalcule aussi le journal de l'Agenda, voir agenda_bilan.py)
+          (SEC_CONTACT dans l'environnement, permission id-token: write)
         essai : lit tout, n'écrit rien, affiche seulement les compteurs.
 """
 import base64, datetime, html, json, os, re, sys, time, urllib.error, urllib.parse, urllib.request
@@ -24,6 +25,7 @@ import xml.etree.ElementTree as ET
 from zoneinfo import ZoneInfo
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import mouvements
+import agenda_bilan
 
 ICI = os.path.dirname(os.path.abspath(__file__))
 # Aucun secret : le dépôt privé de données est lu et écrit par le relais du serveur Cloudflare (route /relais-gh),
@@ -191,8 +193,18 @@ def journaliser(evs, remplacer=None, jours_remplaces=()):
             chg = len(J["evenements"]) != av
             for e in L:
                 e.setdefault("vu", ISO(MAINTENANT))
+                # heure à laquelle le Desk a vu le chiffre publié pour la première fois (journal de l'Agenda, 11 déc. 2026)
+                dn = e.get("donnees")
+                if isinstance(dn, dict) and dn.get("publie") not in (None, ""):
+                    dn["publieVu"] = ISO(MAINTENANT)
                 if e["id"] in idx:
                     anc = J["evenements"][idx[e["id"]]]
+                    pv = (anc.get("donnees") or {}).get("publieVu")
+                    if isinstance(dn, dict) and "publieVu" in dn:
+                        if pv:
+                            dn["publieVu"] = pv
+                        elif (anc.get("donnees") or {}).get("publie") not in (None, ""):
+                            del dn["publieVu"]      # chiffre déjà là avant ce relevé : heure inconnue, rien d'inventé
                     if remplacer and e["id"].startswith(remplacer) and {k: anc.get(k) for k in e if k != "vu"} != {k: e[k] for k in e if k != "vu"}:
                         e["vu"] = anc.get("vu", e["vu"]); J["evenements"][idx[e["id"]]] = e; chg = True
                     continue
@@ -964,6 +976,12 @@ def main():
             tous = mv + tous
     except Exception as x:
         E["erreurs"].append("mouvements : " + (type(x).__name__ + " " + str(x))[:160])
+    # 3 quinquies. journal de l'Agenda (publiés, analyses, délais) : le matin (veille figée), puis une fois par heure
+    if MODE in ("matin", "bilan", "essai") or (MODE == "veille" and MAINTENANT.astimezone(PARIS).minute < 5):
+        try:
+            rapport["bilanAgenda"] = agenda_bilan.tourner(lire, ecrire, wl, MAINTENANT, PARIS, MODE in ("matin", "bilan", "essai"), ESSAI)
+        except Exception as x:
+            E["erreurs"].append("journal de l'Agenda : " + (type(x).__name__ + " " + str(x))[:160])
     # 4. état et compteurs du jour
     jour = JOUR_P(MAINTENANT)
     cj = E.get("compte") if (E.get("compte") or {}).get("jour") == jour else {"jour": jour, "sec": 0, "depeches": 0, "passages": 0}

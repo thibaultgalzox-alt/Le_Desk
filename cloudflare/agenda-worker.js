@@ -3561,8 +3561,8 @@ async function fondations(env, now, chaud) {
 // le-desk-veilleur) que ce serveur vérifie (signature de GitHub, dépôt Le_Desk, workflow journal.yml, branche main ou claude/…)
 // avant de relayer la lecture ou l'écriture d'une courte liste de fichiers du dépôt de données. Le contenu passe tel quel.
 const R_JWKS = { cles: null, a: 0 };
-const R_LIRE = /^data\/(meta\/(libIndex|pistes|pistes_stats|inities|veilleur|veilleur_essai|officiel|officiel_essai|sauts|scanner|suivi)\.json|agenda\/archive\.json|watchlist\/main\.json|briefs\/latest\.json|journal\/\d{4}-\d{2}-\d{2}\.json)$/;
-const R_ECRIRE = /^data\/(meta\/(pistes|pistes_stats|veilleur|veilleur_essai|officiel|officiel_essai|scanner|suivi)\.json|agenda\/archive\.json|journal\/\d{4}-\d{2}-\d{2}\.json)$/;
+const R_LIRE = /^data\/(meta\/(agenda_bilan|libIndex|pistes|pistes_stats|inities|veilleur|veilleur_essai|officiel|officiel_essai|sauts|scanner|suivi)\.json|agenda\/archive\.json|watchlist\/main\.json|briefs\/latest\.json|journal\/\d{4}-\d{2}-\d{2}\.json)$/;
+const R_ECRIRE = /^data\/(meta\/(agenda_bilan|pistes|pistes_stats|veilleur|veilleur_essai|officiel|officiel_essai|scanner|suivi)\.json|agenda\/archive\.json|journal\/\d{4}-\d{2}-\d{2}\.json)$/;
 const rB64 = s => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((s.length + 3) % 4)), c => c.charCodeAt(0));
 async function oidcOk(req, ctx = {}) {
   const m = /^Bearer ([\w-]+)\.([\w-]+)\.([\w-]+)$/.exec(req.headers.get("Authorization") || "");
