@@ -1548,7 +1548,7 @@ const AN_RELIRE = "Tu relis, avant publication, l'analyse d'une annonce économi
 
 // 8-K hors résultats (11 déc. 2026, NXPI) : l'annonce est propre à la société, lue dans le texte du dépôt
 const AN_8K = "Cas particulier : l'annonce est un dépôt 8-K d'une société (texteDuDepot = son texte officiel). L'analyse dit d'abord ce que contient réellement ce texte (opération, parties, montants, durée, conditions), puis ce que cela change pour la société elle-même. " +
-  "Elle ne rattache l'annonce à aucun autre titre ni à un thème de marché que le texte du dépôt ne nomme pas. Si refusDeLaVersionPrecedente est présent, évite exactement cette erreur.";
+  "Elle ne rattache l'annonce à aucun autre titre ni à un thème de marché que le texte du dépôt ne nomme pas, et ne dit rien de l'effet sur le cours (ni hausse, ni baisse, ni absence d'effet) sauf la variation chiffrée si coursDeLaSeance est fourni. Reste factuelle et sobre. Si refusDeLaVersionPrecedente est présent, évite exactement cette erreur.";
 // Événement sans chiffre (audition, conférence, journée investisseurs) : « ce qui en sort », 10 déc. 2026
 const AN_L_EV = { resume: [30, 200], texte: [200, 1100] };
 const AN_FORMAT_EV = "Réponds uniquement par un objet JSON {\"filtre\": \"oui|partiel|non\", \"resume\": \"...\", \"texte\": \"...\"}. filtre : oui si des dépêches parues après le début rapportent le contenu réel de l'événement (déclarations, décisions, annonces, chiffres, réactions de participants), partiel si seulement quelques bribes, non si rien n'a filtré. " +
@@ -1708,13 +1708,14 @@ async function analyseLibre(env, e, r, doc, P, imp, ev = false) {
     } else log.push("pas de contradicteur disponible : relecture simple");
   }
   // 3) relecture par une autre famille que l'auteur final ; un refus = une seule réécriture avec la critique, puis nouvelle relecture
-  for (let k = 0; k < 2; k++) {
+  // 3 relectures (2 réécritures) : un relecteur sévère trouvait souvent un 2e point après la 1re correction (NXPI, 11 déc. 2026)
+  for (let k = 0; k < 3; k++) {
     const v = await anEssayer(env, P, [a.fam], S_RELIRE, JSON.stringify({ donnees, analyse: a.o }), log, rates);
     if (!v) return { rejet: "aucun relecteur d'une autre famille disponible", log, modeles, brouillon: a.o };
     modeles.push("relecture " + v.k);
     if (v.o.ok === true) return { texte: a.o.texte, resume: a.o.resume, filtre: a.o.filtre, mode, modeles, log, etiquette: mode === "débat" ? "débat de deux IA gratuites, relu" : "analyse IA gratuite, relue par un autre modèle" };
     const raison = String(v.o.raison || "refus sans raison").slice(0, 300); log.push("relecteur : " + raison);
-    if (k === 1) return { rejet: "relecture : " + raison, log, modeles, brouillon: a.o };
+    if (k === 2) return { rejet: "relecture : " + raison, log, modeles, brouillon: a.o };
     const s = await rediger(S_SYNTH, { analyse: a.o, objections: { objections: [{ champ: "relecture", critique: raison, gravite: "forte" }] } }, [], "relecteur : " + raison);
     if (!s.o) return { rejet: "réécriture : " + s.err, log, modeles, brouillon: a.o };
     a = s; modeles.push("réécriture " + s.k);
