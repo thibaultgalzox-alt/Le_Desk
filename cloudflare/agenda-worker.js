@@ -2489,7 +2489,7 @@ async function pourquoi(env, now, opts = {}) {
     }
     // analyse IA : nouveau mouvement, ou mouvement qui a changé (décrochage, 2 points de plus), ou cause encore inconnue (nouvelles plus tardives)
     const age = it && it.a ? now - Date.parse(it.a) : 1e12, ess = (it && it.essais) || 0;
-    const refaire = !it || !it.cause || (ess < 4 && age > 40 * 60e3 && (it.cle !== cle || Math.abs((it.mesure || {}).var - d.var) >= 2 || (it.cause.categorie === "inconnue" && age > 60 * 60e3)));
+    const refaire = !it || (!it.cause && ess < 3 && age > 15 * 60e3) || (it.cause && ess < 4 && age > 40 * 60e3 && (it.cle !== cle || Math.abs((it.mesure || {}).var - d.var) >= 2 || (it.cause.categorie === "inconnue" && age > 60 * 60e3)));
     if (!refaire) { f.v.items[e.id] = Object.assign(it, { mesure: base.mesure }); f.chg = true; continue; }
     aFaire.push({ e, s, it, base, cle, prio: Math.abs(d.anormal || 0) + (it ? 0 : 5) });
   }
