@@ -376,6 +376,11 @@ body.ap-open{overflow:hidden}
 .qcm-pause{flex:none;align-self:center;width:40px;height:40px;min-height:40px;padding:0;border-radius:50%;justify-content:center;background:var(--ink);color:var(--bg);border:0}
 .qcm-pause svg{width:18px;height:18px}
 .qcm-x.pause .qcm-pause{background:var(--up);color:#fff}
+.qcm-why{flex:none;align-self:center;width:40px;height:40px;min-height:40px;padding:0;border-radius:50%;display:grid;place-items:center;background:#7a4bd1;color:#fff;border:0;font:800 19px var(--f-d);cursor:pointer}
+.qcm-why:disabled{opacity:.45;cursor:default}
+.qcm-ia{margin:8px 0 0;padding:11px 13px;border-radius:12px;background:color-mix(in srgb,#7a4bd1 11%,var(--card));font-size:14px;line-height:1.5}
+.qcm-ia>b{display:block;margin:0 0 4px;color:#7a4bd1;font:800 13px var(--f-b)}.qcm-ia p{margin:0 0 6px}.qcm-ia p:last-child{margin:0}
+.qcm-ia.wait .qcm-iat::after{content:'Je cherche une façon plus simple de le dire…';color:var(--mute)}.qcm-ia .err{color:var(--down);font-weight:600}
 .qcm-next{margin-top:10px;width:100%;min-height:46px;justify-content:center;background:var(--ink);color:var(--bg);border:0;border-radius:14px;font:700 15px var(--f-b)}
 .qcm-ft{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12px;color:var(--mute);margin-top:10px;position:relative}.qcm-sc{all:unset;cursor:pointer;padding:2px 6px;border-radius:6px;color:var(--mute)}.qcm-sc:hover,.qcm-sc[aria-expanded="true"]{background:var(--soft)}.qcm-pop{position:absolute;right:0;bottom:calc(100% + 6px);z-index:5;background:var(--card,#fff);border:1px solid var(--line);border-radius:10px;padding:8px;box-shadow:0 4px 14px rgba(0,0,0,.12);min-width:190px}.qcm-pop button{all:unset;display:block;cursor:pointer;text-align:center;padding:7px 10px;border-radius:8px;font-weight:600;font-size:13px;background:var(--soft);color:var(--ink)}.qcm-pop button.sure{background:#c92a2a;color:#fff}
 @media (prefers-reduced-motion:reduce){.qcm-track,.qcm-vp{transition:none}.qcm-p,.qcm-xp{animation-duration:.01s}}
@@ -748,7 +753,7 @@ window.aiOpen=aiOpen;
 
 
 /* ---------- QCM illimité (sous les blocs d'info) ----------
-   Banque : les questions rédigées des fiches (414) et les calculs chiffrés générés à l'infini (EXOS). Aucun appel serveur, aucune IA.
+   Banque : les questions rédigées des fiches (414) et les calculs chiffrés générés à l'infini (EXOS). Aucune IA pour poser les questions ; seul le bouton ? appelle l'IA gratuite du serveur (/ia).
    Tirage : 1 calcul sur 5 ; sinon 2 fois sur 3 une fiche déjà travaillée (s'il y en a), sinon n'importe quelle fiche.
    Série : 5 bonnes réponses d'affilée allument l'accent (carte « en feu ») et ajoutent 5 XP par réponse. */
 let QC=null,qcBusy=false,qcRecent=[],qcT=0,qcEnd=0,qcRem=0;
@@ -772,7 +777,7 @@ function qcBurst(box,btn){const r=box.getBoundingClientRect(),b=btn.getBoundingC
   for(let k=0;k<N;k++){const s=document.createElement('i'),a=Math.PI*2*k/N+Math.random()*.4,d=36+Math.random()*(feu?80:50);s.className='qcm-p';
     s.style.cssText='left:'+x+'px;top:'+y+'px;background:'+cols[k%cols.length]+';--dx:'+Math.round(Math.cos(a)*d)+'px;--dy:'+Math.round(Math.sin(a)*d)+'px';box.appendChild(s);setTimeout(()=>s.remove(),760)}}
 function qcAnswer(m,btn){if(qcBusy||!QC||!QC.it)return;const box=document.getElementById('ap-qcm');if(!box)return;qcBusy=true;
-  const it=QC.it,ok=m===it.ok,q=qcState(),body=box.querySelector('.qcm-vp .qcm-body'),ms=Date.now()-(it.t0||Date.now());q.n++;
+  const it=QC.it;it.rep=it.inp?String(QC.saisie||''):(m>=0?it.ch[m]:'');const ok=m===it.ok,q=qcState(),body=box.querySelector('.qcm-vp .qcm-body'),ms=Date.now()-(it.t0||Date.now());q.n++;
   if(it.kind==='q')record(it.f,it.qi,it.ch[m],ok,ms);else{addXp(ok?10:2);repondu(it,ok,ms,!!it.inp);if(!ok&&it.f){const e=learn.err[it.f.t]=learn.err[it.f.t]||{n:0,l:[]};e.n++;e.d=TODAY;e.l=[{q:it.q,r:it.inp?String(QC.saisie||''):it.ch[m],b:it.ch[it.ok],d:TODAY}].concat(e.l||[]).slice(0,4)}}
   if(it.inp){const f=body.querySelector('.qcm-in');if(f){f.classList.add(ok?'win':'lose');f.querySelectorAll('input,button').forEach(x=>x.disabled=true)}}
   body.querySelectorAll('[data-qcm]').forEach((b,k)=>{const retry=!ok&&k===m&&it.kind==='x'&&it.gi!=null;b.disabled=!retry;b.classList.add(k===it.ok?'win':k===m?'lose':'dim');if(k===it.ok)b.querySelector('i').textContent='✓';else if(k===m)b.querySelector('i').textContent='✕';if(retry)b.insertAdjacentHTML('beforeend','<span class="qcm-retry" data-qcmretry>'+SVG('redo')+'Réessayer</span>')});
@@ -781,12 +786,29 @@ function qcAnswer(m,btn){if(qcBusy||!QC||!QC.it)return;const box=document.getEle
     qcBurst(box,btn);const fl=document.createElement('span');fl.className='qcm-xp';fl.textContent='+'+(10+bonus)+' XP'+(rec&&QC.combo>=3?' · record':'');box.appendChild(fl);setTimeout(()=>fl.remove(),1000);
     try{navigator.vibrate&&navigator.vibrate(QC.combo>=5?[15,40,25]:18)}catch(e){}
     const dur=it.x?Math.min(5,2.2+it.x.length/60):1.2;
-    body.insertAdjacentHTML('beforeend','<div class="qcm-x" data-qcmnext style="--qt:'+dur+'s"><span><b>Juste.</b> '+esc(it.x||'')+'</span><button type="button" class="qcm-pause" data-qcmpause aria-label="Mettre en pause">'+PAUSE+'</button><span class="t"></span></div>');
+    body.insertAdjacentHTML('beforeend','<div class="qcm-x" data-qcmnext style="--qt:'+dur+'s"><span><b>Juste.</b> '+esc(it.x||'')+'</span>'+'<button type="button" class="qcm-why" data-qcmwhy aria-label="Je ne comprends pas : explique autrement">?</button>'+'<button type="button" class="qcm-pause" data-qcmpause aria-label="Mettre en pause">'+PAUSE+'</button><span class="t"></span></div>');
     qcRun(dur*1000)}
   else{const lost=QC.combo;QC.combo=0;qcHead();if(lost>=3)box.querySelector('.qcm-combo').textContent='Série perdue à '+lost;
-    body.insertAdjacentHTML('beforeend','<div class="qcm-x bad"><span><b class="qcm-rep">Bonne réponse : '+esc(it.ch[it.ok])+'</b>'+esc(it.x||'')+'</span></div><button type="button" class="qcm-next" data-qcmnext>Question suivante ›</button>');
+    body.insertAdjacentHTML('beforeend','<div class="qcm-x bad"><span><b class="qcm-rep">Bonne réponse : '+esc(it.ch[it.ok])+'</b>'+esc(it.x||'')+'</span>'+'<button type="button" class="qcm-why" data-qcmwhy aria-label="Je ne comprends pas : explique autrement">?</button>'+'</div><button type="button" class="qcm-next" data-qcmnext>Question suivante ›</button>');
     try{navigator.vibrate&&navigator.vibrate([40,30,40])}catch(e){}}
   q.cur=QC.combo;learnSave();window.apRefresh()}
+/* bouton ? : la justification réexpliquée plus simplement par l'IA gratuite du serveur (Gemini puis Groq, route /ia), jamais l'API Claude */
+async function qcWhy(btn){if(!QC||!QC.it||btn.disabled)return;const it=QC.it,x=btn.closest('.qcm-x'),body=btn.closest('.qcm-body');if(!x||!body)return;btn.disabled=true;const vieux=x.parentNode.querySelector('.qcm-ia');if(vieux)vieux.remove();
+  const pz=x.querySelector('.qcm-pause');if(pz&&!x.classList.contains('pause'))qcPause(pz);
+  const box=document.createElement('div');box.className='qcm-ia wait';box.innerHTML='<b>Autrement dit</b><div class="qcm-iat"></div>';x.after(box);const out=box.querySelector('.qcm-iat');
+  const fin=m=>{box.classList.remove('wait');if(m)out.innerHTML='<span class="err">'+esc(m)+'</span>';btn.disabled=false};
+  const bonne=it.inp?String(it.a).replace('.',',')+(it.u&&it.u.trim()?' '+it.u.trim():''):it.ch[it.ok];
+  const q='Je révise avec un QCM et je ne comprends pas la justification de la réponse. Réexplique-la plus simplement, sans perdre la profondeur ni la complexité du raisonnement : '+
+    'pars de l\'idée centrale, utilise un exemple concret chiffré ou une métaphore de la vie courante, et si ma réponse est fausse, dis en une phrase pourquoi elle piège. '+
+    'Court : 4 à 6 phrases complètes au total, en français, en prose (pas de liste, pas de titre), sans formule d\'introduction.\n\n'+
+    'Question : '+it.q+'\n'+(it.inp?'(réponse à saisir, sans choix)':'Choix : '+it.ch.map((c,k)=>'ABCD'[k]+') '+c).join(' ; '))+'\n'+
+    'Bonne réponse : '+bonne+'\nMa réponse : '+(it.rep||'(aucune)')+(it.rep===bonne?' (juste, mais je veux comprendre pourquoi)':'')+'\nJustification donnée : '+(it.x||'(aucune)');
+  let base='';try{base=await srvUrl()}catch(e){}if(!base)return fin('Le serveur de TRADY n\'est pas joignable pour le moment.');
+  let r;try{r=await fetch(base+'/ia',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({q,h:[]})})}catch(e){return fin('Pas de connexion au serveur. Réessaie.')}
+  if(!r.ok||!r.body){let m='';try{m=(await r.json()).message||''}catch(e){}return fin(m||'Quota atteint pour le moment. Réessaie plus tard.')}
+  const rd=r.body.getReader(),dec=new TextDecoder();let t='';const net=s=>md(s.replace(/\s*[—–]\s*/g,', '));
+  try{for(;;){const{done,value}=await rd.read();if(done)break;t+=dec.decode(value,{stream:true});box.classList.remove('wait');out.innerHTML=net(t)}}catch(e){if(!t)return fin('La réponse a été coupée. Réessaie.')}
+  t=t.trim();if(!t)return fin('Réponse vide. Réessaie.');out.innerHTML=net(t);box.classList.remove('wait')}
 /* étincelles autour de la pastille Série : plus la série est longue, plus il y en a */
 setInterval(()=>{if(!QC||QC.combo<2||document.hidden)return;const box=document.getElementById('ap-qcm'),cb=box&&box.querySelector('.qcm-combo');if(!cb||!cb.offsetParent)return;
   const n=QC.combo,r=box.getBoundingClientRect(),c=cb.getBoundingClientRect(),sp=n>=10?4:n>=5?3:n>=3?2:1,fl=n>=10?4:n>=5?3:n>=3?1:0,hot=n>=5;
@@ -809,6 +831,7 @@ document.addEventListener('click',e=>{const T=e.target;if(!T.closest)return;let 
   if(!T.closest('.qcm-pop')){const op=document.querySelector('.qcm-pop');if(op){op.remove();const b=document.querySelector('[data-qcmsc]');if(b)b.setAttribute('aria-expanded','false')}}
   if(x=T.closest('[data-qcm]')){qcAnswer(+x.dataset.qcm,x);return}
   if(x=T.closest('[data-qcmpause]')){qcPause(x);return}
+  if(x=T.closest('[data-qcmwhy]')){qcWhy(x);return}
   if(x=T.closest('[data-qcmnext]')){if(QC&&!document.querySelector('#ap-qcm .qcm-track'))qcNext();return}});
 document.addEventListener('submit',e=>{const fm=e.target.closest&&e.target.closest('[data-qcmin]');if(!fm)return;e.preventDefault();if(!QC||!QC.it||!QC.it.inp||qcBusy)return;const it=QC.it,raw=fm.querySelector('input').value.trim();if(!raw)return;
   let v=NaN;try{v=cEval(raw.replace(/[^0-9,.()+\-×÷*\/^%√]/g,'').replace(/\s/g,''))}catch(er){v=parseFloat(raw.replace(/\s/g,'').replace(',','.'))}
