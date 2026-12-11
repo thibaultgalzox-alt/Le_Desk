@@ -1379,7 +1379,11 @@ function agbJour(j,t){const D=j.delaiPublieMin||{},A=j.delaiAnalyseMin||{},I=j.p
    +'<p style="margin:4px 0 0">Délai moyen du « Publié » après la parution : <b>'+agbMin(D.moy)+'</b>'+(D.n?' (médiane '+agbMin(D.med)+', pire '+agbMin(D.max)+')':'')+'.</p>'
    +'<p style="margin:4px 0 0">Délai moyen de l\'analyse après la parution : <b>'+agbMin(A.moy)+'</b>'+(A.n?' (médiane '+agbMin(A.med)+', pire '+agbMin(A.max)+')':'')+'.</p>'
    +'<p style="margin:4px 0 0" class="muted">'+[3,2,1].map(i=>{const x=I[i]||{};return i+'/3 : '+(x.publies||0)+' publiés sur '+(x.total||0)+', '+(x.analysees||0)+' analyses sur '+(x.doivent||0)+' dues'}).join(' · ')+'</p>'
-   +((j.duesSansAnalyse||[]).length?'<p style="margin:6px 0 0" class="warn">Sans analyse : '+j.duesSansAnalyse.map(x=>esc(x.titre)+' ('+esc(x.raison)+')').join(' ; ')+'</p>':'')+'</div>'}
+   +agbListe(j.manques,'Ce qui a manqué','warn')+agbListe(j.enRetard,'Servi en retard','')+'</div>'}
+const agbH=q=>q?jParis(q).h:'';
+function agbListe(L,t,cl){if(!L||!L.length)return'';return'<p style="margin:8px 0 2px"><b class="'+cl+'">'+t+' ('+L.length+')</b></p>'+L.map(x=>'<div style="margin:4px 0;padding:6px 8px;border-radius:8px;background:var(--card)"><b>'+esc(x.titre)+'</b> <span class="muted">'+x.imp+'/3'+(x.wl?' · watchlist':'')+(x.quand?' · '+esc(agbH(x.quand)):'')+'</span>'
+  +(x.manque||[]).map(m=>'<div>Manque '+(m.quoi==='analyse'?'l\'analyse':'le « Publié »')+' : '+esc(m.pourquoi)+(m.essais?' ('+m.essais+' essai'+(m.essais>1?'s':'')+')':'')+'</div>').join('')
+  +(x.retard||[]).map(r=>'<div>'+esc(r)+'</div>').join('')+'</div>').join('')}
 async function agbCharger(){const c=$('#agb-c');if(!c||!db)return;try{const d=await db.doc('meta/agenda_bilan').get();if(!d.exists){c.textContent='Pas encore de relevé : le premier arrive avec le prochain passage du veilleur.';return}
   const B=d.data(),J=B.jours||{},ks=Object.keys(J).sort().reverse(),C=B.cumul||{};
   c.innerHTML=(C.jours?'<div class="card" style="margin:8px 0;padding:10px 12px"><b>Depuis le '+esc(frDate(B.debut))+' ('+C.jours+' jour'+(C.jours>1?'s':'')+' figé'+(C.jours>1?'s':'')+')</b><p style="margin:6px 0 0">Publiés : <b>'+agbPc(C.publies,C.total)+'</b> · analyses dues reçues : <b>'+agbPc(C.analysees,C.doivent)+'</b></p><p style="margin:4px 0 0">Délais moyens : « Publié » <b>'+agbMin(C.delaiPublieMoyMin)+'</b>, analyse <b>'+agbMin(C.delaiAnalyseMoyMin)+'</b></p></div>':'')
@@ -2729,7 +2733,7 @@ $('#cfg-test').onclick=async e=>{
 };
 $('#cfg-show')&&($('#cfg-show').onclick=e=>{const f=[...document.querySelectorAll('#cfg-form input[id^="cfg-"]')].filter(i=>i.id!=='cfg-ghRepo');const vis=f.some(i=>i.type==='text');f.forEach(i=>{i.type=vis?'password':'text';i._eye&&i._eye()});e.target.textContent=vis?'Afficher les clés':'Masquer les clés'});
 /* ---------- Version de l'appli et mise à jour (même site pour le web, l'iPhone et l'APK Android) ---------- */
-const DESK_VER='2026-12-11 j';
+const DESK_VER='2026-12-12 a';
 if('serviceWorker' in navigator&&location.protocol==='https:'){
   const hadCtl=!!navigator.serviceWorker.controller;let reloaded=false;
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadCtl&&!reloaded){reloaded=true;location.reload()}});

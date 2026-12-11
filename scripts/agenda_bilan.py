@@ -17,6 +17,8 @@ chiffre (donnees.publieVu posé par le veilleur, ou chiffreA de la carte du brie
 analyse reçue = analyse.a (journal) ou resultat.majA (carte du brief). Une info sans heure précise n'entre pas dans les délais.
 Doit recevoir une analyse (même règle que la vigie du serveur) : chiffre macro publié d'importance 2 ou 3 ; info de société
 publiée d'un titre de la watchlist (résultats, comptes, 8-K important, carte du brief).
+Chaque jour, « manques » liste une à une les infos privées de leur « Publié » ou de leur analyse due, avec la cause relevée,
+et « enRetard » celles servies au-delà de 15 min (Publié) ou 30 min (analyse) après la parution.
 Ce fichier ne lit que des données déjà rangées : aucune requête extérieure, aucune IA.
 """
 import datetime, re
@@ -25,6 +27,7 @@ J_AG = ("chiffre_macro", "banque_centrale", "resultats", "depot_reglementaire", 
 FORME_RE = re.compile(r"\b(10-Q|10-K|20-F|40-F)\b", re.I)
 P = "data/meta/agenda_bilan.json"
 JOURS_GARDES = 120
+SEUIL_PUB, SEUIL_AN = 15, 30    # minutes après la parution au-delà desquelles une info est notée en retard
 
 
 def _t(x):
@@ -188,7 +191,32 @@ def bilan_jour(jour, evD, evD1, brief, wl, paris):
                 surpr = "conforme" if abs(y["publie"] - y["attendu"]) <= max(1e-9, abs(y["attendu"]) * 1e-4) else "haut" if y["publie"] > y["attendu"] else "bas"
             elif pub:
                 surpr = "sans attendu"
-        sortie.append({"titre": (I["parts"][0].get("titre") or "")[:120], "id": b0.get("id"), "fam": I["fam"], "imp": imp, "wl": bool(tk and tk in wl),
+        # ce qui a manqué, et pourquoi (demande de tHIBS, 12 déc. 2026 : « c'est ça qui nous fera améliorer le modèle »)
+        manque = []
+        if passe and not pub:
+            if enCours:
+                why = "carte encore « En cours » (résultat provisoire du serveur, jamais passé en définitif)"
+            elif I["fam"] == "macro":
+                why = "aucun chiffre publié reçu du calendrier TradingView (" + str(len(parts)) + " ligne(s), " + \
+                      ("prévision connue" if any((p.get("donnees") or {}).get("attendu") is not None for p in parts) else "sans prévision") + ")" + \
+                      (" ; carte du brief sans résultat" if bc else "")
+            elif str(b0.get("id", "")).startswith("cal:res:"):
+                why = ("société hors SEC : aucune source de résultats en continu" if tk and "." in tk else "aucun 8-K de résultats (rubrique 2.02) trouvé sur EDGAR ce jour") + \
+                      (" ; carte du brief sans résultat" if bc else " ; pas de carte dans le brief")
+            elif b0["type"] == "depot_reglementaire" and FORME_RE.search(b0.get("titre", "")):
+                why = "aucun dépôt " + FORME_RE.search(b0["titre"]).group(1).upper() + " repéré sur EDGAR (ni le jour dit, ni avant 6h le lendemain)"
+            else:
+                why = "aucun résultat écrit par le serveur sur la carte" + (" (heure non précisée)" if approx else "")
+            manque.append({"quoi": "Publié", "pourquoi": why})
+        if doit and not an:
+            manque.append({"quoi": "analyse", "pourquoi": refus or "aucun essai d'analyse enregistré", "essais": essais})
+        retard = []
+        if dpub is not None and dpub > SEUIL_PUB:
+            retard.append("Publié reçu " + str(round(dpub)) + " min après la parution")
+        if doit and dan is not None and dan > SEUIL_AN:
+            retard.append("analyse reçue " + str(round(dan)) + " min après la parution")
+        sortie.append({"titre": (I["parts"][0].get("titre") or "")[:120], "quand": (s or b0).get("quand"), "source": b0.get("source"),
+                       "lien": (s or {}).get("lien") or b0.get("lien"), "tk": tk, "manque": manque, "retard": retard, "id": b0.get("id"), "fam": I["fam"], "imp": imp, "wl": bool(tk and tk in wl),
                        "passe": passe, "approx": approx, "pub": pub, "enCours": enCours, "dpub": dpub, "doit": doit, "an": an, "dan": dan,
                        "etq": etq, "refus": refus if not an else None, "essais": essais, "surprise": surpr, "briefSeul": bool(I.get("briefSeul")),
                        "lignes": len(parts)})
@@ -229,6 +257,11 @@ def resume(jour, S, brief_lu):
     R["passeesSansPublie"] = [{"titre": x["titre"], "imp": x["imp"], "fam": x["fam"]} for x in sorted(S, key=lambda x: -x["imp"]) if x["passe"] and not x["pub"]][:15]
     R["duesSansAnalyse"] = [{"titre": x["titre"], "imp": x["imp"], "raison": x["refus"] or "aucun essai", "essais": x["essais"]} for x in S if x["doit"] and not x["an"]][:15]
     R["refus"] = sum(1 for x in S if x["refus"])
+    # fiche précise de chaque info à qui il a manqué ce qu'elle devait recevoir (aucune limite de nombre), puis celles en retard
+    fiche = lambda x: {k: x[k] for k in ("titre", "id", "tk", "fam", "imp", "wl", "quand", "source", "lien", "manque", "retard", "dpub", "dan", "etq", "lignes") if x.get(k) not in (None, [], "")}
+    R["manques"] = [fiche(x) for x in sorted(S, key=lambda x: (-x["imp"], x.get("quand") or "")) if x["manque"]]
+    R["enRetard"] = [fiche(x) for x in sorted(S, key=lambda x: (-x["imp"], x.get("quand") or "")) if x["retard"] and not x["manque"]]
+    R["seuilsRetardMin"] = {"publie": SEUIL_PUB, "analyse": SEUIL_AN}
     R["plusLentsPublie"] = [court(x, "dpub") for x in sorted([x for x in S if x["dpub"] is not None], key=lambda x: -x["dpub"])[:5]]
     R["plusLentsAnalyse"] = [court(x, "dan") for x in sorted([x for x in S if x["dan"] is not None], key=lambda x: -x["dan"])[:5]]
     R["infos"] = S
