@@ -1708,7 +1708,7 @@ function renderTitre(t,it,C,F){whyFor='';
 }
 function renderGraph(t,C,A,isMkt){
   const box=$('#sub-graph');
-  if(!C){box.innerHTML='<div class="card" style="padding:0;overflow:hidden"><div id="tvg" style="height:min(60vh,520px)"></div></div><p class="small">Graphique TradingView en direct (aucun historique stocké dans TRADY pour ce titre, donc pas de signaux techniques calculés).</p>';tvWidget($('#tvg'),'advanced-chart',{autosize:true,symbol:tvSym(t),interval:'D',timezone:'Europe/Paris',theme:tvTheme(),style:'1',locale:'fr',allow_symbol_change:true,withdateranges:false,studies:['STD;RSI'],overrides:TV_OVR,support_host:'https://www.tradingview.com'});return;
+  if(!C){box.innerHTML='<div class="card" style="padding:0;overflow:hidden"><div id="tvg" style="height:min(60vh,520px)"></div></div><p class="small">Graphique TradingView en direct (aucun historique stocké dans TRADY pour ce titre, donc pas de signaux techniques calculés).</p>';tvWidget($('#tvg'),'advanced-chart',{autosize:true,symbol:tvSym(t),interval:'D',timezone:'Europe/Paris',theme:tvTheme(),style:'1',locale:'fr',allow_symbol_change:true,withdateranges:false,studies:['STD;RSI'],support_host:'https://www.tradingview.com'});return;
     box.innerHTML=`<div class="empty">Pas encore de graphique stocké pour ${esc(t)}. Les graphiques sont mis à jour chaque soir par rotation (titres qui publient bientôt et titres les plus anciens d'abord).${!isMkt?` <div class="row" style="margin-top:8px"><button id="ld-chart">Charger maintenant (2 requêtes Alpha Vantage)</button></div>`:''}</div>`;const b=$('#ld-chart');if(b)b.onclick=()=>loadChartNow(t,b);return}
   const S=signals(A,t);
   box.innerHTML=`<div class="grid"><div><div class="card"><div class="row sp"><div class="seg" role="group" aria-label="Période"><button data-tf="d" aria-pressed="${tf==='d'}">Journalier (${C.d.length} séances)</button><button data-tf="w" aria-pressed="${tf==='w'}" ${!(C.w&&C.w.length)?'disabled':''}>Hebdo (3 ans)</button></div><span class="small">${esc((C.src||'Source inconnue').replace(/ \(.*\)$/,''))} · ${esc(shortD(C.asOf||A.date))}${String(C.asOf||A.date||'')<seanceUS(40)?' · <b style="color:#d99a1e">pas à jour</b>':''}</span></div>
@@ -2236,17 +2236,15 @@ function renderTV(t){const box=$('#sub-tv');if(!box||tvFor===t&&box.firstChild)r
   box.innerHTML='<div class="card" style="padding:0;overflow:hidden"><div id="tvw" style="height:min(70vh,640px)"></div></div><p class="small">Graphique TradingView en direct (selon la Bourse, temps réel ou différé de 15 min). Données et dessins chez TradingView, pas dans TRADY.</p>';
   const c=document.createElement('div');c.className='tradingview-widget-container';c.style.height='100%';const w=document.createElement('div');w.className='tradingview-widget-container__widget';w.style.height='100%';c.appendChild(w);
   const s=document.createElement('script');s.src='https://s3.tradingview.com/external-embedding/embed-widget-advanced-chart.js';s.async=true;
-  s.textContent=JSON.stringify({autosize:true,symbol:tvSym(t),interval:'D',timezone:'Europe/Paris',theme:dark?'dark':'light',style:'1',locale:'fr',allow_symbol_change:true,withdateranges:false,studies:['STD;RSI'],overrides:TV_OVR,support_host:'https://www.tradingview.com'});
+  s.textContent=JSON.stringify({autosize:true,symbol:tvSym(t),interval:'D',timezone:'Europe/Paris',theme:dark?'dark':'light',style:'1',locale:'fr',allow_symbol_change:true,withdateranges:false,studies:['STD;RSI'],support_host:'https://www.tradingview.com'});
   c.appendChild(s);$('#tvw').appendChild(c);
 }
 
 /* ---------- WATCHLIST TRADINGVIEW ---------- */
-/* Échelle automatique coupée (demande du 11 déc.) : l'échelle ne se recale plus seule quand on fait défiler le graphique. Bouton « A » en bas à droite du graphique pour la remettre. */
-const TV_OVR={'mainSeriesProperties.priceAxisProperties.autoScale':false};
 let tvwlSig='',tvChartT=null;
 function tvWidget(el,name,conf){el.innerHTML='';const c=document.createElement('div');c.className='tradingview-widget-container';c.style.height='100%';const w=document.createElement('div');w.className='tradingview-widget-container__widget';w.style.height='100%';c.appendChild(w);const sc=document.createElement('script');sc.src='https://s3.tradingview.com/external-embedding/embed-widget-'+name+'.js';sc.async=true;sc.textContent=JSON.stringify(conf);c.appendChild(sc);el.appendChild(c)}
 function tvTheme(){return matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'}
-function tvChart(t){tvChartT=t;const el=$('#wl-chart');if(!el)return;tvWidget(el,'advanced-chart',{autosize:true,symbol:tvSym(t),interval:'D',timezone:'Europe/Paris',theme:tvTheme(),style:'1',locale:'fr',allow_symbol_change:true,withdateranges:false,studies:['STD;RSI'],overrides:TV_OVR,support_host:'https://www.tradingview.com'})}
+function tvChart(t){tvChartT=t;const el=$('#wl-chart');if(!el)return;tvWidget(el,'advanced-chart',{autosize:true,symbol:tvSym(t),interval:'D',timezone:'Europe/Paris',theme:tvTheme(),style:'1',locale:'fr',allow_symbol_change:true,withdateranges:false,studies:['STD;RSI'],support_host:'https://www.tradingview.com'})}
 function renderTVWL(){try{renderTVWL0()}catch(e){const m=$('#wl-tvmsg');if(m)m.textContent='Affichage TradingView en erreur : '+(e&&e.message||e)}}
 function renderTVWL0(){
   if(location.hash!=='#watchlist')return;
@@ -2715,7 +2713,7 @@ $('#cfg-test').onclick=async e=>{
 };
 $('#cfg-show')&&($('#cfg-show').onclick=e=>{const f=[...document.querySelectorAll('#cfg-form input[id^="cfg-"]')].filter(i=>i.id!=='cfg-ghRepo');const vis=f.some(i=>i.type==='text');f.forEach(i=>{i.type=vis?'password':'text';i._eye&&i._eye()});e.target.textContent=vis?'Afficher les clés':'Masquer les clés'});
 /* ---------- Version de l'appli et mise à jour (même site pour le web, l'iPhone et l'APK Android) ---------- */
-const DESK_VER='2026-12-11 f';
+const DESK_VER='2026-12-11 g';
 if('serviceWorker' in navigator&&location.protocol==='https:'){
   const hadCtl=!!navigator.serviceWorker.controller;let reloaded=false;
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadCtl&&!reloaded){reloaded=true;location.reload()}});
