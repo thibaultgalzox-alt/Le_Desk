@@ -1004,7 +1004,17 @@ function renderMacro(){
 
 /* ---------- ATTENTION + BRIEF ---------- */
 function renderAttention(){
-  const items=[...(typeof planAlerts==='function'&&plans?planAlerts():[]),...((macro&&macro.attention)||[]),...(((briefMode==='soir'?soir:brief)||{}).attention||[])];
+  const raw=[...(typeof planAlerts==='function'&&plans?planAlerts():[]),...((macro&&macro.attention)||[]),...(((briefMode==='soir'?soir:brief)||{}).attention||[])];
+  /* Blocs « données en retard » écrits par le brief : on ne garde que les lignes encore vraiment en retard
+     (ni clôture complétée par le serveur, ni cours Yahoo en direct plus récent), et un seul bloc par jeu de lignes. */
+  const asOf=String((macro&&macro.asOf)||''),mi=id=>((macro&&macro.items)||[]).find(x=>x.id===id);
+  const vieux=id=>{const it=mi(id);if(!it||!it.date||String(it.date)>=asOf)return false;const Y=YQ&&YQ.q&&YQ.q[id];return!(Y&&Y.p!=null&&Y.t&&ymd(new Date(Y.t))>=asOf)};
+  const vus=new Set(),items=[];
+  for(const a of raw){const ret=/en retard|datent du|faute de clôture/i.test((a.titre||'')+' '+(a.texte||''));
+    if(ret&&a.tickers&&a.tickers.length&&a.tickers.every(t=>mi(t))){const rest=a.tickers.filter(vieux);if(!rest.length)continue;
+      const k=rest.slice().sort().join();if(vus.has(k))continue;vus.add(k);
+      if(rest.length<a.tickers.length){const n=rest.map(t=>mi(t).nom).join(', ');a={titre:rest.length>1?'Plusieurs lignes macro ont des données en retard':'Une ligne macro a des données en retard',texte:n+' : dernière clôture du '+shortD(mi(rest[0]).date)+', à ne pas comparer avec les autres lignes.',tickers:rest}}}
+    items.push(a)}
   const tk=t=>{const f=logoOf(t),ini=esc(String(t).replace(/[^A-Z0-9]/gi,'').slice(0,2));return`<button class="chip att-tk" data-t="${esc(t)}"><span class="jav">${f?'<img src="'+esc(f)+'" alt="" loading="lazy" onerror="this.replaceWith(document.createTextNode(\''+ini+'\'))">':ini}</span>${esc(t)}</button>`};
   $('#att-box').innerHTML=items.length?`<h3 class="att-h">Attention</h3>`+items.map(a=>`<div class="att att-c"><b>${esc(a.titre)}</b><div>${esc(a.texte)}</div>${a.tickers&&a.tickers.length?'<div class="att-tks">'+a.tickers.map(tk).join('')+'</div>':''}</div>`).join(''):'';
 }
@@ -2703,7 +2713,7 @@ $('#cfg-test').onclick=async e=>{
 };
 $('#cfg-show')&&($('#cfg-show').onclick=e=>{const f=[...document.querySelectorAll('#cfg-form input[id^="cfg-"]')].filter(i=>i.id!=='cfg-ghRepo');const vis=f.some(i=>i.type==='text');f.forEach(i=>{i.type=vis?'password':'text';i._eye&&i._eye()});e.target.textContent=vis?'Afficher les clés':'Masquer les clés'});
 /* ---------- Version de l'appli et mise à jour (même site pour le web, l'iPhone et l'APK Android) ---------- */
-const DESK_VER='2026-12-11 d';
+const DESK_VER='2026-12-11 e';
 if('serviceWorker' in navigator&&location.protocol==='https:'){
   const hadCtl=!!navigator.serviceWorker.controller;let reloaded=false;
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadCtl&&!reloaded){reloaded=true;location.reload()}});
