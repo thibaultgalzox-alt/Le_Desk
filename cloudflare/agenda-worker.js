@@ -2492,7 +2492,10 @@ async function pqSecteurAnalyser(env, info, J, now) {
   const motsS = new RegExp("\\b(" + String(SEC_EN[sym] || "").split(" ")[0] + "|sector|industry|peers|stocks)\\b", "i");
   for (const L of Object.values(J)) for (const x of L) if (x.type === "depeche" && (x.tickers || []).some(t => membres.includes(t))) { const ti = String(x.titre || "").replace(/^[A-Z0-9._-]+ : /, "");
     if (motsS.test(ti) || membres.filter(t => new RegExp("\\b" + t + "\\b").test(ti)).length >= 2) ajoute({ titre: ti, resume: "", quand: Date.parse(x.quand), media: x.source || "", lien: x.lien || null, origine: "dépêche" }); }
-  const L = S.sort((a, b) => a.quand - b.quand).slice(-16);
+  // ce qui entraîne un secteur, c'est souvent une de ses grandes sociétés (Micron +10 % le 9 déc. pour les puces) : leurs news et les causes déjà établies pour elles
+  for (const c of info.causesMembres || []) ajoute({ titre: c.t + " : " + c.texte, resume: c.preuve || "", quand: c.quand || t0, media: "cause établie par TRADY", lien: c.lien || null, origine: "cause déjà vérifiée pour une société du secteur" });
+  for (const t of (info.meneurs || []).slice(0, 3)) { const n = await tvNews(t, ""); for (const x of n.items.slice(0, 40)) ajoute(Object.assign(x, { titre: t + " : " + x.titre, resume: "", origine: "dépêche" })); }
+  const L = S.sort((a, b) => a.quand - b.quand).slice(-22);
   if (!L.length) return { cause: { oui: false, categorie: "inconnue", confiance: "moyenne", texte: "Aucune dépêche sur ce secteur trouvée.", par: "calcul" }, appels: 0, sources: 0, diag: { tv: tv.err || tv.items.length } };
   let lus = 0; for (const x of L.slice().reverse()) { if (lus >= 2) break; if (x.tvId) { lus++; const s = await tvStory(x.tvId); if (s) x.article = s.slice(0, 1600); } }
   const donnees = { mouvement: { secteur: nom, fonds: sym, variationPct: g, marche: { nom: "Nasdaq 100", variationPct: m, causeEtablie: causeMarche || "non établie" }, ecartAvecLeMarchePoints: Math.round((g - m) * 10) / 10, societesSuiviesQuiBougent: membres, depuisLaCloturePrecedente: pqJH(t0), derniereMesure: pqJH(tA) },
@@ -2588,14 +2591,19 @@ async function pourquoi(env, now, opts = {}) {
       const x = grp[G.sym] = grp[G.sym] || { sym: G.sym, nom: G.nom, g: G.var, m: (e.donnees.marche || {}).var, t0: Date.parse(e.donnees.depuis), tA: Date.parse(e.donnees.a), membres: [], porte: 0 };
       x.membres.push(e.tickers[0]); if (e.donnees.verdict === "groupe") x.porte++; if (e.donnees.a > new Date(x.tA).toISOString()) { x.g = G.var; x.m = (e.donnees.marche || {}).var; x.tA = Date.parse(e.donnees.a); } }
     for (const x of Object.values(grp)) { if (!x.porte || Math.abs(x.g) < 1.5) continue; const sc = f.v.secteurs[x.sym], age = sc ? now - Date.parse(sc.a) : 1e12;
-      const propre = Math.abs(x.g - (x.m || 0)) >= 1 || Math.sign(x.g) !== Math.sign(x.m || 0);
+      // propre au secteur seulement s'il fait PLUS que le marché (ou l'inverse du marché) ; s'il fait moins, c'est le marché qui l'emporte
+      const propre = (Math.abs(x.g) - Math.abs(x.m || 0) >= 1 && Math.sign(x.g) === Math.sign(x.m || 0)) || (Math.sign(x.g) !== Math.sign(x.m || 0) && Math.abs(x.g) >= 1.5);
       if (!propre) { if (!sc || sc.propre !== false) { f.v.secteurs[x.sym] = { nom: x.nom, var: x.g, a: new Date(now).toISOString(), propre: false, cause: null }; f.chg = true; } continue; }
-      if (sc && sc.cause && (sc.cause.oui || (sc.essais || 0) >= 3) && !(Math.abs(x.g - sc.var) >= 1.5 && age > 40 * 60e3 && (sc.essais || 0) < 4)) continue;
+      const CM = Object.values(f.v.items).filter(it => x.membres.includes(it.t) && it.cause && it.cause.oui && it.cause.par === "ia" && it.cause.categorie !== "marche" && it.cause.categorie !== "secteur")
+        .map(it => ({ t: it.t, texte: it.cause.texte, preuve: it.cause.preuve, quand: it.cause.source ? Date.parse(it.cause.source.quand) : null, lien: it.cause.source && it.cause.source.lien }));
+      const nouv = sc && sc.cause && !sc.cause.oui && CM.length > (sc.nbCausesMembres || 0);
+      if (sc && sc.cause && !nouv && (sc.cause.oui || (sc.essais || 0) >= 3) && !(Math.abs(x.g - sc.var) >= 1.5 && age > 40 * 60e3 && (sc.essais || 0) < 4)) continue;
       if (sc && sc.cause && age < 15 * 60e3) continue;
       if (fait || !anListe(env).length || ia.n >= PQ_MAX_JOUR || NREQ > 22 || !(opts.force || now - PQ_A > 50e3)) continue;
       PQ_A = now; const mc = f.v.marche;
-      const r = await pqSecteurAnalyser(env, Object.assign({}, x, { causeMarche: mc && mc.cause && mc.cause.oui ? mc.cause.texte : null }), J, now);
-      ia.n += r.appels || 0; f.v.secteurs[x.sym] = { nom: x.nom, var: x.g, a: new Date(now).toISOString(), propre: true, essais: ((sc && sc.essais) || 0) + 1, cause: r.cause, verif: r.verif, sources: r.sources, journal: (r.log || []).slice(-6), diag: r.diag }; f.chg = true;
+      const meneurs = [...mv.values()].filter(e => e.id.endsWith(":" + s) && x.membres.includes(e.tickers[0])).sort((a, b) => Math.abs(b.donnees.var) - Math.abs(a.donnees.var)).map(e => e.tickers[0]);
+      const r = await pqSecteurAnalyser(env, Object.assign({}, x, { causeMarche: mc && mc.cause && mc.cause.oui ? mc.cause.texte : null, causesMembres: CM, meneurs }), J, now);
+      ia.n += r.appels || 0; f.v.secteurs[x.sym] = { nom: x.nom, var: x.g, a: new Date(now).toISOString(), propre: true, nbCausesMembres: CM.length, essais: ((sc && sc.essais) || 0) + 1, cause: r.cause, verif: r.verif, sources: r.sources, journal: (r.log || []).slice(-6), diag: r.diag }; f.chg = true;
       fait = { secteur: x.sym, cause: r.cause }; } }
   const aFaire = [];
   for (const e of mv.values()) {
@@ -2714,7 +2722,7 @@ async function pqAnalyser(env, e, J, mv, now, etages = {}) {
     ajoute({ titre: String(x.titre || "").replace(/^[A-Z0-9._-]+ : /, ""), resume: String(dd.communique || dd.extrait || dd.resume || "").slice(0, 1500), quand: Date.parse(x.quand), media: x.source || "", lien: x.lien || null,
       origine: x.type === "depeche" ? "dépêche" : x.type === "communique" ? "communiqué de la société" : x.type === "resultats" ? "résultats" : "dépôt officiel de la société" });
   }
-  const tv = await tvNews(t, nom); diag.tradingview = tv.err ? tv.err : (tv.items.length + " news (" + tv.sym + ")");
+  const tv = await tvNews(t, nom); diag.tradingview = tv.err ? tv.err : (tv.items.length + " news (" + tv.sym + "), la plus récente " + (tv.items.length ? new Date(Math.max(...tv.items.map(x => x.quand || 0))).toISOString().slice(0, 16) : "aucune"));
   for (const x of tv.items) ajoute(Object.assign(x, { resume: "", origine: "dépêche" }));
   const o = { nom: nom || undefined, sansReseaux: true };
   try { for (const x of await depeches(env, t, t0 - 3 * 36e5, o)) ajoute({ titre: x.titre, resume: x.resume || "", quand: x.quand, media: x.source || "", lien: x.lien, origine: "dépêche" }); } catch (x) {}
