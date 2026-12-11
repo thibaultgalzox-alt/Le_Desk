@@ -2471,7 +2471,7 @@ const PQ_SYS_M = PQ_SYS.replace("Une action a bougé (données : mouvement) et t
 async function pqMarcheAnalyser(env, info, J, now) {
   const { t0, tA, deb, fin, v } = info, S = [], vu = new Set();
   const ajoute = x => { const k = pqNorm(x.titre).replace(/[^a-z0-9]/g, "").slice(0, 60); if (!k || vu.has(k) || !(x.quand >= t0 - 60 * 60e3 && x.quand <= tA + 10 * 60e3)) return; vu.add(k); S.push(x); };
-  for (const L of Object.values(J)) for (const x of L) if ((x.type === "chiffre_macro" || x.type === "banque_centrale") && (x.donnees || {}).publie != null && (x.donnees || {}).publie !== "") {
+  for (const L of Object.values(J)) for (const x of L) if ((x.type === "chiffre_macro" || x.type === "banque_centrale") && (x.donnees || {}).publie != null && (x.donnees || {}).publie !== "" && (Number((x.donnees || {}).importance) >= 2 || x.type === "banque_centrale")) {
     const dd = x.donnees; ajoute({ titre: x.titre + " : " + dd.publie + (dd.attendu != null ? " (attendu " + dd.attendu + ")" : "") + (dd.precedent != null ? " (précédent " + dd.precedent + ")" : ""), resume: x.analyse && x.analyse.texte ? String(x.analyse.texte).slice(0, 600) : "", quand: Date.parse(x.quand), media: x.source || "", lien: x.lien || null, origine: "chiffre économique publié", rang: 1 }); }
   // dépêches de la watchlist qui parlent d'un mouvement d'ensemble (« Intel et Nvidia reculent, les puces entraînées par... ») : le journal les a déjà
   const MKJ = /\b(chip stocks|tech stocks|semiconductor stocks|ai stocks|ai trade|neocloud|nasdaq|s&p 500|wall street|stock market|sell-?off|futures|treasury yields|the fed|inflation|tariffs?)\b/i;
@@ -2480,7 +2480,9 @@ async function pqMarcheAnalyser(env, info, J, now) {
   if (env.FINNHUB_KEY) await essai(async () => { const r = await fetch("https://finnhub.io/api/v1/news?category=general&token=" + env.FINNHUB_KEY); for (const x of (r.ok ? await r.json() : []) || []) ajoute({ titre: x.headline, resume: x.summary || "", quand: x.datetime * 1000, media: x.source, lien: x.url, origine: "dépêche", rang: 2 }); });
   await essai(async () => { const r = await fetch("https://news.google.com/rss/search?q=" + encodeURIComponent("stock market today Nasdaq when:1d") + "&hl=en-US&gl=US&ceid=US:en", { headers: { "User-Agent": UA } }); for (const x of lireRss(await r.text()).slice(0, 30)) ajoute({ titre: x.titre.replace(/\s+-\s+[^-]{2,60}$/, ""), resume: "", quand: x.quand, media: x.source, lien: null, origine: "dépêche", rang: 3 }); });
   const MK = /\b(neocloud|chips?|ai|stocks?|nasdaq|s&p|dow|wall street|market|futures|treasur|yields?|fed|inflation|cpi|jobs|tariff|selloff|sell-off|rally|tech)\b/i;
-  const L = S.filter(x => x.origine !== "dépêche" || MK.test(x.titre + " " + x.resume)).sort((a, b) => (b.rang <= 1) - (a.rang <= 1) || Math.abs(a.quand - deb) - Math.abs(b.quand - deb)).slice(0, 14);
+  // 11 déc. 2026 : les 14 places étaient prises par des chiffres macro (jusqu'aux exportations de porc) : 4 chiffres au plus, puis les dépêches
+  const Mx = S.filter(x => x.origine !== "dépêche").slice(0, 4), Dp = S.filter(x => x.origine === "dépêche" && MK.test(x.titre + " " + x.resume)).sort((a, b) => b.rang <= 2 && a.rang > 2 ? 1 : 0 || Math.abs(a.quand - deb) - Math.abs(b.quand - deb)).slice(0, 14 - Mx.length);
+  const L = Mx.concat(Dp);
   let lus = 0; for (const x of L) { if (lus >= 2 || !x.lien || x.origine !== "dépêche") continue; lus++; const a = await lireArticle(x.lien, MK, "", "QQQ"); if (a && a.texte) x.article = a.texte.slice(0, 1400); }
   L.sort((a, b) => a.quand - b.quand);
   const donnees = { mouvement: { indice: "Nasdaq 100", variationPct: v, sens: v > 0 ? "hausse" : "baisse", depuisLaCloturePrecedente: pqJH(t0), decrochage: deb !== t0 ? "entre " + pqJH(deb) + " et " + pqJH(fin) + " (heure de Paris)" : "progressif", derniereMesure: pqJH(tA) },
