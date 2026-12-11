@@ -2471,7 +2471,7 @@ const PQ_SYS_M = PQ_SYS.replace("Une action a bougé (données : mouvement) et t
 async function pqMarcheAnalyser(env, info, J, now) {
   const { t0, tA, deb, fin, v } = info, S = [], vu = new Set();
   const ajoute = x => { const k = pqNorm(x.titre).replace(/[^a-z0-9]/g, "").slice(0, 60); if (!k || vu.has(k) || !(x.quand >= t0 - 60 * 60e3 && x.quand <= tA + 10 * 60e3)) return; vu.add(k); S.push(x); };
-  for (const L of Object.values(J)) for (const x of L) if ((x.type === "chiffre_macro" || x.type === "banque_centrale") && (x.donnees || {}).publie != null && (x.donnees || {}).publie !== "" && (Number((x.donnees || {}).importance) >= 2 || x.type === "banque_centrale")) {
+  for (const L of Object.values(J)) for (const x of L) if ((x.type === "chiffre_macro" || x.type === "banque_centrale") && (x.donnees || {}).publie != null && (x.donnees || {}).publie !== "" && (Number((x.donnees || {}).importance) >= 1 || x.type === "banque_centrale")) {
     const dd = x.donnees; ajoute({ titre: x.titre + " : " + dd.publie + (dd.attendu != null ? " (attendu " + dd.attendu + ")" : "") + (dd.precedent != null ? " (précédent " + dd.precedent + ")" : ""), resume: x.analyse && x.analyse.texte ? String(x.analyse.texte).slice(0, 600) : "", quand: Date.parse(x.quand), media: x.source || "", lien: x.lien || null, origine: "chiffre économique publié", rang: 1 }); }
   // dépêches de la watchlist qui parlent d'un mouvement d'ensemble (« Intel et Nvidia reculent, les puces entraînées par... ») : le journal les a déjà
   const MKJ = /\b(chip stocks|tech stocks|semiconductor stocks|ai stocks|ai trade|neocloud|nasdaq|s&p 500|wall street|stock market|sell-?off|futures|treasury yields|the fed|inflation|tariffs?)\b/i;
