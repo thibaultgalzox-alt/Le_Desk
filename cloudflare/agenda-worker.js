@@ -65,6 +65,9 @@ export default {
       // Veille événements : le soir après la clôture de New York, une vingtaine de requêtes par minute jusqu'à la fin du relevé
       // Graphiques du soir d'abord (dès 16h08 à New York, une dizaine de minutes), puis la veille (au plus tard dès 16h45)
       // Vigie (avant la veille du soir, qui occupe la minute) : relance les cartes publiées sans vraie analyse, signale le reste
+      // Pourquoi ça bouge (10 déc. 2026) : une minute sur deux, en premier (11 déc. : placé après les autres tâches, il ne trouvait plus de budget
+      // de requêtes la nuit et restait figé) ; un mouvement ou la cause du marché par passage
+      if (st.k <= 1 && NREQ < 10 && new Date().getUTCMinutes() % 2 === 0 && Date.now() - PQ_T >= 55e3) { PQ_T = Date.now(); try { PQ_DER = await pourquoi(env, Date.now()); } catch (x) { PQ_DER = { erreur: String(x).slice(0, 200) }; } }
       if (st.k <= 1 && NREQ < 20 && Date.now() - VG_A >= 3 * 60e3) { VG_A = Date.now(); try { await vigie(env, Date.now()); } catch (x) {} }
       const sea = seanceUS(Date.now()), nmn = nyMinutes(Date.now()), gCle = sea + (nmn >= 20 * 60 || nmn < 9 * 60 ? ":nuit" : ":soir");
       const gOk = String(G_FINI).startsWith(sea + ":") || nmn >= 16 * 60 + 45;
@@ -74,8 +77,6 @@ export default {
       // Analyses écrites des annonces 1/3 et 2/3 (IA gratuites, relues) : une par minute au plus, dès que la minute le permet
       if (NREQ < 20) { let fait = null; try { fait = await analysesLibres(env, Date.now(), st); } catch (x) {}
         if (!fait && NREQ < 16) { try { await journalAnalyses(env, Date.now()); } catch (x) {} } }
-      // Pourquoi ça bouge (10 déc. 2026) : mesure du veilleur relue, cause lue dans les articles et vérifiée ; un mouvement par passage, toutes les 2 min au plus
-      if (st.k <= 1 && NREQ < 14 && Date.now() - PQ_T >= 55e3) { PQ_T = Date.now(); try { await pourquoi(env, Date.now()); } catch (x) {} }
       // Scénarios de l'Agenda (IA gratuite, relue par un autre modèle) : un lot toutes les 12 minutes au plus, quand la minute est calme
       if (st.k <= 1 && NREQ < 10 && Date.now() - SC_A >= SC_PAS) { SC_A = Date.now(); try { await scenarios(env, Date.now()); } catch (x) {} }
       // 10 déc. 2026 : en plus du passage du soir, un rattrapage toutes les 15 min (titre ajouté à la watchlist dans la journée ou le week-end)
@@ -2429,7 +2430,7 @@ async function assistantIA(req, env, ctx) {
 // bilan Claude du brief pour comparaison) : bilan sérieux prévu vers le 10 janv. 2027 (scripts/bilan_pourquoi.py).
 const PQ_DIR = "data/pourquoi/";
 const PQ_MAX_JOUR = 90;   // appels d'IA gratuits par jour pour cette fonction
-let PQ_A = 0, PQ_BRIEF_A = 0, PQ_T = 0;
+let PQ_A = 0, PQ_BRIEF_A = 0, PQ_T = 0, PQ_DER = null;
 const PQ_OPINION = /\b(should you|is it time|buy now|prediction|top \d+|best stocks?|stocks? to (buy|watch)|why I|I'm|motley|millionaire|retire|forever|before you buy|turned \$|\$[\d,]+ (invested|investment)|history says|what to know|facts to know|is it (cheap|a buy|too late)|cheap for a reason|cut in half|bull case|bear case|opinion|column)\b|\?\s*$/i;
 const PQ_SYS = "Tu es le vérificateur de TRADY, l'outil d'un investisseur particulier débutant. Une action a bougé (données : mouvement) et tu reçois TOUT ce qui est paru sur elle depuis la clôture précédente (sources numérotées : titre, extrait, parfois le texte de l'article, heure, minutes par rapport au début du décrochage). " +
   "Ta seule tâche : dire quelle information explique le mouvement, ou dire franchement qu'aucune ne l'explique. Méthode : " +
