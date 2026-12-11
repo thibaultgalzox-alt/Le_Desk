@@ -98,6 +98,8 @@ if (ETAPE === "avant") {
   }
   // Second réveil chaque minute, réservé aux alertes de prix (voir ALERTES_CRON dans agenda-worker.js)
   if (!c.crons.includes("*/1 * * * *")) { console.log("Ajout du réveil des alertes de prix (*/1 * * * *)."); c.crons.push("*/1 * * * *"); }
+  // Troisième réveil, toutes les 2 min, réservé au « Pourquoi ça bouge » (voir PQ_CRON dans agenda-worker.js, 11 déc. 2026)
+  if (!c.crons.includes("*/2 * * * *")) { console.log("Ajout du réveil du pourquoi ça bouge (*/2 * * * *)."); c.crons.push("*/2 * * * *"); }
   writeFileSync(SAUVE, JSON.stringify(c));
   ecrireToml(c);
   console.log("\n" + readFileSync(ICI + "wrangler.toml", "utf8"));

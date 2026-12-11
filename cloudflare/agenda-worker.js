@@ -48,6 +48,8 @@ export default {
   async scheduled(event, env, ctx) {
     // Réveil dédié aux alertes de prix : toute la minute pour elles seules (voir alertes)
     CPJ.req++;
+    // Réveil dédié au « Pourquoi ça bouge » : sa propre minute et son propre budget de requêtes (11 déc. 2026 : en fin de minute partagée, il se figeait)
+    if (event.cron === PQ_CRON) { ctx.waitUntil((async () => { NREQ = 0; PQ_T = Date.now(); try { PQ_DER = await pourquoi(env, Date.now(), { force: true }); } catch (x) { PQ_DER = { erreur: String(x).slice(0, 200) }; } })()); return; }
     if (event.cron === ALERTES_CRON) { ALC_A = Date.now(); ctx.waitUntil(alertes(env, Date.now(), false, 55000).catch(() => {}).then(() => compteursFlush(env))); return; }
     ctx.waitUntil((async () => {
       // Tant qu'une annonce récente attend son chiffre (ou tombe dans la minute) : un tour toutes les 3 s pendant 54 s.
@@ -67,7 +69,7 @@ export default {
       // Vigie (avant la veille du soir, qui occupe la minute) : relance les cartes publiées sans vraie analyse, signale le reste
       // Pourquoi ça bouge (10 déc. 2026) : une minute sur deux, en premier (11 déc. : placé après les autres tâches, il ne trouvait plus de budget
       // de requêtes la nuit et restait figé) ; un mouvement ou la cause du marché par passage
-      if (st.k <= 1 && NREQ < 10 && new Date().getUTCMinutes() % 2 === 0 && Date.now() - PQ_T >= 55e3) { PQ_T = Date.now(); try { PQ_DER = await pourquoi(env, Date.now()); } catch (x) { PQ_DER = { erreur: String(x).slice(0, 200) }; } }
+      if (st.k <= 1 && NREQ < 10 && Date.now() - PQ_T >= 5 * 60e3) { PQ_T = Date.now(); try { PQ_DER = await pourquoi(env, Date.now()); } catch (x) { PQ_DER = { erreur: String(x).slice(0, 200) }; } }
       if (st.k <= 1 && NREQ < 20 && Date.now() - VG_A >= 3 * 60e3) { VG_A = Date.now(); try { await vigie(env, Date.now()); } catch (x) {} }
       const sea = seanceUS(Date.now()), nmn = nyMinutes(Date.now()), gCle = sea + (nmn >= 20 * 60 || nmn < 9 * 60 ? ":nuit" : ":soir");
       const gOk = String(G_FINI).startsWith(sea + ":") || nmn >= 16 * 60 + 45;
@@ -336,7 +338,8 @@ async function tour(env, now, ecrire, essaiClaude = false, st = { k: 0 }) {
     || ev.some(e => { const t = evAt(e, now); return t && !sansChiffre(e) && !(e.resultat && e.resultat.valeur) && (e.importance || 1) >= IMPORTANCE_MIN && t - now > 0 && t - now < 70000; }));
   return diag;
 }
-const ALERTES_CRON = "*/1 * * * *";   // second réveil chaque minute, ajouté par preparer-deploiement.mjs
+const ALERTES_CRON = "*/1 * * * *";
+const PQ_CRON = "*/2 * * * *";   // réveil du pourquoi ça bouge, ajouté par preparer-deploiement.mjs   // second réveil chaque minute, ajouté par preparer-deploiement.mjs
 let ALC_A = 0;   // dernier passage de ce réveil sur cette copie du serveur
 // Compteurs du jour (UTC, comme le quota Cloudflare) : requêtes reçues par le Worker (quota gratuit 100 000 par jour, réveils compris)
 // et appels Yahoo, dont les refus 429. Chaque copie du serveur compte en mémoire et verse ses chiffres dans data/meta/compteurs.json
