@@ -2498,9 +2498,9 @@ async function pqMarcheAnalyser(env, info, J, now) {
     const g = await anEssayer(env, P, [], PQ_SYS_M, JSON.stringify(aCorriger ? Object.assign({ aCorriger }, donnees) : donnees), log, new Set()); appels++;
     if (!g || !g.o) break;
     const c = pqControle(g.o, L, deb, fin, Math.sign(v), /^(macro|banque_centrale|politique|geopolitique|grande_societe|taux|secteur|marche)$/);
-    if (c.erreur) { aCorriger = c.erreur; continue; }
+    if (c.erreur) { aCorriger = c.erreur; log.push(g.k + " refusé : " + c.erreur + " | " + JSON.stringify(g.o).slice(0, 400)); continue; }
     const rl = await anEssayer(env, P, [g.fam], PQ_RELIRE.replace("le mouvement d'une action", "le mouvement du marché entier"), JSON.stringify({ donnees, reponse: g.o }), log, new Set()); appels++;
-    if (rl && rl.o && rl.o.ok === false) { aCorriger = "relecteur : " + String(rl.o.raison || "").slice(0, 300); continue; }
+    if (rl && rl.o && rl.o.ok === false) { aCorriger = "relecteur : " + String(rl.o.raison || "").slice(0, 300); log.push(g.k + " " + aCorriger + " | " + String(c.cause.texte).slice(0, 300)); continue; }
     verif = { redacteur: g.k, relecteur: rl ? rl.k : null, ok: rl ? true : null }; res = c.cause;
   }
   if (JSON.stringify(P.pause || {}) !== pause0) await anEcrire(env, P, sha).catch(() => {});
@@ -2530,7 +2530,7 @@ async function pourquoi(env, now, opts = {}) {
     if (fait || !anListe(env).length || ia.n >= PQ_MAX_JOUR || NREQ > 22 || !(opts.force || now - PQ_A > 50e3)) continue;
     PQ_A = now; const X0 = (d.contexte && d.contexte.decrochage) || null, X = X0 && X0.part >= 0.6 ? X0 : null, t0 = Date.parse(d.depuis), tA = Date.parse(d.a);
     const r = await pqMarcheAnalyser(env, { t0, tA, deb: X ? Date.parse(X.debut) : t0, fin: X ? Date.parse(X.fin) : tA, v }, J, now);
-    ia.n += r.appels || 0; f.v.marche = { var: v, a: new Date(now).toISOString(), essais: ((mc && mc.essais) || 0) + 1, cause: r.cause, verif: r.verif, sources: r.sources }; f.chg = true;
+    ia.n += r.appels || 0; f.v.marche = { var: v, a: new Date(now).toISOString(), essais: ((mc && mc.essais) || 0) + 1, cause: r.cause, verif: r.verif, sources: r.sources, journal: (r.log || []).slice(-6) }; f.chg = true;
     fait = { marche: v, cause: r.cause, journal: (r.log || []).slice(-6) }; }
   const aFaire = [];
   for (const e of mv.values()) {
