@@ -2660,10 +2660,10 @@ async function tvSymbole(t, nom) {
   const base = t.split(".")[0].replace(/-/g, ".");
   const suf = { PA: "EURONEXT", AS: "EURONEXT", BR: "EURONEXT", DE: "XETR", L: "LSE", SW: "SIX", MI: "MIL", MC: "BME", CO: "OMXCOP", ST: "OMXSTO", HE: "OMXHEX" }[(t.split(".")[1] || "")];
   let r = null;
-  try { NREQ++; const x = await fetch("https://symbol-search.tradingview.com/symbol_search/v3/?text=" + encodeURIComponent(base) + "&hl=0&exchange=" + (suf || "") + "&lang=en&search_type=stocks&domain=production", { headers: tvH });
+  try { NREQ++; const x = await fetch("https://symbol-search.tradingview.com/symbol_search/v3/?text=" + encodeURIComponent(base) + "&hl=0&exchange=" + (suf || "") + "&lang=en&search_type=" + (SEC_EN[t] ? "funds" : "stocks") + "&domain=production", { headers: tvH });
     const j = x.ok ? await x.json() : null; const L = ((j && j.symbols) || []).map(s => ({ s: String(s.symbol).replace(/<\/?em>/g, ""), e: s.exchange || s.source_id, ty: s.type }));
     const m = L.find(s => s.s === base && (!suf || s.e === suf)) || L.find(s => s.s === base); if (m && m.e) r = m.e + ":" + m.s; } catch (x) {}
-  if (!r && !suf) r = "NASDAQ:" + base;
+  if (!r && !suf) r = (SEC_EN[t] ? "AMEX:" : "NASDAQ:") + base;
   TV_EXCH[t] = r; return r;
 }
 const tvTexte = n => { if (!n) return ""; if (typeof n === "string") return n; if (Array.isArray(n)) return n.map(tvTexte).join(""); const c = n.children ? tvTexte(n.children) : ""; return (n.type === "p" || n.type === "paragraph" ? c + "\n" : c) || (n.params && n.params.text) || ""; };
@@ -2672,7 +2672,7 @@ async function tvNews(t, nom) {
   try { NREQ++; const r = await fetch("https://news-headlines.tradingview.com/v2/view/headlines/symbol?client=web&lang=en&section=&streaming=false&symbol=" + encodeURIComponent(sym), { headers: tvH });
     if (!r.ok) return { items: [], err: "HTTP " + r.status, sym };
     const j = await r.json(); const L = j.items || j || [];
-    return { sym, items: (Array.isArray(L) ? L : []).map(x => ({ titre: x.title, quand: (x.published || 0) * 1000, media: x.provider || x.source || "TradingView", tvId: x.id, lien: x.storyPath ? "https://www.tradingview.com" + x.storyPath : x.link || null, autres: (x.relatedSymbols || []).length })) };
+    return { sym, items: (Array.isArray(L) ? L : []).map(x => ({ titre: x.title, quand: (x.published || 0) > 1e12 ? x.published : (x.published || 0) * 1000, media: x.provider || x.source || "TradingView", tvId: x.id, lien: x.storyPath ? "https://www.tradingview.com" + x.storyPath : x.link || null, autres: (x.relatedSymbols || []).length })) };
   } catch (x) { return { items: [], err: String(x).slice(0, 80), sym }; }
 }
 async function tvStory(id) {
