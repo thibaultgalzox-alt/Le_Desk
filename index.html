@@ -2703,7 +2703,7 @@ $('#cfg-test').onclick=async e=>{
 };
 $('#cfg-show')&&($('#cfg-show').onclick=e=>{const f=[...document.querySelectorAll('#cfg-form input[id^="cfg-"]')].filter(i=>i.id!=='cfg-ghRepo');const vis=f.some(i=>i.type==='text');f.forEach(i=>{i.type=vis?'password':'text';i._eye&&i._eye()});e.target.textContent=vis?'Afficher les clés':'Masquer les clés'});
 /* ---------- Version de l'appli et mise à jour (même site pour le web, l'iPhone et l'APK Android) ---------- */
-const DESK_VER='2026-12-10 l';
+const DESK_VER='2026-12-11 a';
 if('serviceWorker' in navigator&&location.protocol==='https:'){
   const hadCtl=!!navigator.serviceWorker.controller;let reloaded=false;
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadCtl&&!reloaded){reloaded=true;location.reload()}});
@@ -3181,7 +3181,7 @@ function pqHtml(P,e){const d=(e&&e.donnees)||{},t=(e&&e.tickers||[])[0]||'';
     h+='<p class="rc-k">Pourquoi ça bouge · '+esc(PQ_CAT[c.categorie]||c.categorie||'')+' <span class="tag '+cf[1]+'">'+esc(cf[0])+'</span>'+(c.apresCoup?' <span class="tag">rapporté après coup</span>':'')+'</p>'
       +'<p class="rc-r" style="font-weight:600">'+esc(c.texte)+'</p>'+pqSrc(c.source,true)+(c.autres||[]).map(x=>pqSrc(x,false)).join('')
       +(c.preuve?'<details class="fc-more"><summary class="small">Le passage qui le prouve</summary><p class="small">« '+esc(c.preuve)+' »</p><p class="small muted">Copié mot à mot de la source, contrôlé par le serveur.</p></details>':'')}
-  else if(c.categorie==='marche')h+='<p class="rc-k">Pourquoi ça bouge · Marché <span class="tag '+cf[1]+'">'+esc(cf[0])+'</span></p><p class="rc-r">'+esc(c.texte)+'</p>';
+  else if(c.categorie==='marche')h+='<p class="rc-k">Pourquoi ça bouge · Tout le marché'+(c.confiance?' <span class="tag '+cf[1]+'">'+esc(cf[0])+'</span>':'')+'</p><p class="rc-r" style="font-weight:600">'+esc(c.texte)+'</p>'+(c.source?pqSrc(c.source,true):'')+(c.preuve?'<details class="fc-more"><summary class="small">Le passage qui le prouve</summary><p class="small">« '+esc(c.preuve)+' »</p></details>':'');
   else{h+='<p class="rc-k">Pourquoi ça bouge · Cause inconnue</p><p class="rc-r">'+esc(c.texte||'Aucune information publiée n\'explique ce mouvement.')+'</p>'
       +(c.piste?'<p class="small" style="margin-top:6px"><b>Piste non confirmée</b> : '+esc(c.piste.texte)+'</p>'+pqSrc(c.piste.source,true):'')
       +'<p class="small muted" style="margin:4px 0 0">Mieux vaut ne rien conclure : un mouvement sans nouvelle a tendance à se corriger en partie dans le mois.</p>'}
@@ -3192,7 +3192,7 @@ function bougeHtml(t,ch,head){const e=mvtOf(t);if(!MVJ.at)mvLoad();
   const old='<details class="fc-more" data-mvold="'+esc(t)+'" data-ch="'+(+ch||0)+'"><summary class="small">Recherche rapide dans les dépêches (non vérifiée)</summary><div class="mvold"></div></details>';
   const hd=head?'<b>Pourquoi ça bouge : '+esc(t)+' <span class="'+cls(ch)+'">'+pct(ch,1)+'</span></b>':'';
   if(!e)return hd+'<p class="small muted" style="margin:6px 0">'+(MVJ.at?'Le veilleur n\'a pas encore mesuré ce mouvement (passage toutes les 5 min, de 8h à 22h30 en semaine) : la cause vérifiée suivra.':'Lecture du journal…')+'</p>'+old;
-  const P=pqOf(e);return hd+pqHtml(P,e)+mvtHtml(e,ch,!!P)+old}
+  const P=pqOf(e);return hd+pqHtml(P,e)+(P?'<details class="fc-more"><summary class="small">Le calcul en détail (marché, groupe, heure du décrochage)</summary>'+mvtHtml(e,ch,true)+'</details>':mvtHtml(e,ch,false))+old}
 document.addEventListener('toggle',ev=>{const x=ev.target;if(!x.matches||!x.matches('details[data-mvold]')||!x.open)return;const b=x.querySelector('.mvold');if(b&&!b.dataset.f){b.dataset.f=1;b.innerHTML=whyHtml(x.dataset.mvold,+x.dataset.ch||0,false);fillNews(b)}},true);
 setInterval(()=>{if(document.visibilityState==='visible')mvLoad()},180000);
 /* ---------- suivi des idées du journal : mesure à J+1, J+5, J+10 contre QQQ ---------- */

@@ -2454,13 +2454,48 @@ const pqH = t => new Date(t).toLocaleTimeString("fr-FR", { hour: "2-digit", minu
 const pqJH = t => new Date(t).toLocaleString("fr-FR", { weekday: "short", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Paris" });
 const pqFr = (x, n = 1) => (x > 0 ? "+" : "") + Number(x).toFixed(n).replace(".", ",").replace("-", "−");
 // Ce que le marché explique : sans IA (verdict « marche » du veilleur)
-function pqMarche(e) {
-  const d = e.donnees || {}, M = d.marche || {}, t = e.tickers[0], X = d.contexte;
-  let txt = d.resiste
-    ? t + " recule ou monte avec le marché (" + M.nom + " " + pqFr(M.var) + " %), mais " + (Math.abs(d.var) < Math.abs(M.var * (M.beta || 1)) ? "moins" : "plus") + " que d'habitude face à lui : la variation elle même vient du marché."
-    : t + " suit le marché : le " + M.nom + " fait " + pqFr(M.var) + " % et " + t + " bouge d'habitude " + String((M.beta || 1).toFixed(1)).replace(".", ",") + " fois plus que lui ; il ne reste que " + pqFr(d.anormal) + " point" + (Math.abs(d.anormal) >= 2 ? "s" : "") + " propre" + (Math.abs(d.anormal) >= 2 ? "s" : "") + " au titre.";
-  if (X && X.macro && X.macro.length) txt += " Publié au moment du décrochage du marché : " + X.macro.map(m => m.titre).join(", ") + ".";
-  return { oui: true, categorie: "marche", confiance: Math.abs(d.anormal) < (d.habituel || 1.5) ? "forte" : "moyenne", texte: txt, sens: null, par: "calcul" };
+function pqMarche(e, mc) {
+  // 11 déc. 2026, tHIBS (INTC −7,4 % : « C'est ça ta mise à jour ? ») : « le marché » n'est pas une raison. On dit pourquoi le marché lui-même a bougé
+  // (cause du jour du Nasdaq 100, lue et vérifiée une fois par séance), puis la part du titre, en phrases nettes.
+  const d = e.donnees || {}, M = d.marche || {}, t = e.tickers[0], b = M.beta || 1, sens = d.var < 0 ? "recule" : "monte";
+  const attendu = b * (M.var || 0), part = Math.abs(d.var) < Math.abs(attendu) ? "moins" : "plus";
+  let txt = t + " " + sens + " de " + pqFr(Math.abs(d.var)).replace("+", "") + " % parce que tout le marché " + (M.var < 0 ? "recule" : "monte") + " (" + M.nom + " " + pqFr(M.var) + " %)";
+  txt += Math.abs(d.var - attendu) < 1 ? ", à peu près ce que son amplitude habituelle laissait attendre." : ", et un peu " + part + " que son amplitude habituelle ne le laissait attendre (" + pqFr(attendu) + " %).";
+  const c = mc && mc.cause;
+  if (c && c.oui) return { oui: true, categorie: "marche", confiance: c.confiance, texte: "Le marché : " + c.texte + " " + txt, source: c.source, autres: c.autres, preuve: c.preuve, apresCoup: c.apresCoup, mcA: mc.a, par: "ia" };
+  return { oui: true, categorie: "marche", confiance: null, texte: txt + (mc && mc.cause ? " Ce qui a fait bouger le marché n'est pas établi par une source fiable." : " La raison du mouvement du marché est en cours de recherche."), mcA: mc && mc.a, par: "calcul" };
+}
+const PQ_SYS_M = PQ_SYS.replace("Une action a bougé (données : mouvement) et tu reçois TOUT ce qui est paru sur elle depuis la clôture précédente", "L'indice Nasdaq 100 (donc le marché américain) a bougé (données : mouvement) et tu reçois les dépêches générales du marché et les chiffres économiques publiés depuis la clôture précédente")
+  .replace("Ta seule tâche : dire quelle information explique le mouvement", "Ta seule tâche : dire quelle information explique le mouvement du MARCHÉ entier (chiffre d'inflation ou d'emploi, banque centrale, droits de douane, géopolitique, grande société qui entraîne tout un pan de la cote, taux longs)")
+  .replace("\"categorie\": \"resultats|prevision|analyste|annonce|financement|dirigeant|autorite|justice|client_concurrent|secteur|marche|inconnue\"", "\"categorie\": \"macro|banque_centrale|politique|geopolitique|grande_societe|taux|secteur|marche|inconnue\"");
+async function pqMarcheAnalyser(env, info, J, now) {
+  const { t0, tA, deb, fin, v } = info, S = [], vu = new Set();
+  const ajoute = x => { const k = pqNorm(x.titre).replace(/[^a-z0-9]/g, "").slice(0, 60); if (!k || vu.has(k) || !(x.quand >= t0 - 60 * 60e3 && x.quand <= tA + 10 * 60e3)) return; vu.add(k); S.push(x); };
+  for (const L of Object.values(J)) for (const x of L) if ((x.type === "chiffre_macro" || x.type === "banque_centrale") && (x.donnees || {}).publie != null && (x.donnees || {}).publie !== "") {
+    const dd = x.donnees; ajoute({ titre: x.titre + " : " + dd.publie + (dd.attendu != null ? " (attendu " + dd.attendu + ")" : "") + (dd.precedent != null ? " (précédent " + dd.precedent + ")" : ""), resume: x.analyse && x.analyse.texte ? String(x.analyse.texte).slice(0, 600) : "", quand: Date.parse(x.quand), media: x.source || "", lien: x.lien || null, origine: "chiffre économique publié", rang: 1 }); }
+  const essai = async f => { try { NREQ++; await f(); } catch (x) {} };
+  if (env.FINNHUB_KEY) await essai(async () => { const r = await fetch("https://finnhub.io/api/v1/news?category=general&token=" + env.FINNHUB_KEY); for (const x of (r.ok ? await r.json() : []) || []) ajoute({ titre: x.headline, resume: x.summary || "", quand: x.datetime * 1000, media: x.source, lien: x.url, origine: "dépêche", rang: 2 }); });
+  await essai(async () => { const r = await fetch("https://news.google.com/rss/search?q=" + encodeURIComponent("stock market today Nasdaq when:1d") + "&hl=en-US&gl=US&ceid=US:en", { headers: { "User-Agent": UA } }); for (const x of lireRss(await r.text()).slice(0, 30)) ajoute({ titre: x.titre.replace(/\s+-\s+[^-]{2,60}$/, ""), resume: "", quand: x.quand, media: x.source, lien: null, origine: "dépêche", rang: 3 }); });
+  const MK = /\b(stocks?|nasdaq|s&p|dow|wall street|market|futures|treasur|yields?|fed|inflation|cpi|jobs|tariff|selloff|sell-off|rally|tech)\b/i;
+  const L = S.filter(x => x.origine !== "dépêche" || MK.test(x.titre + " " + x.resume)).sort((a, b) => (b.rang <= 1) - (a.rang <= 1) || Math.abs(a.quand - deb) - Math.abs(b.quand - deb)).slice(0, 14);
+  let lus = 0; for (const x of L) { if (lus >= 2 || !x.lien || x.origine !== "dépêche") continue; lus++; const a = await lireArticle(x.lien, MK, "", "QQQ"); if (a && a.texte) x.article = a.texte.slice(0, 1400); }
+  L.sort((a, b) => a.quand - b.quand);
+  const donnees = { mouvement: { indice: "Nasdaq 100", variationPct: v, sens: v > 0 ? "hausse" : "baisse", depuisLaCloturePrecedente: pqJH(t0), decrochage: deb !== t0 ? "entre " + pqJH(deb) + " et " + pqJH(fin) + " (heure de Paris)" : "progressif", derniereMesure: pqJH(tA) },
+    sources: L.map((x, i) => ({ n: i + 1, heureParis: pqJH(x.quand), minutesParRapportAuDecrochage: Math.round((x.quand - deb) / 60e3), origine: x.origine, media: x.media, titre: x.titre, extrait: x.resume ? x.resume.slice(0, 600) : undefined, article: x.article })) };
+  if (!L.length) return { cause: { oui: false, categorie: "inconnue", confiance: "moyenne", texte: "Aucune dépêche générale trouvée.", par: "calcul" }, appels: 0 };
+  const { P, sha } = await anCompteur(env).catch(() => ({ P: { pause: {} }, sha: null })); NREQ++;
+  const pause0 = JSON.stringify(P.pause || {}), log = []; let appels = 0, aCorriger = null, res = null, verif = null;
+  for (let k = 0; k < 2 && !res; k++) {
+    const g = await anEssayer(env, P, [], PQ_SYS_M, JSON.stringify(aCorriger ? Object.assign({ aCorriger }, donnees) : donnees), log, new Set()); appels++;
+    if (!g || !g.o) break;
+    const c = pqControle(g.o, L, deb, fin, Math.sign(v), /^(macro|banque_centrale|politique|geopolitique|grande_societe|taux|secteur|marche)$/);
+    if (c.erreur) { aCorriger = c.erreur; continue; }
+    const rl = await anEssayer(env, P, [g.fam], PQ_RELIRE.replace("le mouvement d'une action", "le mouvement du marché entier"), JSON.stringify({ donnees, reponse: g.o }), log, new Set()); appels++;
+    if (rl && rl.o && rl.o.ok === false) { aCorriger = "relecteur : " + String(rl.o.raison || "").slice(0, 300); continue; }
+    verif = { redacteur: g.k, relecteur: rl ? rl.k : null, ok: rl ? true : null }; res = c.cause;
+  }
+  if (JSON.stringify(P.pause || {}) !== pause0) await anEcrire(env, P, sha).catch(() => {});
+  return { cause: res || { oui: false, categorie: "inconnue", confiance: "faible", texte: "Cause du mouvement du marché non confirmée.", par: "ia" }, verif, appels, log, sources: L.length };
 }
 async function pourquoi(env, now, opts = {}) {
   if (!env.GH_TOKEN) return { rien: "pas de jeton" };
@@ -2475,14 +2510,27 @@ async function pourquoi(env, now, opts = {}) {
   for (const s of seances) { NREQ++; const { v, sha } = await lireJson(env, PQ_DIR + s + ".json").catch(() => ({ v: null })); F[s] = { v: v || { seance: s, items: {}, ia: {} }, sha, chg: false }; }
   const jourP = fYmd(now + offP);
   const cleDe = d => [Math.round(d.var), d.verdict, (d.decrochage || {}).debut || ""].join("|");
+  // cause du mouvement du marché : une fois par séance (relancée si le marché a encore bougé d'un point), avant les titres
+  const ia = F[seances[0]].v.ia = F[seances[0]].v.ia || {};
+  if (ia.jour !== jourP) { ia.jour = jourP; ia.n = 0; }
+  let fait = null;
+  for (const s of seances) { const f = F[s], E = [...mv.values()].filter(e => e.id.endsWith(":" + s) && (e.donnees.marche || {}).sym === "QQQ").sort((a, b) => (b.donnees.a > a.donnees.a) - (b.donnees.a < a.donnees.a))[0];
+    if (!E) continue; const d = E.donnees, v = d.marche.var, mc = f.v.marche, age = mc ? now - Date.parse(mc.a) : 1e12;
+    if (Math.abs(v) < 1 || (mc && mc.cause && (mc.cause.oui || (mc.essais || 0) >= 3) && !(Math.abs(v - mc.var) >= 1 && age > 40 * 60e3 && (mc.essais || 0) < 4))) continue;
+    if (mc && age < 15 * 60e3) continue;
+    if (fait || !anListe(env).length || ia.n >= PQ_MAX_JOUR || NREQ > 22 || !(opts.force || now - PQ_A > 50e3)) continue;
+    PQ_A = now; const X = (d.contexte && d.contexte.decrochage) || null, t0 = Date.parse(d.depuis), tA = Date.parse(d.a);
+    const r = await pqMarcheAnalyser(env, { t0, tA, deb: X ? Date.parse(X.debut) : t0, fin: X ? Date.parse(X.fin) : tA, v }, J, now);
+    ia.n += r.appels || 0; f.v.marche = { var: v, a: new Date(now).toISOString(), essais: ((mc && mc.essais) || 0) + 1, cause: r.cause, verif: r.verif, sources: r.sources }; f.chg = true;
+    fait = { marche: v, cause: r.cause, journal: (r.log || []).slice(-6) }; }
   const aFaire = [];
   for (const e of mv.values()) {
     const s = e.id.split(":").pop(), f = F[s]; if (!f) continue;
     const d = e.donnees || {}, it = f.v.items[e.id], cle = cleDe(d);
-    if (it && (it.mesure || {}).a === d.a) continue;
+    if (it && (it.mesure || {}).a === d.a && !(d.verdict === "marche" && ((it.cause || {}).mcA || null) !== ((f.v.marche || {}).a || null))) continue;
     const base = { t: e.tickers[0], seance: s, mesure: { var: d.var, anormal: d.anormal, habituel: d.habituel, multiple: d.multiple, verdict: d.verdict, resiste: !!d.resiste, marche: d.marche, groupe: d.groupe ? { sym: d.groupe.sym, nom: d.groupe.nom, var: d.groupe.var } : null, decrochage: d.decrochage, depuis: d.depuis, a: d.a, ref: d.ref, dernier: d.dernier } };
     if (d.verdict === "marche") {
-      const c = pqMarche(e), n = Object.assign(it || {}, base, { cle, a: new Date(now).toISOString() });
+      const c = pqMarche(e, f.v.marche), n = Object.assign(it || {}, base, { cle, a: new Date(now).toISOString() });
       const der = (n.historique || []).slice(-1)[0];
       n.cause = c; if (!der || der.categorie !== "marche") { n.historique = (n.historique || []).concat([{ a: n.a, var: d.var, categorie: c.categorie, confiance: c.confiance, texte: c.texte }]).slice(-8); n.premiere = n.premiere || n.historique[0]; }
       f.v.items[e.id] = n; f.chg = true; continue;
@@ -2493,11 +2541,8 @@ async function pourquoi(env, now, opts = {}) {
     if (!refaire) { f.v.items[e.id] = Object.assign(it, { mesure: base.mesure }); f.chg = true; continue; }
     aFaire.push({ e, s, it, base, cle, prio: Math.abs(d.anormal || 0) + (it ? 0 : 5) });
   }
-  let fait = null;
   aFaire.sort((a, b) => b.prio - a.prio);
-  const ia = F[seances[0]].v.ia = F[seances[0]].v.ia || {};
-  if (ia.jour !== jourP) { ia.jour = jourP; ia.n = 0; }
-  if (aFaire.length && anListe(env).length && ia.n < PQ_MAX_JOUR && NREQ < 26 && (opts.force || now - PQ_A > 50e3)) {
+  if (!fait && aFaire.length && anListe(env).length && ia.n < PQ_MAX_JOUR && NREQ < 26 && (opts.force || now - PQ_A > 50e3)) {
     PQ_A = now;
     const x = aFaire[0];
     const r = await pqAnalyser(env, x.e, J, mv, now);
@@ -2575,8 +2620,8 @@ async function pqAnalyser(env, e, J, mv, now) {
   if (res.conteste && res.oui) res = { oui: false, categorie: "inconnue", confiance: "faible", texte: "Pas de cause confirmée : une piste existe, mais la vérification n'a pas pu la confirmer.", piste: { texte: res.texte, source: res.source, raison: res.conteste }, par: res.par };
   return { cause: res, sources: L.map(x => ({ titre: x.titre, quand: new Date(x.quand).toISOString(), media: x.media, lien: x.lien, origine: x.origine, lu: !!x.article })), verif, log, appels };
 }
-function pqControle(o, L, deb, fin, sg) {
-  const oui = o.cause === "oui", cats = /^(resultats|prevision|analyste|annonce|financement|dirigeant|autorite|justice|client_concurrent|secteur|marche|inconnue)$/;
+function pqControle(o, L, deb, fin, sg, cats = /^(resultats|prevision|analyste|annonce|financement|dirigeant|autorite|justice|client_concurrent|secteur|marche|inconnue)$/) {
+  const oui = o.cause === "oui";
   let texte = String(o.texte || "").replace(/\s*[—–]\s*/g, ", ").replace(/\s+/g, " ").trim();
   if (texte.length < 30 || texte.length > 420) return { erreur: "texte trop court ou trop long (" + texte.length + " caractères, 30 à 300 attendus)" };
   if (!/^(forte|moyenne|faible)$/.test(o.confiance)) return { erreur: "confiance absente" };
