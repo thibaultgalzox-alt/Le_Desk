@@ -1445,7 +1445,17 @@ async function prepAnalyse(env, e, r, doc) {
     donnees = Object.assign(donnees, { publie: r.depot.statut, extraitDuRapport: r.depot.extraitDuRapport, depeches: r.depeches,
       coursDeLaSeance: r.cours ? { variationPct: r.cours.var, veille: r.cours.avant, dernier: r.cours.dernier, devise: r.cours.devise } : null });
   }
-  return { sys, donnees, cas: r.depot ? "depot" : r.depeches ? "evenement" : "chiffre" };
+  if (r.depot8k) {
+    // 8-K hors résultats (11 déc. 2026, NXPI 1.01 et 2.03 resté sans analyse) : on lit le TEXTE du dépôt rangé par le veilleur GitHub,
+    // pas seulement les dépêches, et l'annonce reste propre à la société (le modèle l'avait rattachée aux titres de l'IA, relecture refusée)
+    sys = consigne.replace(/Une annonce économique[^.]*\./, "Une société suivie vient de déposer un 8-K auprès de la SEC (le gendarme de la Bourse américaine) : une annonce officielle propre à cette société (accord, dette, dirigeants, acquisition, restructuration). Son texte est fourni (texteDuDepot).")
+      .replace(/Écris 3 à 5 phrases simples en français, dans cet ordre : [\s\S]*?contredire\)\./, "Écris 3 à 5 phrases simples en français, dans cet ordre : 1) ce que dit réellement le dépôt d'après son texte (nature de l'opération, parties, montants, durée, conditions) ; 2) ce que cela change concrètement pour la société (dette, trésorerie, activité, dirigeants), en proportion de sa taille si les données le permettent ; 3) la limite de cette lecture (ce que le texte ne dit pas). Ne rattache l'annonce à aucun autre titre ni à un thème de marché si le texte du dépôt ne le fait pas.")
+      .replace("ne décris pas la réaction du marché (tu ne la connais pas)", "pour la réaction du marché, cite seulement la variation du cours fournie, sans en déduire de cause certaine ; distingue ce qui est officiel (texte du dépôt) de ce que rapportent les dépêches");
+    donnees = { annonce: e.nom, heure: e.heure, publie: r.depot8k.statut, rubriques: r.depot8k.rubriques, texteDuDepot: r.depot8k.texte,
+      depeches: r.depeches, coursDeLaSeance: r.cours ? { variationPct: r.cours.var, veille: r.cours.avant, dernier: r.cours.dernier, devise: r.cours.devise } : null,
+      refusDeLaVersionPrecedente: r.refusPrecedent || undefined };
+  }
+  return { sys, donnees, cas: r.depot8k ? "depot8k" : r.depot ? "depot" : r.depeches ? "evenement" : "chiffre" };
 }
 async function envoiClaude(env, sys, donnees) {
   let res, j;
@@ -1536,6 +1546,9 @@ const AN_RELIRE = "Tu relis, avant publication, l'analyse d'une annonce économi
   "f) aucun titre de la watchlist n'est rattaché à tort ; g) aucun conseil d'achat ou de vente, aucune source citée, français clair. Une imprécision de style n'est pas une erreur ; un raccourci ou un effet douteux en est une. " +
   "Réponds uniquement par un objet JSON {\"ok\": true} ou {\"ok\": false, \"raison\": \"le point précis à corriger\"}.";
 
+// 8-K hors résultats (11 déc. 2026, NXPI) : l'annonce est propre à la société, lue dans le texte du dépôt
+const AN_8K = "Cas particulier : l'annonce est un dépôt 8-K d'une société (texteDuDepot = son texte officiel). L'analyse dit d'abord ce que contient réellement ce texte (opération, parties, montants, durée, conditions), puis ce que cela change pour la société elle-même. " +
+  "Elle ne rattache l'annonce à aucun autre titre ni à un thème de marché que le texte du dépôt ne nomme pas. Si refusDeLaVersionPrecedente est présent, évite exactement cette erreur.";
 // Événement sans chiffre (audition, conférence, journée investisseurs) : « ce qui en sort », 10 déc. 2026
 const AN_L_EV = { resume: [30, 200], texte: [200, 1100] };
 const AN_FORMAT_EV = "Réponds uniquement par un objet JSON {\"filtre\": \"oui|partiel|non\", \"resume\": \"...\", \"texte\": \"...\"}. filtre : oui si des dépêches parues après le début rapportent le contenu réel de l'événement (déclarations, décisions, annonces, chiffres, réactions de participants), partiel si seulement quelques bribes, non si rien n'a filtré. " +
@@ -1664,7 +1677,10 @@ async function analyseLibre(env, e, r, doc, P, imp, ev = false) {
   // (l'audition de NVDA était commentée avec la Fed et l'indice des prix), et une seule rédaction relue
   const cpl = ev === "complement";
   if (ev) { delete donnees.marche; delete donnees.contexteDuMatin; delete donnees.attendu; delete donnees.precedent; delete donnees.societe; imp = 1; }
-  const S_REDAC = cpl ? AN_REDAC_CPL : ev ? AN_REDAC_EV : AN_REDAC, S_SYNTH = cpl ? AN_SYNTH_CPL : ev ? AN_SYNTH_EV : AN_SYNTH, S_RELIRE = cpl ? AN_RELIRE_CPL : ev ? AN_RELIRE_EV : AN_RELIRE, L = cpl ? AN_L_CPL : ev ? AN_L_EV : undefined;
+  const k8 = !ev && !!r.depot8k;
+  if (k8) { delete donnees.marche; delete donnees.watchlistParSecteur; }
+  const P8 = k8 ? " " + AN_8K : "";
+  const S_REDAC = cpl ? AN_REDAC_CPL : ev ? AN_REDAC_EV : AN_REDAC + P8, S_SYNTH = cpl ? AN_SYNTH_CPL : ev ? AN_SYNTH_EV : AN_SYNTH + P8, S_RELIRE = cpl ? AN_RELIRE_CPL : ev ? AN_RELIRE_EV : AN_RELIRE + P8, L = cpl ? AN_L_CPL : ev ? AN_L_EV : undefined;
   const D = JSON.stringify(donnees);
   const rediger = async (sys, extra, excl, err = null) => {
     // 2 essais : la 2e fois, la règle serveur refusée est renvoyée au rédacteur (err : critique du relecteur, s'il y en a une)
@@ -1687,7 +1703,7 @@ async function analyseLibre(env, e, r, doc, P, imp, ev = false) {
     const c = await anEssayer(env, P, [a.fam], AN_CONTRA, JSON.stringify({ donnees, analyse: a.o }), log, rates);
     if (c && Array.isArray(c.o.objections)) {
       modeles.push("contradiction " + c.k);
-      const s = await rediger(AN_SYNTH, { analyse: a.o, objections: c.o }, [c.fam]);
+      const s = await rediger(S_SYNTH, { analyse: a.o, objections: c.o }, [c.fam]);
       if (s.o) { a = s; mode = "débat"; modeles.push("synthèse " + s.k); } else log.push("synthèse impossible, 1re analyse gardée : " + s.err);
     } else log.push("pas de contradicteur disponible : relecture simple");
   }
@@ -1718,7 +1734,7 @@ async function analyser(env, e, r, doc, genre) {
 }
 async function analyseGratuite(env, e, r, doc, imp, ev = false) {
   if (!env.GH_TOKEN || !anListe(env).length) return { bloque: "aucune IA gratuite configurée" };
-  const cle = (e.jour + " " + e.heure + " " + e.nom).slice(0, 160);
+  const cle = (e.jour + " " + e.heure + " " + e.nom).slice(0, 150) + (e.relance ? " #" + e.relance : "");
   NREQ++;
   let { P, sha } = await anCompteur(env);
   if ((P.cles[cle] || 0) >= 2) return { bloque: "2 essais déjà faits pour cette annonce" };
@@ -1791,6 +1807,8 @@ async function analyseTest(env, url) {
 // n'avaient aucune analyse. Même règle : 3/3 Claude, 2/3 et 1/3 IA gratuites. Écrit dans le journal (champ analyse de l'événement).
 // Une par minute, quand la minute est calme. Rattrapage d'un jour passé : /journal-analyses-go?jour=AAAA-MM-JJ (2/3 et 1/3 seulement).
 const J_TYPES_SOC = ["depot_reglementaire", "resultats"];
+const J_ESSAIS = 3;
+const J_RUB = { "1.01": "accord important signé", "1.02": "fin d'un accord important", "2.01": "acquisition ou cession d'actifs", "2.03": "nouvelle dette ou garantie", "2.05": "plan de restructuration", "2.06": "dépréciation", "3.01": "cotation menacée", "4.02": "comptes passés à corriger", "5.01": "changement de contrôle", "5.02": "départ ou arrivée de dirigeants", "7.01": "communication au marché", "8.01": "autre événement", "9.01": "pièces jointes" };
 function jImpServeur(E, wl) {
   const d = E.donnees || {};
   if (E.type === "chiffre_macro" || E.type === "banque_centrale") return d.importance >= 1 ? 3 : d.importance === 0 ? 2 : 1;
@@ -1822,14 +1840,17 @@ async function journalAnalyses(env, now, opts = {}) {
   // 10 déc. 2026 (CPI) : une carte du brief déjà analysée par Claude gardait son analyse pour elle seule ; les lignes du journal
   // restaient sans analyse et la vigie passait la pastille au rouge. Son analyse est désormais recopiée dans le journal.
   const copies = [];
+  // 11 déc. 2026 (NXPI) : un refus du relecteur était définitif et la carte restait vide sans alerte. Désormais relancé
+  // 3 fois (20 min d'écart, avec la raison du refus), puis signalé par la vigie dans la pastille de santé.
+  const relancable = E => E.analyse && E.analyse.refus && !E.analyse.texte && (E.analyse.essais || 1) < J_ESSAIS && now - Date.parse(E.analyse.a || 0) > 20 * 60e3;
   const cands = J.evenements.filter(E => {
-    if (E.analyse) return false;
+    if (E.analyse && !relancable(E)) return false;
     const d = E.donnees || {}, t = Date.parse(E.quand), age = now - t;
     if (!opts.jour && (age < 0 || age > 6 * 36e5)) return false;
     if (E.type === "chiffre_macro" || E.type === "banque_centrale") {
       if (d.publie == null) return false;
       const mates = pubs.get(jPubCle(E));
-      if (mates.some(x => x.analyse)) return false;                     // publication déjà analysée (ou refusée) par une autre ligne
+      if (mates.some(x => x !== E && x.analyse && !relancable(x))) return false;   // publication déjà analysée (ou refusée) par une autre ligne
       // attendre que toutes les lignes attendues du communiqué soient publiées (10 min au plus)
       if (!opts.jour && age < 10 * 60e3 && mates.some(x => (x.donnees || {}).attendu != null && (x.donnees || {}).publie == null)) return false;
       const b = jBriefMacro(brief, mates, now);
@@ -1838,6 +1859,8 @@ async function journalAnalyses(env, now, opts = {}) {
     } else if (J_TYPES_SOC.includes(E.type)) {
       const tk = (E.tickers || [])[0];
       if (!(d.important || d.comptes) || !wl.has(tk) || (!opts.jour && age < 20 * 60e3)) return false;
+      // 8-K hors résultats : attendre son texte (veilleur GitHub, 3 essais) sans bloquer les autres cartes ; 3 h au plus
+      if (E.type !== "resultats" && /^8-K/i.test(d.forme || "") && !d.texte && (d.essaisTexte || 0) < 3 && !opts.jour && age < 3 * 36e5) return false;
       // rapport 10-Q, 10-K, 20-F attendu par une carte du brief : depot() et la vigie l'analysent ; filet au bout de 60 min
       if (d.comptes) {
         const b = (brief.semaine || []).find(x => estDepot(x) && new RegExp("^\\s*" + String(tk).replace(".", "\\.") + "\\b").test(x.nom || "") && [jour, parisJour(t - 864e5)].includes(String(x.date || "").slice(0, 10)));
@@ -1859,6 +1882,7 @@ async function journalAnalyses(env, now, opts = {}) {
   if (recopiees.length) return { recopiees, jour };
   if (!cands.length) return { rien: "aucune carte à analyser", jour };
   const E = cands[0], d = E.donnees || {}, imp = impPub(E), tq = Date.parse(E.quand);
+  const essai = E.analyse && E.analyse.refus ? (E.analyse.essais || 1) + 1 : 1, refusPrecedent = E.analyse && E.analyse.refus || null;
   const hm = new Date(tq + offP).toISOString().slice(11, 16);
   const fu = (x, y) => x == null ? null : String(x).replace(".", ",") + (y.unite ? (y.unite === "%" ? " %" : " " + y.unite) : "");
   const f = x => fu(x, d);
@@ -1879,15 +1903,23 @@ async function journalAnalyses(env, now, opts = {}) {
     const tk = E.tickers[0], news = await depeches(env, tk, tq, { mots: motsCles({ nom: E.titre }) }), px = await mouvement(tk, tq);
     r = { valeur: E.titre + " : déposé sur EDGAR à " + hm, sens: null, cours: px, depeches: news.slice(0, 10).map(x => ({ titre: x.titre, resume: x.resume, heure: x.heure, source: x.source, surLEvenement: x.pertinent })),
       depot: { statut: (d.forme || "Rapport") + " déposé sur EDGAR à " + hm + " (Paris)", extraitDuRapport: d.extrait || null, lien: E.lien || null } };
+  } else if (String(d.forme || "").toUpperCase().startsWith("8-K")) {
+    // 8-K hors résultats : le texte du dépôt (rangé par le veilleur GitHub) est la source ; dépêches et cours en complément
+    const tk = E.tickers[0], news = await depeches(env, tk, tq, { mots: motsCles({ nom: E.titre }) }), px = await mouvement(tk, tq);
+    if (!d.texte && !news.length && !px) { await jPoser(env, P_, E.id, { vide: true, a: new Date().toISOString() }); return { rien: "ni texte du 8-K, ni dépêche, ni cours pour " + E.titre }; }
+    r = { valeur: E.titre + " : déposé à " + hm, sens: null, cours: px, refusPrecedent,
+      depeches: news.slice(0, 6).map(x => ({ titre: x.titre, resume: x.resume, heure: x.heure, source: x.source, surLEvenement: x.pertinent })),
+      depot8k: { statut: "8-K déposé sur EDGAR à " + hm + " (Paris)", rubriques: (d.rubriques || []).map(x => x + (J_RUB[x] ? " (" + J_RUB[x] + ")" : "")), texte: d.texte || null } };
   } else {
     const tk = E.tickers[0], news = await depeches(env, tk, tq, { mots: motsCles({ nom: E.titre }) }), px = await mouvement(tk, tq);
     if (!news.length && !px) { await jPoser(env, P_, E.id, { vide: true, a: new Date().toISOString() }); return { rien: "aucune dépêche ni cours pour " + E.titre }; }
     r = { valeur: E.titre + " : déposé à " + hm, sens: null, enCours: false, cours: px,
       depeches: news.slice(0, 10).map(x => ({ titre: x.titre, resume: x.resume, heure: x.heure, source: x.source, surLEvenement: x.pertinent })) };
   }
+  if (essai > 1) { pe.relance = essai; r.refusPrecedent = refusPrecedent; }
   const a = await analyser(env, pe, r, brief, "annonce");
   if (!a.texte) {
-    if (a.bloque || a.rejet) await jPoser(env, P_, E.id, { refus: String(a.rejet || a.bloque).slice(0, 200), a: new Date().toISOString() }, jPubCle(E));
+    if (a.bloque || a.rejet) await jPoser(env, P_, E.id, { refus: String(a.rejet || a.bloque).slice(0, 200), essais: essai, a: new Date().toISOString() }, jPubCle(E));
     return { carte: E.titre, importance: imp, echec: a.rejet || a.bloque || a.erreur, log: a.log };
   }
   await jPoser(env, P_, E.id, { texte: a.texte, etiquette: a.etiquette, a: new Date().toISOString() }, jPubCle(E));
@@ -1900,7 +1932,7 @@ async function jPoser(env, P_, id, an, pub = null) {
   for (let k = 0; k < 3; k++) {
     NREQ++; const { v: J, sha } = await lireJson(env, P_); const E = J && J.evenements.find(x => x.id === id); if (!E) return false;
     E.analyse = an; NREQ++;
-    if (pub) for (const x of J.evenements) if (x !== E && !x.analyse && jPubCle(x) === pub) x.analyse = { ref: id, a: an.a };
+    if (pub) for (const x of J.evenements) if (x !== E && (!x.analyse || (x.analyse.ref && an.texte)) && jPubCle(x) === pub) x.analyse = { ref: id, a: an.a };
     const w = await gh(env, P_, { method: "PUT", body: JSON.stringify({ message: "Journal : analyse " + String(E.titre || "").slice(0, 60), content: b64e(JSON.stringify(J, null, 1) + "\n"), sha }) });
     if (w.ok) return true;
   }
@@ -3638,10 +3670,11 @@ async function vigie(env, now) {
     const briefTk = new Set(ev.filter(x => x.type === "resultats" || estDepot(x)).map(x => ((x.nom || "").match(/^\s*([A-Z][A-Z0-9.]{0,9})\b/) || [])[1]).filter(Boolean));
     for (const E of (J && J.evenements) || []) {
       const d = E.donnees || {}, age = (now - Date.parse(E.quand)) / 60000;
-      if (E.analyse || age < 30 || age > 6 * 60) continue;
+      const an = E.analyse;
+      if ((an && (an.texte || an.ref)) || age < 30 || age > 6 * 60) continue;
       const pub = (E.type === "chiffre_macro" || E.type === "banque_centrale") ? d.publie != null && jImpServeur(E, wl) >= 2
         : J_TYPES_SOC.includes(E.type) && d.important !== false && (d.important || d.comptes) && wl.has((E.tickers || [])[0]) && !briefTk.has((E.tickers || [])[0]);
-      if (pub) manque.push({ nom: E.titre, depuisMin: Math.round(age), raison: "carte du journal sans analyse" });
+      if (pub) manque.push({ nom: E.titre, depuisMin: Math.round(age), raison: an && an.refus ? "analyse refusée (" + (an.essais || 1) + "/" + J_ESSAIS + ") : " + String(an.refus).slice(0, 90) : an && an.vide ? "rien à lire (ni texte, ni dépêche, ni cours)" : "carte du journal sans analyse" });
     }
   } catch (x) {}
   VG_ETAT = { maj: new Date(now).toISOString(), manque: manque.slice(0, 8), relancees: fait };

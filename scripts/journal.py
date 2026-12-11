@@ -520,16 +520,58 @@ def extrait_rapport(lien):
     return out[:14000] or None
 
 
+def texte_8k(lien):
+    """texte d'un 8-K hors résultats (11 déc. 2026, NXPI 1.01 et 2.03 analysé sans son contenu, puis refusé) :
+    corps du document 8-K à partir de la première rubrique (« Item 1.01 »…), puis début de la pièce 99.1 s'il y en a une.
+    Le serveur Cloudflare, que la SEC refuse, en tire l'analyse. 7 000 caractères au plus."""
+    b = get(lien)
+    if not b:
+        return None
+    s = b.decode("utf-8", "replace")
+    morceaux = []
+    for types, n in ((("8-K", "8-K/A"), 5500), (("EX-99.1", "EX-99"), 2500)):
+        u = None
+        for r in re.findall(r"<tr[^>]*>(.*?)</tr>", s, re.S | re.I):
+            if any(re.search(r">\s*" + re.escape(ty) + r"\s*<", r) for ty in types):
+                h = re.search(r'href="([^"]+\.(?:htm|html|txt))"', r, re.I)
+                if h:
+                    u = urllib.parse.urljoin("https://www.sec.gov", h.group(1).replace("/ix?doc=", ""))
+                    break
+        if not u:
+            continue
+        d = get(u)
+        if not d:
+            continue
+        t = html.unescape(re.sub(r"<[^>]+>", " ", d.decode("utf-8", "replace")[:400000]))
+        t = re.sub(r"\s+", " ", t).strip()
+        if types[0] == "8-K":
+            m = re.search(r"Item\s+[1-8]\.\d\d", t, re.I)
+            t = t[m.start():] if m else t
+            t = re.split(r"\bSIGNATURES?\b\s+Pursuant to", t, flags=re.I)[0]
+        if t:
+            morceaux.append(("PIÈCE 99.1 : " if types[0] != "8-K" else "") + t[:n])
+    return " | ".join(morceaux)[:7000] or None
+
+
 def communiques_manquants():
     jour = JOUR_P(MAINTENANT)
     J, _ = lire("data/journal/" + jour + ".json")
     rap = lambda x: x.get("type") == "depot_reglementaire" and (x.get("donnees") or {}).get("comptes")
+    k8 = lambda x: x.get("type") in ("depot_reglementaire", "communique") and str((x.get("donnees") or {}).get("forme", "")).upper().startswith("8-K") \
+        and (x.get("donnees") or {}).get("important") and "texte" not in (x.get("donnees") or {}) and (x.get("donnees") or {}).get("essaisTexte", 0) < 3
+    K = [x for x in sorted((J or {}).get("evenements") or [], key=lambda y: y.get("quand", ""), reverse=True)
+         if str(x.get("id", "")).startswith("sec:") and x.get("lien") and k8(x)][:3]
     L = [x for x in sorted((J or {}).get("evenements") or [], key=lambda y: y.get("quand", ""), reverse=True) if str(x.get("id", "")).startswith("sec:")
          and (x.get("type") == "resultats" or rap(x)) and x.get("lien") and "communique" not in (x.get("donnees") or {}) and "extrait" not in (x.get("donnees") or {})
          and (x.get("donnees") or {}).get("essaisCommunique", 0) < 3][:3]
-    if not L:
+    if not L and not K:
         return 0
     lus = {}
+    for x in K:
+        try:
+            lus[x["id"]] = ("texte", texte_8k(x["lien"]))
+        except RuntimeError:
+            lus[x["id"]] = ("texte", None)
     for x in L:
         g = {}
         try:
@@ -547,10 +589,11 @@ def communiques_manquants():
         for y in v.get("evenements") or []:
             if y.get("id") in lus:
                 d = y.setdefault("donnees", {})
+                cle_essais = "essaisTexte" if lus[y["id"]][0] == "texte" else "essaisCommunique"
                 if lus[y["id"]][1]:
-                    d[lus[y["id"]][0]] = lus[y["id"]][1]; d.pop("essaisCommunique", None)
+                    d[lus[y["id"]][0]] = lus[y["id"]][1]; d.pop(cle_essais, None)
                 else:
-                    d["essaisCommunique"] = d.get("essaisCommunique", 0) + 1
+                    d[cle_essais] = d.get(cle_essais, 0) + 1
         v["maj"] = ISO(MAINTENANT)
         return v
     ecrire("data/journal/" + jour + ".json", fusion, "Journal : texte de " + str(len(lus)) + " communiqué(s) de résultats")
