@@ -1807,7 +1807,7 @@ async function analyseTest(env, url) {
 // n'avaient aucune analyse. Même règle : 3/3 Claude, 2/3 et 1/3 IA gratuites. Écrit dans le journal (champ analyse de l'événement).
 // Une par minute, quand la minute est calme. Rattrapage d'un jour passé : /journal-analyses-go?jour=AAAA-MM-JJ (2/3 et 1/3 seulement).
 const J_TYPES_SOC = ["depot_reglementaire", "resultats"];
-const J_ESSAIS = 3;
+const J_ESSAIS = 4;
 const J_RUB = { "1.01": "accord important signé", "1.02": "fin d'un accord important", "2.01": "acquisition ou cession d'actifs", "2.03": "nouvelle dette ou garantie", "2.05": "plan de restructuration", "2.06": "dépréciation", "3.01": "cotation menacée", "4.02": "comptes passés à corriger", "5.01": "changement de contrôle", "5.02": "départ ou arrivée de dirigeants", "7.01": "communication au marché", "8.01": "autre événement", "9.01": "pièces jointes" };
 function jImpServeur(E, wl) {
   const d = E.donnees || {};
@@ -1859,8 +1859,8 @@ async function journalAnalyses(env, now, opts = {}) {
     } else if (J_TYPES_SOC.includes(E.type)) {
       const tk = (E.tickers || [])[0];
       if (!(d.important || d.comptes) || !wl.has(tk) || (!opts.jour && age < 20 * 60e3)) return false;
-      // 8-K hors résultats : attendre son texte (veilleur GitHub, 3 essais) sans bloquer les autres cartes ; 3 h au plus
-      if (E.type !== "resultats" && /^8-K/i.test(d.forme || "") && !d.texte && (d.essaisTexte || 0) < 3 && !opts.jour && age < 3 * 36e5) return false;
+      // 8-K hors résultats : attendre son texte (veilleur GitHub, 3 essais) sans bloquer les autres cartes ; 5 h au plus
+      if (E.type !== "resultats" && /^8-K/i.test(d.forme || "") && !d.texte && (d.essaisTexte || 0) < 3 && !opts.jour && age < 5 * 36e5) return false;
       // rapport 10-Q, 10-K, 20-F attendu par une carte du brief : depot() et la vigie l'analysent ; filet au bout de 60 min
       if (d.comptes) {
         const b = (brief.semaine || []).find(x => estDepot(x) && new RegExp("^\\s*" + String(tk).replace(".", "\\.") + "\\b").test(x.nom || "") && [jour, parisJour(t - 864e5)].includes(String(x.date || "").slice(0, 10)));
