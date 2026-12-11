@@ -2472,6 +2472,53 @@ function pqMarche(e, mc) {
 const PQ_SYS_M = PQ_SYS.replace("Une action a bougé (données : mouvement) et tu reçois TOUT ce qui est paru sur elle depuis la clôture précédente", "L'indice Nasdaq 100 (donc le marché américain) a bougé (données : mouvement) et tu reçois les dépêches générales du marché et les chiffres économiques publiés depuis la clôture précédente")
   .replace("Ta seule tâche : dire quelle information explique le mouvement", "Ta seule tâche : dire quelle information explique le mouvement du MARCHÉ entier (chiffre d'inflation ou d'emploi, banque centrale, droits de douane, géopolitique, grande société qui entraîne tout un pan de la cote, taux longs)")
   .replace("\"categorie\": \"resultats|prevision|analyste|annonce|financement|dirigeant|autorite|justice|client_concurrent|secteur|marche|inconnue\"", "\"categorie\": \"macro|banque_centrale|politique|geopolitique|grande_societe|taux|secteur|marche|inconnue\"");
+// Entonnoir (11 déc. 2026, idée de tHIBS) : le titre bouge-t-il seul, avec son secteur, ou avec tout le marché ? On cherche la cause au bon étage :
+// marché (macro, Fed, géopolitique), secteur (news du secteur, d'un acteur qui l'entraîne), titre (news propre). Chaque étage reçoit la cause de l'étage au-dessus.
+const SEC_EN = { SMH: "semiconductor stocks", IGV: "software stocks", CIBR: "cybersecurity stocks", XLK: "tech stocks", XLC: "internet communication stocks", XLY: "consumer discretionary stocks", XLP: "consumer staples stocks",
+  XLV: "healthcare stocks", XBI: "biotech stocks", IHI: "medical device stocks", XLE: "energy stocks oil", XLU: "utilities stocks power", URA: "uranium nuclear stocks", GDX: "gold miners stocks", XLI: "industrial stocks",
+  XLB: "materials chemicals stocks", XLF: "bank stocks", XLRE: "REIT stocks", QTUM: "quantum computing stocks", WGMI: "bitcoin miners stocks", ITA: "defense stocks", UFO: "space stocks", KWEB: "Chinese internet stocks", TAN: "solar stocks", ARKK: "growth stocks" };
+const PQ_SYS_S = PQ_SYS_M.replace("L'indice Nasdaq 100 (donc le marché américain) a bougé (données : mouvement) et tu reçois les dépêches générales du marché et les chiffres économiques publiés depuis la clôture précédente",
+  "Un secteur entier a bougé plus que le marché (données : mouvement, avec la cause déjà établie pour le marché) et tu reçois les dépêches sur ce secteur, sur le fonds qui le suit et sur ses sociétés, publiées depuis la clôture précédente")
+  .replace("dire quelle information explique le mouvement du MARCHÉ entier (chiffre d'inflation ou d'emploi, banque centrale, droits de douane, géopolitique, grande société qui entraîne tout un pan de la cote, taux longs)",
+  "dire quelle information explique ce que le SECTEUR a fait EN PLUS du marché (résultats ou avertissement d'un grand acteur du secteur, avis d'analyste sur le secteur, prix d'une matière, décision publique, demande, droits de douane ciblés) ; si l'écart avec le marché est faible, dis que c'est le marché")
+  .replace("\"categorie\": \"macro|banque_centrale|politique|geopolitique|grande_societe|taux|secteur|marche|inconnue\"", "\"categorie\": \"grande_societe|analyste|matiere|politique|demande|taux|macro|marche|inconnue\"");
+async function pqSecteurAnalyser(env, info, J, now) {
+  const { sym, nom, g, m, t0, tA, membres, causeMarche } = info, S = [], vu = new Set();
+  const ajoute = x => { const k = pqNorm(x.titre).replace(/[^a-z0-9]/g, "").slice(0, 60); if (!x.titre || !k || vu.has(k) || !(x.quand >= t0 - 3 * 36e5 && x.quand <= tA + 10 * 60e3)) return; vu.add(k); S.push(x); };
+  const tv = await tvNews(sym, ""); for (const x of tv.items) ajoute(Object.assign(x, { resume: "", origine: "dépêche" }));
+  try { NREQ++; const r = await fetch("https://news.google.com/rss/search?q=" + encodeURIComponent((SEC_EN[sym] || nom) + " when:1d") + "&hl=en-US&gl=US&ceid=US:en", { headers: { "User-Agent": UA } });
+    for (const x of lireRss(await r.text()).slice(0, 25)) ajoute({ titre: x.titre.replace(/\s+-\s+[^-]{2,60}$/, ""), resume: "", quand: x.quand, media: x.source, lien: null, origine: "dépêche" }); } catch (x) {}
+  // dépêches de ses sociétés qui en citent plusieurs ou parlent du secteur (« Micron et Intel reculent, les puces entraînées par… »)
+  const motsS = new RegExp("\\b(" + String(SEC_EN[sym] || "").split(" ")[0] + "|sector|industry|peers|stocks)\\b", "i");
+  for (const L of Object.values(J)) for (const x of L) if (x.type === "depeche" && (x.tickers || []).some(t => membres.includes(t))) { const ti = String(x.titre || "").replace(/^[A-Z0-9._-]+ : /, "");
+    if (motsS.test(ti) || membres.filter(t => new RegExp("\\b" + t + "\\b").test(ti)).length >= 2) ajoute({ titre: ti, resume: "", quand: Date.parse(x.quand), media: x.source || "", lien: x.lien || null, origine: "dépêche" }); }
+  const L = S.sort((a, b) => a.quand - b.quand).slice(-16);
+  if (!L.length) return { cause: { oui: false, categorie: "inconnue", confiance: "moyenne", texte: "Aucune dépêche sur ce secteur trouvée.", par: "calcul" }, appels: 0, sources: 0, diag: { tv: tv.err || tv.items.length } };
+  let lus = 0; for (const x of L.slice().reverse()) { if (lus >= 2) break; if (x.tvId) { lus++; const s = await tvStory(x.tvId); if (s) x.article = s.slice(0, 1600); } }
+  const donnees = { mouvement: { secteur: nom, fonds: sym, variationPct: g, marche: { nom: "Nasdaq 100", variationPct: m, causeEtablie: causeMarche || "non établie" }, ecartAvecLeMarchePoints: Math.round((g - m) * 10) / 10, societesSuiviesQuiBougent: membres, depuisLaCloturePrecedente: pqJH(t0), derniereMesure: pqJH(tA) },
+    sources: L.map((x, i) => ({ n: i + 1, heureParis: pqJH(x.quand), minutesParRapportAuDecrochage: Math.round((x.quand - t0) / 60e3), origine: x.origine, media: x.media, titre: x.titre, article: x.article })) };
+  const { P, sha } = await anCompteur(env).catch(() => ({ P: { pause: {} }, sha: null })); NREQ++;
+  const pause0 = JSON.stringify(P.pause || {}), log = []; let appels = 0, aCorriger = null, res = null, verif = null;
+  for (let k = 0; k < 2 && !res; k++) {
+    const g1 = await anEssayer(env, P, [], PQ_SYS_S, JSON.stringify(aCorriger ? Object.assign({ aCorriger }, donnees) : donnees), log, new Set()); appels++;
+    if (!g1 || !g1.o) break;
+    const c = pqControle(g1.o, L, t0, tA, Math.sign(g), /^(grande_societe|analyste|matiere|politique|demande|taux|macro|marche)$/);
+    if (c.erreur) { aCorriger = c.erreur; log.push(g1.k + " refusé : " + c.erreur); continue; }
+    const rl = await anEssayer(env, P, [g1.fam], PQ_RELIRE.replace("le mouvement d'une action", "le mouvement d'un secteur entier"), JSON.stringify({ donnees, reponse: g1.o }), log, new Set()); appels++;
+    if (rl && rl.o && rl.o.ok === false) { aCorriger = "relecteur : " + String(rl.o.raison || "").slice(0, 300); log.push(aCorriger); continue; }
+    verif = { redacteur: g1.k, relecteur: rl ? rl.k : null }; res = c.cause;
+  }
+  if (JSON.stringify(P.pause || {}) !== pause0) await anEcrire(env, P, sha).catch(() => {});
+  return { cause: res || { oui: false, categorie: "inconnue", confiance: "faible", texte: "Cause propre au secteur non confirmée.", par: "ia" }, verif, appels, log, sources: L.length, diag: { tv: tv.err || tv.items.length } };
+}
+function pqSecteur(e, sc, mc) {
+  const d = e.donnees || {}, t = e.tickers[0], G = d.groupe || {};
+  let txt = t + " " + (d.var < 0 ? "recule" : "monte") + " de " + pqFr(Math.abs(d.var)).replace("+", "") + " % avec tout son secteur (" + G.nom + ", fonds " + G.sym + " " + pqFr(G.var) + " %) : rien de propre à la société.";
+  const c = sc && sc.cause;
+  if (c && c.oui) return { oui: true, categorie: c.categorie === "marche" ? "marche" : "secteur", confiance: c.confiance, texte: (c.categorie === "marche" ? "Le marché : " : "Le secteur : ") + c.texte + " " + txt, source: c.source, preuve: c.preuve, apresCoup: c.apresCoup, scA: sc.a, par: "ia" };
+  if (sc && sc.propre === false && mc && mc.cause && mc.cause.oui) return { oui: true, categorie: "marche", confiance: mc.cause.confiance, texte: "Le marché : " + mc.cause.texte + " " + txt, source: mc.cause.source, scA: sc.a, par: "ia" };
+  return { oui: true, categorie: "secteur", confiance: null, texte: txt + (sc && sc.cause ? " La raison du mouvement du secteur n'est pas établie par une source fiable." : " La raison du mouvement du secteur est en cours de recherche."), scA: sc && sc.a, par: "calcul" };
+}
 async function pqMarcheAnalyser(env, info, J, now) {
   const { t0, tA, deb, fin, v } = info, S = [], vu = new Set();
   const ajoute = x => { const k = pqNorm(x.titre).replace(/[^a-z0-9]/g, "").slice(0, 60); if (!k || vu.has(k) || !(x.quand >= t0 - 60 * 60e3 && x.quand <= tA + 10 * 60e3)) return; vu.add(k); S.push(x); };
@@ -2535,16 +2582,37 @@ async function pourquoi(env, now, opts = {}) {
     const r = await pqMarcheAnalyser(env, { t0, tA, deb: X ? Date.parse(X.debut) : t0, fin: X ? Date.parse(X.fin) : tA, v }, J, now);
     ia.n += r.appels || 0; f.v.marche = { var: v, a: new Date(now).toISOString(), essais: ((mc && mc.essais) || 0) + 1, cause: r.cause, verif: r.verif, sources: r.sources, journal: (r.log || []).slice(-6) }; f.chg = true;
     fait = { marche: v, cause: r.cause, journal: (r.log || []).slice(-6) }; }
+  // étage secteur : un secteur qui bouge (fonds à 1,5 % ou plus) avec au moins un titre suivi « porté par son groupe »
+  for (const s of seances) { const f = F[s]; f.v.secteurs = f.v.secteurs || {};
+    const grp = {}; for (const e of mv.values()) { if (!e.id.endsWith(":" + s)) continue; const G = e.donnees.groupe; if (!G || !G.sym) continue;
+      const x = grp[G.sym] = grp[G.sym] || { sym: G.sym, nom: G.nom, g: G.var, m: (e.donnees.marche || {}).var, t0: Date.parse(e.donnees.depuis), tA: Date.parse(e.donnees.a), membres: [], porte: 0 };
+      x.membres.push(e.tickers[0]); if (e.donnees.verdict === "groupe") x.porte++; if (e.donnees.a > new Date(x.tA).toISOString()) { x.g = G.var; x.m = (e.donnees.marche || {}).var; x.tA = Date.parse(e.donnees.a); } }
+    for (const x of Object.values(grp)) { if (!x.porte || Math.abs(x.g) < 1.5) continue; const sc = f.v.secteurs[x.sym], age = sc ? now - Date.parse(sc.a) : 1e12;
+      const propre = Math.abs(x.g - (x.m || 0)) >= 1 || Math.sign(x.g) !== Math.sign(x.m || 0);
+      if (!propre) { if (!sc || sc.propre !== false) { f.v.secteurs[x.sym] = { nom: x.nom, var: x.g, a: new Date(now).toISOString(), propre: false, cause: null }; f.chg = true; } continue; }
+      if (sc && sc.cause && (sc.cause.oui || (sc.essais || 0) >= 3) && !(Math.abs(x.g - sc.var) >= 1.5 && age > 40 * 60e3 && (sc.essais || 0) < 4)) continue;
+      if (sc && sc.cause && age < 15 * 60e3) continue;
+      if (fait || !anListe(env).length || ia.n >= PQ_MAX_JOUR || NREQ > 22 || !(opts.force || now - PQ_A > 50e3)) continue;
+      PQ_A = now; const mc = f.v.marche;
+      const r = await pqSecteurAnalyser(env, Object.assign({}, x, { causeMarche: mc && mc.cause && mc.cause.oui ? mc.cause.texte : null }), J, now);
+      ia.n += r.appels || 0; f.v.secteurs[x.sym] = { nom: x.nom, var: x.g, a: new Date(now).toISOString(), propre: true, essais: ((sc && sc.essais) || 0) + 1, cause: r.cause, verif: r.verif, sources: r.sources, journal: (r.log || []).slice(-6), diag: r.diag }; f.chg = true;
+      fait = { secteur: x.sym, cause: r.cause }; } }
   const aFaire = [];
   for (const e of mv.values()) {
     const s = e.id.split(":").pop(), f = F[s]; if (!f) continue;
     const d = e.donnees || {}, it = f.v.items[e.id], cle = cleDe(d);
-    if (it && (it.mesure || {}).a === d.a && !(d.verdict === "marche" && ((it.cause || {}).mcA || null) !== ((f.v.marche || {}).a || null))) continue;
+    const scG = d.groupe && (f.v.secteurs || {})[d.groupe.sym];
+    if (it && (it.mesure || {}).a === d.a && !(d.verdict === "marche" && ((it.cause || {}).mcA || null) !== ((f.v.marche || {}).a || null)) && !(d.verdict === "groupe" && ((it.cause || {}).scA || null) !== ((scG || {}).a || null))) continue;
     const base = { t: e.tickers[0], seance: s, mesure: { var: d.var, anormal: d.anormal, habituel: d.habituel, multiple: d.multiple, verdict: d.verdict, resiste: !!d.resiste, marche: d.marche, groupe: d.groupe ? { sym: d.groupe.sym, nom: d.groupe.nom, var: d.groupe.var } : null, decrochage: d.decrochage, depuis: d.depuis, a: d.a, ref: d.ref, dernier: d.dernier } };
     if (d.verdict === "marche") {
       const c = pqMarche(e, f.v.marche), n = Object.assign(it || {}, base, { cle, a: new Date(now).toISOString() });
       const der = (n.historique || []).slice(-1)[0];
       n.cause = c; if (!der || der.categorie !== "marche") { n.historique = (n.historique || []).concat([{ a: n.a, var: d.var, categorie: c.categorie, confiance: c.confiance, texte: c.texte }]).slice(-8); n.premiere = n.premiere || n.historique[0]; }
+      f.v.items[e.id] = n; f.chg = true; continue;
+    }
+    if (d.verdict === "groupe" && scG) {
+      const c = pqSecteur(e, scG, f.v.marche), n = Object.assign(it || {}, base, { cle, a: new Date(now).toISOString() });
+      n.cause = c; const der = (n.historique || []).slice(-1)[0]; if (!der || der.texte !== c.texte) { n.historique = (n.historique || []).concat([{ a: n.a, var: d.var, categorie: c.categorie, confiance: c.confiance, texte: c.texte }]).slice(-8); n.premiere = n.premiere || n.historique[0]; }
       f.v.items[e.id] = n; f.chg = true; continue;
     }
     // analyse IA : nouveau mouvement, ou mouvement qui a changé (décrochage, 2 points de plus), ou cause encore inconnue (nouvelles plus tardives)
@@ -2557,7 +2625,8 @@ async function pourquoi(env, now, opts = {}) {
   if (!fait && aFaire.length && anListe(env).length && ia.n < PQ_MAX_JOUR && NREQ < 26 && (opts.force || now - PQ_A > 50e3)) {
     PQ_A = now;
     const x = aFaire[0];
-    const r = await pqAnalyser(env, x.e, J, mv, now);
+    const fx = F[x.s].v, G = x.e.donnees.groupe, scx = G && (fx.secteurs || {})[G.sym];
+    const r = await pqAnalyser(env, x.e, J, mv, now, { marche: fx.marche && fx.marche.cause && fx.marche.cause.oui ? fx.marche.cause.texte : null, secteur: scx && scx.cause && scx.cause.oui ? scx.cause.texte : null });
     ia.n += r.appels || 0;
     const it = Object.assign(x.it || {}, x.base, { cle: x.cle, a: new Date(now).toISOString(), essais: ((x.it && x.it.essais) || 0) + 1 });
     if (r.cause) {
@@ -2623,14 +2692,14 @@ const PQ_TRI = "Tu tries des informations pour TRADY. Une action a bougé (donn�
   "explique : oui seulement si c'est un fait (ou un récit qui rapporte un fait) publié avant ou pendant le mouvement, dans le bon sens, assez gros pour peser ; peut_etre si plausible mais faible ou incertain ; non sinon. " +
   "Une opinion, un article sur le passé ou une publication sans lien n'explique jamais rien. Réponds uniquement par un objet JSON {\"tri\": [{\"n\": numéro, \"lien\": \"direct|secteur|marche|aucun\", \"nature\": \"fait|recit|opinion\", \"explique\": \"oui|peut_etre|non\", \"pourquoi\": \"8 à 20 mots\"}]} avec une entrée par publication.";
 const PQ_SYNTH = "Tu es l'analyste de TRADY, l'outil d'un investisseur particulier débutant. Une action a bougé (données : mouvement) ; tu reçois les publications RETENUES après un tri sévère (titre, extrait, parfois le texte complet, heure, minutes par rapport au décrochage) et le contexte du marché et du secteur. " +
-  "Explique précisément ce qui a fait bouger le titre AUJOURD'HUI. Méthode : 1) commence par la part du marché et du secteur (données chiffrées fournies) ; 2) puis les causes propres, de la plus importante à la moins importante, chacune appuyée par une publication ; 3) une cause doit être un fait daté, dans le bon sens, publié avant ou pendant le mouvement (ou rapporté après coup comme raison par un article : apresCoup vrai), et sa taille doit coller au mouvement ; " +
+  "Explique précisément ce qui a fait bouger le titre AUJOURD'HUI. Méthode (entonnoir) : 1) commence par la part du marché et du secteur (données chiffrées fournies) ; si causeDejaEtablieDuMarche ou causeDejaEtablieDuSecteur sont fournies, reprends-les en une demi-phrase pour cette part, sans les recompter comme causes propres ; 2) puis les causes propres, de la plus importante à la moins importante, chacune appuyée par une publication ; 3) une cause doit être un fait daté, dans le bon sens, publié avant ou pendant le mouvement (ou rapporté après coup comme raison par un article : apresCoup vrai), et sa taille doit coller au mouvement ; " +
   "4) n'empile pas tout ce qui s'est dit sur la société : deux causes au plus, seulement celles qui pèsent ; 5) si aucune publication retenue ne l'explique vraiment, dis-le (causes vide). N'invente rien hors des publications. " +
   "Réponds uniquement par un objet JSON {\"resume\": \"une ou deux phrases en français (320 caractères au plus) qui disent ce qui s'est passé, comme à un ami qui débarque : le fait, et pourquoi il fait bouger le titre ; ou franchement que la cause n'est pas établie\", " +
   "\"causes\": [{\"texte\": \"une phrase en français\", \"categorie\": \"resultats|prevision|analyste|annonce|financement|dirigeant|autorite|justice|client_concurrent|secteur|marche\", \"poids\": \"principale|secondaire\", \"source\": numéro, \"preuve\": \"passage COPIÉ À L'IDENTIQUE de cette publication (20 à 200 caractères)\", \"apresCoup\": true ou false}], " +
   "\"confiance\": \"forte|moyenne|faible\", \"aRetenir\": \"une phrase utile au débutant : ce que ce type de cause dit pour la suite (sans conseil d'achat ni de vente)\"}. Pas de tiret, pas de nom de média, pas de conseil.";
 const PQ_RELIRE2 = "Tu relis, cause par cause, l'explication qu'un autre modèle a donnée au mouvement d'une action (champ reponse), à partir des publications retenues (champ donnees). Pour chaque cause : la publication citée énonce-t-elle bien ce fait ? ce fait concerne-t-il la société ou son secteur ? va-t-il dans le sens du mouvement, avec une taille plausible ? est-il paru avant ou pendant le mouvement, ou rapporté après coup comme raison ? " +
   "Vérifie aussi que le résumé n'affirme rien qui ne soit dans les causes acceptées. Réponds uniquement par un objet JSON {\"causes\": [{\"i\": indice de la cause à partir de 0, \"ok\": true ou false, \"raison\": \"si refus, le point précis\"}], \"resumeOk\": true ou false, \"raisonResume\": \"si refus\"}.";
-async function pqAnalyser(env, e, J, mv, now) {
+async function pqAnalyser(env, e, J, mv, now, etages = {}) {
   const d = e.donnees || {}, t = e.tickers[0], t0 = Date.parse(d.depuis), tA = Date.parse(d.a);
   const D = d.decrochage || {}, deb = D.debut ? Date.parse(D.debut) : t0, fin = D.fin ? Date.parse(D.fin) : tA;
   const sg = Math.sign(d.anormal && d.verdict !== "marche" ? d.anormal : d.var);
@@ -2659,7 +2728,8 @@ async function pqAnalyser(env, e, J, mv, now) {
     .map(m => ({ titre: m.tickers[0], variationPct: m.donnees.var })).slice(0, 6);
   const mouvement = { societe: t + (nom ? " (" + nom + ")" : ""), variationPct: d.var, sens: d.var > 0 ? "hausse" : "baisse", marche: { nom: (d.marche || {}).nom, variationPct: (d.marche || {}).var, partExpliqueeParLeMarchePct: Math.round((d.var - d.anormal) * 10) / 10 },
     ecartPropreFaceAuMarchePoints: d.anormal, ecartHabituelUnJourOrdinaire: d.habituel, groupe: d.groupe ? { nom: d.groupe.nom, variationPct: d.groupe.var, ecartFaceAuGroupe: d.groupe.anormal } : null, titresSemblablesQuiBougentAussi: pairs,
-    depuisLaCloturePrecedente: pqJH(t0), decrochage: D.debut ? (D.ferme ? "Bourse fermée, entre " + pqJH(deb) + " et " + pqJH(fin) : "entre " + pqJH(deb) + " et " + pqH(fin)) + " (heure de Paris)" : "progressif", derniereMesure: pqJH(tA) };
+    depuisLaCloturePrecedente: pqJH(t0), decrochage: D.debut ? (D.ferme ? "Bourse fermée, entre " + pqJH(deb) + " et " + pqJH(fin) : "entre " + pqJH(deb) + " et " + pqH(fin)) + " (heure de Paris)" : "progressif", derniereMesure: pqJH(tA),
+    causeDejaEtablieDuMarche: etages.marche || undefined, causeDejaEtablieDuSecteur: etages.secteur || undefined };
   // pré-tri sans IA : récence et doublons seulement (le tri du fond est fait par l'IA, publication par publication)
   S.sort((a, b) => Math.abs(a.quand - deb) - Math.abs(b.quand - deb));
   const L = S.slice(0, 30).sort((a, b) => a.quand - b.quand);
