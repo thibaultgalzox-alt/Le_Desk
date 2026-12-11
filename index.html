@@ -2703,7 +2703,7 @@ $('#cfg-test').onclick=async e=>{
 };
 $('#cfg-show')&&($('#cfg-show').onclick=e=>{const f=[...document.querySelectorAll('#cfg-form input[id^="cfg-"]')].filter(i=>i.id!=='cfg-ghRepo');const vis=f.some(i=>i.type==='text');f.forEach(i=>{i.type=vis?'password':'text';i._eye&&i._eye()});e.target.textContent=vis?'Afficher les clés':'Masquer les clés'});
 /* ---------- Version de l'appli et mise à jour (même site pour le web, l'iPhone et l'APK Android) ---------- */
-const DESK_VER='2026-12-11 b';
+const DESK_VER='2026-12-11 c';
 if('serviceWorker' in navigator&&location.protocol==='https:'){
   const hadCtl=!!navigator.serviceWorker.controller;let reloaded=false;
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadCtl&&!reloaded){reloaded=true;location.reload()}});
@@ -3176,18 +3176,23 @@ const PQ_CONF={forte:['Sûr','up'],moyenne:['Probable',''],faible:['Fragile','do
 function pqSrc(x,lead){if(!x)return'';const m=x.minutes;const q=m==null?'':m<-5?'paru '+mvDur(m)+' avant le décrochage':m>15?'paru '+mvDur(m)+' après le début du décrochage':'paru au moment du décrochage';
   return'<p class="small muted" style="margin:3px 0 0">'+(lead?'':'Aussi : ')+(safeUrl(x.lien)?'<a href="'+esc(x.lien)+'" target="_blank" rel="noopener">'+esc(x.media||x.origine||'source')+'</a>':esc(x.media||x.origine||''))+', '+esc(mvJ(x.quand)+mvH(x.quand))+(q?' · '+esc(q):'')+(lead?'':' · <span data-tr="'+esc(x.titre)+'">'+esc(x.titre)+'</span>')+'</p>'}
 function pqHtml(P,e){const d=(e&&e.donnees)||{},t=(e&&e.tickers||[])[0]||'';
-  if(!P)return d.verdict==='marche'?'':'<p class="small muted" style="margin:6px 0">Recherche de la cause en cours : lecture des articles parus depuis la clôture, vérification, environ 2 minutes.</p>';
-  const c=P.cause||{};const cf=PQ_CONF[c.confiance]||['',''];let h='<div class="recap pq">';
-  if(c.oui&&c.categorie!=='marche'){
-    h+='<p class="rc-k">Pourquoi ça bouge · '+esc(PQ_CAT[c.categorie]||c.categorie||'')+' <span class="tag '+cf[1]+'">'+esc(cf[0])+'</span>'+(c.apresCoup?' <span class="tag">rapporté après coup</span>':'')+'</p>'
-      +'<p class="rc-r" style="font-weight:600">'+esc(c.texte)+'</p>'+pqSrc(c.source,true)+(c.autres||[]).map(x=>pqSrc(x,false)).join('')
-      +'<p class="small" style="margin:6px 0 0"><b>À retenir</b> : '+(c.confiance==='faible'?'lien fragile, à confirmer avant d\'en tirer quoi que ce soit.':'un mouvement porté par une vraie nouvelle a tendance à se prolonger quelques jours (dérive après annonce) ; c\'est un point de départ pour lire la fiche, pas un signal.')+'</p>'
-      +(c.preuve?'<details class="fc-more"><summary class="small">Le passage qui le prouve</summary><p class="small">« '+esc(c.preuve)+' »</p><p class="small muted">Copié mot à mot de la source, contrôlé par le serveur.</p></details>':'')}
-  else if(c.categorie==='marche')h+='<p class="rc-k">Pourquoi ça bouge · Tout le marché'+(c.confiance?' <span class="tag '+cf[1]+'">'+esc(cf[0])+'</span>':'')+'</p><p class="rc-r" style="font-weight:600">'+esc(c.texte)+'</p>'+(c.source?pqSrc(c.source,true):'')+(c.preuve?'<details class="fc-more"><summary class="small">Le passage qui le prouve</summary><p class="small">« '+esc(c.preuve)+' »</p></details>':'');
-  else{h+='<p class="rc-k">Pourquoi ça bouge · Cause inconnue</p><p class="rc-r">'+esc(c.texte||'Aucune information publiée n\'explique ce mouvement.')+'</p>'
-      +(c.piste?'<p class="small" style="margin-top:6px"><b>Piste non confirmée</b> : '+esc(c.piste.texte)+'</p>'+pqSrc(c.piste.source,true):'')
-      +'<p class="small muted" style="margin:4px 0 0">Mieux vaut ne rien conclure : un mouvement sans nouvelle a tendance à se corriger en partie dans le mois.</p>'}
-  const S=P.sources||[];if(S.length)h+='<p class="small muted" style="margin:6px 0 0">'+S.length+' publication'+(S.length>1?'s':'')+' examinée'+(S.length>1?'s':'')+' depuis la clôture précédente, dont '+S.filter(x=>x.lu).length+' article'+(S.filter(x=>x.lu).length>1?'s':'')+' lu'+(S.filter(x=>x.lu).length>1?'s':'')+' en entier. Analyse de '+esc(mvH(P.a))+(P.verif&&P.verif.ok?', confirmée par un second modèle':'')+'.<span class="tr-m" hidden> Traduction automatique.</span></p>';
+  if(!P||!P.cause)return d.verdict==='marche'?'':'<p class="small muted" style="margin:6px 0">Recherche de la cause en cours : collecte des news, tri, lecture et vérification, quelques minutes.</p>';
+  const c=P.cause;const cf=PQ_CONF[c.confiance]||['',''];let h='<div class="recap pq">';
+  if(c.categorie==='marche'){h+='<p class="rc-k">Pourquoi ça bouge · Tout le marché'+(c.confiance?' <span class="tag '+cf[1]+'">'+esc(cf[0])+'</span>':'')+'</p><p class="rc-r" style="font-weight:600">'+esc(c.texte)+'</p>'+(c.source?pqSrc(c.source,true):'');return h+'</div>'}
+  /* v2 : résumé, causes classées avec leur source, à retenir, puis toutes les publications examinées (retenues ou écartées, et pourquoi) */
+  h+='<p class="rc-k">Pourquoi ça bouge · '+(c.oui?esc(PQ_CAT[c.categorie]||c.categorie||'')+' <span class="tag '+cf[1]+'">'+esc(cf[0])+'</span>':'Cause non établie')+(c.oui&&c.apresCoup?' <span class="tag">rapporté après coup</span>':'')+'</p>'
+    +'<p class="rc-r" style="font-weight:600">'+esc(c.texte||'')+'</p>';
+  const K=c.causes||[];
+  if(K.length)h+=K.map(k=>'<div class="rc-i rc-s"><p class="small" style="margin:0"><b>'+(k.poids==='principale'?'Cause principale':'Cause secondaire')+'</b> · '+esc(k.texte)+'</p>'+pqSrc(k.source,true)+'<details class="fc-more"><summary class="small">Le passage qui le prouve</summary><p class="small">« '+esc(k.preuve)+' »</p></details></div>').join('');
+  else if(c.oui)h+=pqSrc(c.source,true);
+  h+='<p class="small" style="margin:8px 0 0"><b>À retenir</b> : '+esc(c.aRetenir||(c.oui?'un mouvement porté par une vraie nouvelle a tendance à se prolonger quelques jours ; c\'est un point de départ pour lire la fiche, pas un signal.':'un mouvement sans nouvelle identifiable a tendance à se corriger en partie dans le mois : mieux vaut ne rien conclure.'))+'</p>';
+  const S=P.sources||[];
+  if(S.length){const ret=S.filter(x=>x.tri&&x.tri.lien!=='aucun'&&x.tri.nature!=='opinion'&&x.tri.explique!=='non'),ec=S.filter(x=>!ret.includes(x));
+    const ln=x=>'<li class="small">'+(safeUrl(x.lien)?'<a href="'+esc(x.lien)+'" target="_blank" rel="noopener">':'')+'<span data-tr="'+esc(x.titre)+'">'+esc(x.titre)+'</span>'+(safeUrl(x.lien)?'</a>':'')+' <span class="muted">'+esc(x.media||'')+', '+esc(mvJ(x.quand)+mvH(x.quand))+(x.tri&&x.tri.pourquoi?' · '+esc(x.tri.pourquoi):'')+'</span></li>';
+    h+='<details class="fc-more"><summary class="small">'+S.length+' publications examinées : '+ret.length+' retenue'+(ret.length>1?'s':'')+', '+ec.length+' écartée'+(ec.length>1?'s':'')+'</summary>'
+      +(ret.length?'<p class="small" style="margin:6px 0 2px"><b>Retenues</b></p><ul style="margin:0;padding-left:1.1em">'+ret.map(ln).join('')+'</ul>':'')
+      +(ec.length?'<p class="small" style="margin:6px 0 2px"><b>Écartées</b> (sans lien, opinion, ou n\'explique pas)</p><ul style="margin:0;padding-left:1.1em">'+ec.slice(0,20).map(ln).join('')+'</ul>':'')
+      +'<p class="small muted">Analyse de '+esc(mvH(P.a))+'. Tri, synthèse et relecture par trois IA gratuites différentes ; chaque preuve est vérifiée mot à mot par le serveur.<span class="tr-m" hidden> Traduction automatique.</span></p></details>'}
   return h+'</div>'}
 /* bloc complet : la cause vérifiée, puis le calcul du veilleur ; l'ancienne recherche (non vérifiée) reste repliée */
 function bougeHtml(t,ch,head){const e=mvtOf(t);if(!MVJ.at)mvLoad();
