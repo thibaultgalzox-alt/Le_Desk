@@ -2458,7 +2458,7 @@ function pqMarche(e) {
   const d = e.donnees || {}, M = d.marche || {}, t = e.tickers[0], X = d.contexte;
   let txt = d.resiste
     ? t + " recule ou monte avec le marché (" + M.nom + " " + pqFr(M.var) + " %), mais " + (Math.abs(d.var) < Math.abs(M.var * (M.beta || 1)) ? "moins" : "plus") + " que d'habitude face à lui : la variation elle même vient du marché."
-    : t + " suit le marché : le " + M.nom + " fait " + pqFr(M.var) + " % et " + t + " bouge d'habitude " + String((M.beta || 1).toFixed(1)).replace(".", ",") + " fois plus que lui ; il ne reste que " + pqFr(d.anormal) + " point propre au titre.";
+    : t + " suit le marché : le " + M.nom + " fait " + pqFr(M.var) + " % et " + t + " bouge d'habitude " + String((M.beta || 1).toFixed(1)).replace(".", ",") + " fois plus que lui ; il ne reste que " + pqFr(d.anormal) + " point" + (Math.abs(d.anormal) >= 2 ? "s" : "") + " propre" + (Math.abs(d.anormal) >= 2 ? "s" : "") + " au titre.";
   if (X && X.macro && X.macro.length) txt += " Publié au moment du décrochage du marché : " + X.macro.map(m => m.titre).join(", ") + ".";
   return { oui: true, categorie: "marche", confiance: Math.abs(d.anormal) < (d.habituel || 1.5) ? "forte" : "moyenne", texte: txt, sens: null, par: "calcul" };
 }
@@ -2508,6 +2508,7 @@ async function pourquoi(env, now, opts = {}) {
       it.historique = (it.historique || []).concat([{ a: it.a, var: x.e.donnees.var, categorie: r.cause.categorie, confiance: r.cause.confiance, texte: r.cause.texte, source: r.cause.source ? r.cause.source.titre : null }]).slice(-8);
       it.premiere = it.premiere || it.historique[0];
     } else it.erreur = r.erreur || "échec";
+    if (r.diag) it.diag = r.diag;
     F[x.s].v.items[x.e.id] = it; F[x.s].chg = true; fait = { t: x.e.tickers[0], cause: r.cause, erreur: r.erreur, journal: (r.log || []).slice(-6) };
   }
   // le soir : raison donnée par le bilan Claude du brief, gardée à côté pour la comparaison à 30 jours
@@ -2553,7 +2554,7 @@ async function pqAnalyser(env, e, J, mv, now) {
       depuisLaCloturePrecedente: pqJH(t0), decrochage: D.debut ? (D.ferme ? "Bourse fermée, entre " + pqJH(deb) + " et " + pqJH(fin) : "entre " + pqJH(deb) + " et " + pqH(fin)) + " (heure de Paris)" : "progressif, sans décrochage net", derniereMesure: pqJH(tA) },
     titresSemblablesQuiBougentAussi: pairs,
     sources: L.map((x, i) => ({ n: i + 1, heureParis: pqJH(x.quand), minutesParRapportAuDecrochage: Math.round((x.quand - deb) / 60e3), origine: x.origine, media: x.media, titre: x.titre, extrait: x.resume ? x.resume.slice(0, 600) : undefined, article: x.article })) };
-  if (!L.length) return { cause: { oui: false, categorie: "inconnue", confiance: "forte", texte: "Aucune information publiée sur " + t + " depuis la clôture précédente n'a été trouvée" + (pairs.length ? ", alors que des titres semblables (" + pairs.map(p => p.titre).join(", ") + ") bougent aussi : la cause est sans doute commune à son secteur." : ".") , par: "calcul" }, sources: [], appels: 0 };
+  if (!L.length) return { diag: o.sources, cause: { oui: false, categorie: "inconnue", confiance: "moyenne", texte: "Aucune information publiée sur " + t + " depuis la clôture précédente n'a été trouvée" + (pairs.length ? ", alors que des titres semblables (" + pairs.map(p => p.titre).join(", ") + ") bougent aussi : la cause est sans doute commune à son secteur." : ".") , par: "calcul" }, sources: [], appels: 0 };
   // 5. IA gratuite, puis contrôles du serveur, puis relecteur d'une autre famille
   const { P, sha } = await anCompteur(env).catch(() => ({ P: { pause: {} }, sha: null })); NREQ++;
   const pause0 = JSON.stringify(P.pause || {}), log = [], rates = new Set();
