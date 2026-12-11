@@ -2703,7 +2703,7 @@ $('#cfg-test').onclick=async e=>{
 };
 $('#cfg-show')&&($('#cfg-show').onclick=e=>{const f=[...document.querySelectorAll('#cfg-form input[id^="cfg-"]')].filter(i=>i.id!=='cfg-ghRepo');const vis=f.some(i=>i.type==='text');f.forEach(i=>{i.type=vis?'password':'text';i._eye&&i._eye()});e.target.textContent=vis?'Afficher les clés':'Masquer les clés'});
 /* ---------- Version de l'appli et mise à jour (même site pour le web, l'iPhone et l'APK Android) ---------- */
-const DESK_VER='2026-12-11 a';
+const DESK_VER='2026-12-11 b';
 if('serviceWorker' in navigator&&location.protocol==='https:'){
   const hadCtl=!!navigator.serviceWorker.controller;let reloaded=false;
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadCtl&&!reloaded){reloaded=true;location.reload()}});
@@ -3169,6 +3169,7 @@ function mvtHtml(e,ch,sansCause){const d=e.donnees||{},t=(e.tickers||[])[0]||'',
 /* bloc complet : le journal s'il a parlé, sinon l'ancienne recherche (dépêches Finnhub) en attendant */
 /* « Pourquoi ça bouge » lu et vérifié par le serveur (data/pourquoi/<séance>.json, 10 déc. 2026) : cause tirée des articles lus,
    preuve copiée mot à mot, sens et heure contrôlés, relue par un second modèle ; sinon « cause inconnue », dit franchement */
+function pqMarcheDoc(){const k=Object.keys(MVJ.pq).filter(d=>MVJ.pq[d]&&MVJ.pq[d].marche).sort().pop();return k?MVJ.pq[k].marche:null}
 function pqOf(e){if(!e)return null;const s=String(e.id).split(':').pop();const D=MVJ.pq[s];return D&&D.items&&D.items[e.id]||null}
 const PQ_CAT={resultats:'Résultats',prevision:'Prévisions',analyste:'Avis d\'analyste',annonce:'Annonce de la société',financement:'Financement',dirigeant:'Dirigeants',autorite:'Autorité',justice:'Justice',client_concurrent:'Client ou concurrent',secteur:'Secteur',marche:'Marché',inconnue:'Cause inconnue'};
 const PQ_CONF={forte:['Sûr','up'],moyenne:['Probable',''],faible:['Fragile','down']};
@@ -3180,6 +3181,7 @@ function pqHtml(P,e){const d=(e&&e.donnees)||{},t=(e&&e.tickers||[])[0]||'';
   if(c.oui&&c.categorie!=='marche'){
     h+='<p class="rc-k">Pourquoi ça bouge · '+esc(PQ_CAT[c.categorie]||c.categorie||'')+' <span class="tag '+cf[1]+'">'+esc(cf[0])+'</span>'+(c.apresCoup?' <span class="tag">rapporté après coup</span>':'')+'</p>'
       +'<p class="rc-r" style="font-weight:600">'+esc(c.texte)+'</p>'+pqSrc(c.source,true)+(c.autres||[]).map(x=>pqSrc(x,false)).join('')
+      +'<p class="small" style="margin:6px 0 0"><b>À retenir</b> : '+(c.confiance==='faible'?'lien fragile, à confirmer avant d\'en tirer quoi que ce soit.':'un mouvement porté par une vraie nouvelle a tendance à se prolonger quelques jours (dérive après annonce) ; c\'est un point de départ pour lire la fiche, pas un signal.')+'</p>'
       +(c.preuve?'<details class="fc-more"><summary class="small">Le passage qui le prouve</summary><p class="small">« '+esc(c.preuve)+' »</p><p class="small muted">Copié mot à mot de la source, contrôlé par le serveur.</p></details>':'')}
   else if(c.categorie==='marche')h+='<p class="rc-k">Pourquoi ça bouge · Tout le marché'+(c.confiance?' <span class="tag '+cf[1]+'">'+esc(cf[0])+'</span>':'')+'</p><p class="rc-r" style="font-weight:600">'+esc(c.texte)+'</p>'+(c.source?pqSrc(c.source,true):'')+(c.preuve?'<details class="fc-more"><summary class="small">Le passage qui le prouve</summary><p class="small">« '+esc(c.preuve)+' »</p></details>':'');
   else{h+='<p class="rc-k">Pourquoi ça bouge · Cause inconnue</p><p class="rc-r">'+esc(c.texte||'Aucune information publiée n\'explique ce mouvement.')+'</p>'
@@ -3479,12 +3481,29 @@ function renderFeed(){const box=$('#feed');if(!box||!feedPret)return;
   const{td,next}=evToday();const imp=td.filter(e=>(e.importance||0)>=2).slice(0,2);
   if(imp.length)imp.forEach((e,k)=>C.push(fc('ag'+k+e.nom,'Agenda · aujourd\'hui'+(e.importance>=3?' · très suivi':''),evCard(e)+'<p class="small" style="margin:6px 0 0"><a href="#agenda">Tout l\'agenda</a></p>')));
   else C.push(fc('ag','Agenda','<h3>Pas d\'annonce importante aujourd\'hui</h3>'+(next?'<p class="small">Prochaine : <b>'+esc(next.nom)+'</b>, '+esc(next.jour||'')+' '+esc(next.heure||'')+'.</p>':'')+'<p class="small" style="margin:6px 0 0"><a href="#agenda">Voir l\'agenda de la semaine</a></p>'));
-  /* 2. titres de la watchlist qui bougent de plus de 3 % */
+  /* 2. Pourquoi ça bouge, refait le 11 déc. 2026 (tHIBS : « je viens d'arriver et veux comprendre pourquoi ces cours ont bougé »).
+     On raconte la séance comme on l'expliquerait : d'abord le marché (de combien, et POURQUOI, cause lue et vérifiée par le serveur) avec
+     la liste des titres qui l'ont simplement suivi, puis les secteurs entiers, puis seulement les titres qui ont bougé pour leur propre raison.
+     Une carte par cause, pas une carte par titre ; le calcul (bêta, écart propre, décrochage) reste replié. */
   const mv=allItems().filter(i=>i.k!=='fx'&&i.k!=='index').map(i=>({i,c:chgOf(i.t)})).filter(x=>x.c!=null&&isFinite(x.c));
-  /* journal : un titre dont l'écart propre est rare entre aussi, même sous 3 % ; tri par écart propre, puis variation */
-  mvLoad();const MV=mvtAll(),mvT=new Set(MV.filter(e=>e.donnees.verdict==='propre').map(e=>e.tickers[0]));const sc=x=>{const e=mvtOf(x.i.t);return e?Math.max(Math.abs(e.donnees.anormal)*1.5,Math.abs(x.c)):Math.abs(x.c)};
-  const big=mv.filter(x=>Math.abs(x.c)>=3||mvT.has(x.i.t)).sort((a,b)=>sc(b)-sc(a)).slice(0,5);
-  big.forEach(x=>C.push(fc('mv'+x.i.t,'Ça bouge · ta watchlist','<div class="row sp" style="gap:8px"><h3 style="margin:0"><button class="chip" data-t="'+esc(x.i.t)+'">'+esc(x.i.t)+'</button> <span class="small muted">'+esc(fullName(x.i)||'')+'</span></h3><span class="fc-big '+cls(x.c)+'">'+pct(x.c,1)+'</span></div>'+bougeHtml(x.i.t,x.c,false)+'<div class="row" style="margin-top:6px"><button class="ghost" data-idea="'+esc(x.i.t)+'">Noter une idée</button></div>')));
+  mvLoad();const MV=mvtAll(),mvT=new Set(MV.filter(e=>e.donnees.verdict==='propre').map(e=>e.tickers[0]));
+  const big=mv.filter(x=>Math.abs(x.c)>=3||mvT.has(x.i.t));
+  const suit=[],secteurs={},propres=[];
+  for(const x of big){const e=mvtOf(x.i.t);x.e=e;if(e&&e.donnees.verdict==='marche')suit.push(x);else if(e&&e.donnees.verdict==='groupe'&&e.donnees.groupe){const g=e.donnees.groupe.nom;(secteurs[g]=secteurs[g]||{g:e.donnees.groupe,L:[]}).L.push(x)}else propres.push(x)}
+  for(const k of Object.keys(secteurs))if(secteurs[k].L.length<2){propres.push(...secteurs[k].L);delete secteurs[k]}
+  const chips=L=>L.sort((a,b)=>Math.abs(b.c)-Math.abs(a.c)).map(x=>'<button class="chip" data-t="'+esc(x.i.t)+'">'+esc(x.i.t)+' <b class="'+cls(x.c)+'">'+pct(x.c,1)+'</b></button>').join(' ');
+  const MC=pqMarcheDoc(),mk=suit[0]&&suit[0].e.donnees.marche||(MC?{nom:'Nasdaq 100',var:MC.var}:null);
+  if(mk&&(suit.length||Math.abs(mk.var)>=1.5)){const c=MC&&MC.cause;const cf=c&&PQ_CONF[c.confiance]||['',''];
+    C.push(fc('mvmk','Pourquoi ça bouge · le marché','<h3 style="margin:0 0 6px">Le '+esc(mk.nom)+' '+(mk.var<0?'recule':'monte')+' de <span class="'+cls(mk.var)+'">'+esc(pct(Math.abs(mk.var),1).replace('+',''))+'</span></h3>'
+      +(c&&c.oui?'<div class="recap pq"><p class="rc-k">Pourquoi '+(c.confiance?'<span class="tag '+cf[1]+'">'+esc(cf[0])+'</span>':'')+(c.apresCoup?' <span class="tag">rapporté après coup</span>':'')+'</p><p class="rc-r" style="font-weight:600">'+esc(c.texte)+'</p>'+pqSrc(c.source,true)+'</div>'
+        :'<p class="small muted">'+(MC&&MC.cause?'Aucune source fiable n\'explique encore ce mouvement du marché : mieux vaut ne rien conclure.':'Raison du mouvement du marché en cours de vérification (lecture des dépêches et des chiffres publiés).')+'</p>')
+      +(suit.length?'<p class="small" style="margin:8px 0 4px"><b>'+suit.length+' titre'+(suit.length>1?'s':'')+' de ta watchlist l\'ont simplement suivi</b>, sans nouvelle propre : leur variation dit quelque chose du marché, pas de ces sociétés.</p><div class="row" style="flex-wrap:wrap;gap:6px">'+chips(suit)+'</div>':'')))}
+  for(const k of Object.keys(secteurs)){const S=secteurs[k];const P=S.L.map(x=>pqOf(x.e)).find(p=>p&&p.cause&&p.cause.oui);
+    C.push(fc('mvsec'+k,'Pourquoi ça bouge · tout un secteur','<h3 style="margin:0 0 6px">Les '+esc(k)+' '+(S.g.var<0?'reculent':'montent')+' ensemble (fonds '+esc(S.g.sym)+' <span class="'+cls(S.g.var)+'">'+pct(S.g.var,1)+'</span>)</h3>'
+      +(P?'<div class="recap pq"><p class="rc-k">Pourquoi</p><p class="rc-r" style="font-weight:600">'+esc(P.cause.texte)+'</p>'+pqSrc(P.cause.source,true)+'</div>':'<p class="small muted">Pas de nouvelle propre à ces titres : la cause est commune à leur secteur, sa source précise n\'est pas encore établie.</p>')
+      +'<div class="row" style="flex-wrap:wrap;gap:6px;margin-top:6px">'+chips(S.L)+'</div>'))}
+  const sc=x=>x.e?Math.max(Math.abs(x.e.donnees.anormal)*1.5,Math.abs(x.c)):Math.abs(x.c);
+  propres.sort((a,b)=>sc(b)-sc(a)).slice(0,5).forEach(x=>C.push(fc('mv'+x.i.t,'Pourquoi ça bouge · pour sa propre raison','<div class="row sp" style="gap:8px"><h3 style="margin:0"><button class="chip" data-t="'+esc(x.i.t)+'">'+esc(x.i.t)+'</button> <span class="small muted">'+esc(fullName(x.i)||'')+'</span></h3><span class="fc-big '+cls(x.c)+'">'+pct(x.c,1)+'</span></div>'+bougeHtml(x.i.t,x.c,false)+'<div class="row" style="margin-top:6px"><button class="ghost" data-idea="'+esc(x.i.t)+'">Noter une idée</button></div>')));
   if(!big.length&&mv.length){const top=[...mv].sort((a,b)=>Math.abs(b.c)-Math.abs(a.c))[0];C.push(fc('mv0','Ça bouge · ta watchlist','<h3>Rien ne bouge de plus de 3 %</h3><p class="small">Plus forte variation : <button class="chip" data-t="'+esc(top.i.t)+'">'+esc(top.i.t)+'</button> <b class="'+cls(top.c)+'">'+pct(top.c,1)+'</b>. Un marché calme, c\'est le moment d\'étudier une fiche plutôt que d\'agir.</p>'))}
   /* 3. résultats de la watchlist aujourd'hui ou demain */
   const wlT=new Set(allItems().map(i=>i.t));const rs=((cal&&cal.rows)||[]).filter(r=>wlT.has(r.s)&&r.d&&days(r.d)>=0&&days(r.d)<=1);

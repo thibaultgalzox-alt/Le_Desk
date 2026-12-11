@@ -75,7 +75,7 @@ export default {
       if (NREQ < 20) { let fait = null; try { fait = await analysesLibres(env, Date.now(), st); } catch (x) {}
         if (!fait && NREQ < 16) { try { await journalAnalyses(env, Date.now()); } catch (x) {} } }
       // Pourquoi ça bouge (10 déc. 2026) : mesure du veilleur relue, cause lue dans les articles et vérifiée ; un mouvement par passage, toutes les 2 min au plus
-      if (st.k <= 1 && NREQ < 14 && Date.now() - PQ_T >= 110e3) { PQ_T = Date.now(); try { await pourquoi(env, Date.now()); } catch (x) {} }
+      if (st.k <= 1 && NREQ < 14 && Date.now() - PQ_T >= 55e3) { PQ_T = Date.now(); try { await pourquoi(env, Date.now()); } catch (x) {} }
       // Scénarios de l'Agenda (IA gratuite, relue par un autre modèle) : un lot toutes les 12 minutes au plus, quand la minute est calme
       if (st.k <= 1 && NREQ < 10 && Date.now() - SC_A >= SC_PAS) { SC_A = Date.now(); try { await scenarios(env, Date.now()); } catch (x) {} }
       // 10 déc. 2026 : en plus du passage du soir, un rattrapage toutes les 15 min (titre ajouté à la watchlist dans la journée ou le week-end)
@@ -2581,6 +2581,10 @@ async function pqAnalyser(env, e, J, mv, now) {
   const o = { nom: nom || undefined, sansReseaux: true };
   try { for (const x of await depeches(env, t, t0, o)) ajoute({ titre: x.titre, resume: x.resume || "", quand: x.quand, media: x.source || "", lien: x.lien, origine: "dépêche", rang: 3 }); } catch (x) {}
   if (!nom && o.nom) nom = o.nom;
+  // presse de son pays : une société européenne cotée aussi en ADR (DBVT = DBV Technologies) fait l'actualité d'abord en français, allemand...
+  if (nom) { const lg = /\.(PA|BR)$/.test(t) || /S\.?A\.?$|SA$/.test(d.nom || "") ? ["fr", "FR"] : /\.(DE)$/.test(t) || /\bAG$|\bSE$/.test(d.nom || "") ? ["de", "DE"] : /\.(AS)$/.test(t) || /N\.?V\.?$/.test(d.nom || "") ? ["nl", "NL"] : null;
+    if (lg) try { NREQ++; const r = await fetch("https://news.google.com/rss/search?q=" + encodeURIComponent('"' + nom + '" when:2d') + "&hl=" + lg[0] + "&gl=" + lg[1] + "&ceid=" + lg[1] + ":" + lg[0], { headers: { "User-Agent": UA } });
+      for (const x of lireRss(await r.text()).slice(0, 20)) ajoute({ titre: x.titre.replace(/\s+-\s+[^-]{2,60}$/, ""), resume: "", quand: x.quand, media: x.source, lien: null, origine: "dépêche", rang: 3 }); } catch (x) {} }
   // 2. tri : la société comme sujet, proche du décrochage, faits plutôt qu'opinions
   const tk = t.split(".")[0], reT = new RegExp("(^|[^A-Za-z])\\(?\\$?" + tk.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\)?([^A-Za-z]|$)"), mots = String(nom || "").split(/\s+/).filter(w => w.length >= 4).slice(0, 2), reN = mots.length ? new RegExp("\\b" + mots[0].replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\b", "i") : null;
   for (const x of S) { const h = x.titre, sujet = reT.test(h.slice(0, 45)) || (reN && reN.test(h.slice(0, 45))), cite = sujet || reT.test(h + " " + x.resume) || (reN && reN.test(h + " " + x.resume));
