@@ -2733,7 +2733,7 @@ $('#cfg-test').onclick=async e=>{
 };
 $('#cfg-show')&&($('#cfg-show').onclick=e=>{const f=[...document.querySelectorAll('#cfg-form input[id^="cfg-"]')].filter(i=>i.id!=='cfg-ghRepo');const vis=f.some(i=>i.type==='text');f.forEach(i=>{i.type=vis?'password':'text';i._eye&&i._eye()});e.target.textContent=vis?'Afficher les clés':'Masquer les clés'});
 /* ---------- Version de l'appli et mise à jour (même site pour le web, l'iPhone et l'APK Android) ---------- */
-const DESK_VER='2026-12-12 a';
+const DESK_VER='2026-12-12 b';
 if('serviceWorker' in navigator&&location.protocol==='https:'){
   const hadCtl=!!navigator.serviceWorker.controller;let reloaded=false;
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadCtl&&!reloaded){reloaded=true;location.reload()}});
@@ -3684,7 +3684,8 @@ document.addEventListener('click',e=>{const d=$('#sante-dot'),p=$('#sante-pop');
 
 /* ---------- swipe entre onglets (gestes repris de la bande d'ecrans de Metanoia) ---------- */
 (function(){
-const TABS=['jour','agenda','watchlist','titre','apprendre'],SUB={portefeuille:'watchlist',biblio:'titre',testeur:'titre'};
+/* ordre du swipe = ordre du menu du bas, lu dans la page (12 déc. 2026 : l'inversion Watchlist et Agenda avait laissé l'ancien ordre ici) */
+const TABS=[...document.querySelectorAll('nav a[href^="#"]:not([hidden])')].map(a=>a.getAttribute('href').slice(1)).filter(h=>['jour','agenda','watchlist','titre','apprendre'].includes(h)),SUB={portefeuille:'watchlist',biblio:'titre',testeur:'titre'};
 let g=null,vol=false,raf=0;
 const vue=()=>{let v=location.hash.slice(1);if(v==='aujourdhui'||!document.getElementById('v-'+v))v='jour';return v};
 const enCours=()=>window.SwipeCarte&&SwipeCarte.enCours();
