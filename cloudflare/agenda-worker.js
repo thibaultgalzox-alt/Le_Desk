@@ -1918,6 +1918,9 @@ async function journalAnalyses(env, now, opts = {}) {
       depeches: news.slice(0, 10).map(x => ({ titre: x.titre, resume: x.resume, heure: x.heure, source: x.source, surLEvenement: x.pertinent })) };
   }
   if (essai > 1) { pe.relance = essai; r.refusPrecedent = refusPrecedent; }
+  // dernier essai : si les IA gratuites ont échoué (relecteur sévère, modèles en pause), Claude prend le relais (1 à 2 centimes)
+  // pour qu'aucune carte importante ne reste vide (NXPI, 11 déc. 2026 : « aucun relecteur d'une autre famille disponible »)
+  if (essai >= J_ESSAIS && !opts.jour && imp >= 2) pe.importance = 3;
   const a = await analyser(env, pe, r, brief, "annonce");
   if (!a.texte) {
     if (a.bloque || a.rejet) await jPoser(env, P_, E.id, { refus: String(a.rejet || a.bloque).slice(0, 200), essais: essai, a: new Date().toISOString() }, jPubCle(E));
