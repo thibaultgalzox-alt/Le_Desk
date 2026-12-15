@@ -10,7 +10,8 @@ Trois couches séparées dans chaque fiche de réaction (data/reactions/AAAA-MM.
   * calculs  : surprise (publié moins attendu figé), réaction des marchés et des titres à 5 min, 30 min, 1 h (depuis le
                cours juste avant l'événement), puis à la clôture, J+1 et J+5 (depuis la clôture d'avant l'événement) ;
   * l'interprétation reste l'analyse de la carte de l'Agenda (écrite ailleurs) : ce script ne réécrit aucun chiffre publié.
-Une valeur absente = pas encore mesurable ; une chaîne = mesure impossible pour de bon, avec sa raison.
+Une valeur absente = pas encore mesurable ; une chaîne = mesure impossible pour de bon, avec sa raison en code court
+(RAISONS ci-dessous, reprises par l'appli).
 
 Marchés : S&P 500 et Nasdaq 100 par leurs contrats à terme (cotés presque 24 h sur 24, donc mesurables à 8h30 à New York),
 VIX (points), taux 10 ans américain (points de base), indice dollar et euro contre dollar (en %).
@@ -43,6 +44,11 @@ FRAIS = 20 * 60          # un cours de plus de 20 min avant l'instant voulu ne c
 CLOT_EU = {".PA": ("17:30", PARIS), ".AS": ("17:30", PARIS), ".DE": ("17:30", PARIS), ".MI": ("17:30", PARIS), ".MC": ("17:30", PARIS),
            ".BR": ("17:30", PARIS), ".SW": ("17:30", PARIS), ".ST": ("17:30", PARIS), ".HE": ("18:30", PARIS), ".CO": ("17:00", PARIS),
            ".L": ("16:30", LONDRES)}
+RAISONS = {"nr": "cours non relevés", "h5": "trop ancien pour les cours 5 min (60 jours)", "hq": "hors de l'historique quotidien",
+           "f0": "marché fermé à l'heure de l'événement", "fh": "marché fermé à cet horizon"}
+# chiffres sans portée sur les marchés (adjudications de bons du Trésor, ventes de porc, plates-formes de forage…) : pas mesurés
+BRUIT = re.compile(r"auction|bid-to-cover|allotted|total accepted|usda|rig count|^mba |car sales|truck sales|redbook|cftc|"
+                   r"money supply|treasury bill|budget statement|foreign bond investment|stock investment by foreigners", re.I)
 G = {"get": None, "lire": None, "gh": None, "maintenant": None, "essai": False, "log": []}
 C5, CJ = {}, {}          # cours 5 min et quotidiens déjà lus dans ce passage
 
@@ -113,6 +119,11 @@ def fermeture(sym, d):
 
 
 def mesure(u, p0, p1, chiffres=None):
+    v = _mesure(u, p0, p1, chiffres)
+    return 0.0 if v == 0 else v
+
+
+def _mesure(u, p0, p1, chiffres=None):
     if not p0 or p1 is None:
         return None
     if u == "pts":
@@ -147,12 +158,12 @@ def remplir_intra(dest, sym, u, t0, maintenant, rng, chiffres=None):
     if not pts:
         if maintenant.timestamp() - t0 > garde:
             for h, _ in H_INTRA:
-                dest.setdefault(h, "cours non relevés"); chg = True
+                dest.setdefault(h, "nr"); chg = True
         return chg
     if pts[0][0] > t0 - 300:
         if rng != "5d" or maintenant.timestamp() - t0 > garde:
             for h, _ in H_INTRA:
-                dest.setdefault(h, "hors de l'historique 5 min"); chg = True
+                dest.setdefault(h, "h5"); chg = True
         return chg
     p0 = px(pts, t0)
     for h, mn in H_INTRA:
@@ -161,13 +172,13 @@ def remplir_intra(dest, sym, u, t0, maintenant, rng, chiffres=None):
         tt = t0 + mn * 60
         if pts[-1][0] + 300 < tt:          # les cours n'ont pas encore atteint l'instant voulu
             if maintenant.timestamp() - tt > garde:
-                dest[h] = "cours non relevés"; chg = True
+                dest[h] = "nr"; chg = True
             continue
         if p0 is None:
-            dest[h] = "marché fermé à l'heure de l'événement"; chg = True
+            dest[h] = "f0"; chg = True
             continue
         p1 = px(pts, tt)
-        dest[h] = mesure(u, p0, p1, chiffres) if p1 is not None else "marché fermé à cet horizon"
+        dest[h] = mesure(u, p0, p1, chiffres) if p1 is not None else "fh"
         chg = True
     return chg
 
@@ -181,7 +192,7 @@ def remplir_jour(dest, sym, u, t0, maintenant, rng, chiffres=None):
     if not S:
         if maintenant.timestamp() - t0 > 20 * 86400:
             for h, _ in H_JOUR:
-                dest.setdefault(h, "cours non relevés"); chg = True
+                dest.setdefault(h, "nr"); chg = True
         return chg
     i0 = None
     for i, (d, c) in enumerate(S):
@@ -191,7 +202,7 @@ def remplir_jour(dest, sym, u, t0, maintenant, rng, chiffres=None):
             break
     if i0 is None:
         for h, _ in H_JOUR:
-            dest.setdefault(h, "hors de l'historique quotidien"); chg = True
+            dest.setdefault(h, "hq"); chg = True
         return chg
     base = S[i0][1]
     for h, k in H_JOUR:
@@ -201,7 +212,7 @@ def remplir_jour(dest, sym, u, t0, maintenant, rng, chiffres=None):
         if j < len(S) and fermeture(sym, S[j][0]).timestamp() + 20 * 60 <= maintenant.timestamp():
             dest[h] = mesure(u, base, S[j][1], chiffres); chg = True
         elif maintenant.timestamp() - t0 > 25 * 86400:
-            dest[h] = "cours non relevés"; chg = True
+            dest[h] = "nr"; chg = True
     return chg
 
 
@@ -233,7 +244,7 @@ def famille(e):
 
 def dans_portee(e, wl):
     if e.get("type") in ("chiffre_macro", "banque_centrale"):
-        return bool(e.get("quand"))
+        return bool(e.get("quand")) and not BRUIT.search(str((e.get("donnees") or {}).get("titreOriginal") or ""))
     if e.get("type") == "resultats":
         t = (e.get("tickers") or [None])[0]
         if not t or t not in wl:
@@ -598,7 +609,7 @@ def histo(journal, prof, maintenant, mois_n=36):
         f = (d + datetime.timedelta(days=32)).replace(day=1)
         try:
             for e in journal.cal_macro(d, min(f, maintenant.astimezone(PARIS))):
-                if e["donnees"].get("publie") is None:
+                if e["donnees"].get("publie") is None or not dans_portee(e, prof):
                     continue
                 recs.append(e)
         except Exception as x:
@@ -629,7 +640,7 @@ def histo(journal, prof, maintenant, mois_n=36):
                              "source": "SEC EDGAR", "tickers": [t], "donnees": {"rubriques": ["2.02"]}})
                 R["resultats"] += 1
         except Exception as x:
-            G["log"].append("sec " + type(x).__name__)
+            G["log"].append("sec " + type(x).__name__ + " " + re.sub(r"[A-Z]{2,}", "", str(x))[:60])
     # 3. fiches, puis mesures (cours 5 min sur 60 jours, quotidiens sur 3 ans et demi)
     for e in recs:
         rid = rid_de(e)
