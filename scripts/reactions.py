@@ -449,7 +449,35 @@ def ranger(rec):
     MOIS[m]["chg"] = True
 
 
+def fusion_fiche(a, b):
+    """a = notre fiche, b = celle déjà écrite par un autre passage (veilleur ou workflow) : rien de mesuré n'est perdu"""
+    if not isinstance(b, dict):
+        return a
+    r = dict(b)
+    r.update({k: v for k, v in a.items() if k not in ("faits", "calculs", "jid")})
+    r["jid"] = list(dict.fromkeys((b.get("jid") or []) + (a.get("jid") or [])))
+    if a.get("quand") != b.get("quand"):
+        return a                                # heure corrigée (dépôt 8-K) : nos mesures repartent de la bonne heure
+    F = dict(b.get("faits") or {}); F.update(a.get("faits") or {})
+    cs = {x.get("a"): x for x in (b.get("faits") or {}).get("consensus") or []}
+    cs.update({x.get("a"): x for x in (a.get("faits") or {}).get("consensus") or []})
+    if cs:
+        F["consensus"] = [cs[k] for k in sorted(cs)][-30:]
+    r["faits"] = F
+    C = dict(b.get("calculs") or {}); Ca = a.get("calculs") or {}
+    C.update({k: v for k, v in Ca.items() if k not in ("m", "t")})
+    for rub in ("m", "t"):
+        R = {k: dict(v) for k, v in ((b.get("calculs") or {}).get(rub) or {}).items()}
+        for k, v in (Ca.get(rub) or {}).items():
+            R.setdefault(k, {}).update(v)
+        if R:
+            C[rub] = R
+    r["calculs"] = C
+    return r
+
+
 def ecrire_mois(maintenant, message):
+    """écrit les mois modifiés en fusionnant avec la version du dépôt (le veilleur et le workflow peuvent se croiser)"""
     import base64
     n = 0
     for m, M in sorted(MOIS.items()):
@@ -460,14 +488,21 @@ def ecrire_mois(maintenant, message):
         if G["essai"]:
             n += 1
             continue
-        corps = json.dumps(M["doc"], ensure_ascii=False, separators=(",", ":")) + "\n"
         for k in range(5):
-            j = G["gh"](DOSSIER + m + ".json")
+            v, sha = G["lire"](DOSSIER + m + ".json")
+            doc = M["doc"]
+            if v and v.get("items"):
+                it = dict(v["items"])
+                for rid, rec in doc["items"].items():
+                    it[rid] = fusion_fiche(rec, it.get(rid))
+                doc = dict(doc, items=it)
+            corps = json.dumps(doc, ensure_ascii=False, separators=(",", ":")) + "\n"
             try:
                 G["gh"](DOSSIER + m + ".json", "PUT", {"message": message + " (" + m + ")", "content": base64.b64encode(corps.encode()).decode(),
-                                                        **({"sha": j["sha"]} if j else {})})
+                                                        **({"sha": sha} if sha else {})})
+                M["doc"] = doc
                 break
-            except Exception as x:
+            except Exception:
                 if k == 4:
                     raise
                 time.sleep(2 + k)

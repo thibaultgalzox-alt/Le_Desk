@@ -96,5 +96,16 @@ class Consensus(unittest.TestCase):
         self.assertIsNone(R.num("N/A"))
 
 
+class Fusion(unittest.TestCase):
+    def test_rien_de_mesure_n_est_perdu(self):
+        a = {"id": "x", "quand": "Q", "jid": ["a"], "faits": {"consensus": [{"a": "2", "attendu": 1}]}, "calculs": {"m": {"SP": {"5m": 0.1}}}}
+        b = {"id": "x", "quand": "Q", "jid": ["b"], "faits": {"consensus": [{"a": "1", "attendu": 2}]}, "calculs": {"m": {"SP": {"clot": 0.5}, "NQ": {"1h": 1.0}}}}
+        r = R.fusion_fiche(a, b)
+        self.assertEqual(r["calculs"]["m"]["SP"], {"5m": 0.1, "clot": 0.5})
+        self.assertEqual(r["calculs"]["m"]["NQ"], {"1h": 1.0})
+        self.assertEqual([x["a"] for x in r["faits"]["consensus"]], ["1", "2"])
+        self.assertEqual(r["jid"], ["b", "a"])
+
+
 if __name__ == "__main__":
     unittest.main()
