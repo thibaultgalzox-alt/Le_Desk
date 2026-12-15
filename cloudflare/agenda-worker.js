@@ -52,6 +52,8 @@ export default {
     if (event.cron === PQ_CRON) { ctx.waitUntil((async () => { NREQ = 0; PQ_T = Date.now(); try { PQ_DER = await pourquoi(env, Date.now(), { force: true }); } catch (x) { PQ_DER = { erreur: String(x).slice(0, 200) }; } })()); return; }
     if (event.cron === ALERTES_CRON) { ALC_A = Date.now(); ctx.waitUntil(alertes(env, Date.now(), false, 55000).catch(() => {}).then(() => compteursFlush(env))); return; }
     ctx.waitUntil((async () => {
+      // Brief de secours (15 déc. 2026) : si le brief Claude n'est pas arrivé à 8h30 Paris, un brief écrit par les IA gratuites prend la place (minute entière pour lui)
+      if (Date.now() - BS_A >= 5 * 60e3 && bsFenetre(Date.now())) { BS_A = Date.now(); NREQ = 0; try { if (await briefSecours(env, Date.now())) return; } catch (x) { BS_DER = { erreur: String(x).slice(0, 200) }; } }
       // Tant qu'une annonce récente attend son chiffre (ou tombe dans la minute) : un tour toutes les 3 s pendant 54 s.
       // Chaque tour relit UNE source (TradingView, puis la source officielle, Nasdaq un tour sur 4) et garde les autres en mémoire :
       // chaque source est relue toutes les 6 à 12 s, et on reste sous la limite gratuite de 50 requêtes par minute.
@@ -94,6 +96,7 @@ export default {
     CPJ.req++; if (Date.now() - CPT_A > CPT_PAS) ctx.waitUntil(compteursFlush(env));
     const url = new URL(req.url);
     if (url.pathname === "/ia") return assistantIA(req, env, ctx);
+    if (url.pathname === "/brief-secours-test" || url.pathname === "/brief-secours-go") { try { NREQ = 0; return Response.json(await briefSecours(env, Date.now(), { force: true, ecrire: url.pathname === "/brief-secours-go" }) || BS_DER, { headers: CORS }); } catch (e) { return Response.json({ erreur: String(e) }, { status: 500, headers: CORS }); } }
     if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
     if (url.pathname === "/fh") return chiffresFinnhub(url, env);
     if (url.pathname === "/fond") return fondamentauxDirect(url, env);
@@ -270,7 +273,7 @@ async function tour(env, now, ecrire, essaiClaude = false, st = { k: 0 }) {
   if (macros.length) {
     if (!ecrire || !st.cal || !tourOff) {
       const age = Math.max(0, ...macros.map(e => (now - (evAt(e, now) || now)) / 60000));
-      try { NREQ++; st.cal = await calendrier(now, ecrire ? Math.min(240, Math.ceil(age) + 15) : 240); } catch (x) { st.cal = st.cal || []; diag.tvErreur = String(x); }
+      try { NREQ++; st.cal = await calendrier(now, ecrire ? Math.min(1500, Math.ceil(age) + 15) : 240); } catch (x) { st.cal = st.cal || []; diag.tvErreur = String(x); }
     }
     if (!ecrire || st.nas === undefined || st.k % 4 === 2) {
       try { NREQ++; st.nas = await nasdaqCal(now); } catch (x) { st.nas = st.nas || []; diag.nasdaqErreur = String(x); }
@@ -395,7 +398,8 @@ function aTraiter(e, now) {
   }
   const t = evAt(e, now); if (!t) return false;
   const min = Math.floor((now - t) / 60000);
-  return (min >= 0 && min <= 30) || (min > 30 && min <= 180 && min % 5 === 0);
+  // 15 déc. 2026 (FDI chinois sans chiffre) : un chiffre publié en retard ou à une heure décalée n'était plus cherché après 3 h ; suivi prolongé jusqu'à 24 h, toutes les 20 min
+  return (min >= 0 && min <= 30) || (min > 30 && min <= 180 && min % 5 === 0) || (min > 180 && min <= 1440 && min % 20 === 0);
 }
 
 // Heure d'un événement : jour « Mer 2 déc » et heure « 14:30 » (heure de Paris) -> millisecondes
@@ -1743,6 +1747,8 @@ async function analyseGratuite(env, e, r, doc, imp, ev = false) {
   P.cles[cle] = (P.cles[cle] || 0) + 1; P.n++;
   sha = await anEcrire(env, P, sha); if (!sha) return { bloque: "réservation refusée (un autre tour s'en occupe)" };
   const a = await analyseLibre(env, e, r, doc, P, imp, ev);
+  // 15 déc. 2026 (PPI, FDI) : quand toutes les IA gratuites sont à court de quota, l'essai n'a rien tenté de vrai : il ne compte ni dans les 2 essais de l'annonce ni dans le plafond du jour
+  if (!a.texte && /aucun modèle|aucun relecteur/.test(a.rejet || "")) { P.cles[cle] = Math.max(0, (P.cles[cle] || 1) - 1); P.n = Math.max(0, P.n - 1); a.quota = true; }
   P.dernier = { annonce: e.nom, importance: imp, a: new Date().toISOString(), ok: !!a.texte, rejet: a.rejet || null, modeles: a.modeles || [], journal: (a.log || []).slice(-8) };
   if (a.rejet) { P.refus = (P.refus || []).slice(-7); P.refus.push({ annonce: e.nom, a: P.dernier.a, rejet: a.rejet, brouillon: a.brouillon || null }); }
   if (a.texte) { P.cles[cle] = 9; P.ok = (P.ok || []).slice(-4); P.ok.push({ annonce: e.nom, a: P.dernier.a, modeles: a.modeles, texte: a.texte }); }
@@ -3625,7 +3631,7 @@ let SC_A = 0;
 // résultats, extrait du rapport 10-Q/10-K/20-F rangé par le veilleur GitHub), puis analyse selon l'importance (3/3 Claude).
 // 3 relances au plus par carte ; ce qui reste sans analyse au bout de 20 min, et les cartes du journal publiées sans analyse
 // depuis plus de 30 min, vont dans la pastille de santé (étape « Analyses de l'Agenda »).
-let VG_A = 0, VG = {}, VG_ETAT = null;
+let VG_A = 0, VG = {}, VG_Q = {}, VG_ETAT = null;
 const VG_COPIE = /Lecture préparée ce matin|Analyse détaillée plus tard|^Le rapport est déposé|^Le rapport n'est pas déposé|^Pas d'attendu publié|^Conforme aux attentes : pas de surprise/;
 function vgPauvre(e) {
   const r = e.resultat || {}, l = String(r.lecture || "");
@@ -3643,6 +3649,7 @@ async function vigie(env, now) {
     if (/ne donnent pas le même chiffre|en désaccord/.test((r0.lecture || "") + (r0.source || ""))) { if (age >= 20) manque.push({ nom: e.nom, depuisMin: Math.round(age), raison: "sources en désaccord sur le chiffre" }); continue; }
     const cle = (e.jour + " " + e.heure + " " + e.nom).slice(0, 160), n = VG[cle] || 0;
     if (n >= 3 || NREQ > 18 || fait.length) { if (age >= 20) manque.push({ nom: e.nom, depuisMin: Math.round(age), relances: n }); continue; }
+    if (VG_Q[cle] && now - VG_Q[cle] < 10 * 60e3) { if (age >= 20) manque.push({ nom: e.nom, depuisMin: Math.round(age), relances: n, raison: "quotas des IA épuisés, nouvel essai automatique dès qu'un modèle revient" }); continue; }
     VG[cle] = n + 1;
     const r = Object.assign({}, r0), tick = ((e.nom || "").match(/^\s*([A-Z][A-Z0-9]{0,5}(?:[.-][A-Z]{1,2})?)\b/) || [])[1];
     try {
@@ -3664,7 +3671,9 @@ async function vigie(env, now) {
         const r2 = Object.assign({}, r0, { lecture: a.texte, source: (r0.source || "") + " ; " + (a.etiquette || "analyse Claude") + " (relancée par la vigie)" });
         if (await ecrireRes(env, e, r2, now, "ia")) { fait.push(e.nom); await notifier(env, e, r2, "analyse"); continue; }
       }
-      if (age >= 20) manque.push({ nom: e.nom, depuisMin: Math.round(age), relances: n + 1, raison: String(a.bloque || a.rejet || a.erreur || "analyse vide").slice(0, 120) });
+      // quota des IA épuisé (ou analyse bloquée par un plafond) : la relance ne compte pas parmi les 3, nouvel essai dans 10 min
+      if (a.quota || /plafond|pause jusqu'à|réservation/.test(a.bloque || "")) { VG[cle] = n; VG_Q[cle] = now; }
+      if (age >= 20) manque.push({ nom: e.nom, depuisMin: Math.round(age), relances: VG[cle], raison: String(a.bloque || a.rejet || a.erreur || "analyse vide").slice(0, 120) });
     } catch (x) { if (age >= 20) manque.push({ nom: e.nom, depuisMin: Math.round(age), relances: n + 1, raison: String(x).slice(0, 120) }); }
   }
   // cartes du journal du jour publiées sans analyse depuis plus de 30 min (journalAnalyses les traite dans les 6 h)
@@ -4095,4 +4104,83 @@ async function meteo(env, now, opts = {}) {
   const w = await gh(env, MT_P, { method: "PUT", body: JSON.stringify({ message: "Météo du marché : " + out.nom + " (" + score + "/10)", content: b64e(JSON.stringify(out, null, 1) + "\n"), sha }) }); NREQ++;
   out.ecrit = w.ok || w.status;
   return out;
+}
+
+// ===== Brief de secours (15 déc. 2026) =====
+// Le brief Claude de 7h45 peut manquer (limite d'usage de l'abonnement atteinte : 14 et 15 déc.). Dès 8h30 à Paris, jour ouvré, s'il n'est
+// pas dans le dépôt, le serveur écrit data/briefs/latest.json et soir.json avec les IA gratuites. Chiffres = cours Yahoo lus ici, jamais inventés
+// (contrôle : tout nombre du texte doit venir des données). Marqué secours:true. Un brief Claude arrivé plus tard le remplace.
+let BS_A = 0, BS_DER = null;
+const BS_SYM = [["^GSPC", "S&P 500"], ["^NDX", "Nasdaq 100"], ["^FCHI", "CAC 40"], ["^GDAXI", "DAX"], ["^N225", "Nikkei 225"], ["^VIX", "VIX"], ["^TNX", "taux américain à 10 ans, en pourcents"], ["EURUSD=X", "euro en dollars"], ["CL=F", "pétrole WTI, en dollars"], ["GC=F", "or, en dollars"]];
+function bsFenetre(now) {
+  const offP = fDecal(now, "Europe/Paris"), loc = new Date(now + offP), j = fYmd(loc), m = loc.getUTCHours() * 60 + loc.getUTCMinutes();
+  return fWd(j) !== 0 && fWd(j) !== 6 && m >= 8 * 60 + 30 && m < 16 * 60;
+}
+async function bsCours() {
+  const sortie = await Promise.all(BS_SYM.map(async ([s, nom]) => {
+    try {
+      const r = await fetch("https://query1.finance.yahoo.com/v8/finance/chart/" + encodeURIComponent(s) + "?range=5d&interval=1d", { headers: { "User-Agent": UA, Accept: "application/json" } });
+      if (!r.ok) return null; const j = await r.json(), R = (((j.chart || {}).result) || [])[0]; if (!R) return null;
+      const T = R.timestamp || [], C = ((R.indicators || {}).quote || [{}])[0].close || [], L = [];
+      for (let i = 0; i < T.length; i++) if (C[i] != null) L.push({ date: fYmd(T[i] * 1000), v: Math.round(C[i] * 100) / 100 });
+      if (L.length < 2) return null;
+      const a = L[L.length - 1], b = L[L.length - 2];
+      return { id: s, nom, date: a.date, valeur: a.v, precedent: b.v, variationPct: Math.round((a.v / b.v - 1) * 10000) / 100 };
+    } catch (x) { return null; }
+  }));
+  return sortie.filter(Boolean);
+}
+// nombres du texte : tous doivent figurer dans les données (valeurs, variations, arrondis), petits entiers et années permis
+function bsNombres(txt) { return (String(txt).match(/\d+(?:[   ]\d{3})*(?:[.,]\d+)?/g) || []).map(x => x.replace(/[\s   ]/g, "").replace(",", ".")).map(x => String(Number(x))); }
+function bsPermis(pack) {
+  const P = new Set();
+  const ajoute = v => { if (typeof v !== "number" || !isFinite(v)) return; for (const x of [Math.abs(v)]) for (const d of [0, 1, 2]) P.add(String(Number(x.toFixed(d)))); P.add(String(Math.trunc(Math.abs(v)))); };
+  for (const q of pack.cours) { ajoute(q.valeur); ajoute(q.precedent); ajoute(q.variationPct); }
+  for (const n of JSON.stringify(pack.agenda || []).match(/\d+(?:[.,]\d+)?/g) || []) P.add(String(Number(n.replace(",", "."))));
+  return P;
+}
+function bsControle(o, pack) {
+  const t = JSON.stringify(o); if (/[–—]/.test(t)) return "tiret cadratin ou demi-cadratin interdit";
+  if (!o.brief || !o.brief.titre || !Array.isArray(o.brief.contexte) || !o.brief.contexte.length) return "brief incomplet";
+  if (!o.soir || !o.soir.titre || !Array.isArray(o.soir.bilan) || !o.soir.bilan.length) return "bilan incomplet";
+  const P = bsPermis(pack);
+  for (const n of bsNombres(t)) { const v = Number(n); if (P.has(n)) continue; if (Number.isInteger(v) && v <= 31) continue; if (v >= 2025 && v <= 2028 && Number.isInteger(v)) continue; return "nombre absent des données : " + n; }
+  return null;
+}
+const BS_SYS = "Tu rédiges en français simple le brief du matin d'un investisseur débutant (horizon court terme) à partir de DONNEES seulement. " +
+  "Règles : 1) N'écris AUCUN nombre absent des DONNEES (cours, variations en pourcents, agenda) ; nombres à la française (virgule décimale). Pas de chiffre inventé ni de cause inventée : si les DONNEES ne donnent pas la raison d'un mouvement, dis seulement qu'aucune raison n'est fournie. " +
+  "2) Les valeurs de cours sont à la date indiquée (date de la dernière clôture ou séance en cours) ; la variation est face à la clôture précédente. " +
+  "3) Aucun nom de média ni de site, aucun tiret cadratin ni demi-cadratin, jamais de conseil ni d'objectif de cours. 4) Explique chaque terme technique entre parenthèses. " +
+  "Réponds uniquement par un objet JSON {\"brief\":{\"titre\":\"une phrase\",\"contexte\":[\"2 à 3 paragraphes de 2 à 4 phrases : comment les marchés ont fini et ce qu'indiquent taux, dollar, pétrole, or, VIX ; puis ce que l'agenda du jour et des prochains jours demande de surveiller\"],\"attention\":[{\"titre\":\"...\",\"texte\":\"1 à 2 phrases\",\"tickers\":[\"SPX\"]}]},\"soir\":{\"titre\":\"une phrase sur la dernière séance américaine\",\"bilan\":[\"1 à 2 paragraphes sur la dernière séance : indices américains, VIX, taux, devise, pétrole, or\"],\"retenir\":\"une phrase\"}}. Au plus 2 éléments dans attention.";
+async function briefSecours(env, now, opts = {}) {
+  if (!env.GH_TOKEN || !anListe(env).length) return false;
+  const offP = fDecal(now, "Europe/Paris"), aujourd = fYmd(now + offP), jourOuvre = fJourOuvre(now, offP, 0).jour;
+  NREQ++; const cur = await lireJson(env, "data/briefs/latest.json"), doc = cur.v || {};
+  if (!opts.force && String(doc.date || "") >= jourOuvre) { BS_A = Date.now() + 3600e3; return false; }
+  NREQ++; const E = (await lireJson(env, BS_FICHIER)).v || {};
+  if (!opts.force) { if (E.jour === aujourd && ((E.essais || 0) >= 4 || E.ok)) return false; if (E.jour === aujourd && Date.parse(E.a || 0) > now - 10 * 60e3) return false; }
+  const essais = (E.jour === aujourd ? E.essais || 0 : 0) + 1;
+  if (opts.ecrire !== false) { try { await gCommit(env, { [BS_FICHIER]: { jour: aujourd, essais, a: new Date(now).toISOString(), ok: false } }, "Brief de secours : essai " + essais); } catch (x) {} }
+  const cours = await bsCours(); NREQ += BS_SYM.length;
+  if (cours.length < 5) { BS_DER = { erreur: "cours Yahoo insuffisants (" + cours.length + ")" }; return true; }
+  const veille = doc.date && Date.parse(aujourd) - Date.parse(doc.date) <= 3 * 864e5 ? { titre: doc.titre, contexte: (doc.contexte || []).slice(0, 2) } : null;
+  const agenda = (doc.semaine || []).filter(x => x && x.date >= aujourd).slice(0, 14).map(x => ({ jour: x.jour, heure: x.heure, zone: x.zone, nom: x.nom, importance: x.importance, attendu: x.consensus, precedent: x.precedent }));
+  const pack = { aujourdhui: aujourd, cours, agenda, veille };
+  const { P } = await anCompteur(env); NREQ++; P.pause = {};   // le brief prime : on réessaie même les modèles mis en pause (une 429 coûte une requête)
+  const log = [], rates = new Set(); let o = null, err = null;
+  for (let k = 0; k < 2 && !o; k++) {
+    const w = await anEssayer(env, P, [], BS_SYS, JSON.stringify({ DONNEES: pack, aCorriger: err }), log, rates);
+    if (!w) { err = "aucun modèle disponible"; break; }
+    err = bsControle(w.o, pack); if (!err) { o = w.o; o._k = w.k; }
+  }
+  if (!o) { BS_DER = { erreur: err, log: log.slice(-5) }; return true; }
+  const sp = cours.find(c => c.id === "^GSPC"), jour = sp ? sp.date : fJourPrec(aujourd), gen = new Date(now + offP).toISOString().slice(0, 19) + "+0" + Math.round(offP / 36e5) + ":00";
+  const brief = Object.assign({}, doc, { date: aujourd, generatedAt: gen, titre: "Brief de secours : " + o.brief.titre, contexte: o.brief.contexte, attention: (o.brief.attention || []).slice(0, 2), resultats: [], secours: true, secoursPar: o._k,
+    sources: [{ titre: "Cours Yahoo Finance relevés à " + gen.slice(11, 16), url: "https://finance.yahoo.com/" }] });
+  const soir = { date: jour, generatedAt: gen, titre: "Bilan de secours : " + o.soir.titre, bilan: o.soir.bilan, mouvements: [], retenir: o.soir.retenir || "", attention: [], secours: true, sources: brief.sources };
+  const F = { [BS_FICHIER]: { jour: aujourd, essais, a: new Date(now).toISOString(), ok: true, modele: o._k } };
+  if (!opts.force || opts.ecrire) { F["data/briefs/latest.json"] = brief; F["data/briefs/soir.json"] = soir; }
+  if (opts.ecrire !== false) await gCommit(env, F, "Brief de secours écrit par les IA gratuites (brief Claude absent à 8h30)");
+  BS_DER = { ok: true, ecrit: opts.ecrire !== false, modele: o._k, brief, soir };
+  return true;
 }

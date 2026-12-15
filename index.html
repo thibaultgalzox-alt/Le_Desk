@@ -1044,12 +1044,12 @@ function resPied(r){const a=[];
   const ch=r.chiffreA||(r.par!=='ia'?r.majA:null);if(ch)a.push('Chiffre reçu à '+hhmm(ch));
   if(r.par==='ia'&&r.majA)a.push('analyse écrite à '+hhmm(r.majA));else if(r.par==='serveur')a.push('lecture provisoire du matin, l\'analyse suit en général dans la minute (sinon vers 22h40)');
   if(r.source)a.push('Source : '+esc(r.source));return a.join(' · ')}
-/* Événement passé sans info : alerte orange sur la carte (le serveur suit les événements sans chiffre de la watchlist 6 h, les chiffres 3 h) */
+/* Événement passé sans info : alerte orange sur la carte (le serveur suit les événements sans chiffre de la watchlist 6 h, les chiffres 24 h) */
 const evSC=e=>/watchlist/i.test(e.zone||'')&&!/r[ée]sultat/i.test(e.nom||'')&&!/\b(10-Q|10-K|20-F|40-F)\b/i.test(e.nom||'');
 function evT(e){return evAt(e)||(evSC(e)?evAt(Object.assign({},e,{heure:'15:30'})):null)}
 function evManque(e){const r=R(e);if(r&&r.vide)return'Aucune dépêche trouvée sur cet événement (Finnhub, Yahoo, Nasdaq, Google et Bing Actualités).';if(r)return'';
   const t=evT(e);if(!t)return'';const m=(Date.now()-t)/6e4;if(m<(evSC(e)?30:20)||m>3*1440)return'';
-  return'Aucune info reçue '+(m<60?'depuis '+Math.round(m)+' min':'depuis '+hhmm(t).slice(0,5))+(m<(evSC(e)?360:180)?' : le serveur continue de chercher.':' : le serveur a arrêté de chercher, signale-le dans le projet.')}
+  return'Aucune info reçue '+(m<60?'depuis '+Math.round(m)+' min':'depuis '+hhmm(t).slice(0,5))+(m<(evSC(e)?360:1440)?' : le serveur continue de chercher (relecture toutes les 20 min, la publication peut être décalée).':' : le serveur a arrêté de chercher, signale-le dans le projet.')}
 const hUtc=h=>{const m=String(h||'').match(/^(\d{2}):(\d{2}) UTC$/);if(!m)return h||'';const d=new Date();d.setUTCHours(+m[1],+m[2],0,0);return d.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit',timeZone:'Europe/Paris'})};
 function jRes(e){const r=R(e);if(!r)return['',''];
   const dp=r.depeches&&r.depeches.length?'<p class="small" style="margin:6px 0 2px"><b>Dépêches</b></p><ul class="small" style="margin:0 0 0 16px;padding:0">'+r.depeches.map(x=>'<li>'+(x.ev?'<b>':'')+esc(x.titre)+(x.ev?'</b>':'')+' <span style="opacity:.7">('+esc(x.source||'')+', '+esc(hUtc(x.heure))+')</span></li>').join('')+'</ul>':'';
@@ -2733,7 +2733,7 @@ $('#cfg-test').onclick=async e=>{
 };
 $('#cfg-show')&&($('#cfg-show').onclick=e=>{const f=[...document.querySelectorAll('#cfg-form input[id^="cfg-"]')].filter(i=>i.id!=='cfg-ghRepo');const vis=f.some(i=>i.type==='text');f.forEach(i=>{i.type=vis?'password':'text';i._eye&&i._eye()});e.target.textContent=vis?'Afficher les clés':'Masquer les clés'});
 /* ---------- Version de l'appli et mise à jour (même site pour le web, l'iPhone et l'APK Android) ---------- */
-const DESK_VER='2026-12-12 b';
+const DESK_VER='2026-12-15 a';
 if('serviceWorker' in navigator&&location.protocol==='https:'){
   const hadCtl=!!navigator.serviceWorker.controller;let reloaded=false;
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadCtl&&!reloaded){reloaded=true;location.reload()}});
