@@ -736,6 +736,28 @@ def normal_intra(sym, u, hm, mn):
     return _med(out) if len(out) >= 15 else None
 
 
+def p_binom_sup(k, n):
+    """probabilité d'au moins k jours « plus agités qu'un jour ordinaire » sur n si l'événement ne changeait rien (une chance sur deux)"""
+    return sum(math.comb(n, i) for i in range(k, n + 1)) / 2 ** n
+
+
+def p_t(t):
+    return math.erfc(abs(t) / math.sqrt(2))      # bilatérale, loi normale (t de Newey-West)
+
+
+def bh(refs, cle_p, cle_ok, q=0.10):
+    """Benjamini-Hochberg : des centaines de couples (événement, titre) sont testés ; on ne garde que ce qui tient
+    une fois le hasard de ces essais multiples pris en compte (taux de fausses découvertes 10 %)"""
+    L = sorted((d[cle_p], i) for i, d in enumerate(refs) if d.get(cle_p) is not None)
+    m, seuil = len(L), -1
+    for r, (pv, i) in enumerate(L, 1):
+        if pv <= q * r / m:
+            seuil = r
+    for r, (pv, i) in enumerate(L, 1):
+        refs[i][cle_ok] = r <= seuil
+    return m, max(seuil, 0)
+
+
 def stats(maintenant, prof, mois_liste):
     import mesure_commune as mc
     prof = {t: p for t, p in (prof or {}).items() if not p.get("ko")}
@@ -790,11 +812,15 @@ def stats(maintenant, prof, mois_liste):
                     d = {"n": len(xs), "med": round(med, 3), "moy": round(sum(xs) / len(xs), 3)}
                     if nrm:
                         d["normal"], d["ratio"] = round(nrm, 3), round(med / nrm, 2)
+                        if len(xs) >= 8:
+                            d["sup"] = sum(1 for v in xs if abs(v) > nrm)
+                            d["pAmp"] = p_binom_sup(d["sup"], len(xs))
                     pa = [(z, v) for z, v in zip(zs, xs) if z is not None]
                     if len(pa) >= 8 and statistics.pstdev([z for z, _ in pa]) > 0:
                         try:
                             b, t, r2 = mc.ols_nw([v for _, v in pa], [[1.0, z] for z, _ in pa])
                             d["pente"], d["tPente"] = round(float(b[1]), 3), round(float(t[1]), 2)
+                            d["pPente"] = p_t(float(t[1]))
                             # sens juste : le mouvement va dans le sens que la pente prédit pour cette surprise
                             acc = [1 if (z * float(b[1]) > 0) == (v > 0) else 0 for z, v in pa if z != 0 and v != 0]
                             if acc:
@@ -807,25 +833,58 @@ def stats(maintenant, prof, mois_liste):
                     if rub == "t":
                         par_titre.setdefault(cle, []).append((fam, res))
         out[fam] = fs
-    # titre par titre : les familles où il bouge nettement plus qu'un jour ordinaire (clôture), au moins 8 cas
+    # essais multiples : amplitude et sens jugés ensemble, toutes familles, marchés et titres confondus
+    refs = [d for f in out.values() for rub in ("m", "t") for res in f[rub].values() for d in res.values()]
+    nA, oA = bh(refs, "pAmp", "ampSure")
+    nP, oP = bh(refs, "pPente", "penteSure")
+    for d in refs:
+        for k in ("pAmp", "pPente"):
+            if d.get(k) is not None:
+                d[k] = round(d[k], 5)
+    # titre par titre : les familles où il bouge plus qu'un jour ordinaire, de façon sûre (après Benjamini-Hochberg)
     T = {}
     for t, L in par_titre.items():
-        rows = []
+        rows, vus = [], set()
         for fam, res in L:
             for h in ("clot", "1h"):
                 d = res.get(h)
-                if d and d.get("ratio") and d["n"] >= 8:
+                if d and d.get("ampSure") and d["n"] >= 8:
+                    sig = (h, d["n"], d["med"])
+                    if sig in vus:           # même jours que la famille déjà retenue (ex. inflation et inflation sous-jacente)
+                        break
+                    vus.add(sig)
                     rows.append({"f": fam, "h": h, "n": d["n"], "ratio": d["ratio"], "med": d["med"], "normal": d.get("normal"),
-                                 "pente": d.get("pente"), "tPente": d.get("tPente"), "accord": d.get("accord")})
+                                 "sup": d.get("sup"), "pente": d.get("pente"), "tPente": d.get("tPente"), "penteSure": d.get("penteSure"),
+                                 "accord": d.get("accord")})
                     break
         rows.sort(key=lambda x: -x["ratio"])
-        if rows:
-            T[t] = rows[:8]
+        T[t] = rows[:8]
     doc = {"maj": ISO(maintenant), "aide": "Statistiques des réactions mesurées (Le_Desk/scripts/reactions.py stats). ratio = écart absolu médian "
-           "après l'événement divisé par celui d'un jour ordinaire au même horizon ; pente = mouvement moyen pour une surprise d'un écart type "
-           "(t de Newey-West). Au-dessous de 8 cas, rien n'est conclu.",
+           "après l'événement divisé par celui d'un jour ordinaire au même horizon ; sup = jours plus agités qu'un jour ordinaire ; "
+           "pAmp = probabilité binomiale d'en voir autant par hasard ; pente = mouvement moyen pour une surprise d'un écart type "
+           "(t de Newey-West, pPente) ; ampSure et penteSure = retenus après Benjamini-Hochberg à 10 % sur tous les essais. "
+           "Au-dessous de 8 cas, rien n'est conclu.",
+           "essais": {"amplitude": nA, "amplitudeSures": oA, "sens": nP, "sensSurs": oP},
            "familles": out, "titres": T, "nFiches": sum(len(L) for L in F.values())}
     return doc
+
+
+def pour_appli(doc):
+    """version légère lue par l'appli : marchés S&P 500, Nasdaq 100 et taux 10 ans à 1 h et à la clôture, titres seulement là
+    où le mouvement tient après correction des essais multiples"""
+    gk = ("n", "med", "normal", "ratio", "sup", "pente", "tPente", "accord", "ampSure", "penteSure")
+    F = {}
+    for f, x in doc["familles"].items():
+        m = {c: {h: {k: d[k] for k in gk if d.get(k) is not None} for h, d in x["m"].get(c, {}).items() if h in ("1h", "clot")}
+             for c in ("SP", "NQ", "US10Y") if x["m"].get(c)}
+        t = {}
+        for k, res in x["t"].items():
+            r = {h: {kk: d[kk] for kk in gk if d.get(kk) is not None} for h, d in res.items() if h in ("1h", "clot") and (d.get("ampSure") or f == "res|" + k)}
+            if r:
+                t[k] = r
+        F[f] = {k: x[k] for k in ("titre", "type", "pays", "n", "heureNY", "depuis") if x.get(k) is not None}
+        F[f].update(m=m, t=t)
+    return {"maj": doc["maj"], "essais": doc["essais"], "familles": F, "titres": doc["titres"], "nFiches": doc["nFiches"]}
 
 
 # ---------------------------------------------------------------- lancement par le workflow « Réactions »
@@ -861,8 +920,13 @@ def main():
                         vus[r["type"]] = vus.get(r["type"], 0) + 1
                         ex.setdefault(m, {})[k] = r
             corps = json.dumps({"stats": doc, "exemples": ex}, ensure_ascii=False, separators=(",", ":")) + "\n"
-        j = journal.gh(chemin)
-        journal.gh(chemin, "PUT", {"message": "Réactions : " + mode, "content": base64.b64encode(corps.encode()).decode(), **({"sha": j["sha"]} if j else {})})
+        a_ecrire = [(chemin, corps)]
+        if mode != "essai":
+            a_ecrire.append((DOSSIER + "stats-appli.json", json.dumps(pour_appli(doc), ensure_ascii=False, separators=(",", ":")) + "\n"))
+        rap["stats"]["essais"] = doc["essais"]
+        for chemin, corps in a_ecrire:
+            j = journal.gh(chemin)
+            journal.gh(chemin, "PUT", {"message": "Réactions : " + mode, "content": base64.b64encode(corps.encode()).decode(), **({"sha": j["sha"]} if j else {})})
     rap["duree"] = round(time.monotonic() - t0)
     rap["incidents"] = len(G["log"])
     rap["typesIncidents"] = sorted(set(G["log"]))[:12]

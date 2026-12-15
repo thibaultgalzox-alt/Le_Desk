@@ -1338,7 +1338,8 @@ const RX_M={SP:['S&P 500','pct'],NQ:['Nasdaq 100','pct'],VIX:['VIX','pts'],US10Y
 const RX_R={nr:'cours non relevés',h5:'trop ancien pour les cours 5 min',hq:'hors de l\'historique',f0:'marché fermé à l\'heure de l\'événement',fh:'marché fermé à cet horizon'};
 function rxLoad(force){if(!db)return Promise.resolve();if(RX.busy)return RX.busy;if(!force&&RX.idx&&Date.now()-RX.at<300000)return Promise.resolve();
   RX.busy=(async()=>{const d=new Date(),mo=k=>{const x=new Date(d.getFullYear(),d.getMonth()+k,15);return x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')};
-    await Promise.all([mo(0),mo(-1),'stats'].map(async m=>{try{const s=await db.doc('reactions/'+m).get();if(m==='stats')RX.st=s.exists?s.data():null;else RX.m[m]=s.exists?s.data():null}catch(e){}}));
+    /* mois précédent seulement en début de mois (mesures J+5 des derniers jours) ; statistiques en version légère */
+    await Promise.all([mo(0),...(d.getDate()<=10?[mo(-1)]:[]),'stats-appli'].map(async m=>{try{const s=await db.doc('reactions/'+m).get();if(m==='stats-appli')RX.st=s.exists?s.data():null;else RX.m[m]=s.exists?s.data():null}catch(e){}}));
     const idx={};for(const M of Object.values(RX.m))for(const r of Object.values((M&&M.items)||{})){idx[r.id]=r;(r.jid||[]).forEach(j=>{idx[j]=r})}
     RX.idx=idx;RX.at=Date.now();RX.busy=null})();return RX.busy}
 const rxNyJ=q=>new Date(q).toLocaleDateString('en-CA',{timeZone:'America/New_York'});
@@ -1374,19 +1375,19 @@ function rxBloc(E){const r=rxDe(E),fam=rxFam(E,r),fs=RX.st&&RX.st.familles&&RX.s
   if(fs){const deb=String(fs.depuis||'').slice(0,4),M=fs.m||{},cible=r&&r.type==='resultats'?null:'NQ';const lb={SP:'le S&P 500',NQ:'le Nasdaq 100',US10Y:'le taux 10 ans'};let ph=[];
     const tk=fam.startsWith('res|')?fam.slice(4):null,TT=tk&&fs.t&&fs.t[tk];
     const dire=(nom,d,hz,uu)=>{if(!d)return'';if(d.n<8)return'';const o=uu==='pb'?fmt(d.med,1)+' pb':fmt(d.med,2)+' %',no=d.normal!=null?(uu==='pb'?fmt(d.normal,1)+' pb':fmt(d.normal,2)+' %'):null;
-      let x=(hz==='clot'?'À la clôture, ':'En '+RX_H.find(y=>y[0]===hz)[1]+', ')+nom+' bouge en médiane de '+o+(no?' (un jour ordinaire : '+no+', soit '+fmt(d.ratio,1)+' fois)':'')+'.';
-      if(d.tPente!=null)x+=Math.abs(d.tPente)>=2?' Une surprise d\'un écart type va de pair avec '+(uu==='pb'?(d.pente>0?'+':'')+fmt(d.pente,1)+' pb':pct(d.pente,2))+' en moyenne (t = '+fmt(d.tPente,1)+(d.accord!=null?', sens juste dans '+d.accord+' % des cas':'')+').':' Le sens de la surprise ne prédit pas celui du mouvement (t = '+fmt(d.tPente,1)+').';return x};
+      let x=(hz==='clot'?'À la clôture, ':'En '+RX_H.find(y=>y[0]===hz)[1]+', ')+nom+' bouge en médiane de '+o+(no?' (un jour ordinaire : '+no+', soit '+fmt(d.ratio,1)+' fois'+(d.ampSure?', écart qui tient face au hasard':', écart qui ne tient pas face au hasard')+')':'')+'.';
+      if(d.tPente!=null)x+=d.penteSure?' Une surprise d\'un écart type va de pair avec '+(uu==='pb'?(d.pente>0?'+':'')+fmt(d.pente,1)+' pb':pct(d.pente,2))+' en moyenne (t = '+fmt(d.tPente,1)+(d.accord!=null?', sens juste dans '+d.accord+' % des cas':'')+').':' Le sens de la surprise ne prédit pas de façon sûre celui du mouvement.';return x};
     if(TT)ph.push(dire(tk,TT.clot||TT['1h'],TT.clot?'clot':'1h','pct'));
     else for(const c of ['NQ','US10Y']){const d=M[c]&&(M[c]['1h']&&M[c]['1h'].n>=8?['1h',M[c]['1h']]:M[c].clot?['clot',M[c].clot]:null);if(d)ph.push(dire(lb[c],d[1],d[0],RX_M[c][1]))}
     ph=ph.filter(Boolean);
-    const ex=Object.entries(fs.t||{}).map(([k,v])=>[k,v.clot]).filter(([k,d])=>d&&d.n>=8&&d.ratio>=1.3&&k!==tk).sort((a,b)=>b[1].ratio-a[1].ratio).slice(0,6);
+    const ex=Object.entries(fs.t||{}).map(([k,v])=>[k,v.clot]).filter(([k,d])=>d&&d.n>=8&&d.ampSure&&k!==tk).sort((a,b)=>b[1].ratio-a[1].ratio).slice(0,6);
     h+='<p><b>Par le passé</b> ('+fs.n+' cas'+(deb?' depuis '+deb:'')+'). '+(ph.length?ph.join(' '):'Pas encore assez de cas mesurés pour conclure (il en faut 8).')+'</p>';
     if(ex.length)h+='<p><b>Tes titres qui bougent le plus ce jour-là</b> (à la clôture, face à un jour ordinaire) : '+ex.map(([k,d])=>'<button type="button" class="rxc" data-ot="'+esc(k)+'">'+esc(k)+' ×'+fmt(d.ratio,1)+'</button>').join('')+'</p>'}
   return h?'<div class="rxb"><h4>📏 Réaction mesurée</h4>'+h+'<p class="small muted" style="margin:6px 0 0">Calculé par le serveur sur les cours, sans IA. Pas un conseil.</p></div>':''}
 /* écran d'un titre : ce qui le fait vraiment bouger, mesuré sur l'historique */
 async function rxTitre(t){const box=$('#rx-box');if(!box)return;await rxLoad();if(current!==t)return;const L=(RX.st&&RX.st.titres&&RX.st.titres[t])||[];
-  if(!L.length){box.innerHTML='';return}
-  box.innerHTML='<div class="rxb" style="margin-bottom:10px"><h4>📏 Ce qui fait vraiment bouger '+esc(t)+'</h4>'+L.slice(0,5).map(x=>'<p>'+esc(x.f.startsWith('res|')?'Résultats de '+x.f.slice(4):rxTitreF(x.f))+' : '+fmt(x.med,1)+' % en médiane '+(x.h==='clot'?'à la clôture':'en 1 h')+', contre '+fmt(x.normal,1)+' % un jour ordinaire (×'+fmt(x.ratio,1)+', '+x.n+' cas)'+(x.tPente!=null&&Math.abs(x.tPente)>=2?'. Sens lié à la surprise (t = '+fmt(x.tPente,1)+')':'')+'.</p>').join('')+'<p class="small muted" style="margin:6px 0 0">Mesuré par le serveur sur l\'historique des publications, sans IA. Un ratio élevé dit que le titre bouge fort ce jour-là, pas dans quel sens.</p></div>'}
+  if(!L.length){box.innerHTML=RX.st&&RX.st.essais&&RX.st.titres&&t in RX.st.titres?'<div class="rxb" style="margin-bottom:10px"><h4>📏 Ce qui fait vraiment bouger '+esc(t)+'</h4><p>Aucun type d\'événement ne le fait bouger plus qu\'un jour ordinaire de façon sûre, sur 3 ans de chiffres et de résultats mesurés.</p></div>':'';return}
+  box.innerHTML='<div class="rxb" style="margin-bottom:10px"><h4>📏 Ce qui fait vraiment bouger '+esc(t)+'</h4>'+L.slice(0,5).map(x=>'<p>'+esc(x.f.startsWith('res|')?'Résultats de '+x.f.slice(4):rxTitreF(x.f))+' : '+fmt(x.med,1)+' % en médiane '+(x.h==='clot'?'à la clôture':'en 1 h')+', contre '+fmt(x.normal,1)+' % un jour ordinaire (×'+fmt(x.ratio,1)+', '+x.n+' cas)'+(x.penteSure?'. Sens lié à la surprise (t = '+fmt(x.tPente,1)+')':'')+'.</p>').join('')+'<p class="small muted" style="margin:6px 0 0">Mesuré par le serveur sur l\'historique des publications, sans IA. Seuls les écarts qui tiennent face au hasard des centaines d\'essais sont gardés. Bouger fort ne dit pas dans quel sens.</p></div>'}
 function jCarte(E,b,sec,ctx){const ty=etqLab(E)||['Non classé (brief)','#8a8f93'],imp=jImp(E,b),passe=Date.parse(E.quand)<Date.now();
   const sorti=jSorti(E,b,sec),manque=b?evManque(b):'',lien=safeUrl(E.lien),secl=sec&&safeUrl(sec.lien);
   const st=sorti?'':manque?'':passe&&!(E.donnees&&E.donnees.sansHeure)?'<span class="jst">passé</span>':'<span class="jst">à venir</span>';
@@ -2799,7 +2800,7 @@ $('#cfg-test').onclick=async e=>{
 };
 $('#cfg-show')&&($('#cfg-show').onclick=e=>{const f=[...document.querySelectorAll('#cfg-form input[id^="cfg-"]')].filter(i=>i.id!=='cfg-ghRepo');const vis=f.some(i=>i.type==='text');f.forEach(i=>{i.type=vis?'password':'text';i._eye&&i._eye()});e.target.textContent=vis?'Afficher les clés':'Masquer les clés'});
 /* ---------- Version de l'appli et mise à jour (même site pour le web, l'iPhone et l'APK Android) ---------- */
-const DESK_VER='2026-12-16 a';
+const DESK_VER='2026-12-16 b';
 if('serviceWorker' in navigator&&location.protocol==='https:'){
   const hadCtl=!!navigator.serviceWorker.controller;let reloaded=false;
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadCtl&&!reloaded){reloaded=true;location.reload()}});
