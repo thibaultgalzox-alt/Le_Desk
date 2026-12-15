@@ -515,7 +515,7 @@ def bpa_publie(rec, maintenant, budget):
     for r in surprises_nasdaq(t):
         if abs((r["date"] - d0).days) <= 3 and r["bpa"] is not None:
             F["publie"] = r["bpa"]
-            F["publieSource"] = "Nasdaq (BPA ajusté publié, " + str(r.get("trimestre") or "") + ")"
+            F["publieSource"] = "Nasdaq (BPA ajusté publié)"
             if r["consensus"] is not None:
                 F["consensusNasdaq"] = r["consensus"]
             if F.get("attenduFige") is None and r["consensus"] is not None:
@@ -632,8 +632,9 @@ def histo(journal, prof, maintenant, mois_n=36):
             for fo, it, an, acc in zip(r.get("form", []), r.get("items", []), r.get("acceptanceDateTime", []), r.get("accessionNumber", [])):
                 if fo != "8-K" or "2.02" not in str(it):
                     continue
-                # l'heure d'acceptation EDGAR est l'heure de New York, écrite avec un « Z » trompeur
-                q = datetime.datetime.fromisoformat(an[:19]).replace(tzinfo=NY)
+                # heure d'acceptation EDGAR, en temps universel (vérifié le 16 déc. 2026 : AMZN 20:05Z = 16:05 à New York).
+                # Le communiqué peut précéder le dépôt de quelques minutes à une heure : seules les clôtures sont sûres.
+                q = datetime.datetime.fromisoformat(an[:19]).replace(tzinfo=UTC)
                 if q < debut:
                     continue
                 recs.append({"id": "sec:" + acc, "type": "resultats", "quand": ISO(q), "titre": t + " : résultats publiés (8-K, rubrique 2.02)",
