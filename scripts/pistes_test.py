@@ -72,7 +72,9 @@ def collecte(dos):
     import scanner_relais as sr   # secteur et capitalisation actuelle de chaque fiche (libIndex du dépôt de données)
     os.makedirs(dos, exist_ok=True)
     it = json.loads(sr.relais("data/meta/libIndex.json", brut=True))["items"]
-    json.dump({t: [v.get("secteur"), v.get("capi")] for t, v in it.items() if v.get("secteur") and v.get("capi")}, open(os.path.join(dos, "lib.json"), "w"))
+    # sociétés seulement (fondations, 15 déc. 2026) : un fonds fermé n'a pas sa place dans un classement par secteur
+    json.dump({t: [v.get("secteur"), v.get("capi")] for t, v in it.items() if v.get("secteur") and v.get("capi")
+               and v.get("type") not in ("etf", "fonds_ferme", "fiducie", "dette")}, open(os.path.join(dos, "lib.json"), "w"))
     retro.yahoo_direct, retro.yahoo = retro.yahoo, yahoo
     retro.collecte(dos)
     fr = os.path.join(dos, "frames"); os.makedirs(fr, exist_ok=True)

@@ -491,7 +491,9 @@ def cours(items):
     from concurrent.futures import ThreadPoolExecutor
     res, st = {}, collections.Counter()
     with ThreadPoolExecutor(6) as ex:
-        for i, (t, o) in enumerate(ex.map(un, sorted(items))):
+        # 15 déc. 2026 : les cours les plus anciens d'abord (sinon, avec la limite de 12 min, les titres après « L » n'étaient jamais relus)
+        ordre = sorted(items, key=lambda t: (str((items[t] or {}).get("asOf") or "") if isinstance(items, dict) and isinstance(items[t], dict) else "", t))
+        for i, (t, o) in enumerate(ex.map(un, ordre)):
             if i % 200 == 0:
                 print("  cours", i, dict(st), flush=True)
             if o:

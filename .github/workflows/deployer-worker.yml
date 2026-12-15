@@ -9,6 +9,7 @@ on:
       - cloudflare/agenda-worker.js
       - cloudflare/preparer-deploiement.mjs
       - .github/workflows/deployer-worker.yml
+      - tests/*.mjs
   workflow_dispatch:
 concurrency:
   group: deployer-worker
@@ -27,6 +28,8 @@ jobs:
           node-version: 22
       - name: Vérifier le code
         run: node --check cloudflare/agenda-worker.js
+      - name: Tests des fuseaux horaires et des heures d'événements (un échec bloque le déploiement)
+        run: node --test tests/*.test.mjs
       - name: Lire la config en ligne et écrire wrangler.toml
         run: node cloudflare/preparer-deploiement.mjs avant
       - name: Déployer

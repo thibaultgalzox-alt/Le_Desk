@@ -145,7 +145,10 @@ def main():
         fiche = idx.get(t) or {}
         fam, raisons, pts = [], [], 0
         # 1. radar fondamental
-        sig = fiche.get("signaux") or []
+        # 15 déc. 2026 (fondations) : signaux fondamentaux seulement sur une fiche fiable (vert honnête) d'une société,
+        # jamais sur des chiffres non recoupés, incomplets ou périmés, ni sur un fonds ou un titre de dette
+        fiable = fiche.get("fiable") if "fiable" in fiche else (fiche.get("verif") or {}).get("statut") == "vert"
+        sig = (fiche.get("signaux") or []) if fiable and fiche.get("type") not in ("etf", "fonds_ferme", "fiducie", "dette") else []
         if sig:
             fam.append("fond"); pts += len(sig) * 2
             raisons.append(sig[0]["titre"][0].lower() + sig[0]["titre"][1:] + (f" (+{len(sig) - 1} autre{'s' if len(sig) > 2 else ''})" if len(sig) > 1 else ""))
@@ -176,7 +179,8 @@ def main():
                     "raison": (lambda r: r[:1].upper() + r[1:])(" · ".join(raisons)),
                     "signaux": [{"id": x[0], "texte": x[1]} for x in tech + vs] + [{"id": s["id"], "texte": s["titre"], "detail": s.get("texte")} for s in sig],
                     "resultats": nd if nd and auj <= nd <= lim else None, "cours": info.get("c"), "rsi": info.get("rsi"),
-                    "e50": info.get("e50"), "e200": info.get("e200"), "coursAu": info.get("d"), "verif": (fiche.get("verif") or {}).get("statut")})
+                    "e50": info.get("e50"), "e200": info.get("e200"), "coursAu": info.get("d"), "verif": (fiche.get("verif") or {}).get("statut"),
+                    "fiable": fiche.get("fiable"), "type": fiche.get("type")})
     res.sort(key=lambda x: (-len(x["familles"]), -x["points"], x["t"]))
     out = {"date": auj, "genereA": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"),
            "titresScannes": len(titres), "avecCours": vus, "retenus": res[:5], "autres": [{"t": x["t"], "raison": x["raison"]} for x in res[5:15]],

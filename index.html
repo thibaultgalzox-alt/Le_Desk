@@ -854,7 +854,7 @@ function md(t){
   }
   return h+(inL?'</ul>':'');
 }
-const STYLE="Réponds en français, directement, sans tirets cadratins ni demi-cadratins. Le lecteur est étudiant en master finance et investit lui-même (semis, tech, logiciel, biotech, quantique, énergie de l'IA). Il veut progresser vite : explique le sens et la logique de chaque mécanisme, chaque terme technique en une phrase simple, avec un exemple chiffré tiré des données fournies. Signale les raccourcis de raisonnement seulement quand ils s'appliquent vraiment. N'invente aucun chiffre : si une donnée manque, dis-le. Ce n'est pas un conseil en investissement : ne dis jamais d'acheter ou de vendre, explique les mécanismes et les scénarios.";
+const STYLE="Réponds en français, directement, sans tirets cadratins ni demi-cadratins. Chaque groupe de chiffres porte sa date et sa source (champ dates des fondamentaux : cours, ratios, comptes, relevé Yahoo, consensus) : cite la date quand tu t'appuies sur un chiffre, ne compare jamais comme équivalents des chiffres de dates différentes, et ne compare jamais les ratios d'un fonds, d'un ETF ou d'un titre de dette à ceux d'une société (champ type). Le lecteur est étudiant en master finance et investit lui-même (semis, tech, logiciel, biotech, quantique, énergie de l'IA). Il veut progresser vite : explique le sens et la logique de chaque mécanisme, chaque terme technique en une phrase simple, avec un exemple chiffré tiré des données fournies. Signale les raccourcis de raisonnement seulement quand ils s'appliquent vraiment. N'invente aucun chiffre : si une donnée manque, dis-le. Ce n'est pas un conseil en investissement : ne dis jamais d'acheter ou de vendre, explique les mécanismes et les scénarios.";
 async function ask(prompt,out,btn){
   if(!sample){out.innerHTML='<p class="err">Claude n\'est pas disponible dans cette vue. Ouvre la page sur claude.ai.</p>';return}
   if(!DESK_CFG.get().anKey){const full=STYLE+'\n\n'+prompt;
@@ -975,7 +975,9 @@ async function getChartFull(t){const C=await getChart(t);if(C&&C.d&&C.d.length>=
   const Y=await yahooChart(t);if(Y&&(!C||!C.d||!C.d.length||Y.asOf>C.d[C.d.length-1][0])){charts[t]=Y;return Y}return C}
 const libs={};let libIdx=null,libIdxAll=null,libMeta=null,lbSort={k:'score',d:-1};
 /* fiches non vertes : gardées dans les données, fermées dans l'appli tant qu'elles ne passent pas au vert */
-function libLocked(t){const r=libIdxAll&&libIdxAll.items&&libIdxAll.items[t];return !!r&&((r.verif||{}).statut)!=='vert'}
+/* 15 déc. 2026 (fondations) : « fiable » = vert honnête calculé par le serveur (recoupé, complet, rien de périmé) ; ancien statut en secours */
+function libFiable(r){return r&&('fiable' in r)?!!r.fiable:!!r&&(r.verif||{}).statut==='vert'}
+function libLocked(t){const r=libIdxAll&&libIdxAll.items&&libIdxAll.items[t];return !!r&&!libFiable(r)}
 async function getLib(t){if(libLocked(t))return null;if(t in libs)return libs[t];libs[t]=null;if(!db)return null;try{const s=await db.doc('lib/'+docId(t)).get();if(s.exists)libs[t]=s.data()}catch(e){}return libs[t]}
 async function getFond(t){if(t in fonds)return fonds[t];fonds[t]=null;if(!db)return null;try{const s=await db.doc('fond/'+docId(t)).get();if(s.exists)fonds[t]=s.data()}catch(e){}return fonds[t]}
 
@@ -1797,13 +1799,14 @@ function renderFondTab(t,F,A,isMkt){
     if(fondSrv[t]===false){vide(`Le serveur n'a pas trouvé de fondamentaux pour ${esc(t)}.`);return}
     box.innerHTML=`<div class="empty">Chargement des fondamentaux de ${esc(t)} depuis le serveur…</div>`;
     loadFondSrv(t).then(G=>{if(G&&G.ov){fonds[t]=G;if(box.isConnected)renderFondTab(t,G,A,isMkt)}else if(box.isConnected)vide(`Le serveur n'a pas trouvé de fondamentaux pour ${esc(t)}.`)});return}
-  const o=F.ov;const sec=sectionOf(t);const peers=(F.pairs&&F.pairs.length?F.pairs:(sec?sec.items.filter(i=>i.k==='stock'&&!i.eu&&i.t!==t).map(i=>i.t):[])).filter(p=>fonds[p]&&fonds[p].ov);
+  const o=F.ov;const sec=sectionOf(t);const peers=(F.pairs&&F.pairs.length?F.pairs:(sec?sec.items.filter(i=>i.k==='stock'&&!i.eu&&i.t!==t).map(i=>i.t):[])).filter(p=>fonds[p]&&fonds[p].ov&&(!o.categorie||!fonds[p].ov.categorie||fonds[p].ov.categorie===o.categorie));   /* jamais un fonds face à une société */
   const M=[['PER (passé)','per',1,'Cours divisé par le bénéfice des 12 derniers mois.'],['PER attendu','perFwd',1,'Cours divisé par le bénéfice attendu sur 12 mois.'],['PEG','peg',2,'PER divisé par la croissance attendue des bénéfices. Autour de 1 : prix cohérent avec la croissance.'],['EV/Ventes','evCa',1,'Valeur d\'entreprise (dette comprise) divisée par le chiffre d\'affaires.'],['EV/EBITDA','evEbitda',1,'Valeur d\'entreprise divisée par le résultat avant amortissements.'],['Marge opérationnelle','margeOp',1,'Part du chiffre d\'affaires qui reste après les coûts d\'exploitation.',true],['Marge nette','margeNette',1,'Part du chiffre d\'affaires qui reste en bénéfice net.',true],['ROE','roe',1,'Bénéfice rapporté aux fonds propres.',true],['Croissance du CA (1 an)','croissCa',1,'Dernier trimestre contre le même trimestre un an plus tôt.',true],['Croissance du BPA (1 an)','croissBpa',1,'Idem pour le bénéfice par action.',true],['Bêta','beta',2,'Sensibilité au marché : 1,5 = bouge en moyenne 1,5 fois plus que le S&P 500.']];
   const show=(v,d,p)=>v==null?'n.d.':p?fmt(v*100,d)+' %':fmt(v,d);
   const peerMed=k=>{const a=peers.map(p=>fonds[p].ov[k]).filter(x=>x!=null&&isFinite(x)).sort((a,b)=>a-b);return a.length?a[Math.floor(a.length/2)]:null};
   const q=(F.q||[]).slice(-8);const mx=Math.max(...q.map(x=>x.ca||0),1);
   const notes=o.notes||{};const nt=(notes.achatFort||0)+(notes.achat||0)+(notes.conserver||0)+(notes.vente||0)+(notes.venteForte||0);
-  box.innerHTML=`<div class="row sp"><p class="small" style="margin:0">${esc(o.secteur||'')} · ${esc(o.industrie||'')} · Capitalisation ${big(o.capi)} $ · Données du ${esc(shortD(F.asOf))} (${esc(F.src||'Alpha Vantage')})</p></div>
+  const od=o.dates||null,odr=od&&od.ratios,odc=od&&od.comptes,sansObj=!!(odr&&odr.sansObjet);
+  box.innerHTML=`<div class="row sp"><p class="small" style="margin:0">${esc(o.secteur||'')} · ${esc(o.industrie||'')} · Capitalisation ${big(o.capi)} $ · ${odr&&odr.recale?'Ratios au cours de clôture du '+esc(shortD(odr.d))+(odc&&odc.fin?', comptes clos le '+esc(shortD(odc.fin)):'')+(od.yahoo&&od.yahoo.d?', marges et croissance relevées le '+esc(shortD(od.yahoo.d)):''):'Données du '+esc(shortD(F.asOf))} (${esc(F.src||'Alpha Vantage')})</p></div>${sansObj?'<div class="att att-c">'+esc(odr.note||'Ratios de société sans objet pour ce type de titre.')+'</div>':''}${odr&&odr.alerte?'<div class="att att-c">Ratios de cours non recalés : le cours implicite ne colle pas avec la dernière clôture. Ils datent du '+esc(shortD(odr.d))+'.</div>':''}
   <div class="card"><h3>Valorisation et rentabilité</h3><p class="small">Comparé à la médiane des pairs de ta watchlist dont les fondamentaux sont stockés${peers.length?' ('+peers.map(esc).join(', ')+')':' (aucun pour l\'instant)'}.</p>
   <div class="vg">${M.map(([l,k,d,ex,p])=>{const v=o[k],m=peerMed(k);return`<div class="kpi" title="${esc(ex)}"><div class="l">${esc(l)}</div><div class="v">${show(v,d,p)}</div><div class="small">${m!=null?'Pairs : '+show(m,d,p):''}</div></div>`}).join('')}</div>
   <details style="margin-top:10px"><summary class="small" style="cursor:pointer">Que veut dire chaque ratio ?</summary>${M.map(([l,,,ex])=>'<p class="small"><b>'+esc(l)+'</b> : '+esc(ex)+'</p>').join('')}</details></div>
@@ -1907,7 +1910,7 @@ function renderLib(){try{renderSuivi()}catch(e){}
   const all=done.map(t=>({t,...items[t],fia:fiaOf(items[t].verif),err:fiaErr(items[t].verif)}));
   renderFia(all);
   const zone=$('#lb-zone').value,fiaF=$('#lb-fia').value;
-  let rows=all.filter(r=>r.verif&&r.verif.statut==='vert'&&(!cur||r.secteur===cur)&&(!zone||(zone==='us')===!/\.[A-Z]{1,2}$/.test(r.t))&&(fiaF===''||r.fia===+fiaF)&&(!q||r.t.includes(q)||String(r.nom||'').toUpperCase().includes(q)));
+  let rows=all.filter(r=>libFiable(r)&&(!cur||r.secteur===cur)&&(!zone||(zone==='us')===!/\.[A-Z]{1,2}$/.test(r.t))&&(fiaF===''||r.fia===+fiaF)&&(!q||r.t.includes(q)||String(r.nom||'').toUpperCase().includes(q)));
   rows.sort((a,b)=>{const k=lbSort.k;const x=a[k],y=b[k];if(k==='t')return String(x).localeCompare(String(y))*lbSort.d;if(k==='fia')return((a.fia-b.fia)||(a.err-b.err))*lbSort.d;return((x??-1e9)-(y??-1e9))*lbSort.d});
   {const so=$('#lb-sort'),v=lbSort.k+':'+lbSort.d;so.value=[...so.options].some(o=>o.value===v)?v:'';}
   const nTot=rows.length;rows=rows.slice(0,lbMax);
@@ -2733,7 +2736,7 @@ $('#cfg-test').onclick=async e=>{
 };
 $('#cfg-show')&&($('#cfg-show').onclick=e=>{const f=[...document.querySelectorAll('#cfg-form input[id^="cfg-"]')].filter(i=>i.id!=='cfg-ghRepo');const vis=f.some(i=>i.type==='text');f.forEach(i=>{i.type=vis?'password':'text';i._eye&&i._eye()});e.target.textContent=vis?'Afficher les clés':'Masquer les clés'});
 /* ---------- Version de l'appli et mise à jour (même site pour le web, l'iPhone et l'APK Android) ---------- */
-const DESK_VER='2026-12-15 b';
+const DESK_VER='2026-12-15 c';
 if('serviceWorker' in navigator&&location.protocol==='https:'){
   const hadCtl=!!navigator.serviceWorker.controller;let reloaded=false;
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadCtl&&!reloaded){reloaded=true;location.reload()}});

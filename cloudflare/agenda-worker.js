@@ -2352,7 +2352,9 @@ const IA_SYS = "Tu es l'assistant intégré à TRADY, une appli d'investissement
   "Jamais de conseil d'achat ou de vente, ni de recommandation sur un titre : explique les mécanismes, les scénarios, et ce qui confirmerait " +
   "ou invaliderait une lecture. Tu n'as pas accès à Internet : si un chiffre de marché actuel est nécessaire, dis-le et appuie-toi " +
   "seulement sur le texte de l'écran fourni. Réponse adaptée à un écran de téléphone : courte et structurée (paragraphes brefs, listes, " +
-  "gras avec **), 250 mots au plus sauf demande contraire. Si on te demande de poser des questions, pose-les une à la fois.";
+  "gras avec **), 250 mots au plus sauf demande contraire. Si on te demande de poser des questions, pose-les une à la fois. " +
+  "Les chiffres d'un titre portent leur date et leur source (champ dates) : cite la date d'un chiffre utilisé, ne présente jamais comme " +
+  "comparables des chiffres de dates différentes, et ne compare jamais les ratios d'un fonds, d'un ETF ou d'un titre de dette à ceux d'une société.";
 const IA_PAUSE = new Map(); // modèle -> heure de reprise (après un 429)
 let IA_MIN = [];            // heures des dernières questions (limite par minute, par instance)
 

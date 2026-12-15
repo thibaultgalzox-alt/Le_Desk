@@ -1,0 +1,35 @@
+name: Tests des calculs financiers
+# 15 déc. 2026 (fondations) : frais, statistiques robustes, fuseaux horaires et heures d'événements.
+# Lancés à chaque envoi qui touche ces calculs ; le déploiement du Worker relance aussi les tests de fuseaux.
+on:
+  push:
+    branches: [main]
+    paths:
+      - scripts/mesure_commune.py
+      - scripts/retro.py
+      - scripts/mesure.py
+      - scripts/pistes_test.py
+      - scripts/inities_test.py
+      - cloudflare/agenda-worker.js
+      - tests/**
+      - .github/workflows/tests.yml
+  workflow_dispatch:
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install --quiet numpy
+      - name: Frais et statistiques
+        run: python3 -m unittest discover -s tests -v
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Fuseaux horaires et heures d'événements
+        run: node --test tests/*.test.mjs
+      - name: Les scripts de mesure se chargent
+        run: python3 -m py_compile scripts/retro.py scripts/mesure.py scripts/pistes_test.py scripts/inities_test.py scripts/scanner.py
