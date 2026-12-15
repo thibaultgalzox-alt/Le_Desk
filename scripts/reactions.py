@@ -780,6 +780,14 @@ def stats(maintenant, prof, mois_liste):
             except Exception:
                 NORM[kk] = None
         return NORM[kk]
+    # résultats de chaque titre (fenêtres à écarter de ses statistiques macro)
+    RES = {}
+    for fam, L in F.items():
+        if fam.startswith("res|"):
+            RES[fam[4:]] = [PD(r["quand"]).timestamp() for r in L]
+    SPAN = {"5m": 1, "30m": 1, "1h": 1, "clot": 2, "j1": 3, "j5": 9}
+    def propres(t, t0, h):
+        return any(t0 - 86400 <= e <= t0 + SPAN[h] * 86400 for e in RES.get(t, ()))
     out, par_titre = {}, {}
     for fam, L in F.items():
         L.sort(key=lambda r: r["quand"])
@@ -797,10 +805,15 @@ def stats(maintenant, prof, mois_liste):
                 u = unite.get(cle, "pct") if rub == "m" else "pct"
                 res = {}
                 for h in TOUS_H:
-                    xs, zs = [], []
+                    xs, zs, exclus = [], [], 0
                     for r in L:
                         v = (((r.get("calculs") or {}).get(rub) or {}).get(cle) or {}).get(h)
                         if not isinstance(v, (int, float)):
+                            continue
+                        # un titre qui publie ses propres résultats dans la fenêtre : son mouvement ne dit rien du chiffre macro
+                        # (ex. le PIB européen tombe souvent le jour des résultats de Microsoft)
+                        if rub == "t" and fam != "res|" + cle and propres(cle, PD(r["quand"]).timestamp(), h):
+                            exclus += 1
                             continue
                         xs.append(v)
                         s = (r.get("calculs") or {}).get("surprise")
@@ -810,15 +823,18 @@ def stats(maintenant, prof, mois_liste):
                     med = _med([abs(v) for v in xs])
                     nrm = norm(sym, u, h, hm)
                     d = {"n": len(xs), "med": round(med, 3), "moy": round(sum(xs) / len(xs), 3)}
+                    if exclus:
+                        d["exclus"] = exclus
                     if nrm:
                         d["normal"], d["ratio"] = round(nrm, 3), round(med / nrm, 2)
                         if len(xs) >= 8:
                             d["sup"] = sum(1 for v in xs if abs(v) > nrm)
                             d["pAmp"] = p_binom_sup(d["sup"], len(xs))
                     pa = [(z, v) for z, v in zip(zs, xs) if z is not None]
-                    if len(pa) >= 8 and statistics.pstdev([z for z, _ in pa]) > 0:
+                    # sens : au moins 20 cas dont 10 vraies surprises (sinon un ou deux écarts font toute la pente)
+                    if len(pa) >= 20 and sum(1 for z, _ in pa if abs(z) > 1e-9) >= 10:
                         try:
-                            b, t, r2 = mc.ols_nw([v for _, v in pa], [[1.0, z] for z, _ in pa])
+                            b, t, r2 = mc.ols_nw([v for _, v in pa], [[1.0, z] for z, _ in pa], retards=0 if h in ("clot", "1h", "30m", "5m") or len(pa) < 60 else None)
                             d["pente"], d["tPente"] = round(float(b[1]), 3), round(float(t[1]), 2)
                             d["pPente"] = p_t(float(t[1]))
                             # sens juste : le mouvement va dans le sens que la pente prédit pour cette surprise
