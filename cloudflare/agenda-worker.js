@@ -161,6 +161,7 @@ export default {
     }
     // Veilleur du journal (scripts/journal.py, GitHub Actions) : lecture et écriture du journal dans le dépôt de données,
     // seulement pour un jeton OIDC signé par GitHub pour le workflow journal.yml de Le_Desk
+    if (url.pathname.startsWith("/claude-relais/")) { try { return await claudeRelais(req, env, url); } catch (e) { return Response.json({ erreur: String(e).slice(0, 200) }, { status: 500 }); } }
     if (url.pathname === "/relais-gh") { try { return await relaisGh(req, env, url); } catch (e) { return Response.json({ erreur: String(e).slice(0, 200) }, { status: 500 }); } }
     // Tableau de santé : /sante montre le contrôle sans écrire ; /sante-go l'écrit (et notifie les retards)
     if (url.pathname === "/sante" || url.pathname === "/sante-go") {
@@ -3349,6 +3350,11 @@ const F_CRENEAUX = [   // heure de Paris ; jours : 1 = lundi … 6 = samedi
   // 9 déc. 2026 (demande de tHIBS) : la SEC accepte les dépôts jusqu'à 22h à New York (4h à Paris) ; les achats d'initiés
   // du soir américain sont lus toutes les 10 min jusqu'à 4h au lieu d'attendre le lendemain matin
   { id: "veilleur-soir", wf: "journal.yml", nom: "Veilleur (soir américain)", hm: "22:40", fin: "23:59", tous: 5, jours: [1, 2, 3, 4, 5], inputs: { mode: "veille" } },
+  // 15 déc. 2026 (demande de tHIBS) : le brief du matin passe de la tâche Claude (abonnement) au serveur, API Claude payante.
+  // Le serveur écrit data/meta/brief_demande.json dans le dépôt de données ; cet envoi lance brief.yml (GitHub Actions du dépôt
+  // de données), qui fait le brief et appelle Claude par la route /claude-relais. 2e créneau : seulement si le 1er a échoué (le script vérifie).
+  { id: "brief", fichier: true, nom: "Brief du matin (API Claude)", hm: "07:45", jours: [1, 2, 3, 4, 5] },
+  { id: "brief-2", fichier: true, nom: "Brief du matin (2e essai)", hm: "08:40", jours: [1, 2, 3, 4, 5] },
   { id: "veilleur-nuit", wf: "journal.yml", nom: "Veilleur (nuit, dépôts SEC tardifs)", hm: "00:00", fin: "04:00", tous: 10, jours: [2, 3, 4, 5, 6], inputs: { mode: "veille" } },
 ];
 const F_FERIES_US = ["2026-12-25", "2027-01-01", "2027-01-18", "2027-02-15", "2027-03-26", "2027-05-31", "2027-06-18", "2027-07-05", "2027-09-06", "2027-11-25", "2027-12-24"];
@@ -3398,6 +3404,12 @@ async function horloge(env, now, offP) {
     const depuis = new Date(Date.parse(jour + "T00:00:00Z") + (h * 60 + m) * 60e3 - offP).toISOString().slice(0, 19) + "Z";
     const e = { creneau: c.id, wf: c.wf, nom: c.nom, prevu: depuis, essai: new Date(now).toISOString() };
     if (c.tous) e.slot = jour + " " + (h * 60 + m);
+    if (c.fichier) {   // déclencheur par fichier (dépôt de données) : l'envoi lance le workflow, qui sait seul s'il a déjà été fait
+      try { NREQ++; const P = "data/meta/brief_demande.json", o = await gh(env, P); const sha = o.ok ? (await o.json()).sha : undefined;
+        const w = await gh(env, P, { method: "PUT", body: JSON.stringify({ message: "Demande du brief (" + c.id + ")", sha, content: b64e(JSON.stringify({ creneau: c.id, demande: new Date(now).toISOString() }, null, 1) + "\n") }) });
+        e.ok = w.ok; e.etat = w.ok ? "lancé" : "refusé par GitHub (" + w.status + ")"; } catch (x) { e.ok = false; e.etat = "erreur : " + String(x).slice(0, 120); }
+      F_H[cle] = e; continue;
+    }
     try {
       NREQ++;
       const r = await fGhApi(env, "/actions/workflows/" + c.wf + "/runs?per_page=1&created=" + encodeURIComponent(">=" + depuis));
@@ -3570,8 +3582,15 @@ async function oidcOk(req, ctx = {}) {
   if (!m) return "jeton absent ou illisible";
   const td = new TextDecoder(), H = JSON.parse(td.decode(rB64(m[1]))), P = JSON.parse(td.decode(rB64(m[2]))), t = Date.now() / 1000;
   if (P.iss !== "https://token.actions.githubusercontent.com" || P.aud !== "le-desk-veilleur") return "émetteur ou audience refusés";
-  if (String(P.repository || "").toLowerCase() !== F_REPO_APPLI.toLowerCase()) return "dépôt refusé";
-  if (!/\/\.github\/workflows\/(journal|officiel|scanner|pistes)\.yml@refs\/heads\/(main|claude\/[\w.\-]+)$/.test(P.workflow_ref || "")) return "workflow refusé";
+  // 15 déc. 2026 : le workflow brief.yml du dépôt de données est aussi admis, pour la seule route /claude-relais (ctx.repo le dit)
+  const depot = String(P.repository || "").toLowerCase(), donnees = ("thibaultgalzox-alt/le_desk_data").toLowerCase();
+  if (depot === donnees) {
+    if (!/\/\.github\/workflows\/brief\.yml@refs\/heads\/(main|claude\/[\w.\-]+)$/.test(P.workflow_ref || "")) return "workflow refusé";
+  } else {
+    if (depot !== F_REPO_APPLI.toLowerCase()) return "dépôt refusé";
+    if (!/\/\.github\/workflows\/(journal|officiel|scanner|pistes)\.yml@refs\/heads\/(main|claude\/[\w.\-]+)$/.test(P.workflow_ref || "")) return "workflow refusé";
+  }
+  ctx.repo = depot;
   if (!(P.exp > t && (P.nbf || 0) <= t + 60)) return "jeton expiré";
   if (!R_JWKS.cles || Date.now() - R_JWKS.a > 6 * 3600e3 || !R_JWKS.cles.some(k => k.kid === H.kid)) {
     const r = await fetch("https://token.actions.githubusercontent.com/.well-known/jwks");
@@ -3589,6 +3608,7 @@ async function relaisGh(req, env, url) {
   if (!env.GH_TOKEN) return Response.json({ erreur: "pas de jeton GitHub sur le serveur" }, { status: 503 });
   const ctx = {}, pourquoi = await oidcOk(req, ctx);
   if (pourquoi !== true) return Response.json({ erreur: pourquoi }, { status: 401 });
+  if (ctx.repo !== F_REPO_APPLI.toLowerCase()) return Response.json({ erreur: "dépôt refusé" }, { status: 401 });
   const P = url.searchParams.get("p") || "";
   // Le scanner lit des centaines de fiches et de graphiques : une seule archive du dépôt de données, pour scanner.yml seulement
   if (P === "@archive" && req.method === "GET") {
@@ -3603,6 +3623,29 @@ async function relaisGh(req, env, url) {
   const r = await fetch(`https://api.github.com/repos/${env.GH_REPO || "thibaultgalzox-alt/le_desk_data"}/contents/${P}`, {
     method: req.method, body: req.method === "PUT" ? await req.text() : undefined,
     headers: { Authorization: "Bearer " + env.GH_TOKEN, Accept: brut ? "application/vnd.github.raw+json" : "application/vnd.github+json", "User-Agent": "le-desk-relais", "Content-Type": "application/json" } });
+  return new Response(r.body, { status: r.status, headers: { "Content-Type": r.headers.get("Content-Type") || "application/json", "Cache-Control": "no-store" } });
+}
+
+// ---------- Relais Claude du brief du matin (15 déc. 2026) ----------
+// Le brief du matin tourne dans GitHub Actions (brief.yml du dépôt de données, scripts/brief.py). Il n'a pas la clé Claude :
+// il envoie sa requête ici avec un jeton OIDC de GitHub ; le serveur vérifie qu'elle vient de brief.yml, regarde le budget du
+// mois (data/meta/brief_serveur.json, tenu par le script) et transmet à l'API Claude avec ANTHROPIC_KEY. La réponse (flux) passe
+// telle quelle, sans être décodée (presque aucun temps de calcul). Budget séparé de celui des analyses (PLAF) : l'un ne bloque pas l'autre.
+const BRIEF_PLAF = { dollarsMois: 15, requetesJour: 12 };
+let BR_N = { jour: "", n: 0 };
+async function claudeRelais(req, env, url) {
+  if (req.method !== "POST" || url.pathname !== "/claude-relais/v1/messages") return Response.json({ erreur: "route refusée" }, { status: 404 });
+  if (!env.ANTHROPIC_KEY) return Response.json({ erreur: "pas de clé ANTHROPIC_KEY sur le serveur" }, { status: 503 });
+  const ctx = {}, pourquoi = await oidcOk(req, ctx);
+  if (pourquoi !== true || ctx.repo === F_REPO_APPLI.toLowerCase()) return Response.json({ erreur: pourquoi === true ? "workflow refusé" : pourquoi }, { status: 401 });
+  const jour = parisJour(Date.now());
+  if (BR_N.jour !== jour) BR_N = { jour, n: 0 };
+  if (++BR_N.n > BRIEF_PLAF.requetesJour) return Response.json({ erreur: "plafond de requêtes du jour atteint (" + BRIEF_PLAF.requetesJour + ")" }, { status: 429 });
+  try { const { v } = await lireJson(env, "data/meta/brief_serveur.json");
+    if (v && v.mois === jour.slice(0, 7) && (v.dollarsMois || 0) >= BRIEF_PLAF.dollarsMois) return Response.json({ erreur: "budget du mois atteint (" + BRIEF_PLAF.dollarsMois + " $)" }, { status: 429 }); } catch (x) {}
+  const h = { "content-type": "application/json", "x-api-key": env.ANTHROPIC_KEY, "anthropic-version": req.headers.get("anthropic-version") || "2023-06-01" };
+  const beta = req.headers.get("anthropic-beta"); if (beta) h["anthropic-beta"] = beta;
+  const r = await fetch("https://api.anthropic.com/v1/messages", { method: "POST", headers: h, body: req.body });
   return new Response(r.body, { status: r.status, headers: { "Content-Type": r.headers.get("Content-Type") || "application/json", "Cache-Control": "no-store" } });
 }
 
