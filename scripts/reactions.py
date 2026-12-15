@@ -629,7 +629,7 @@ def histo(journal, prof, maintenant, mois_n=36):
         try:
             S = json.loads(journal.get("https://data.sec.gov/submissions/CIK%010d.json" % cik[t]))
             r = (S.get("filings") or {}).get("recent") or {}
-            for fo, it, acc, an in zip(r.get("form", []), r.get("items", []), r.get("acceptanceDateTime", []), r.get("accessionNumber", [])):
+            for fo, it, an, acc in zip(r.get("form", []), r.get("items", []), r.get("acceptanceDateTime", []), r.get("accessionNumber", [])):
                 if fo != "8-K" or "2.02" not in str(it):
                     continue
                 # l'heure d'acceptation EDGAR est l'heure de New York, écrite avec un « Z » trompeur
