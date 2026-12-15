@@ -3360,6 +3360,8 @@ const F_CRENEAUX = [   // heure de Paris ; jours : 1 = lundi … 6 = samedi
   { id: "scanner", wf: "scanner.yml", nom: "Scanner", hm: "07:10", jours: [1, 2, 3, 4, 5, 6] },
   // 9 déc. 2026 : mesure des pistes de l'Accueil sur l'historique (prime d'annonce, qualité et prix dans le secteur), une fois par semaine
   { id: "pistes", wf: "pistes.yml", nom: "Pistes (mesure)", hm: "09:00", jours: [6] },
+  // 16 déc. 2026 (bloc 2) : statistiques des réactions mesurées aux événements (ce qui fait vraiment bouger quoi), sans IA
+  { id: "reactions", wf: "reactions.yml", nom: "Réactions (statistiques)", hm: "07:20", jours: [2, 3, 4, 5, 6], inputs: { mode: "stats" } },
   { id: "veilleur", wf: "journal.yml", nom: "Veilleur du journal", hm: "08:00", fin: "22:30", tous: 5, jours: [1, 2, 3, 4, 5], inputs: { mode: "veille" } },
   // 9 déc. 2026 (demande de tHIBS) : la SEC accepte les dépôts jusqu'à 22h à New York (4h à Paris) ; les achats d'initiés
   // du soir américain sont lus toutes les 10 min jusqu'à 4h au lieu d'attendre le lendemain matin
@@ -3580,8 +3582,8 @@ async function fondations(env, now, chaud) {
 // le-desk-veilleur) que ce serveur vérifie (signature de GitHub, dépôt Le_Desk, workflow journal.yml, branche main ou claude/…)
 // avant de relayer la lecture ou l'écriture d'une courte liste de fichiers du dépôt de données. Le contenu passe tel quel.
 const R_JWKS = { cles: null, a: 0 };
-const R_LIRE = /^data\/(meta\/(agenda_bilan|libIndex|pistes|pistes_stats|inities|veilleur|veilleur_essai|officiel|officiel_essai|sauts|scanner|suivi)\.json|agenda\/archive\.json|watchlist\/main\.json|briefs\/latest\.json|journal\/\d{4}-\d{2}-\d{2}\.json)$/;
-const R_ECRIRE = /^data\/(meta\/(agenda_bilan|pistes|pistes_stats|veilleur|veilleur_essai|officiel|officiel_essai|scanner|suivi)\.json|agenda\/archive\.json|journal\/\d{4}-\d{2}-\d{2}\.json)$/;
+const R_LIRE = /^data\/(meta\/(agenda_bilan|libIndex|liens|pistes|pistes_stats|inities|veilleur|veilleur_essai|officiel|officiel_essai|sauts|scanner|suivi)\.json|reactions\/(\d{4}-\d{2}|stats|essai)\.json|agenda\/archive\.json|watchlist\/main\.json|briefs\/latest\.json|journal\/\d{4}-\d{2}-\d{2}\.json)$/;
+const R_ECRIRE = /^data\/(meta\/(agenda_bilan|pistes|pistes_stats|veilleur|veilleur_essai|officiel|officiel_essai|scanner|suivi)\.json|reactions\/(\d{4}-\d{2}|stats|essai)\.json|agenda\/archive\.json|journal\/\d{4}-\d{2}-\d{2}\.json)$/;
 const rB64 = s => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((s.length + 3) % 4)), c => c.charCodeAt(0));
 async function oidcOk(req, ctx = {}) {
   const m = /^Bearer ([\w-]+)\.([\w-]+)\.([\w-]+)$/.exec(req.headers.get("Authorization") || "");
@@ -3589,7 +3591,7 @@ async function oidcOk(req, ctx = {}) {
   const td = new TextDecoder(), H = JSON.parse(td.decode(rB64(m[1]))), P = JSON.parse(td.decode(rB64(m[2]))), t = Date.now() / 1000;
   if (P.iss !== "https://token.actions.githubusercontent.com" || P.aud !== "le-desk-veilleur") return "émetteur ou audience refusés";
   if (String(P.repository || "").toLowerCase() !== F_REPO_APPLI.toLowerCase()) return "dépôt refusé";
-  if (!/\/\.github\/workflows\/(journal|officiel|scanner|pistes)\.yml@refs\/heads\/(main|claude\/[\w.\-]+)$/.test(P.workflow_ref || "")) return "workflow refusé";
+  if (!/\/\.github\/workflows\/(journal|officiel|scanner|pistes|reactions)\.yml@refs\/heads\/(main|claude\/[\w.\-]+)$/.test(P.workflow_ref || "")) return "workflow refusé";
   if (!(P.exp > t && (P.nbf || 0) <= t + 60)) return "jeton expiré";
   if (!R_JWKS.cles || Date.now() - R_JWKS.a > 6 * 3600e3 || !R_JWKS.cles.some(k => k.kid === H.kid)) {
     const r = await fetch("https://token.actions.githubusercontent.com/.well-known/jwks");

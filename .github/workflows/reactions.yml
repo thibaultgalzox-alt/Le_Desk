@@ -1,0 +1,37 @@
+name: Réactions
+# Bloc 2 (16 déc. 2026) : réaction mesurée des marchés et de la watchlist à chaque événement de l'Agenda.
+# Le suivi en direct tourne dans le veilleur (journal.yml) ; ce workflow fait :
+#   stats : chaque matin (horloge du serveur, 7h20 du mardi au samedi), data/reactions/stats.json ;
+#   histo : à la main, 3 ans d'historique (calendrier TradingView, 8-K SEC, cours Yahoo) puis les statistiques ;
+#   essai : 2 mois, rien n'est écrit sauf data/reactions/essai.json (un envoi sur une branche claude/ le lance).
+# Sans IA ni secret de données : le dépôt de données est lu et écrit par le relais du serveur (jeton OIDC de ce workflow).
+# Le journal de ce workflow est public : le script n'y écrit que des nombres.
+on:
+  workflow_dispatch:
+    inputs:
+      mode: { description: 'stats, histo ou essai', default: 'stats' }
+  push:
+    branches: ['claude/**']
+    paths: ['scripts/reactions.py', '.github/workflows/reactions.yml']
+permissions:
+  contents: read
+  id-token: write
+concurrency:
+  group: reactions
+  cancel-in-progress: false
+jobs:
+  reactions:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: scripts
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install --quiet numpy
+      - name: Réactions mesurées
+        env:
+          SEC_CONTACT: ${{ secrets.SEC_CONTACT || vars.SEC_CONTACT }}
+        run: cd scripts && python3 reactions.py "${{ github.event.inputs.mode || 'essai' }}"

@@ -10,6 +10,7 @@ on:
       - scripts/mesure.py
       - scripts/pistes_test.py
       - scripts/inities_test.py
+      - scripts/reactions.py
       - cloudflare/agenda-worker.js
       - tests/**
       - .github/workflows/tests.yml
