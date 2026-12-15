@@ -12,14 +12,16 @@ Les règles d'évaluation sont fixées ici avant de regarder les résultats :
 """
 import csv, gzip, json, math, os, sys
 import numpy as np
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import mesure_commune as mc
 
 DOS = sys.argv[1] if len(sys.argv) > 1 else "ri"
-FIXE_RT = 0.005
+FIXE_RT = mc.fixe_rt()   # moteur de frais commun : 2 ordres à 1 € sur une ligne de 400 €
 
 
 def spread_rt(dv):
     """écart achat-vente aller-retour estimé selon le montant échangé (log10 $ par jour, moyenne 20 séances)"""
-    return np.where(dv >= 8, 0.001, np.where(dv >= 7.3, 0.003, np.where(dv >= 6.7, 0.006, np.where(dv >= 6, 0.012, np.nan))))
+    return np.vectorize(mc.ecart_rt, otypes=[float])(dv)   # barème du moteur commun
 
 
 # ---------------------------------------------------------------- chargement
@@ -175,10 +177,12 @@ def tstat_mensuel(vals, mois):
     g = {}
     for v, m in zip(vals, mois):
         g.setdefault(m, []).append(v)
-    mm = np.array([np.mean(x) for x in g.values()])
+    mm = [float(np.mean(g[m])) for m in sorted(g)]
     if len(mm) < 6:
         return np.nan
-    return float(mm.mean() / (mm.std(ddof=1) / math.sqrt(len(mm))))
+    # 15 déc. 2026 : Newey-West sur les mois dans l'ordre, 3 retards (garde de 63 séances = 3 mois qui se chevauchent)
+    t = mc.nw_t(mm, retards=3)
+    return float(t) if t is not None else np.nan
 
 
 def ancre_courante(M, g, x):
@@ -365,6 +369,6 @@ def bilan(M, s, ref="SPY"):
     dd = float((val / np.maximum.accumulate(val) - 1).min()); ddb = float((b / np.maximum.accumulate(b) - 1).min())
     dr = np.diff(np.log(val)) - np.diff(np.log(b))
     return {"annuel_%": round(100 * cagr, 2), ref + "_%": round(100 * cb, 2), "ecart_pts": round(100 * (cagr - cb), 2),
-            "t_ecart": round(float(dr.mean() / (dr.std() + 1e-12) * math.sqrt(len(dr))), 2),
+            "t_ecart": round(float(mc.nw_t(list(dr), retards=21) or 0.0), 2),
             "pire_baisse_%": round(100 * dd, 1), ref + "_pire_%": round(100 * ddb, 1), "par_an": out,
             "lignes_moy": round(float(s["nb"].mean()), 1), "achats_par_an": round(s["trades"] / n, 1)}

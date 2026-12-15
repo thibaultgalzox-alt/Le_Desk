@@ -6,7 +6,7 @@ Trois portefeuilles fictifs, reconstruits séance par séance avec les cours Yah
   - retenus : les 5 retenus du jour seulement ;
   - idees   : les idées notées dans le journal (data/journal/main.json), gardées le nombre de séances du pari ;
   - inities : les grappes d'achats d'initiés (data/meta/inities.json, branche donnees-inities), gardées 10 séances.
-Poids égal entre les positions ouvertes, 0 % les jours sans position, frais 0,4 % par aller-retour.
+Poids égal entre les positions ouvertes, 0 % les jours sans position, frais du moteur commun (mesure_commune.py).
 
 Puis :
   - le rapport QuantStats (rendement, volatilité, Sharpe, Sortino, pire baisse, régularité, alpha et bêta contre QQQ) ;
@@ -28,13 +28,15 @@ import urllib.parse
 import urllib.request
 import zipfile
 from zoneinfo import ZoneInfo
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import mesure_commune as mc
 
 SERVEUR = os.environ.get("DESK_SERVEUR", "https://desk-agenda.thibault-galzox-f8f.workers.dev")
 TOK = os.environ.get("GITHUB_TOKEN", "")
 REPO = os.environ.get("GITHUB_REPOSITORY", "thibaultgalzox-alt/Le_Desk")
 BRANCHE, OUT = "donnees-mesure", "data/meta/mesure.json"
 UA = {"User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124 Safari/537.36", "Accept": "*/*"}
-FRAIS = 0.004          # aller-retour, comme le bilan rétrospectif
+FRAIS = mc.REF         # aller-retour, moteur de frais commun (Trade Republic)
 GARDE = {"scanner": 5, "retenus": 5, "inities": 10}
 MIN_JOURS = 60         # en dessous, rien d'annualisé n'a de sens
 MIN_REG = 40           # séances minimum pour la régression par facteurs
@@ -49,7 +51,8 @@ FACT = {"mkt": "Marché", "smb": "Petites capitalisations", "hml": "Valeur (titr
 
 METHODE = ("Portefeuilles fictifs : chaque signal est pris à l'ouverture de la séance qui suit (le cours noté pour une idée du journal), "
            "dans le sens de sa lecture (une lecture baissière compte comme une vente à découvert), gardé 5 séances (10 pour les initiés, "
-           "la durée du pari pour une idée), poids égal entre les positions ouvertes, 0 % les jours sans position, frais de 0,4 % par aller-retour. "
+           "la durée du pari pour une idée), poids égal entre les positions ouvertes, 0 % les jours sans position, " + mc.texte_frais() + ". "
+           "Écarts jugés avec le t de Newey-West (positions qui se chevauchent) et un bootstrap par blocs. " + mc.BIAIS_SURVIVANCE + " "
            "Indicateurs calculés par QuantStats, comparés à QQQ sur les mêmes séances. Décomposition : régression des rendements quotidiens "
            "sur les facteurs de Ken French (Dartmouth) ; pour les séances pas encore publiées, ETF de remplacement "
            "(SPY pour le marché, IWM moins SPY pour la taille, IWD moins IWF pour la valeur, MTUM moins SPY pour le momentum). "
@@ -205,17 +208,8 @@ def serie(P, cours, dates):
 
 # ---------------------------------------------------------------- statistiques
 def ols(y, X):
-    """moindres carrés : coefficients, t de Student, R²"""
-    import numpy as np
-    y, X = np.asarray(y), np.asarray(X)
-    b, *_ = np.linalg.lstsq(X, y, rcond=None)
-    e = y - X @ b
-    n, k = X.shape
-    s2 = (e @ e) / max(n - k, 1)
-    cov = s2 * np.linalg.pinv(X.T @ X)
-    t = b / np.sqrt(np.maximum(np.diag(cov), 1e-30))
-    r2 = 1 - (e @ e) / max(((y - y.mean()) ** 2).sum(), 1e-30)
-    return b, t, r2
+    """moindres carrés : coefficients, t robustes (Newey-West, retards = plus longue garde), R²"""
+    return mc.ols_nw(y, X, retards=max(GARDE.values()))
 
 
 def indicateurs(r, q):
@@ -262,7 +256,10 @@ def indicateurs(r, q):
     e = np.asarray(r) - np.asarray(q)
     n = len(e)
     sd = e.std(ddof=1) if n > 2 else 0
-    out["ecart"] = {"moyJour": float(e.mean()), "t": float(e.mean() / (sd / math.sqrt(n))) if sd else None}
+    # 15 déc. 2026 : t de Newey-West (positions gardées jusqu'à 10 séances, donc jours liés) + bootstrap par blocs ; t naïf gardé pour comparer
+    rs = mc.resume_serie(list(e), retards=max(GARDE.values()), bloc=max(GARDE.values()))
+    out["ecart"] = {"moyJour": float(e.mean()), "t": rs.get("tNW"), "tNaif": float(e.mean() / (sd / math.sqrt(n))) if sd else None,
+                    "pBoot": rs.get("pBoot")}
     for k in ("pf", "qqq"):
         out[k] = {a: (round(b, 4) if isinstance(b, float) else b) for a, b in out[k].items()}
     return out

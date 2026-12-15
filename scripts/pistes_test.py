@@ -29,9 +29,10 @@ sur les deux moitiés. Sinon « pas_prouve ».
 import bisect, datetime, json, math, os, sys, time, urllib.parse
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import retro
+import mesure_commune as mc
 
 SERVEUR = os.environ.get("DESK_SERVEUR", "https://desk-agenda.thibault-galzox-f8f.workers.dev").rstrip("/")
-FRAIS = 0.6   # Trade Republic : 1 € par ordre, lignes de 100 à 800 € (2 € l'aller-retour sur ~400 € = 0,5 %) + écart achat-vente LS Exchange ~0,1 %
+FRAIS = mc.REF_PCT   # moteur de frais commun : Trade Republic, 1 € par ordre sur ~400 € + écart achat-vente ~0,1 % = 0,6 %
 COUPURE = "2024-04-12"
 DUR = ["NetIncomeLoss", "GrossProfit", "OperatingIncomeLoss"]
 INST = ["Assets", "StockholdersEquity"]
@@ -104,7 +105,10 @@ def stats(xs):
         return {"n": n}
     m = sum(xs) / n
     sd = math.sqrt(sum((x - m) ** 2 for x in xs) / (n - 1)) or 1e-9
-    return {"n": n, "moy": round(m, 3), "t": round(m / sd * math.sqrt(n), 2), "pos": round(100 * sum(1 for x in xs if x > 0) / n, 1)}
+    # 15 déc. 2026 : t de Newey-West (1 retard : semaines ou mois voisins liés par des positions qui se chevauchent)
+    t = mc.nw_t(xs, retards=1)
+    return {"n": n, "moy": round(m, 3), "t": round(t, 2) if t is not None else 0.0, "tNaif": round(m / sd * math.sqrt(n), 2),
+            "pos": round(100 * sum(1 for x in xs if x > 0) / n, 1)}
 
 
 def statut(tout, avant, apres, tq):
@@ -395,7 +399,7 @@ def calcul(dos):
             prevues.append({"t": t, "prevue": p.isoformat(), "entree": (p - datetime.timedelta(days=7)).isoformat(),
                             "fav": len(passe) == 4 and sum(passe) / 4 > 0, "histo": [round(x, 1) for x in passe]})
     out = {"maj": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "frais": FRAIS, "coupure": COUPURE,
-           "debut": retro.MESURE, "fin": D[-1], "regles": __doc__.split("  python3")[0].strip(),
+           "debut": retro.MESURE, "fin": D[-1], "biais": mc.BIAIS_SURVIVANCE, "regles": __doc__.split("  python3")[0].strip(),
            "pistes": stats_, "prevues": sorted(prevues, key=lambda x: x["prevue"]), "qv": actuel[:300]}
     json.dump(out, open(os.path.join(dos, "pistes_stats.json"), "w"), ensure_ascii=False, separators=(",", ":"))
     for k, v in stats_.items():

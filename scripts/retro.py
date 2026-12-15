@@ -15,11 +15,13 @@ tels qu'ils étaient connus à chaque date), la tonalité des dépêches, et le 
 (la dérive post-résultats est reconstruite sur la seule réaction du cours, au moins 3 points contre QQQ).
 """
 import bisect, csv, datetime, io, json, math, os, sys, time, urllib.request, zipfile
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import mesure_commune as mc
 
 DEBUT = "2018-01-01"         # cours chargés depuis cette date (200 séances de chauffe)
 MESURE = "2019-01-02"        # signaux mesurés à partir de cette date
 HORIZONS = (1, 5, 10)
-FRAIS = 0.4                  # aller-retour en % : 1 € + 0,1 % par ordre, pour un ordre de 1 000 €
+FRAIS = mc.REF_PCT           # aller-retour en % : moteur de frais commun (Trade Republic, 0,6 % pour un titre liquide)
 # La SEC demande un contact dans l'en-tête : adresse lue dans le secret GitHub SEC_CONTACT (jamais écrite dans le dépôt public)
 UA = {"User-Agent": ("LeDesk personal research " + os.environ.get("SEC_CONTACT", "")).strip()}
 ICI = os.path.dirname(os.path.abspath(__file__))
@@ -268,9 +270,19 @@ def calcul(dos):
             reaX[k, j] = ((C[k, j] / C[k, j - 1]) - (qc[j] / qc[j - 1])) * 100
     pead_up = reac & (reaX >= 3)
     pead_dn = reac & (reaX <= -3)
-    # résultats dans les 14 jours (environ 10 séances) : signal 10 séances avant la réaction
+    # résultats dans les 14 jours (environ 10 séances) : signal 10 séances avant la publication PRÉVUE.
+    # 15 déc. 2026 (audit) : l'ancienne version prenait la vraie date de publication future (even[:, :-10] = reac[:, 10:]),
+    # une information que personne n'avait 10 séances avant. La date prévue n'utilise plus que le passé :
+    # dernière publication connue + l'écart entre les deux dernières (borné à 55..70 séances, un trimestre ≈ 63).
     even = np.zeros((N, D), bool)
-    even[:, :-10] = reac[:, 10:]
+    for k in range(N):
+        js = np.nonzero(reac[k])[0]
+        for i in range(len(js)):
+            gap = int(js[i] - js[i - 1]) if i >= 1 else 63
+            gap = gap if 55 <= gap <= 70 else 63
+            sig = js[i] + gap - 10
+            if js[i] < sig < D and vivant[k, sig]:
+                even[k, sig] = True
 
     # initiés : au moins 2 personnes ou 250 000 $ d'achats sur le marché en 30 jours, signal le jour où la condition devient vraie
     INS = json.load(open(os.path.join(dos, "inities.json")))["faits"]
@@ -405,7 +417,7 @@ def calcul(dos):
         print(nom, json.dumps(out[nom]["m"].get("tout", {}).get("5")), flush=True)
 
     # ---------- portefeuille : chaque soir, positions égales sur les signaux à lecture haussière, gardées h séances ;
-    # la part sans signal reste investie dans QQQ. Frais 0,2 % à l'achat et 0,2 % à la vente.
+    # la part sans signal reste investie dans QQQ. Frais : moitié du moteur commun à l'achat, moitié à la vente.
     def portefeuille(m, sens, h, a, b):
         dq = np.concatenate([[0], qc[1:] / qc[:-1] - 1])
         rj = np.zeros(D); poids = np.zeros(D)
@@ -459,7 +471,7 @@ def calcul(dos):
          "periodes": {k: [dates[a], dates[b - 1]] for k, (a, b) in per.items()}, "titres": N, "frais": FRAIS, "horizons": list(HORIZONS),
          "seuil": round(0.05 / NTESTS, 4), "ntests": NTESTS, "signaux": out, "portefeuilles": pf,
          "qqq": {pn: round((qc[b - 1] / qc[a] - 1) * 100, 1) for pn, (a, b) in per.items()},
-         "methode": "Signaux reconstruits chaque soir sur les cours ajustés (Yahoo), dates de résultats SEC (8-K rubrique 2.02), achats d'initiés SEC (formulaire 4, code P). Entrée à l'ouverture de la séance suivante, sortie à la clôture de la 1re, 5e ou 10e séance, écart avec QQQ sur les mêmes séances, dans le sens de la lecture du signal. Hasard : 400 décalages du calendrier entier des signaux. Frais 0,4 % aller-retour (ordre de 1 000 €)."}
+         "methode": "Signaux reconstruits chaque soir sur les cours ajustés (Yahoo), dates de résultats SEC (8-K rubrique 2.02), achats d'initiés SEC (formulaire 4, code P). Entrée à l'ouverture de la séance suivante, sortie à la clôture de la 1re, 5e ou 10e séance, écart avec QQQ sur les mêmes séances, dans le sens de la lecture du signal. Hasard : 400 décalages du calendrier entier des signaux. " + mc.texte_frais().capitalize() + ". Publication à venir : date prévue d'après les seules publications passées. " + mc.BIAIS_SURVIVANCE, "biais": mc.BIAIS_SURVIVANCE}
     json.dump(R, open(os.path.join(dos, "retro.json"), "w"), ensure_ascii=False, separators=(",", ":"))
     print("écrit", os.path.join(dos, "retro.json"))
 

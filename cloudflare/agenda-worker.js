@@ -167,7 +167,7 @@ export default {
     if (url.pathname === "/relais-gh") { try { return await relaisGh(req, env, url); } catch (e) { return Response.json({ erreur: String(e).slice(0, 200) }, { status: 500 }); } }
     // Tableau de santé : /sante montre le contrôle sans écrire ; /sante-go l'écrit (et notifie les retards)
     if (url.pathname === "/sante" || url.pathname === "/sante-go") {
-      try { NREQ = 0; const now = Date.now(); return Response.json(await sante(env, now, { ecrire: url.pathname === "/sante-go" }), { headers: CORS }); }
+      try { NREQ = 0; const now = Date.now(); return Response.json(await sante(env, now, { ecrire: url.pathname === "/sante-go", force: true }), { headers: CORS }); }
       catch (e) { return Response.json({ erreur: String(e) }, { status: 500, headers: CORS }); }
     }
     if (!["1", "2"].includes(url.searchParams.get("test"))) return new Response("TRADY : serveur de l'agenda et des cours. Ajoute ?test=1 pour un diagnostic.");
@@ -345,10 +345,13 @@ const ALERTES_CRON = "*/1 * * * *";
 const PQ_CRON = "*/2 * * * *";   // réveil du pourquoi ça bouge, ajouté par preparer-deploiement.mjs   // second réveil chaque minute, ajouté par preparer-deploiement.mjs
 let ALC_A = 0;   // dernier passage de ce réveil sur cette copie du serveur
 // Compteurs du jour (UTC, comme le quota Cloudflare) : requêtes reçues par le Worker (quota gratuit 100 000 par jour, réveils compris)
-// et appels Yahoo, dont les refus 429. Chaque copie du serveur compte en mémoire et verse ses chiffres dans data/meta/compteurs.json
-// au plus toutes les 15 min (2 requêtes GitHub) : le total peut sous-compter un peu les copies arrêtées avant leur versement.
+// et appels Yahoo, dont les refus 429. Chaque copie du serveur compte en mémoire.
+// 15 déc. 2026 (audit : 1 492 envois GitHub « Compteurs du jour » en un jour, car chaque copie versait toutes les 15 min) :
+// une copie relit le fichier au plus toutes les 15 min, mais n'écrit que si la dernière écriture, toutes copies confondues,
+// date d'au moins CPT_ECRIT (1 h) ou d'un autre jour. Sinon elle garde ses chiffres en mémoire et réessaie plus tard.
+// Coût : environ 24 envois par jour au lieu de 1 500 ; une copie arrêtée avant son versement fait sous compter un peu.
 let CPJ = { req: 0, yreq: 0, y429: 0 }, CPT_A = Date.now();
-const CPT_PAS = 15 * 60e3;
+const CPT_PAS = 15 * 60e3, CPT_ECRIT = 60 * 60e3;
 const FETCH0 = globalThis.fetch;
 globalThis.fetch = async (u, i) => {
   const s = typeof u === "string" ? u : (u && u.url) || String(u || "");
@@ -360,16 +363,20 @@ globalThis.fetch = async (u, i) => {
 };
 async function compteursFlush(env) {
   if (Date.now() - CPT_A < CPT_PAS || !env.GH_TOKEN) return;
-  const d = CPJ; CPJ = { req: 0, yreq: 0, y429: 0 }; CPT_A = Date.now();
-  if (!d.req && !d.yreq) return;
+  CPT_A = Date.now();
+  if (!CPJ.req && !CPJ.yreq) return;
   try {
     for (let k = 0; k < 2; k++) {
       const { v, sha } = await lireJson(env, "data/meta/compteurs.json");
       const jour = new Date().toISOString().slice(0, 10);
+      const recent = v && v.jour === jour && v.maj && Date.now() - Date.parse(v.maj) < CPT_ECRIT;
+      if (recent) return;   // une autre copie a écrit il y a moins d'une heure : chiffres gardés en mémoire
+      const d = CPJ; CPJ = { req: 0, yreq: 0, y429: 0 };
       const doc = v && v.jour === jour ? v : { jour, req: 0, yreq: 0, y429: 0, hier: v ? (v.jour !== jour ? { jour: v.jour, req: v.req, yreq: v.yreq, y429: v.y429 } : v.hier || null) : null };
       doc.req += d.req; doc.yreq = (doc.yreq || 0) + d.yreq; doc.y429 = (doc.y429 || 0) + d.y429; doc.maj = new Date().toISOString();
       const w = await gh(env, "data/meta/compteurs.json", { method: "PUT", body: JSON.stringify({ message: "Compteurs du jour", content: b64e(JSON.stringify(doc) + "\n"), sha }) });
       if (w.ok) return;
+      CPJ.req += d.req; CPJ.yreq += d.yreq; CPJ.y429 += d.y429;   // écriture refusée : on remet les chiffres
     }
   } catch (x) {}
 }
@@ -3481,6 +3488,9 @@ async function sante(env, now, opts = {}) {
   const jour = fYmd(now + offP), tard = S.etapes.filter(e => e.statut === "retard" && e.depuisMin >= 60 && S.notifies[e.id] !== jour);
   S.horloge.filter(h => h.ok === false && S.notifies["h:" + h.creneau] !== jour).forEach(h => tard.push({ id: "h:" + h.creneau, nom: "Lancement de " + h.nom, horloge: h }));
   if (opts.ecrire === false) return S;
+  // 15 déc. 2026 (audit : 400 envois « Santé » par jour, chaque copie du serveur écrivait toutes les 15 min) : on n'écrit
+  // que si la dernière écriture, toutes copies confondues, a au moins 14 min ou s'il y a une alerte à envoyer.
+  if (!opts.force && !tard.length && S0 && S0.maj && now - Date.parse(S0.maj) < 14 * 60e3) return S;
   if (tard.length) {
     try {
       await pousser(env, { title: "TRADY : " + (tard.length > 1 ? tard.length + " étapes en retard" : "étape en retard"),
