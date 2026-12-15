@@ -759,7 +759,8 @@ def stats(maintenant, prof, mois_liste):
                         try:
                             b, t, r2 = mc.ols_nw([v for _, v in pa], [[1.0, z] for z, _ in pa])
                             d["pente"], d["tPente"] = round(float(b[1]), 3), round(float(t[1]), 2)
-                            acc = [1 if (z > 0) == (v > 0) else 0 for z, v in pa if z != 0 and v != 0]
+                            # sens juste : le mouvement va dans le sens que la pente prédit pour cette surprise
+                            acc = [1 if (z * float(b[1]) > 0) == (v > 0) else 0 for z, v in pa if z != 0 and v != 0]
                             if acc:
                                 d["accord"] = round(sum(acc) / len(acc) * 100)
                         except Exception:
@@ -816,7 +817,13 @@ def main():
         corps = json.dumps(doc, ensure_ascii=False, separators=(",", ":")) + "\n"
         chemin = DOSSIER + ("essai.json" if mode == "essai" else "stats.json")
         if mode == "essai":
-            ex = {m: dict(list(M["doc"]["items"].items())[:6]) for m, M in MOIS.items()}
+            ex = {}
+            for m, M in MOIS.items():
+                vus = {}
+                for k, r in M["doc"]["items"].items():
+                    if vus.get(r["type"], 0) < 3:
+                        vus[r["type"]] = vus.get(r["type"], 0) + 1
+                        ex.setdefault(m, {})[k] = r
             corps = json.dumps({"stats": doc, "exemples": ex}, ensure_ascii=False, separators=(",", ":")) + "\n"
         j = journal.gh(chemin)
         journal.gh(chemin, "PUT", {"message": "Réactions : " + mode, "content": base64.b64encode(corps.encode()).decode(), **({"sha": j["sha"]} if j else {})})

@@ -26,6 +26,7 @@ from zoneinfo import ZoneInfo
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import mouvements
 import agenda_bilan
+import reactions
 
 ICI = os.path.dirname(os.path.abspath(__file__))
 # Aucun secret : le dépôt privé de données est lu et écrit par le relais du serveur Cloudflare (route /relais-gh),
@@ -976,6 +977,12 @@ def main():
             tous = mv + tous
     except Exception as x:
         E["erreurs"].append("mouvements : " + (type(x).__name__ + " " + str(x))[:160])
+    # 3 quater bis. réaction mesurée des marchés et de la watchlist à chaque événement de l'Agenda (bloc 2, 16 déc. 2026)
+    try:
+        reactions.init(get, lire, gh, MAINTENANT, ESSAI)
+        rapport["reactions"] = reactions.suivi(lire_jour, E.get("profils"), MAINTENANT, MODE == "matin")
+    except Exception as x:
+        E["erreurs"].append("réactions : " + (type(x).__name__ + " " + str(x))[:160])
     # 3 quinquies. journal de l'Agenda (publiés, analyses, délais) : le matin (veille figée), puis une fois par heure
     if MODE in ("matin", "bilan", "essai") or (MODE == "veille" and MAINTENANT.astimezone(PARIS).minute < 5):
         try:

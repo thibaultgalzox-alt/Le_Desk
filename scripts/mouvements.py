@@ -17,6 +17,7 @@ Les journaux du workflow sont publics : rien d'autre que des nombres n'est affic
 import datetime, json, math, re, urllib.parse
 
 NY = None   # posé par init()
+COURBES = {}   # courbes 5 min lues pendant ce passage (reprises par scripts/reactions.py, sans nouvelle requête)
 UTC = datetime.timezone.utc
 ISO = lambda d: d.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
 YMAP = {"SOH1": "SOI.PA", "NOVO_B": "NOVO-B.CO", "STLAP": "STLAP.PA", "NXI": "NXI.PA"}
@@ -384,7 +385,9 @@ def analyser(items, noms, E, lire_jour, maintenant, erreurs, paris):
     jour = maintenant.astimezone(paris).strftime("%Y-%m-%d")
     P = profils(items, E.get("profils"), jour, erreurs)
     E["profils"] = P
+    global COURBES
     courbes, evs, cpt = {}, [], {"titres": 0, "lus": 0, "retenus": 0, "avecCause": 0}
+    COURBES = courbes
     def courbe(s):
         if s not in courbes:
             try:
