@@ -403,7 +403,7 @@ def nouvelle(e):
     if d.get("importance") is not None:
         rec["imp"] = d["importance"]
     if e["type"] == "resultats":
-        rec["heure"] = "approchée (calendrier)" if d.get("heureApprox") or e["id"].startswith(("cal:", "brief:")) else "exacte (dépôt SEC)"
+        rec["heure"] = "approchée (calendrier)" if d.get("heureApprox") or e["id"].startswith(("cal:", "brief:")) else "heure du dépôt SEC"
     return rec
 
 
@@ -411,9 +411,9 @@ def fusion_evt(rec, e):
     """résultats : le dépôt 8-K (heure exacte) remplace l'heure approchée du calendrier, avant toute mesure"""
     if e["id"] not in rec["jid"]:
         rec["jid"].append(e["id"])
-    if rec["type"] == "resultats" and e["id"].startswith("sec:") and rec.get("heure") != "exacte (dépôt SEC)":
+    if rec["type"] == "resultats" and e["id"].startswith("sec:") and rec.get("heure") != "heure du dépôt SEC":
         if not (rec.get("calculs") or {}).get("t") or PD(e["quand"]) > G["maintenant"] - datetime.timedelta(hours=2):
-            rec["quand"], rec["heure"], rec["calculs"] = e["quand"], "exacte (dépôt SEC)", {}
+            rec["quand"], rec["heure"], rec["calculs"] = e["quand"], "heure du dépôt SEC", {}
             return True
     if rec["type"] != "resultats" and e.get("quand") and e["quand"] != rec["quand"] and PD(rec["quand"]) > G["maintenant"]:
         rec["quand"] = e["quand"]          # chiffre déplacé avant sa parution
