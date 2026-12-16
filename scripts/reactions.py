@@ -896,6 +896,57 @@ def stats(maintenant, prof, mois_liste):
     return doc
 
 
+def normaux(prof):
+    """mouvement d'un jour ordinaire, pour dire dans l'appli si une réaction sort de l'ordinaire : écart absolu médian
+    à 5 min, 30 min et 1 h pour chaque demi-heure de New York (60 derniers jours), et aux clôtures (5 ans)"""
+    out = {"m": {}, "t": {}}
+    def creneaux(sym, u, hs):
+        pts = s5(sym, "60d")
+        if not pts:
+            return {}
+        jours = sorted({datetime.datetime.fromtimestamp(t, NY).date() for t, _ in pts})
+        R = {}
+        for h, mn in hs:
+            L = []
+            for c in range(48):
+                xs = []
+                for d in jours:
+                    t0 = datetime.datetime(d.year, d.month, d.day, c // 2, 30 * (c % 2), tzinfo=NY).timestamp()
+                    a, b = px(pts, t0), px(pts, t0 + mn * 60)
+                    if a and b is not None:
+                        xs.append(ecart(u, a, b))
+                L.append(round(_med(xs), 4) if len(xs) >= 10 else None)
+            R[h] = L
+        return R
+    for k, sym, _, u in MARCHES:
+        try:
+            R = creneaux(sym, u, H_INTRA)
+            for h, kk in H_JOUR:
+                v = normal_jour(sym, u, kk, "5y")
+                if v is not None:
+                    R[h] = round(v, 4)
+            out["m"][k] = R
+        except Exception as x:
+            G["log"].append("normaux " + type(x).__name__)
+    for t, p in sorted(prof.items()):
+        try:
+            sym = p.get("y") or t
+            R = creneaux(sym, "pct", [("1h", 60)])
+            v = normal_jour(sym, "pct", 1, "5y")
+            if v is not None:
+                R["clot"] = round(v, 3)
+            if R:
+                out["t"][t] = R
+            g = p.get("groupe")
+            if g and g not in out["t"]:
+                v = normal_jour(g, "pct", 1, "5y")
+                if v is not None:
+                    out["t"][g] = {"clot": round(v, 3)}
+        except Exception as x:
+            G["log"].append("normaux " + type(x).__name__)
+    return out
+
+
 def pour_appli(doc):
     """version légère lue par l'appli : marchés S&P 500, Nasdaq 100 et taux 10 ans à 1 h et à la clôture, titres seulement là
     où le mouvement tient après correction des essais multiples"""
@@ -911,7 +962,8 @@ def pour_appli(doc):
                 t[k] = r
         F[f] = {k: x[k] for k in ("titre", "type", "pays", "n", "heureNY", "depuis") if x.get(k) is not None}
         F[f].update(m=m, t=t)
-    return {"maj": doc["maj"], "essais": doc["essais"], "familles": F, "titres": doc["titres"], "nFiches": doc["nFiches"]}
+    return {"maj": doc["maj"], "essais": doc["essais"], "familles": F, "titres": doc["titres"], "nFiches": doc["nFiches"],
+            "normaux": doc.get("normaux")}
 
 
 # ---------------------------------------------------------------- lancement par le workflow « Réactions »
@@ -935,6 +987,7 @@ def main():
             ml.append(d.strftime("%Y-%m"))
             d = (d - datetime.timedelta(days=1)).replace(day=1)
         doc = stats(maint, prof, ml)
+        doc["normaux"] = normaux({t: p for t, p in prof.items() if not p.get("ko")})
         rap["stats"] = {"familles": len(doc["familles"]), "titres": len(doc["titres"]), "fiches": doc["nFiches"]}
         corps = json.dumps(doc, ensure_ascii=False, separators=(",", ":")) + "\n"
         chemin = DOSSIER + ("essai.json" if mode == "essai" else "stats.json")
