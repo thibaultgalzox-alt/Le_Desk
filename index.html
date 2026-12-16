@@ -1364,8 +1364,12 @@ function rxLigne(E){const r=rxDe(E);if(!r||!r.calculs)return'';const C=r.calculs
   const hl=h==='clot'?'à la clôture':'à '+RX_H.find(x=>x[0]===h)[1];
   const cs=['SP','NQ','US10Y','VIX','DXY'].filter(c=>typeof (m[c]||{})[h]==='number'),ns={};cs.forEach(c=>{ns[c]=rxNorm('m',c,h,r.quand)});
   const parts=cs.map(c=>RX_M[c][0]+' '+rxV(m[c][h],RX_M[c][1],null,ns[c])),hors=cs.filter(c=>rxHors(m[c][h],ns[c])),connu=cs.some(c=>ns[c]>0);
-  const verdict=!connu?'':hors.length?'<br><i>Inhabituel</i> pour '+hors.map(c=>RX_M[c][0]).join(', ')+' (au moins 3 fois un jour ordinaire à cette heure).':'<br><span class="ord">Rien d\'inhabituel : ce sont des mouvements ordinaires pour cette heure.</span>';
-  return'<div class="rx"><b>Réaction mesurée</b> '+hl+' : '+parts.join(' · ')+verdict+'</div>'}
+  const fsx=RX.st&&RX.st.familles&&RX.st.familles[rxFam(E,r)],effet=!!(fsx&&Object.values(fsx.m||{}).some(x=>Object.values(x).some(d=>d.ampSure||d.penteSure))),
+    sans=!effet&&fsx&&Object.values(fsx.m||{}).some(x=>x['1h']&&x['1h'].n>=8);
+  const verdict=!connu?'':hors.length?'<br><i>Inhabituel</i> pour '+hors.map(c=>RX_M[c][0]).join(', ')+' (au moins 3 fois un jour ordinaire à cette heure)'+(effet?'.':sans?', mais ce type de chiffre ne fait pas bouger les marchés d\'habitude : une autre cause est plus probable.':'. La cause n\'est pas prouvée : un autre événement de la même heure peut l\'expliquer.'):'<br><span class="ord">Rien d\'inhabituel : ce sont des mouvements ordinaires pour cette heure.</span>';
+  /* hors séance de New York, S&P 500 et Nasdaq 100 sont leurs contrats à terme (cotés presque 24 h sur 24, peu d'échanges la nuit) */
+  const hm=new Intl.DateTimeFormat('en-GB',{timeZone:'America/New_York',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date(r.quand)),ferme=hm<'09:30'||hm>='16:00';
+  return'<div class="rx"><b>Réaction mesurée</b> '+hl+' : '+parts.join(' · ')+(ferme&&cs.some(c=>c==='SP'||c==='NQ')?' <span class="ord">(contrats à terme, Bourse de New York fermée)</span>':'')+verdict+'</div>'}
 const PRF_GRP={SMH:1,IGV:1,CIBR:1,XLK:1,XLC:1,XLY:1,XLP:1,XLV:1,XBI:1,IHI:1,XLE:1,XLU:1,URA:1,GDX:1,XLI:1,XLB:1,XLF:1,XLRE:1,QTUM:1,WGMI:1,ITA:1,UFO:1,KWEB:1,TAN:1,ARKK:1};
 /* bloc déplié : faits, calculs, puis ce que dit l'historique (comparé à un jour ordinaire) */
 function rxBloc(E){const r=rxDe(E),fam=rxFam(E,r),fs=RX.st&&RX.st.familles&&RX.st.familles[fam];if(!r&&!fs)return'';let h='';
@@ -2809,7 +2813,7 @@ $('#cfg-test').onclick=async e=>{
 };
 $('#cfg-show')&&($('#cfg-show').onclick=e=>{const f=[...document.querySelectorAll('#cfg-form input[id^="cfg-"]')].filter(i=>i.id!=='cfg-ghRepo');const vis=f.some(i=>i.type==='text');f.forEach(i=>{i.type=vis?'password':'text';i._eye&&i._eye()});e.target.textContent=vis?'Afficher les clés':'Masquer les clés'});
 /* ---------- Version de l'appli et mise à jour (même site pour le web, l'iPhone et l'APK Android) ---------- */
-const DESK_VER='2026-12-16 c';
+const DESK_VER='2026-12-16 d';
 if('serviceWorker' in navigator&&location.protocol==='https:'){
   const hadCtl=!!navigator.serviceWorker.controller;let reloaded=false;
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadCtl&&!reloaded){reloaded=true;location.reload()}});
