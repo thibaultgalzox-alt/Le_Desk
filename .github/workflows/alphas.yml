@@ -1,0 +1,44 @@
+name: Test des 101 alphas
+# Test à l'aveugle des 101 Formulaic Alphas (Kakushadze 2015) et des réactions aux résultats sur l'univers large
+# (scripts/alphas_test.py, règles figées dans son en-tête). Yahoo et SEC sont bloqués depuis le cloud Claude.
+on:
+  workflow_dispatch:
+  push:
+    branches: ['claude/**']
+    paths: ['scripts/alphas_test.py', '.github/workflows/alphas.yml']
+permissions:
+  contents: read
+concurrency:
+  group: alphas
+  cancel-in-progress: true
+jobs:
+  alphas:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install --quiet numpy pandas
+      - uses: actions/cache@v4
+        with:
+          path: alphas-donnees
+          key: alphas-${{ github.run_id }}
+          restore-keys: alphas-
+      - uses: actions/cache@v4
+        with:
+          path: retro-donnees
+          key: retro-${{ github.run_id }}
+          restore-keys: retro-
+      - name: Cours OHLC (Yahoo)
+        run: python3 scripts/alphas_test.py collecte alphas-donnees
+      - name: Dates de résultats (SEC, collecte de retro.py)
+        env:
+          SEC_CONTACT: ${{ secrets.SEC_CONTACT || vars.SEC_CONTACT }}
+        run: python3 scripts/retro.py collecte retro-donnees
+      - name: Calcul
+        run: python3 scripts/alphas_test.py calcul alphas-donnees retro-donnees
+      - name: Résultat dans le journal
+        if: always()
+        run: echo "ALPHAS_DEBUT"; cat alphas-donnees/alphas.json; echo; echo "ALPHAS_FIN"
