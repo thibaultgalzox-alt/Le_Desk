@@ -952,8 +952,15 @@ def main():
             a_ecrire.append((DOSSIER + "stats-appli.json", json.dumps(pour_appli(doc), ensure_ascii=False, separators=(",", ":")) + "\n"))
         rap["stats"]["essais"] = doc["essais"]
         for chemin, corps in a_ecrire:
-            j = journal.gh(chemin)
-            journal.gh(chemin, "PUT", {"message": "Réactions : " + mode, "content": base64.b64encode(corps.encode()).decode(), **({"sha": j["sha"]} if j else {})})
+            for k in range(5):      # 409 : quelqu'un a écrit dans le dépôt au même instant, on relit l'empreinte et on reprend
+                j = journal.gh(chemin)
+                try:
+                    journal.gh(chemin, "PUT", {"message": "Réactions : " + mode, "content": base64.b64encode(corps.encode()).decode(), **({"sha": j["sha"]} if j else {})})
+                    break
+                except Exception:
+                    if k == 4:
+                        raise
+                    time.sleep(3 + 2 * k)
     rap["duree"] = round(time.monotonic() - t0)
     rap["incidents"] = len(G["log"])
     rap["typesIncidents"] = sorted(set(G["log"]))[:12]
