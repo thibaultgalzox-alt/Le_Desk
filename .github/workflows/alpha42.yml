@@ -1,0 +1,38 @@
+name: Suivi alpha 42
+# Suivi en direct, sans argent, de l'alpha 42 (scripts/alpha42_suivi.py), chaque soir de semaine après la clôture
+# de New York, sans IA. Journal gardé dans data/alpha42.json de la branche suivi-alpha42 de ce dépôt.
+on:
+  schedule:
+    - cron: '45 22 * * 1-5'
+  workflow_dispatch:
+  push:
+    branches: ['claude/**']
+    paths: ['scripts/alpha42_suivi.py', '.github/workflows/alpha42.yml']
+permissions:
+  contents: write
+concurrency:
+  group: alpha42
+  cancel-in-progress: false
+jobs:
+  suivi:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install --quiet numpy pandas
+      - name: Journal précédent
+        run: |
+          mkdir -p suivi
+          git fetch --depth 1 origin suivi-alpha42 && git show FETCH_HEAD:data/alpha42.json > suivi/alpha42.json || echo "premier passage"
+      - name: Relevé du soir
+        run: python3 scripts/alpha42_suivi.py suivi/alpha42.json
+      - name: Enregistrer
+        run: |
+          git config user.name "suivi-alpha42"; git config user.email "actions@users.noreply.github.com"
+          cp suivi/alpha42.json /tmp/a.json
+          if git fetch --depth 1 origin suivi-alpha42; then git checkout -q -B suivi-alpha42 FETCH_HEAD; else git checkout -q --orphan suivi-alpha42; git rm -rqf .; fi
+          mkdir -p data && cp /tmp/a.json data/alpha42.json && git add data/alpha42.json
+          git commit -qm "Relevé alpha 42" && git push -q origin suivi-alpha42 || echo "rien de neuf"
