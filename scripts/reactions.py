@@ -850,9 +850,20 @@ def stats(maintenant, prof, mois_liste):
                         par_titre.setdefault(cle, []).append((fam, res))
         out[fam] = fs
     # essais multiples : amplitude et sens jugés ensemble, toutes familles, marchés et titres confondus
+    # une correction par question posée, sur les seuls horizons affichés (1 h et clôture) : les autres restent descriptifs
+    groupes = {}
+    for f, x in out.items():
+        for rub in ("m", "t"):
+            for cle, res in x[rub].items():
+                q = ("propres" if f == "res|" + cle else "resultats" if f.startswith("res|") else "macro") + ":" + rub
+                for h, d in res.items():
+                    if h in ("1h", "clot"):
+                        groupes.setdefault(q, []).append(d)
     refs = [d for f in out.values() for rub in ("m", "t") for res in f[rub].values() for d in res.values()]
-    nA, oA = bh(refs, "pAmp", "ampSure")
-    nP, oP = bh(refs, "pPente", "penteSure")
+    nA = oA = nP = oP = 0
+    for q, L in groupes.items():
+        a, b = bh(L, "pAmp", "ampSure"); nA += a; oA += b
+        a, b = bh(L, "pPente", "penteSure"); nP += a; oP += b
     for d in refs:
         for k in ("pAmp", "pPente"):
             if d.get(k) is not None:
