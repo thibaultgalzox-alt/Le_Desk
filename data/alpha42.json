@@ -1,0 +1,43 @@
+{
+ "alpha": 42,
+ "debut": "2026-12-16",
+ "periodes": [
+  {
+   "signal": "2026-12-16",
+   "titres": [
+    "VRRM",
+    "BBAI",
+    "WIT",
+    "SOUN",
+    "CABO",
+    "NIO",
+    "ACHR",
+    "SMR",
+    "RXRX",
+    "GRAB",
+    "STLA",
+    "JOBY",
+    "UAA",
+    "RIG",
+    "FLO",
+    "MARA",
+    "LYG",
+    "NNE",
+    "SNAP",
+    "CLSK"
+   ],
+   "cout": 0.00755,
+   "retard": false
+  }
+ ],
+ "bilan": {
+  "maj": "2026-12-16",
+  "paniers_finis": 0,
+  "net_moyen": null,
+  "net_cumule": null,
+  "gagnants": 0,
+  "t": null,
+  "frais": "frais réels Trade Republic : 1 € par ordre sur une ligne de 400 € plus l'écart achat-vente, soit 0,6 % par aller-retour pour un titre liquide",
+  "fin": "2027-06-16"
+ }
+}
