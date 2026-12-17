@@ -1398,7 +1398,8 @@ function rxBloc(E){const r=rxDe(E),fam=rxFam(E,r),fs=RX.st&&RX.st.familles&&RX.s
     if(ex.length)h+='<p><b>Tes titres qui bougent le plus ce jour-là</b> (à la clôture, face à un jour ordinaire) : '+ex.map(([k,d])=>'<button type="button" class="rxc" data-ot="'+esc(k)+'">'+esc(k)+' ×'+fmt(d.ratio,1)+'</button>').join('')+'</p>'}
   return h?'<div class="rxb"><h4>📏 Réaction mesurée</h4>'+h+'<p class="small muted" style="margin:6px 0 0">Calculé par le serveur sur les cours, sans IA. Pas un conseil.</p></div>':''}
 /* écran d'un titre : ce qui le fait vraiment bouger, mesuré sur l'historique */
-async function rxTitre(t){const box=$('#rx-box');if(!box)return;await rxLoad();if(current!==t)return;const L=(RX.st&&RX.st.titres&&RX.st.titres[t])||[];
+const RX_TITRE_ON=false;// masqué le 17 déc. 2026 (suggère des causalités) ; passer à true pour le réafficher
+async function rxTitre(t){const box=$('#rx-box');if(!box)return;if(!RX_TITRE_ON){box.innerHTML='';return}await rxLoad();if(current!==t)return;const L=(RX.st&&RX.st.titres&&RX.st.titres[t])||[];
   if(!L.length){box.innerHTML=RX.st&&RX.st.essais&&RX.st.titres&&t in RX.st.titres?'<div class="rxb" style="margin-bottom:10px"><h4>📏 Ce qui fait vraiment bouger '+esc(t)+'</h4><p>Aucun type d\'événement ne le fait bouger plus qu\'un jour ordinaire de façon sûre, sur 3 ans de chiffres et de résultats mesurés.</p></div>':'';return}
   box.innerHTML='<div class="rxb" style="margin-bottom:10px"><h4>📏 Ce qui fait vraiment bouger '+esc(t)+'</h4>'+L.slice(0,5).map(x=>'<p>'+esc(x.f.startsWith('res|')?'Résultats de '+x.f.slice(4):rxTitreF(x.f))+' : '+fmt(x.med,1)+' % en médiane '+(x.h==='clot'?'à la clôture':'en 1 h')+', contre '+fmt(x.normal,1)+' % un jour ordinaire (×'+fmt(x.ratio,1)+', '+x.n+' cas)'+(x.penteSure?'. Sens lié à la surprise (t = '+fmt(x.tPente,1)+')':'')+'.</p>').join('')+'<p class="small muted" style="margin:6px 0 0">Mesuré par le serveur sur l\'historique des publications, sans IA. Seuls les écarts qui tiennent face au hasard des centaines d\'essais sont gardés. Bouger fort ne dit pas dans quel sens.</p></div>'}
 function jCarte(E,b,sec,ctx){const ty=etqLab(E)||['Non classé (brief)','#8a8f93'],imp=jImp(E,b),passe=Date.parse(E.quand)<Date.now();
@@ -2813,7 +2814,7 @@ $('#cfg-test').onclick=async e=>{
 };
 $('#cfg-show')&&($('#cfg-show').onclick=e=>{const f=[...document.querySelectorAll('#cfg-form input[id^="cfg-"]')].filter(i=>i.id!=='cfg-ghRepo');const vis=f.some(i=>i.type==='text');f.forEach(i=>{i.type=vis?'password':'text';i._eye&&i._eye()});e.target.textContent=vis?'Afficher les clés':'Masquer les clés'});
 /* ---------- Version de l'appli et mise à jour (même site pour le web, l'iPhone et l'APK Android) ---------- */
-const DESK_VER='2026-12-16 d';
+const DESK_VER='2026-12-17 a';
 if('serviceWorker' in navigator&&location.protocol==='https:'){
   const hadCtl=!!navigator.serviceWorker.controller;let reloaded=false;
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadCtl&&!reloaded){reloaded=true;location.reload()}});
