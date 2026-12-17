@@ -1355,7 +1355,7 @@ function rxV(v,u,c,n){if(typeof v!=='number')return'';const t=u==='pts'?(v>0?'+'
 function rxCase(v,u,n){return typeof v==='number'?rxV(v,u,null,n):typeof v==='string'?'<span class="muted" title="'+esc(RX_R[v]||v)+'">·</span>':'<span class="muted" title="pas encore mesurable">…</span>'}
 function rxTitreF(f){const x=RX.st&&RX.st.familles&&RX.st.familles[f];return String((x&&x.titre)||f.split('|').pop()).replace(/\s*\([^)]*\)\s*$/,'')}
 /* ligne compacte de la carte : la réaction la plus parlante déjà mesurée */
-function rxLigne(E){if(!RX_TITRE_ON)return'';const r=rxDe(E);if(!r||!r.calculs)return'';const C=r.calculs,m=C.m||{},t=C.t||{};
+function rxLigne(E){if(!RX_AGENDA_ON)return'';const r=rxDe(E);if(!r||!r.calculs)return'';const C=r.calculs,m=C.m||{},t=C.t||{};
   if(r.type==='resultats'){const tk=r.famille.split('|')[1],T=t[tk]||{},h=['clot','1h','30m','5m'].find(k=>typeof T[k]==='number');if(!h)return'';
     const g=Object.keys(t).find(k=>k!==tk&&/^[A-Z]{2,5}$/.test(k)&&(PRF_GRP[k]));const hl=RX_H.find(x=>x[0]===h)[1].toLowerCase();
     const nT=rxNorm('t',tk,h,r.quand),nN=rxNorm('m','NQ',h,r.quand),nG=g?rxNorm('t',g,h,r.quand):null;
@@ -1372,7 +1372,7 @@ function rxLigne(E){if(!RX_TITRE_ON)return'';const r=rxDe(E);if(!r||!r.calculs)r
   return'<div class="rx"><b>Réaction mesurée</b> '+hl+' : '+parts.join(' · ')+(ferme&&cs.some(c=>c==='SP'||c==='NQ')?' <span class="ord">(contrats à terme, Bourse de New York fermée)</span>':'')+verdict+'</div>'}
 const PRF_GRP={SMH:1,IGV:1,CIBR:1,XLK:1,XLC:1,XLY:1,XLP:1,XLV:1,XBI:1,IHI:1,XLE:1,XLU:1,URA:1,GDX:1,XLI:1,XLB:1,XLF:1,XLRE:1,QTUM:1,WGMI:1,ITA:1,UFO:1,KWEB:1,TAN:1,ARKK:1};
 /* bloc déplié : faits, calculs, puis ce que dit l'historique (comparé à un jour ordinaire) */
-function rxBloc(E){if(!RX_TITRE_ON)return'';const r=rxDe(E),fam=rxFam(E,r),fs=RX.st&&RX.st.familles&&RX.st.familles[fam];if(!r&&!fs)return'';let h='';
+function rxBloc(E){if(!RX_AGENDA_ON)return'';const r=rxDe(E),fam=rxFam(E,r),fs=RX.st&&RX.st.familles&&RX.st.familles[fam];if(!r&&!fs)return'';let h='';
   if(r){const F=r.faits||{},C=r.calculs||{},res=r.type==='resultats',u=F.unite&&F.unite!=='%'?' '+F.unite:F.unite==='%'?' %':'';const n=v=>v==null?'n.d.':fmt(v,Math.abs(v)<10&&v%1?2:Math.abs(v)<100&&v%1?1:0)+u;
     const fa=[];if(F.publie!=null)fa.push((res?'BPA publié ':'Publié ')+n(F.publie));if(F.attenduFige!=null)fa.push('attendu '+n(F.attenduFige));if(F.precedentFige!=null)fa.push((res?'il y a un an ':'précédent ')+n(F.precedentFige));
     if(F.precedentApres!=null)fa.push('précédent révisé à '+n(F.precedentApres));
@@ -1398,7 +1398,8 @@ function rxBloc(E){if(!RX_TITRE_ON)return'';const r=rxDe(E),fam=rxFam(E,r),fs=RX
     if(ex.length)h+='<p><b>Tes titres qui bougent le plus ce jour-là</b> (à la clôture, face à un jour ordinaire) : '+ex.map(([k,d])=>'<button type="button" class="rxc" data-ot="'+esc(k)+'">'+esc(k)+' ×'+fmt(d.ratio,1)+'</button>').join('')+'</p>'}
   return h?'<div class="rxb"><h4>📏 Réaction mesurée</h4>'+h+'<p class="small muted" style="margin:6px 0 0">Calculé par le serveur sur les cours, sans IA. Pas un conseil.</p></div>':''}
 /* écran d'un titre : ce qui le fait vraiment bouger, mesuré sur l'historique */
-const RX_TITRE_ON=false;// réaction mesurée masquée le 17 déc. 2026 (suggère des causalités) ; true pour la réafficher
+const RX_TITRE_ON=true;// bloc de l'écran d'un titre
+const RX_AGENDA_ON=false;// réaction mesurée de l'Agenda masquée le 17 déc. 2026 (suggère des causalités) ; true pour la réafficher
 async function rxTitre(t){const box=$('#rx-box');if(!box)return;if(!RX_TITRE_ON){box.innerHTML='';return}await rxLoad();if(current!==t)return;const L=(RX.st&&RX.st.titres&&RX.st.titres[t])||[];
   if(!L.length){box.innerHTML=RX.st&&RX.st.essais&&RX.st.titres&&t in RX.st.titres?'<div class="rxb" style="margin-bottom:10px"><h4>📏 Ce qui fait vraiment bouger '+esc(t)+'</h4><p>Aucun type d\'événement ne le fait bouger plus qu\'un jour ordinaire de façon sûre, sur 3 ans de chiffres et de résultats mesurés.</p></div>':'';return}
   box.innerHTML='<div class="rxb" style="margin-bottom:10px"><h4>📏 Ce qui fait vraiment bouger '+esc(t)+'</h4>'+L.slice(0,5).map(x=>'<p>'+esc(x.f.startsWith('res|')?'Résultats de '+x.f.slice(4):rxTitreF(x.f))+' : '+fmt(x.med,1)+' % en médiane '+(x.h==='clot'?'à la clôture':'en 1 h')+', contre '+fmt(x.normal,1)+' % un jour ordinaire (×'+fmt(x.ratio,1)+', '+x.n+' cas)'+(x.penteSure?'. Sens lié à la surprise (t = '+fmt(x.tPente,1)+')':'')+'.</p>').join('')+'<p class="small muted" style="margin:6px 0 0">Mesuré par le serveur sur l\'historique des publications, sans IA. Seuls les écarts qui tiennent face au hasard des centaines d\'essais sont gardés. Bouger fort ne dit pas dans quel sens.</p></div>'}
@@ -2814,7 +2815,7 @@ $('#cfg-test').onclick=async e=>{
 };
 $('#cfg-show')&&($('#cfg-show').onclick=e=>{const f=[...document.querySelectorAll('#cfg-form input[id^="cfg-"]')].filter(i=>i.id!=='cfg-ghRepo');const vis=f.some(i=>i.type==='text');f.forEach(i=>{i.type=vis?'password':'text';i._eye&&i._eye()});e.target.textContent=vis?'Afficher les clés':'Masquer les clés'});
 /* ---------- Version de l'appli et mise à jour (même site pour le web, l'iPhone et l'APK Android) ---------- */
-const DESK_VER='2026-12-17 b';
+const DESK_VER='2026-12-17 c';
 if('serviceWorker' in navigator&&location.protocol==='https:'){
   const hadCtl=!!navigator.serviceWorker.controller;let reloaded=false;
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadCtl&&!reloaded){reloaded=true;location.reload()}});
