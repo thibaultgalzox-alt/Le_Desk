@@ -80,7 +80,9 @@ export default {
       if (st.k <= 1 && NREQ < 12 && Date.now() - ALC_A > 180e3) { try { await alertes(env, Date.now()); } catch (x) {} }
       // Analyses écrites des annonces 1/3 et 2/3 (IA gratuites, relues) : une par minute au plus, dès que la minute le permet
       if (NREQ < 20) { let fait = null; try { fait = await analysesLibres(env, Date.now(), st); } catch (x) {}
-        if (!fait && NREQ < 16) { try { await journalAnalyses(env, Date.now()); } catch (x) {} } }
+        if (!fait && NREQ < 16) { try { const jr = await journalAnalyses(env, Date.now());
+          // rien à faire aujourd'hui : cartes d'hier restées sans analyse (quota épuisé la veille au soir), 30 h au plus
+          if (jr && jr.rien && !jr.quota && NREQ < 14) await journalAnalyses(env, Date.now(), { jour: parisJour(Date.now() - 864e5), rattrape: true }); } catch (x) {} } }
       // Scénarios de l'Agenda (IA gratuite, relue par un autre modèle) : un lot toutes les 12 minutes au plus, quand la minute est calme
       if (st.k <= 1 && NREQ < 10 && Date.now() - SC_A >= SC_PAS) { SC_A = Date.now(); try { await scenarios(env, Date.now()); } catch (x) {} }
       // 10 déc. 2026 : en plus du passage du soir, un rattrapage toutes les 15 min (titre ajouté à la watchlist dans la journée ou le week-end)
@@ -1749,6 +1751,9 @@ async function analyseGratuite(env, e, r, doc, imp, ev = false) {
   const cle = (e.jour + " " + e.heure + " " + e.nom).slice(0, 150) + (e.relance ? " #" + e.relance : "");
   NREQ++;
   let { P, sha } = await anCompteur(env);
+  // 17 déc. 2026 (PMI britannique) : quand toutes les IA gratuites sont en pause (quota du jour), on n'essaie même pas : ni réservation, ni essai consommé, ni commit du compteur à chaque minute
+  const reprises = anListe(env).map(([f, m]) => Date.parse(P.pause[f + ":" + m] || 0)).filter(t => t > Date.now());
+  if (reprises.length && reprises.length === anListe(env).length) return { quota: true, bloque: "pause jusqu'à " + new Date(Math.min(...reprises)).toISOString() + " (toutes les IA gratuites ont atteint leur quota)" };
   if ((P.cles[cle] || 0) >= 2) return { bloque: "2 essais déjà faits pour cette annonce" };
   if (P.n >= (Number(env.AN_MAX_JOUR) || 40)) return { bloque: "plafond du jour atteint" };
   P.cles[cle] = (P.cles[cle] || 0) + 1; P.n++;
@@ -1762,12 +1767,12 @@ async function analyseGratuite(env, e, r, doc, imp, ev = false) {
   await anEcrire(env, P, sha);
   return a;
 }
-// Passe d'après tour : reprend une annonce chiffrée 1/3 ou 2/3 (ou 3/3 sans analyse Claude) publiée il y a moins de 3 h
+// Passe d'après tour : reprend une annonce chiffrée 1/3 ou 2/3 (ou 3/3 sans analyse Claude) publiée il y a moins de 30 h
 async function analysesLibres(env, now, st) {
   const doc = st.doc; if (!doc || !env.GH_TOKEN || !anListe(env).length) return null;
   const C = (doc.semaine || []).filter(x => { const r = x.resultat; if (!r || !r.valeur || r.provisoire || r.suivi || r.vide || r.par !== "serveur") return false;
     if (estSansChiffre(x) || estDepot(x) || /à vérifier/.test(r.source || "")) return false;
-    const t = Date.parse(r.chiffreA || r.majA || 0); return t && now - t < 3 * 36e5 && now - t > 0; });
+    const t = Date.parse(r.chiffreA || r.majA || 0); return t && now - t < 30 * 36e5 && now - t > 0; });   // 17 déc. 2026 : 30 h (et non 3 h), pour qu'une analyse bloquée par un quota du jour soit rattrapée à la remise à zéro
   if (!C.length) return null;
   NREQ++;
   const { P } = await anCompteur(env);
@@ -1860,7 +1865,7 @@ async function journalAnalyses(env, now, opts = {}) {
   const cands = J.evenements.filter(E => {
     if (E.analyse && !relancable(E)) return false;
     const d = E.donnees || {}, t = Date.parse(E.quand), age = now - t;
-    if (!opts.jour && (age < 0 || age > 6 * 36e5)) return false;
+    if ((!opts.jour || opts.rattrape) && (age < 0 || age > 30 * 36e5)) return false;   // 30 h : une carte restée sans analyse faute de quota est reprise à la remise à zéro (17 déc. 2026)
     if (E.type === "chiffre_macro" || E.type === "banque_centrale") {
       if (d.publie == null) return false;
       const mates = pubs.get(jPubCle(E));
@@ -1886,6 +1891,7 @@ async function journalAnalyses(env, now, opts = {}) {
     // résultats d'une société déjà dans le brief : le tour du serveur les chiffre et les analyse (évite une 2e analyse, payante en 3/3)
     if (E.type === "resultats" && (brief.semaine || []).some(x => x.type === "resultats" && new RegExp("^\\s*" + String((E.tickers || [])[0]).replace(".", "\\.") + "\\b").test(x.nom || "") && parisJour(evAt(x, now) || 0) === jour)) return false;
     const imp = impPub(E); if (opts.jour && imp >= 3) return false;   // rattrapage : jamais d'appel payant
+    if (!opts.jour && imp >= 3 && age > 6 * 36e5) return false;       // Claude (payant) : seulement dans les 6 h comme avant
     return true;
   }).sort((a, b) => impPub(b) - impPub(a) || jImpServeur(b, wl) - jImpServeur(a, wl) || ((b.donnees || {}).importance ?? -1) - ((a.donnees || {}).importance ?? -1));
   const vus = new Set(), recopiees = [];
@@ -1936,6 +1942,8 @@ async function journalAnalyses(env, now, opts = {}) {
   if (essai >= J_ESSAIS && !opts.jour && imp >= 2) pe.importance = 3;
   const a = await analyser(env, pe, r, brief, "annonce");
   if (!a.texte) {
+    // quota épuisé, plafond ou pause : ce n'est pas un refus du relecteur, aucun essai n'est consommé, la carte sera reprise dès que les IA répondent (17 déc. 2026)
+    if (a.quota || /plafond|pause jusqu'à|réservation/.test(a.bloque || "") || /aucun modèle|aucun relecteur/.test(a.rejet || "")) return { carte: E.titre, importance: imp, quota: true, echec: a.rejet || a.bloque, log: a.log };
     if (a.bloque || a.rejet) await jPoser(env, P_, E.id, { refus: String(a.rejet || a.bloque).slice(0, 200), essais: essai, a: new Date().toISOString() }, jPubCle(E));
     return { carte: E.titre, importance: imp, echec: a.rejet || a.bloque || a.erreur, log: a.log };
   }
@@ -3699,7 +3707,7 @@ async function vigie(env, now) {
     for (const E of (J && J.evenements) || []) {
       const d = E.donnees || {}, age = (now - Date.parse(E.quand)) / 60000;
       const an = E.analyse;
-      if ((an && (an.texte || an.ref)) || age < 30 || age > 6 * 60) continue;
+      if ((an && (an.texte || an.ref)) || age < 30 || age > 30 * 60) continue;
       const pub = (E.type === "chiffre_macro" || E.type === "banque_centrale") ? d.publie != null && jImpServeur(E, wl) >= 2
         : J_TYPES_SOC.includes(E.type) && d.important !== false && (d.important || d.comptes) && wl.has((E.tickers || [])[0]) && !briefTk.has((E.tickers || [])[0]);
       if (pub) manque.push({ nom: E.titre, depuisMin: Math.round(age), raison: an && an.refus ? "analyse refusée (" + (an.essais || 1) + "/" + J_ESSAIS + ") : " + String(an.refus).slice(0, 90) : an && an.vide ? "rien à lire (ni texte, ni dépêche, ni cours)" : "carte du journal sans analyse" });
