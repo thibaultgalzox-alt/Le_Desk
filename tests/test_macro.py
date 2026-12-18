@@ -64,6 +64,25 @@ class Fraicheur(unittest.TestCase):
             fixed, still = macro.complete(m)
         self.assertEqual(m['items'][0]['date'], '2026-12-18')
 
+    def test_barre_partielle_de_la_veille_est_corrigee(self):
+        # un ancien passage a écrit la barre partielle du 18 ; le 18 à 13h la source fait foi : retour au 17
+        it = ligne('SPX', '2026-12-18'); it['valeur'] = 100.5; it['serie'] = [99.0, 100.0, 100.5]
+        pts = [('2026-12-16', 99.0), ('2026-12-17', 100.0), ('2026-12-18', 100.5)]
+        with figer('2026-12-18 13:00'), mock.patch.dict(macro.__dict__, {'yahoo': lambda s: (pts, 'Yahoo Finance')}):
+            macro.complete({'items': [it]})
+        self.assertEqual((it['date'], it['valeur'], it['serie']), ('2026-12-17', 100.0, [99.0, 100.0]))
+
+    def test_courbe_calculee_et_2ans_du_tresor(self):
+        m = {'items': [ligne('US10Y', '2026-12-15'), ligne('US2Y', '2026-12-15'), ligne('CURVE', '2026-12-15')]}
+        m['items'][0].update(valeur=4.9, serie=[4.8, 4.9], unite='%'); m['items'][1].update(valeur=4.7, serie=[4.6, 4.7], unite='%')
+        m['items'][2].update(unite='pts', valeur=0.2, serie=[0.2, 0.2])
+        y10 = [('2026-12-16', 4.95), ('2026-12-17', 4.97)]; t2 = [('2026-12-16', 4.7), ('2026-12-17', 4.75)]
+        with figer('2026-12-18 13:00'), mock.patch.dict(macro.__dict__, {'yahoo': lambda s: (y10, 'Yahoo Finance'), 'treasury': lambda c: (t2, 'Trésor américain')}):
+            fixed, still = macro.complete(m)
+        self.assertEqual(m['items'][2]['valeur'], 0.22)
+        self.assertEqual(m['items'][2]['date'], '2026-12-17')
+        self.assertIn('CURVE', fixed)
+
     def test_bloc_retard_retire_quand_plus_rien_en_retard(self):
         a = {'titre': 'Plusieurs lignes macro ont des données en retard', 'texte': 'x'}
         self.assertTrue(macro.est_retard(a))
