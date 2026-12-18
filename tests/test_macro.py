@@ -72,6 +72,17 @@ class Fraicheur(unittest.TestCase):
             macro.complete({'items': [it]})
         self.assertEqual((it['date'], it['valeur'], it['serie']), ('2026-12-17', 100.0, [99.0, 100.0]))
 
+    def test_courbe_calculee_et_2ans_du_tresor(self):
+        m = {'items': [ligne('US10Y', '2026-12-15'), ligne('US2Y', '2026-12-15'), ligne('CURVE', '2026-12-15')]}
+        m['items'][0].update(valeur=4.9, serie=[4.8, 4.9], unite='%'); m['items'][1].update(valeur=4.7, serie=[4.6, 4.7], unite='%')
+        m['items'][2].update(unite='pts', valeur=0.2, serie=[0.2, 0.2])
+        y10 = [('2026-12-16', 4.95), ('2026-12-17', 4.97)]; t2 = [('2026-12-16', 4.7), ('2026-12-17', 4.75)]
+        with figer('2026-12-18 13:00'), mock.patch.dict(macro.__dict__, {'yahoo': lambda s: (y10, 'Yahoo Finance'), 'treasury': lambda c: (t2, 'Trésor américain')}):
+            fixed, still = macro.complete(m)
+        self.assertEqual(m['items'][2]['valeur'], 0.22)
+        self.assertEqual(m['items'][2]['date'], '2026-12-17')
+        self.assertIn('CURVE', fixed)
+
     def test_bloc_retard_retire_quand_plus_rien_en_retard(self):
         a = {'titre': 'Plusieurs lignes macro ont des données en retard', 'texte': 'x'}
         self.assertTrue(macro.est_retard(a))

@@ -135,7 +135,24 @@ def stooq(s):
     out = [(r[0], float(r[4])) for r in rows[1:] if len(r) > 4 and re.match(r'\d{4}-\d{2}-\d{2}', r[0])]
     return out[-30:], 'Stooq'
 
+def treasury(col):
+    """rendement du Trésor américain (courbe officielle du jour, home.treasury.gov), colonne « 2 Yr » ou « 10 Yr »"""
+    an = maintenant().year
+    out = []
+    for a in (an, an - 1) if maintenant().month == 1 else (an,):
+        s = get('https://home.treasury.gov/resource-center/data-chart-center/interest-rates/daily-treasury-rates.csv/%d/all'
+                '?type=daily_treasury_yield_curve&field_tdr_date_value=%d&page&_format=csv' % (a, a))
+        rows = list(csv.reader(io.StringIO(s)))
+        k = rows[0].index(col)
+        for r in rows[1:]:
+            m = re.match(r'(\d\d)/(\d\d)/(\d{4})', r[0])
+            if m and r[k].strip():
+                out.append(('%s-%s-%s' % (m.group(3), m.group(1), m.group(2)), float(r[k])))
+    return sorted(out)[-30:], 'Trésor américain'
+
 def sources(i):
+    if i == 'US2Y':
+        return [lambda: treasury('2 Yr'), lambda: yahoo('2YY=F')]
     if i == 'BUND10Y':
         return [bundesbank, lambda: stooq('10dey.b')]
     if i in YSYM:
@@ -203,7 +220,23 @@ def complete(macro):
         it['lecture'] = 'Clôture du %s : %s %s%s. Chiffre relevé par le serveur.' % (
             jour(d), str(c).replace('.', ','), u, '' if var is None else ', soit %s%s %s sur la séance' % ('+' if var > 0 else '', str(var).replace('.', ','), 'pt' if u == '%' else '%' if u == 'pts' else u))
         fixed.append(i)
+    courbe(macro, fixed)
     return fixed, still
+
+def courbe(macro, fixed):
+    """courbe 2 ans 10 ans = 10 ans moins 2 ans, calculée par le serveur quand les deux lignes ont la même date"""
+    m = {x.get('id'): x for x in macro.get('items', [])}
+    a, b, c = m.get('US10Y'), m.get('US2Y'), m.get('CURVE')
+    if not (a and b and c) or a.get('date') != b.get('date') or c.get('date') == a.get('date'):
+        return
+    sa, sb = a.get('serie') or [], b.get('serie') or []
+    n = min(len(sa), len(sb))
+    serie = [round(sa[-n + k] - sb[-n + k], 2) for k in range(n)] if n else []
+    v = round(a['valeur'] - b['valeur'], 2)
+    c.update(valeur=v, date=a['date'], serie=serie[-60:] or [v], ajour=True, source='Calcul serveur : 10 ans moins 2 ans',
+             var1j=round(v - serie[-2], 2) if len(serie) > 1 else None)
+    c['lecture'] = 'Écart de %s pt entre le 10 ans et le 2 ans au %s.' % (str(v).replace('.', ','), jour(a['date']))
+    fixed.append('CURVE')
 
 def est_retard(a):
     return bool(re.search(r'en retard|datent du|faute de clôture', (a.get('titre', '') + ' ' + a.get('texte', '')), re.I))
