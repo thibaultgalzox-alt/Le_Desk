@@ -68,13 +68,17 @@ vieux = []
 for it in macro.get("items", []):
     if it.get("id") in MENSUELS or not it.get("date"):
         continue
+    if "ajour" in it:                      # le serveur dit si la ligne égale la dernière clôture de sa source
+        if it["ajour"] is False:
+            vieux.append("%s (%s)" % (it.get("id"), it["date"]))
+        continue
     d = jours(AUJ, it["date"])
     if d is not None and d > 4:
         vieux.append("%s (%s)" % (it.get("id"), it["date"]))
 regle("4.2", "Macro : lignes de marché à jour (4 jours au plus)", not vieux, ", ".join(vieux))
 
 # 7.2 santé : toutes les étapes vertes
-mauvaises = [e.get("nom", e.get("id")) for e in sante.get("etapes", []) if e.get("statut") != "ok"]
+mauvaises = [e.get("nom", e.get("id")) for e in sante.get("etapes", []) if e.get("statut") != "ok" and e.get("id") != "regles"]
 age = None
 if sante.get("maj"):
     try:

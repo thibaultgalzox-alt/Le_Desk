@@ -1,0 +1,31 @@
+name: Contrôle des règles
+# Contrôle quotidien des règles de TRADY (docs/regles-trady.md), sans IA ni secret : lit le dépôt de données par le relais du
+# serveur Cloudflare (jeton OIDC), écrit data/meta/regles.json. Lancé par l'horloge du serveur à 8h45 (Paris), jours ouvrés.
+on:
+  workflow_dispatch:
+    inputs:
+      mode: { description: 'normal ou essai', default: 'normal' }
+  push:
+    branches: ['claude/**']
+    paths: ['scripts/controle_regles.py', 'scripts/controle_regles_relais.py', '.github/workflows/controle-regles.yml']
+permissions:
+  contents: read
+  id-token: write
+concurrency:
+  group: controle-regles
+  cancel-in-progress: false
+jobs:
+  controle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: scripts
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Contrôle des règles
+        env:
+          MODE: ${{ github.event.inputs.mode || 'essai' }}
+        run: python3 scripts/controle_regles_relais.py "$MODE"

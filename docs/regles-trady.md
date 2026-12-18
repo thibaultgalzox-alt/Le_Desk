@@ -32,8 +32,8 @@ Fiche unique, rédigée le 18 déc. 2026 à partir du lisez-moi, de la mémoire 
 8. Une limite d'usage de l'abonnement Claude fait échouer le brief : ce n'est pas un bug. Aucun brief n'est relancé automatiquement.
 
 ## 4. Macro
-1. Le brief écrit une base ; le serveur complète ensuite par macro.yml (clôtures Yahoo, Bundesbank puis Stooq) à 8h10, 9h35, 12h05, 18h00 et 23h05 en semaine. Ordre de secours du brief : Alpha Vantage, puis recherche web, puis ancienne valeur avec sa date.
-2. Une ligne périmée est signalée une seule fois (bloc retard de la macro), jamais en double entre macro.attention et brief.attention. Indicateurs mensuels (CPI, PCE, chômage, inflation euro) : dernière publication connue, mise à jour seulement si nouvelle publication.
+1. Depuis le 18 déc., la macro de marché est tenue à jour par le serveur seul (scripts/macro.py, workflow macro.yml, créneaux 8h10, 9h35, 12h05, 18h00, 23h05 en semaine : clôtures Yahoo, Bundesbank, Stooq, taux 2 ans et courbe du Trésor). Le brief ne gère plus la macro de marché (sa consigne l'écrit encore : à retirer à la prochaine création de tâche). En secours le brief garde l'ancienne valeur avec sa date, jamais la date du jour.
+2. Une ligne est « à jour » (champ ajour) quand sa date égale la dernière clôture de sa source. Retard seulement si aucune source et plus vieille que la veille ouvrée. Un seul bloc retard, jamais en double. Indicateurs mensuels (CPI, PCE, chômage, inflation euro) : mis à jour seulement à la nouvelle publication.
 
 ## 5. Agenda, analyses, scénarios
 1. Une carte par événement (le CPI fusionné, une date limite 10-Q et son dépôt SEC = une carte). Six types fixes plus initié, communiqué, dépêche, mouvement.
@@ -73,7 +73,7 @@ Fiche unique, rédigée le 18 déc. 2026 à partir du lisez-moi, de la mémoire 
 |---|---|
 | Lisez-moi : renvoyer le lisez-moi en pièce jointe | Mise à jour sur place, sans renvoi (9.4) |
 | Lisez-moi : l'artefact Le Desk se met à jour à chaque publication | L'artefact n'est plus la source ; tout passe par le_desk_data (3.2) |
-| Macro écrite par le brief | Le brief écrit une base, le serveur complète 5 fois par jour (4.1) |
+| Macro écrite par le brief | Le serveur seul, 5 fois par jour (4.1) |
 | Objectif de départ : « conseiller sur d'éventuels achats » | Jamais de conseil d'achat (1.3), décision de tHIBS |
 | Filtre anti conseil dans le Worker | Supprimé le 9 déc., la règle reste dans les consignes (1.3) |
 | Frais de 0,3 %, 0,4 %, 0,6 % selon les tests | 0,6 % partout (2.7) |
@@ -83,7 +83,7 @@ Fiche unique, rédigée le 18 déc. 2026 à partir du lisez-moi, de la mémoire 
 | Web Push et FCM | FCM seul (6.4) |
 
 ## 11. Vérification quotidienne
-Le script scripts/controle_regles.py (dépôt Le_Desk) relit les données et contrôle les règles qui se mesurent : brief du jour publié, aucun tiret cadratin, macro sans ligne périmée, analyses sans retard, santé verte, scanner et initiés passés. Il écrit data/meta/regles.json avec, pour chaque règle, vert ou rouge et la raison.
+Le script scripts/controle_regles.py (dépôt Le_Desk) relit les données et contrôle les règles qui se mesurent : brief du jour publié, aucun tiret cadratin, macro à jour, analyses sans retard, santé verte, scanner et initiés passés. Il tourne à 8h45 (jours ouvrés, lancé par l'horloge du serveur, workflow controle-regles.yml), écrit data/meta/regles.json avec, pour chaque règle, vert ou rouge et la raison, et la santé affiche une étape « Règles de TRADY » qui passe en retard (notification) si une règle est rouge.
 
 ## Ajouter ou changer une règle
 1. L'écrire ici, dans la bonne section, avec la date et la raison en une ligne.

@@ -3366,6 +3366,8 @@ const F_CRENEAUX = [   // heure de Paris ; jours : 1 = lundi … 6 = samedi
   { id: "officiel", wf: "officiel.yml", nom: "Comptes officiels", hm: "06:40", jours: [2, 3, 4, 5, 6] },
   // 8 déc. 2026 : le scanner tournait dans le miroir Claude (supprimé) ; il passe dans GitHub Actions, avant la mesure de 7h30
   { id: "scanner", wf: "scanner.yml", nom: "Scanner", hm: "07:10", jours: [1, 2, 3, 4, 5, 6] },
+  // 18 déc. 2026 : contrôle quotidien des règles de la fiche docs/regles-trady.md (écrit data/meta/regles.json, lu par la santé)
+  { id: "regles", wf: "controle-regles.yml", nom: "Contrôle des règles", hm: "08:45", jours: [1, 2, 3, 4, 5] },
   // 9 déc. 2026 : mesure des pistes de l'Accueil sur l'historique (prime d'annonce, qualité et prix dans le secteur), une fois par semaine
   { id: "pistes", wf: "pistes.yml", nom: "Pistes (mesure)", hm: "09:00", jours: [6] },
   // 16 déc. 2026 (bloc 2) : statistiques des réactions mesurées aux événements (ce qui fait vraiment bouger quoi), sans IA
@@ -3492,6 +3494,15 @@ async function fEtapes(env, now, offP, offNY) {
       statut: m.length ? "retard" : "ok", depuisMin: m.length ? Math.max(...m.map(x => x.depuisMin)) : undefined,
       alerte: m.length ? m.map(x => x.nom + (x.raison ? " (" + x.raison + ")" : "")).join(" ; ").slice(0, 300) : undefined });
   }
+  try {   // contrôle quotidien des règles (docs/regles-trady.md), passé à 8h45 Paris les jours ouvrés
+    const RG = await lit("data/meta/regles.json"), at = fJourOuvre(now, offP, 9.0);
+    if (RG) {
+      const ko = (RG.regles || []).filter(r => !r.ok && r.id !== "7.2" && r.id !== "7.2b"), frais = tsJour(RG.maj) >= at.jour;
+      E.push({ id: "regles", nom: "Règles de TRADY (contrôle quotidien)", attendu: at.jour, derniere: RG.maj,
+        statut: frais && !ko.length ? "ok" : "retard", depuisMin: frais && !ko.length ? undefined : Math.max(60, Math.round((now - at.due) / 60e3)),
+        alerte: ko.length ? ko.map(r => r.id + " " + r.regle + (r.detail ? " : " + r.detail : "")).join(" ; ").slice(0, 300) : undefined });
+    }
+  } catch (x) {}
   return E;
 }
 async function sante(env, now, opts = {}) {
@@ -3597,7 +3608,7 @@ async function fondations(env, now, chaud) {
 // avant de relayer la lecture ou l'écriture d'une courte liste de fichiers du dépôt de données. Le contenu passe tel quel.
 const R_JWKS = { cles: null, a: 0 };
 const R_LIRE = /^data\/(macro\/latest\.json|meta\/(agenda_bilan|libIndex|liens|pistes|pistes_stats|inities|veilleur|veilleur_essai|officiel|officiel_essai|sauts|scanner|suivi)\.json|reactions\/(\d{4}-\d{2}|stats|stats-appli|essai)\.json|agenda\/archive\.json|watchlist\/main\.json|briefs\/latest\.json|journal\/\d{4}-\d{2}-\d{2}\.json)$/;
-const R_ECRIRE = /^data\/(macro\/latest\.json|briefs\/latest\.json|meta\/(agenda_bilan|pistes|pistes_stats|veilleur|veilleur_essai|officiel|officiel_essai|scanner|suivi)\.json|reactions\/(\d{4}-\d{2}|stats|stats-appli|essai)\.json|agenda\/archive\.json|journal\/\d{4}-\d{2}-\d{2}\.json)$/;
+const R_ECRIRE = /^data\/(macro\/latest\.json|briefs\/latest\.json|meta\/(agenda_bilan|pistes|pistes_stats|veilleur|veilleur_essai|officiel|officiel_essai|scanner|suivi|regles)\.json|reactions\/(\d{4}-\d{2}|stats|stats-appli|essai)\.json|agenda\/archive\.json|journal\/\d{4}-\d{2}-\d{2}\.json)$/;
 const rB64 = s => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((s.length + 3) % 4)), c => c.charCodeAt(0));
 async function oidcOk(req, ctx = {}) {
   const m = /^Bearer ([\w-]+)\.([\w-]+)\.([\w-]+)$/.exec(req.headers.get("Authorization") || "");
@@ -3605,7 +3616,7 @@ async function oidcOk(req, ctx = {}) {
   const td = new TextDecoder(), H = JSON.parse(td.decode(rB64(m[1]))), P = JSON.parse(td.decode(rB64(m[2]))), t = Date.now() / 1000;
   if (P.iss !== "https://token.actions.githubusercontent.com" || P.aud !== "le-desk-veilleur") return "émetteur ou audience refusés";
   if (String(P.repository || "").toLowerCase() !== F_REPO_APPLI.toLowerCase()) return "dépôt refusé";
-  if (!/\/\.github\/workflows\/(journal|officiel|scanner|pistes|reactions|macro)\.yml@refs\/heads\/(main|claude\/[\w.\-]+)$/.test(P.workflow_ref || "")) return "workflow refusé";
+  if (!/\/\.github\/workflows\/(journal|officiel|scanner|pistes|reactions|macro|controle-regles)\.yml@refs\/heads\/(main|claude\/[\w.\-]+)$/.test(P.workflow_ref || "")) return "workflow refusé";
   if (!(P.exp > t && (P.nbf || 0) <= t + 60)) return "jeton expiré";
   if (!R_JWKS.cles || Date.now() - R_JWKS.a > 6 * 3600e3 || !R_JWKS.cles.some(k => k.kid === H.kid)) {
     const r = await fetch("https://token.actions.githubusercontent.com/.well-known/jwks");
@@ -3626,7 +3637,7 @@ async function relaisGh(req, env, url) {
   const P = url.searchParams.get("p") || "";
   // Le scanner lit des centaines de fiches et de graphiques : une seule archive du dépôt de données, pour scanner.yml seulement
   if (P === "@archive" && req.method === "GET") {
-    if (ctx.wf !== "scanner") return Response.json({ erreur: "archive réservée au scanner" }, { status: 403 });
+    if (ctx.wf !== "scanner" && ctx.wf !== "controle-regles") return Response.json({ erreur: "archive réservée au scanner et au contrôle des règles" }, { status: 403 });
     const r = await fetch(`https://api.github.com/repos/${env.GH_REPO || "thibaultgalzox-alt/le_desk_data"}/tarball/main`, {
       headers: { Authorization: "Bearer " + env.GH_TOKEN, Accept: "application/vnd.github+json", "User-Agent": "le-desk-relais" } });
     return new Response(r.body, { status: r.status, headers: { "Content-Type": "application/gzip", "Cache-Control": "no-store" } });
