@@ -3627,7 +3627,7 @@ async function oidcOk(req, ctx = {}) {
   if (!jwk || H.alg !== "RS256") return "clé de signature inconnue";
   const cle = await crypto.subtle.importKey("jwk", { kty: jwk.kty, n: jwk.n, e: jwk.e, alg: "RS256", ext: true }, { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["verify"]);
   const ok = await crypto.subtle.verify("RSASSA-PKCS1-v1_5", cle, rB64(m[3]), new TextEncoder().encode(m[1] + "." + m[2]));
-  ctx.wf = (/workflows\/(\w+)\.yml@/.exec(P.workflow_ref) || [])[1];
+  ctx.wf = (/workflows\/([\w-]+)\.yml@/.exec(P.workflow_ref) || [])[1];
   return ok ? true : "signature invalide";
 }
 async function relaisGh(req, env, url) {
