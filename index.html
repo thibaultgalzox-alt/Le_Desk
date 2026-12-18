@@ -1108,7 +1108,7 @@ function renderBrief(){
      $('#b-meta').textContent='Séance du '+sd+' · rédigé '+(dj===TODAY?'ce matin à '+hm:'le '+fr({weekday:'long',day:'numeric',month:'long'})+' à '+hm+' · pas encore mis à jour aujourd\'hui')}
    else $('#b-meta').textContent='Brief du '+fr({weekday:'long',day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'})+(B.date!==TODAY?' · pas encore mis à jour aujourd\'hui':'')}
   const bfN=t=>esc(t).replace(/([+\-−]?\d+(?:[,.]\d+)?\s?(?:%|pts?|points?|pb))/g,m=>'<span class="bf-n '+(/^[−-]/.test(m)?'dn':/^\+/.test(m)?'up':'')+'">'+m+'</span>');
-  let h=(B.contexte||B.bilan||[]).map((p,i)=>'<p class="bf-p'+(i===0?' bf-lead':'')+'">'+bfN(p)+'</p>').join('');
+  let h=(v=>Array.isArray(v)?v:String(v||'').split(/\n\s*\n/).filter(Boolean))(B.contexte||B.bilan).map((p,i)=>'<p class="bf-p'+(i===0?' bf-lead':'')+'">'+bfN(p)+'</p>').join('');
   if(briefMode==='soir'&&B.mouvements&&B.mouvements.length)h+='<div class="card"><h3>Ce qui a bougé dans ta watchlist</h3>'+B.mouvements.map(m=>`<p><button class="chip" data-t="${esc(m.t)}">${esc(m.t)}</button> <b class="${cls(num(m.var))}">${esc(m.var)}</b> ${esc(m.pourquoi||'')}</p>`).join('')+'</div>';
   if(briefMode==='soir'&&B.retenir)h+='<p class="note"><b>À retenir.</b> '+esc(B.retenir)+'</p>';
   if(B.sources&&B.sources.length)h+='<details class="bf-src"><summary>sources</summary><p class="small">'+B.sources.filter(s=>safeUrl(s.url)).map(s=>'<a href="'+esc(s.url)+'" target="_blank" rel="noopener">'+esc(s.titre)+'</a>').join(' · ')+'</p></details>';
@@ -2849,7 +2849,7 @@ $('#cfg-test').onclick=async e=>{
 };
 $('#cfg-show')&&($('#cfg-show').onclick=e=>{const f=[...document.querySelectorAll('#cfg-form input[id^="cfg-"]')].filter(i=>i.id!=='cfg-ghRepo');const vis=f.some(i=>i.type==='text');f.forEach(i=>{i.type=vis?'password':'text';i._eye&&i._eye()});e.target.textContent=vis?'Afficher les clés':'Masquer les clés'});
 /* ---------- Version de l'appli et mise à jour (même site pour le web, l'iPhone et l'APK Android) ---------- */
-const DESK_VER='2026-12-18 a';
+const DESK_VER='2026-12-18 b';
 if('serviceWorker' in navigator&&location.protocol==='https:'){
   const hadCtl=!!navigator.serviceWorker.controller;let reloaded=false;
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadCtl&&!reloaded){reloaded=true;location.reload()}});
