@@ -1,0 +1,27 @@
+name: Macro tenue à jour
+# 18 déc. 2026 : la macro n'attend plus le brief Claude. L'horloge du serveur Cloudflare lance ce workflow (08h10, 09h35,
+# 12h05, 18h00 et 23h05, jours ouvrés, Paris) : les clôtures de chaque ligne sont relevées à des sources fixes (Yahoo,
+# Bundesbank, Stooq) et écrites dans data/macro/latest.json du dépôt de données par le relais du serveur (jeton OIDC).
+# L'étape « macro » de la santé relance et signale si rien n'a bougé. Un envoi sur une branche claude/ qui touche le script
+# le lance aussi. Aucun secret.
+on:
+  workflow_dispatch:
+  push:
+    branches: ['claude/**']
+    paths: ['scripts/macro.py', '.github/workflows/macro.yml']
+permissions:
+  contents: read
+  id-token: write
+concurrency:
+  group: macro
+  cancel-in-progress: false
+jobs:
+  macro:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: scripts
+      - name: Macro
+        run: python3 scripts/macro.py

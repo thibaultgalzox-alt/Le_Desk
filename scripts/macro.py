@@ -1,0 +1,249 @@
+#!/usr/bin/env python3
+"""Macro du Desk : le SERVEUR tient les lignes de marché à jour, sans dépendre du brief Claude (18 déc. 2026).
+
+Cause du 18 déc. : « en retard » se mesurait contre la date du brief (asOf), pas contre la dernière séance qui
+existe vraiment. À 13h, la dernière clôture est celle de la veille : la ligne était à jour et l'alerte restait.
+Règles maintenant :
+  1. pour chaque ligne qui a une source (Yahoo, Bundesbank, Stooq), on relève les clôtures, SANS la barre du jour
+     tant que la séance peut être ouverte (avant 23h, Paris) ;
+  2. une ligne est « ajour » quand sa date égale la dernière clôture connue de la source, jamais contre le calendrier ;
+  3. elle est « en retard » seulement si aucune source n'a répondu ET que sa date est plus vieille que la veille ouvrée ;
+  4. le brief peut avoir échoué : le script marche quand même (majServeur, plus de dépendance à asOf).
+Lancé par l'horloge du serveur (08h10, 09h35, 12h05, 18h00, 23h05, jours ouvrés) via GitHub Actions, sans secret : le
+dépôt de données est lu et écrit par le relais /relais-gh (jeton OIDC). Sans jeton OIDC (essai local), il lit les fichiers
+d'un dossier donné en argument. La santé de l'Accueil (étape « macro ») relance et signale si la macro n'a pas bougé."""
+import base64, csv, io, json, os, re, sys, time, urllib.error, urllib.parse, urllib.request
+from datetime import datetime, timezone, timedelta
+from zoneinfo import ZoneInfo
+
+MACRO = 'data/macro/latest.json'
+BRIEF = 'data/briefs/latest.json'
+UA = {'User-Agent': 'Mozilla/5.0 (desk-macro)'}
+SERVEUR = os.environ.get('DESK_SERVEUR', 'https://desk-agenda.thibault-galzox-f8f.workers.dev').rstrip('/')
+OIDC = {'jeton': None, 'exp': 0}
+DOSSIER = sys.argv[1] if len(sys.argv) > 1 else None   # essai local : dossier qui contient data/macro et data/briefs
+SESSION = {'SPX', 'NDQ', 'CAC40', 'DAX', 'STOXX50', 'FTSE', 'NIKKEI', 'DJI', 'RUT', 'VIX', 'US10Y', 'BUND10Y'}   # séances à heures fixes
+PARIS = ZoneInfo('Europe/Paris')
+
+def maintenant():
+    return datetime.now(PARIS)
+
+def veille_ouvree(d):
+    """dernier jour de semaine strictement avant d (AAAA-MM-JJ)"""
+    x = datetime.strptime(d, '%Y-%m-%d') - timedelta(days=1)
+    while x.weekday() > 4:
+        x -= timedelta(days=1)
+    return x.strftime('%Y-%m-%d')
+
+def jeton():
+    if OIDC['jeton'] and time.time() < OIDC['exp'] - 60:
+        return OIDC['jeton']
+    u, t = os.environ.get('ACTIONS_ID_TOKEN_REQUEST_URL'), os.environ.get('ACTIONS_ID_TOKEN_REQUEST_TOKEN')
+    if not u or not t:
+        raise SystemExit('pas de jeton OIDC : le workflow doit avoir id-token: write')
+    with urllib.request.urlopen(urllib.request.Request(u + '&audience=le-desk-veilleur', headers={'Authorization': 'Bearer ' + t}), timeout=30) as r:
+        OIDC['jeton'] = json.loads(r.read())['value']
+    p = OIDC['jeton'].split('.')[1]
+    OIDC['exp'] = json.loads(base64.urlsafe_b64decode(p + '=' * (-len(p) % 4))).get('exp', time.time() + 300)
+    return OIDC['jeton']
+
+def relais(path, method='GET', body=None, brut=False):
+    return urllib.request.Request(SERVEUR + '/relais-gh?p=' + urllib.parse.quote(path, safe='/'), method=method,
+                                  data=json.dumps(body).encode() if body else None,
+                                  headers={'Authorization': 'Bearer ' + jeton(), 'Content-Type': 'application/json', 'User-Agent': 'le-desk-macro',
+                                           'Accept': 'application/vnd.github.raw+json' if brut else 'application/vnd.github+json'})
+
+def gh(path, method='GET', body=None):
+    for k in range(5):
+        try:
+            with urllib.request.urlopen(relais(path, method, body), timeout=60) as r:
+                return json.loads(r.read())
+        except urllib.error.HTTPError as e:
+            if e.code == 404 and method == 'GET':
+                return None
+            if e.code >= 500 and k < 4:
+                time.sleep(3 * (k + 1)); continue
+            raise
+        except (urllib.error.URLError, TimeoutError, ConnectionError):
+            if k < 4:
+                time.sleep(3 * (k + 1)); continue
+            raise
+
+def lire(path):
+    if DOSSIER:
+        f = os.path.join(DOSSIER, path)
+        return (json.load(open(f, encoding='utf-8')), None) if os.path.exists(f) else (None, None)
+    j = gh(path)
+    if not j:
+        return None, None
+    if j.get('content'):
+        return json.loads(base64.b64decode(j['content']).decode()), j['sha']
+    with urllib.request.urlopen(relais(path, brut=True), timeout=60) as r:
+        return json.loads(r.read()), j['sha']
+
+def ecrire(path, fusion, message):
+    """lit, applique fusion(ancien) -> nouveau (None : rien à écrire), écrit ; reprend si quelqu'un a écrit entre-temps"""
+    for k in range(5):
+        v, sha = lire(path)
+        nv = fusion(v)
+        if nv is None:
+            return False
+        if DOSSIER:
+            json.dump(nv, open(os.path.join(DOSSIER, path), 'w', encoding='utf-8'), ensure_ascii=False, indent=2)
+            return True
+        corps = json.dumps(nv, ensure_ascii=False, indent=2) + '\n'
+        try:
+            gh(path, 'PUT', {'message': message, 'content': base64.b64encode(corps.encode()).decode(), **({'sha': sha} if sha else {})})
+            return True
+        except urllib.error.HTTPError as e:
+            if e.code in (409, 422, 500, 502, 503, 504) and k < 4:
+                time.sleep(1 + k); continue
+            raise
+YSYM = {'SPX': '^GSPC', 'NDQ': '^NDX', 'CAC40': '^FCHI', 'DAX': '^GDAXI', 'STOXX50': '^STOXX50E', 'FTSE': '^FTSE',
+        'NIKKEI': '^N225', 'DJI': '^DJI', 'RUT': '^RUT', 'VIX': '^VIX', 'US10Y': '^TNX', 'DXY': 'DX-Y.NYB',
+        'EURUSD': 'EURUSD=X', 'XAUUSD': 'GC=F', 'SILVER': 'SI=F', 'WTI': 'CL=F', 'BRENT': 'BZ=F', 'COPPER': 'HG=F',
+        'NATGAS': 'NG=F', 'BTCUSD': 'BTC-USD'}
+NOMS = {'NDQ': 'le Nasdaq 100', 'BUND10Y': 'le taux allemand', 'COPPER': 'le cuivre'}
+
+def get(url):
+    with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=20) as r:
+        return r.read().decode('utf-8', 'replace')
+
+def yahoo(sym):
+    d = json.loads(get('https://query1.finance.yahoo.com/v8/finance/chart/%s?range=1mo&interval=1d' % urllib.request.quote(sym)))
+    r = d['chart']['result'][0]
+    off = r['meta'].get('gmtoffset', 0)
+    out = []
+    for t, c in zip(r['timestamp'], r['indicators']['quote'][0]['close']):
+        if c is not None:
+            out.append((datetime.fromtimestamp(t + off, timezone.utc).strftime('%Y-%m-%d'), float(c)))
+    if sym == '^TNX':  # ancien format de Yahoo (taux x10)
+        out = [(a, b / 10 if b > 20 else b) for a, b in out]
+    return out, 'Yahoo Finance'
+
+def bundesbank():
+    s = get('https://api.statistiken.bundesbank.de/rest/data/BBSIS/D.I.ZST.ZI.EUR.S1311.B.A604.R10XX.R.A.A._Z._Z.A?format=csv&lastNObservations=15&lang=en')
+    out = []
+    for line in s.splitlines():
+        m = re.match(r'"?(\d{4}-\d{2}-\d{2})"?[;,]"?(-?\d+[.,]\d+)', line)
+        if m:
+            out.append((m.group(1), float(m.group(2).replace(',', '.'))))
+    return out, 'Bundesbank'
+
+def stooq(s):
+    rows = list(csv.reader(io.StringIO(get('https://stooq.com/q/d/l/?s=%s&i=d' % s))))
+    out = [(r[0], float(r[4])) for r in rows[1:] if len(r) > 4 and re.match(r'\d{4}-\d{2}-\d{2}', r[0])]
+    return out[-30:], 'Stooq'
+
+def sources(i):
+    if i == 'BUND10Y':
+        return [bundesbank, lambda: stooq('10dey.b')]
+    if i in YSYM:
+        return [lambda: yahoo(YSYM[i])]
+    return []
+
+def jour(d):
+    m = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.']
+    a = datetime.strptime(d, '%Y-%m-%d')
+    return '%d %s' % (a.day, m[a.month - 1])
+
+def complete(macro):
+    """met à jour chaque ligne qui a une source ; renvoie (lignes mises à jour, lignes vraiment en retard)"""
+    now = maintenant()
+    auj = now.strftime('%Y-%m-%d')
+    attendu = veille_ouvree(auj) if now.hour < 23 or now.weekday() > 4 else auj   # dernière clôture qui doit exister
+    if now.weekday() > 4:
+        attendu = veille_ouvree(auj)
+    fixed, still = [], []
+    for it in macro.get('items', []):
+        i = it.get('id')
+        if not sources(i):
+            continue
+        cur = str(it.get('date') or '')
+        pts, derniere = None, ''
+        for f in sources(i):
+            try:
+                p, src = f()
+                if i in SESSION and now.hour < 23:
+                    p = [x for x in p if x[0] < auj]      # pas de barre partielle de la séance en cours
+                else:
+                    p = [x for x in p if x[0] <= auj]
+                if p:
+                    derniere = max(derniere, p[-1][0])
+                if p and p[-1][0] > cur:
+                    pts = (p, src)
+                    break
+                if p and p[-1][0] == cur:
+                    break                                   # la source confirme : la ligne est à jour
+            except Exception as e:
+                print('source en échec pour', i, ':', e, file=sys.stderr)
+        if not pts:
+            it['ajour'] = bool(derniere and cur >= derniere) or cur >= attendu
+            if not it['ajour']:
+                still.append(it)
+            continue
+        p, src = pts
+        d, c = p[-1]
+        prev = p[-2][1] if len(p) > 1 else None
+        u = it.get('unite') or ''
+        dec = it.get('dec', 2)
+        c = round(c, max(dec, 2))
+        var = None
+        if prev:
+            var = round(c - prev, 2) if u == '%' else round((c / prev - 1) * 100, 2) if u == 'pts' else round(c - prev, max(dec, 2))
+        serie = list(it.get('serie') or [])
+        for dd, cc in p:
+            if dd > cur:
+                serie.append(round(cc, max(dec, 2)))
+        it.update(valeur=c, var1j=var, date=d, serie=serie[-60:], ajour=True,
+                  source='%s, clôture du %s (complété par le serveur)' % (src, jour(d)))
+        it['lecture'] = 'Clôture du %s : %s %s%s. Chiffre relevé par le serveur.' % (
+            jour(d), str(c).replace('.', ','), u, '' if var is None else ', soit %s%s %s sur la séance' % ('+' if var > 0 else '', str(var).replace('.', ','), 'pt' if u == '%' else '%' if u == 'pts' else u))
+        fixed.append(i)
+    return fixed, still
+
+def est_retard(a):
+    return bool(re.search(r'en retard|datent du|faute de clôture', (a.get('titre', '') + ' ' + a.get('texte', '')), re.I))
+
+def bloc(still):
+    if not still:
+        return None
+    noms = [NOMS.get(x['id'], x.get('nom', x['id'])) for x in still]
+    dates = sorted({x.get('date') for x in still if x.get('date')})
+    liste = ', '.join(noms[:-1]) + ' et ' + noms[-1] if len(noms) > 1 else noms[0]
+    pl = len(still) > 1
+    quand = (('datent' if pl else 'date') + ' du ' + jour(dates[0])) if len(dates) == 1 else ('ont' if pl else 'a') + ' une clôture ancienne'
+    return {'titre': ('Plusieurs lignes macro ont' if len(still) > 1 else 'Une ligne macro a') + ' des données en retard',
+            'texte': '%s %s, aucune source fiable n\'ayant donné la dernière clôture, donc à ne pas comparer avec les autres lignes.' % (liste[0].upper() + liste[1:], quand),
+            'tickers': [x['id'] for x in still]}
+
+def main():
+    resume = {}
+
+    def maj_macro(macro):
+        if not macro:
+            raise SystemExit('data/macro/latest.json introuvable')
+        fixed, still = complete(macro)
+        b = bloc(still)
+        macro['attention'] = [x for x in macro.get('attention', []) if not est_retard(x)] + ([b] if b else [])
+        macro['majServeur'] = maintenant().isoformat(timespec='seconds')
+        resume.update(fixed=fixed, still=[x['id'] for x in still])
+        return macro
+
+    def maj_brief(brief):
+        att = (brief or {}).get('attention') or []
+        n = [x for x in att if not est_retard(x)]   # le bloc unique vit dans la macro
+        if len(n) == len(att):
+            return None
+        brief['attention'] = n
+        return brief
+
+    ecrire(MACRO, maj_macro, 'Macro : clôtures tenues à jour par le serveur')
+    try:
+        ecrire(BRIEF, maj_brief, 'Macro : blocs retard retirés du brief')
+    except Exception as e:
+        print('brief non réécrit :', e, file=sys.stderr)
+    print('complétées :', resume.get('fixed') or 'aucune', '| encore en retard :', resume.get('still') or 'aucune')
+
+if __name__ == '__main__':
+    main()

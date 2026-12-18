@@ -11,6 +11,7 @@ on:
       - scripts/pistes_test.py
       - scripts/inities_test.py
       - scripts/reactions.py
+      - scripts/macro.py
       - cloudflare/agenda-worker.js
       - tests/**
       - .github/workflows/tests.yml

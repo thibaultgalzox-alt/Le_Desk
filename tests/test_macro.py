@@ -1,0 +1,74 @@
+"""Fraîcheur de la macro (18 déc. 2026) : « en retard » se mesure contre la dernière clôture réelle, pas contre la date du brief."""
+import os, sys, unittest
+from datetime import datetime
+from unittest import mock
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'scripts'))
+import macro
+
+
+def figer(s):
+    return mock.patch.object(macro, 'maintenant', lambda: datetime.strptime(s, '%Y-%m-%d %H:%M').replace(tzinfo=macro.PARIS))
+
+
+def ligne(i, date):
+    return {'id': i, 'nom': i, 'date': date, 'valeur': 100.0, 'unite': 'pts', 'dec': 2, 'serie': [99.0, 100.0]}
+
+
+class Fraicheur(unittest.TestCase):
+    def test_vendredi_13h_ligne_de_jeudi_est_a_jour(self):
+        # cas réel : à 13h le 18 déc., la dernière clôture est celle du 17 ; la barre du 18 (partielle) est ignorée
+        m = {'items': [ligne('SPX', '2026-12-17')]}
+        pts = [('2026-12-16', 98.0), ('2026-12-17', 100.0), ('2026-12-18', 101.0)]
+        with figer('2026-12-18 13:00'), mock.patch.dict(macro.__dict__, {'yahoo': lambda s: (pts, 'Yahoo Finance')}):
+            fixed, still = macro.complete(m)
+        self.assertEqual(still, [])
+        self.assertTrue(m['items'][0]['ajour'])
+        self.assertEqual(m['items'][0]['date'], '2026-12-17')
+
+    def test_ligne_ancienne_est_completee(self):
+        m = {'items': [ligne('SPX', '2026-12-15')]}
+        pts = [('2026-12-15', 98.0), ('2026-12-16', 99.0), ('2026-12-17', 100.0), ('2026-12-18', 101.0)]
+        with figer('2026-12-18 08:10'), mock.patch.dict(macro.__dict__, {'yahoo': lambda s: (pts, 'Yahoo Finance')}):
+            fixed, still = macro.complete(m)
+        self.assertEqual(fixed, ['SPX'])
+        self.assertEqual(m['items'][0]['date'], '2026-12-17')
+        self.assertEqual(m['items'][0]['valeur'], 100.0)
+        self.assertEqual(still, [])
+
+    def test_source_en_panne_et_ligne_trop_vieille_est_en_retard(self):
+        m = {'items': [ligne('SPX', '2026-12-15')]}
+        def boum(s): raise RuntimeError('panne')
+        with figer('2026-12-18 13:00'), mock.patch.dict(macro.__dict__, {'yahoo': boum}):
+            fixed, still = macro.complete(m)
+        self.assertEqual([x['id'] for x in still], ['SPX'])
+        self.assertFalse(m['items'][0]['ajour'])
+
+    def test_source_en_panne_mais_ligne_de_la_veille_ouvree_pas_en_retard(self):
+        m = {'items': [ligne('SPX', '2026-12-17')]}
+        def boum(s): raise RuntimeError('panne')
+        with figer('2026-12-18 13:00'), mock.patch.dict(macro.__dict__, {'yahoo': boum}):
+            fixed, still = macro.complete(m)
+        self.assertEqual(still, [])
+
+    def test_lundi_matin_la_cloture_attendue_est_celle_de_vendredi(self):
+        m = {'items': [ligne('SPX', '2026-12-18')]}
+        def boum(s): raise RuntimeError('panne')
+        with figer('2026-12-21 08:10'), mock.patch.dict(macro.__dict__, {'yahoo': boum}):
+            fixed, still = macro.complete(m)
+        self.assertEqual(still, [])
+
+    def test_apres_23h_la_barre_du_jour_compte(self):
+        m = {'items': [ligne('SPX', '2026-12-17')]}
+        pts = [('2026-12-17', 100.0), ('2026-12-18', 101.0)]
+        with figer('2026-12-18 23:05'), mock.patch.dict(macro.__dict__, {'yahoo': lambda s: (pts, 'Yahoo Finance')}):
+            fixed, still = macro.complete(m)
+        self.assertEqual(m['items'][0]['date'], '2026-12-18')
+
+    def test_bloc_retard_retire_quand_plus_rien_en_retard(self):
+        a = {'titre': 'Plusieurs lignes macro ont des données en retard', 'texte': 'x'}
+        self.assertTrue(macro.est_retard(a))
+        self.assertIsNone(macro.bloc([]))
+
+
+if __name__ == '__main__':
+    unittest.main()

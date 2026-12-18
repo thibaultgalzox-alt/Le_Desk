@@ -1018,7 +1018,7 @@ function renderAttention(){
   /* Blocs « données en retard » écrits par le brief : on ne garde que les lignes encore vraiment en retard
      (ni clôture complétée par le serveur, ni cours Yahoo en direct plus récent), et un seul bloc par jeu de lignes. */
   const asOf=String((macro&&macro.asOf)||''),mi=id=>((macro&&macro.items)||[]).find(x=>x.id===id);
-  const vieux=id=>{const it=mi(id);if(!it||!it.date||String(it.date)>=asOf)return false;const Y=YQ&&YQ.q&&YQ.q[id];return!(Y&&Y.p!=null&&Y.t&&ymd(new Date(Y.t))>=asOf)};
+  const vieux=id=>{const it=mi(id);if(!it||!it.date||it.ajour===true||String(it.date)>=asOf)return false;const Y=YQ&&YQ.q&&YQ.q[id];return!(Y&&Y.p!=null&&Y.t&&ymd(new Date(Y.t))>=asOf)};
   const vus=new Set(),items=[];
   for(const a of raw){const ret=/en retard|datent du|faute de clôture/i.test((a.titre||'')+' '+(a.texte||''));
     if(ret&&a.tickers&&a.tickers.length&&a.tickers.every(t=>mi(t))){const rest=a.tickers.filter(vieux);if(!rest.length)continue;
@@ -2849,7 +2849,7 @@ $('#cfg-test').onclick=async e=>{
 };
 $('#cfg-show')&&($('#cfg-show').onclick=e=>{const f=[...document.querySelectorAll('#cfg-form input[id^="cfg-"]')].filter(i=>i.id!=='cfg-ghRepo');const vis=f.some(i=>i.type==='text');f.forEach(i=>{i.type=vis?'password':'text';i._eye&&i._eye()});e.target.textContent=vis?'Afficher les clés':'Masquer les clés'});
 /* ---------- Version de l'appli et mise à jour (même site pour le web, l'iPhone et l'APK Android) ---------- */
-const DESK_VER='2026-12-17 d';
+const DESK_VER='2026-12-18 a';
 if('serviceWorker' in navigator&&location.protocol==='https:'){
   const hadCtl=!!navigator.serviceWorker.controller;let reloaded=false;
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadCtl&&!reloaded){reloaded=true;location.reload()}});
