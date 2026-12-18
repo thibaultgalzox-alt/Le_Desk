@@ -64,6 +64,14 @@ class Fraicheur(unittest.TestCase):
             fixed, still = macro.complete(m)
         self.assertEqual(m['items'][0]['date'], '2026-12-18')
 
+    def test_barre_partielle_de_la_veille_est_corrigee(self):
+        # un ancien passage a écrit la barre partielle du 18 ; le 18 à 13h la source fait foi : retour au 17
+        it = ligne('SPX', '2026-12-18'); it['valeur'] = 100.5; it['serie'] = [99.0, 100.0, 100.5]
+        pts = [('2026-12-16', 99.0), ('2026-12-17', 100.0), ('2026-12-18', 100.5)]
+        with figer('2026-12-18 13:00'), mock.patch.dict(macro.__dict__, {'yahoo': lambda s: (pts, 'Yahoo Finance')}):
+            macro.complete({'items': [it]})
+        self.assertEqual((it['date'], it['valeur'], it['serie']), ('2026-12-17', 100.0, [99.0, 100.0]))
+
     def test_bloc_retard_retire_quand_plus_rien_en_retard(self):
         a = {'titre': 'Plusieurs lignes macro ont des données en retard', 'texte': 'x'}
         self.assertTrue(macro.est_retard(a))

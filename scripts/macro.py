@@ -170,8 +170,8 @@ def complete(macro):
                     p = [x for x in p if x[0] <= auj]
                 if p:
                     derniere = max(derniere, p[-1][0])
-                if p and p[-1][0] > cur:
-                    pts = (p, src)
+                if p and (p[-1][0] > cur or (p[-1][0] <= cur and round(p[-1][1], max(it.get('dec', 2), 2)) != it.get('valeur'))):
+                    pts = (p, src)       # plus récent, ou même jour / jour trop avancé (barre partielle) avec une autre valeur : la source fait foi
                     break
                 if p and p[-1][0] == cur:
                     break                                   # la source confirme : la ligne est à jour
@@ -192,6 +192,9 @@ def complete(macro):
         if prev:
             var = round(c - prev, 2) if u == '%' else round((c / prev - 1) * 100, 2) if u == 'pts' else round(c - prev, max(dec, 2))
         serie = list(it.get('serie') or [])
+        if cur >= d and serie:          # même jour ou jour trop avancé : on remplace la dernière valeur au lieu d'en ajouter une
+            serie.pop()
+            cur = d if cur > d else (p[-2][0] if len(p) > 1 else '')   # jour trop avancé : la série garde déjà la valeur de d
         for dd, cc in p:
             if dd > cur:
                 serie.append(round(cc, max(dec, 2)))
