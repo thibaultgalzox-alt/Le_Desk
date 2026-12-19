@@ -454,7 +454,7 @@ details.tp{position:relative}
   <div class="rt-card" id="routine" hidden></div>
   <details class="tp" open id="macro-tp" data-k="macro-tp"><summary><span class="tp-i" style="background:#2f5fb3">🌍</span><span class="tp-x"><b>Macro en un coup d'œil</b><small id="m-meta">Chargement…</small></span><span class="tp-c" aria-hidden="true"></span></summary><div class="tp-b"><div id="m-regime"></div>
   <div class="mgroups" id="m-tiles"><div class="empty">Le tableau macro se remplit chaque matin à 7h45 (taux, courbe, dollar, VIX, pétrole, or, banques centrales).</div></div></div></details>
-  <details class="tp" open data-k="Le concept du jour"><summary><span class="tp-i" style="background:#2a8f9c">🎓</span><span class="tp-x"><b>Le concept du jour</b><small>Une notion, 1 minute</small></span><span class="tp-c" aria-hidden="true"></span></summary><div class="tp-b"><div id="b-lesson"></div></div></details>
+  <details class="tp" open data-k="Le concept du jour"><summary><span class="tp-i" style="background:#2a8f9c">🎓</span><span class="tp-x"><b>Le concept du jour</b><small>Une nouvelle notion et son QCM</small></span><span class="tp-c" aria-hidden="true"></span></summary><div class="tp-b"><div id="fc-notion" class="sc-carte"></div></div></details>
   <div class="grid" style="margin-top:18px;grid-template-columns:1fr">
     <div hidden>
       <div class="card" hidden><h3>Ce qui peut bouger le marché</h3><div id="b-events"><p class="muted">Aucun événement pour l'instant.</p></div></div>
@@ -468,10 +468,6 @@ details.tp{position:relative}
       
 
     </aside>
-  </div>
-  <div style="margin-top:22px">
-  <div class="row sp" id="feed-h" style="max-width:720px"><h2 style="margin:0 0 8px">Aujourd'hui</h2><span class="small muted">20 secondes par carte</span></div>
-  <div class="feed" id="feed"><div class="empty">Le fil se remplit avec l'agenda, ta watchlist, le scanner et ta notion du jour.</div></div>
   </div>
 </section>
 
@@ -2952,7 +2948,7 @@ $('#cfg-show')&&($('#cfg-show').onclick=e=>{const f=[...document.querySelectorAl
     let k=0;M.forEach((m,i)=>{const c=document.querySelector(m[2]);if(c&&c.getBoundingClientRect().top<=140)k=i});bs.forEach((b,i)=>b.classList.toggle('act',i===k))}
   bs.forEach((b,i)=>b.onclick=()=>{const c=document.querySelector(M[i][2]);if(c&&c.tagName==='DETAILS')c.open=true;if(c)c.scrollIntoView({behavior:'smooth',block:'start'})});
   addEventListener('scroll',()=>setTimeout(maj,0),{passive:true});addEventListener('hashchange',()=>setTimeout(maj,50));setInterval(maj,1000);setTimeout(maj,300)})();
-const DESK_VER='2026-12-20 b';
+const DESK_VER='2026-12-20 c';
 if('serviceWorker' in navigator&&location.protocol==='https:'){
   const hadCtl=!!navigator.serviceWorker.controller;let reloaded=false;
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadCtl&&!reloaded){reloaded=true;location.reload()}});
@@ -3185,7 +3181,7 @@ try{for(let k=localStorage.length-1;k>=0;k--){const x=localStorage.key(k);if(x&&
 
 /* ---------- routine de 5 minutes et série de jours ---------- */
 let routine=lsGet('desk-routine',{jours:{}});routine.jours=routine.jours||{};
-const RT_STEPS=[['agenda','Agenda du jour','#agenda'],['blocs','Watchlist','#watchlist'],['cartes','3 cartes lues','#jour'],['notion','Notion du jour','#jour']];
+const RT_STEPS=[['agenda','Agenda du jour','#agenda'],['blocs','Watchlist','#watchlist'],['notion','Notion du jour','#jour']];
 let rtSaveT=null;
 const rtOk=(j,k)=>!!j&&(k==='cartes'?(j.cartes||0)>=3:!!j[k]);
 const rtDone=j=>RT_STEPS.every(s=>rtOk(j,s[0]));
@@ -3217,13 +3213,16 @@ async function learnLoad(){try{const d=await db.doc('learn/main').get();const r=
   for(const[k,v]of Object.entries(r.cartes||{})){const m=learn.cartes[k];if(!m||(v.vu||0)>(m.vu||0))learn.cartes[k]=v}
   for(const[k,v]of Object.entries(r.jours||{})){const m=learn.jours[k];if(!m||(v.res&&!m.res))learn.jours[k]=v}
   learn.hist=learn.hist||{};for(const[k,v]of Object.entries(r.hist||{}))if((v||0)>(learn.hist[k]||0))learn.hist[k]=v;
+  learn.vues=learn.vues||{};for(const k of Object.keys(r.vues||{}))learn.vues[k]=1;
   learn.err=learn.err||{};for(const[k,v]of Object.entries(r.err||{})){const m=learn.err[k];if(!m||(v.n||0)>(m.n||0))learn.err[k]=v}
   learn.exam=learn.exam||{};for(const[k,v]of Object.entries(r.exam||{}))if((v||0)>(learn.exam[k]||0))learn.exam[k]=v;
   if(window.apMerge)apMerge(r); // moteur de maîtrise et votes « façon d'apprendre »
   lsSet('desk-learn',learn);renderNotions();apRefresh()}catch(e){}}
 function seedRand(s){let h=2166136261;for(const c of s)h=Math.imul(h^c.charCodeAt(0),16777619);return()=>{h+=0x6D2B79F5;let t=h;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return((t^t>>>14)>>>0)/4294967296}}
 function notionIdx(){const J=learn.jours[TODAY];if(J){const i=ALL_L.findIndex(l=>l.t===J.t);if(i>=0)return i}
-  const C=learn.cartes;const due=ALL_L.map((l,i)=>({i,c:C[l.t]})).filter(x=>x.c&&x.c.next<=TODAY).sort((a,b)=>a.c.next<b.c.next?-1:a.c.next>b.c.next?1:a.c.b-b.c.b);
+  const C=learn.cartes;learn.vues=learn.vues||{};
+  {const n=ALL_L.findIndex(l=>!C[l.t]&&!learn.vues[l.t]);if(n>=0){learn.vues[ALL_L[n].t]=1;learn.jours[TODAY]={t:ALL_L[n].t};learnSave();return n}} // une nouvelle notion chaque jour, dans l'ordre des cours Apprendre ; les révisions ne reviennent que quand tout a été vu
+  const due=ALL_L.map((l,i)=>({i,c:C[l.t]})).filter(x=>x.c&&x.c.next<=TODAY).sort((a,b)=>a.c.next<b.c.next?-1:a.c.next>b.c.next?1:a.c.b-b.c.b);
   let i=due.length?due[0].i:ALL_L.findIndex(l=>!C[l.t]);
   if(i<0)i=ALL_L.map((l,k)=>({k,n:C[l.t].next})).sort((a,b)=>a.n<b.n?-1:1)[0].k;
   learn.jours[TODAY]={t:ALL_L[i].t};return i}
@@ -3800,7 +3799,7 @@ setInterval(()=>{if(location.hash===''||location.hash==='#jour')renderFeed()},60
 document.addEventListener('click',e=>{
   const qa=e.target.closest('[data-qa]');if(qa){const[i,k,m]=qa.dataset.qa.split(':').map(Number);qzAnswer(i,k,m);return}
   const id=e.target.closest('[data-idea]');if(id){const t=id.dataset.idea;location.hash='portefeuille';setTimeout(()=>{$('#j-t').value=t;$('#j-a').value='Idée';$('#j-s').value='1';const f=$('#j-form');f.scrollIntoView({behavior:'smooth',block:'center'});$('#j-r').focus()},80);return}
-  const rt=e.target.closest('[data-rt]');if(rt){const k=rt.dataset.rt;if(k==='notion'||k==='cartes'){e.preventDefault();const el=k==='notion'?$('#fc-notion'):$('#feed');if(el)el.scrollIntoView({behavior:'smooth',block:'start'})}return}
+  const rt=e.target.closest('[data-rt]');if(rt){const k=rt.dataset.rt;if(k==='notion'){e.preventDefault();const el=$('#fc-notion');const dd=el&&el.closest('details');if(dd)dd.open=true;if(el)el.scrollIntoView({behavior:'smooth',block:'start'})}return}
 },true);
 document.addEventListener('toggle',e=>{if(e.target.matches&&e.target.matches('[data-agd]')&&e.target.open)rtMark('agenda')},true);
 addEventListener('hashchange',()=>{if(location.hash==='#agenda')rtMark('agenda');if(location.hash==='#watchlist')setTimeout(rtWl,600);if(location.hash==='#apprendre')renderNotions();if(location.hash===''||location.hash==='#jour')renderFeed()});
