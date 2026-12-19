@@ -394,11 +394,11 @@ body.navhid #al-pop{bottom:0}
 /* Menu du bas visible sur l'écran d'un titre */
 body.wl-open nav{z-index:70;transform:none}html body.wl-open #ai-dock:not(.x){bottom:calc(var(--navh,64px) + 10px)}body.wl-open #wl-side{padding-bottom:calc(var(--navh,64px) + 16px)}
 
-/* Menu flottant de l'Accueil (19 déc. 2026, demande de tHIBS) : 3 modules en haut à droite, un trait suit le défilement. */
-#som-fl{position:fixed;z-index:45;right:8px;top:calc(env(safe-area-inset-top,0px) + 92px);display:none;flex-direction:column;gap:6px;padding:6px 6px 6px 10px;background:var(--bg);border-radius:14px;box-shadow:0 2px 12px rgba(0,0,0,.18)}
-#som-fl.on{display:flex}body.wl-open #som-fl{display:none}
-#som-fl button{all:unset;cursor:pointer;display:flex;align-items:center;gap:6px;font:700 13px var(--f-b,inherit);color:#fff;border-radius:10px;padding:7px 10px;min-height:20px}
-#som-fl .tr{position:absolute;left:3px;top:6px;width:4px;height:34px;border-radius:2px;background:var(--ink);transition:transform .25s}
+/* Menu bas de l'Accueil (19 déc. 2026, choix de tHIBS) : quand la barre du bas se cache en défilant vers le bas, 3 blocs larges et bas montent à sa place. */
+#som-fl{position:fixed;z-index:48;left:0;right:0;bottom:0;display:flex;gap:6px;padding:6px 8px calc(6px + env(safe-area-inset-bottom,0px));transform:translateY(130%);transition:transform .28s;pointer-events:none}
+#som-fl.on{transform:none;pointer-events:auto}body.wl-open #som-fl{display:none}
+#som-fl button{all:unset;cursor:pointer;flex:1 1 0;text-align:center;font:700 13px var(--f-b,inherit);color:#fff;border-radius:10px;padding:9px 4px;opacity:.8;box-shadow:0 2px 8px rgba(0,0,0,.25)}
+#som-fl button.act{opacity:1}
 </style>
 
 <header style="position:relative"><button type="button" id="cfg-tap" aria-hidden="true" tabindex="-1" style="position:absolute;top:0;right:0;width:72px;height:72px;opacity:0;border:0;background:transparent;padding:0;min-height:0;z-index:5"></button><div class="band">
@@ -2869,15 +2869,14 @@ $('#cfg-test').onclick=async e=>{
 };
 $('#cfg-show')&&($('#cfg-show').onclick=e=>{const f=[...document.querySelectorAll('#cfg-form input[id^="cfg-"]')].filter(i=>i.id!=='cfg-ghRepo');const vis=f.some(i=>i.type==='text');f.forEach(i=>{i.type=vis?'password':'text';i._eye&&i._eye()});e.target.textContent=vis?'Afficher les clés':'Masquer les clés'});
 /* ---------- Version de l'appli et mise à jour (même site pour le web, l'iPhone et l'APK Android) ---------- */
-/* Menu flottant de l'Accueil : un appui va au module, le trait glisse selon le défilement. */
-(function(){const M=[['brief','📰','Brief','#b-title','#2f5fb3'],['scan','🔎','Scanner','#scan-card','#1f7a6d'],['init','🕴️','Initiés','#init-card','#a3542a']];
-  const el=document.createElement('div');el.id='som-fl';el.innerHTML='<i class="tr"></i>'+M.map(m=>'<button data-m="'+m[0]+'" style="background:'+m[4]+'"><span>'+m[1]+'</span>'+m[2]+'</button>').join('');document.body.appendChild(el);
-  const tr=el.querySelector('.tr');let act=-1;
-  function maj(){const vj=document.getElementById('v-jour');const vis=!!(vj&&vj.classList.contains('on'));el.classList.toggle('on',vis);if(!vis)return;
-    let k=0;M.forEach((m,i)=>{const c=document.querySelector(m[3]);if(c&&c.getBoundingClientRect().top<=140)k=i});
-    if(k!==act){act=k;const b=el.querySelectorAll('button')[k];tr.style.transform='translateY('+(b.offsetTop-6)+'px)';tr.style.height=b.offsetHeight+'px'}}
-  el.querySelectorAll('button').forEach((b,i)=>b.onclick=()=>{const c=document.querySelector(M[i][3]);if(c)c.scrollIntoView({behavior:'smooth',block:'start'})});
-  addEventListener('scroll',maj,{passive:true});addEventListener('hashchange',()=>{act=-1;setTimeout(maj,50)});setInterval(maj,1500);setTimeout(maj,300)})();
+/* Menu bas de l'Accueil : visible seulement quand la barre du bas est cachée (défilement vers le bas), un appui va au module. */
+(function(){const M=[['brief','📰 Brief','#b-title','#2f5fb3'],['scan','🔎 Scanner','#scan-card','#1f7a6d'],['init','🕴️ Initiés','#init-card','#a3542a']];
+  const el=document.createElement('div');el.id='som-fl';el.innerHTML=M.map(m=>'<button style="background:'+m[3]+'">'+m[1]+'</button>').join('');document.body.appendChild(el);
+  const bs=[...el.querySelectorAll('button')];
+  function maj(){const vj=document.getElementById('v-jour');const vis=!!(vj&&vj.classList.contains('on'))&&document.body.classList.contains('navhid');el.classList.toggle('on',vis);
+    let k=0;M.forEach((m,i)=>{const c=document.querySelector(m[2]);if(c&&c.getBoundingClientRect().top<=140)k=i});bs.forEach((b,i)=>b.classList.toggle('act',i===k))}
+  bs.forEach((b,i)=>b.onclick=()=>{const c=document.querySelector(M[i][2]);if(c)c.scrollIntoView({behavior:'smooth',block:'start'})});
+  addEventListener('scroll',()=>setTimeout(maj,0),{passive:true});addEventListener('hashchange',()=>setTimeout(maj,50));setInterval(maj,1000);setTimeout(maj,300)})();
 const DESK_VER='2026-12-19 k';
 if('serviceWorker' in navigator&&location.protocol==='https:'){
   const hadCtl=!!navigator.serviceWorker.controller;let reloaded=false;
