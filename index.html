@@ -149,7 +149,7 @@ label.f{display:flex;flex-direction:column;gap:4px;font-size:12.5px;color:var(--
 .mg .hero{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:8px}.mg .hero .hn{font-size:12px;color:var(--mute);margin-bottom:4px}.mg .hero .hv b{font:700 24px var(--f-d)}.mg .hero .mu{color:var(--mute);font-size:12px}
 .mg .gau{position:relative;height:14px;background:#d7e8ef;border-radius:7px;margin:8px 0 0}.mg .gau i{position:absolute;top:-3px;width:6px;height:20px;border-radius:3px;background:var(--ink)}.mg .gz{display:flex;justify-content:space-between;font-size:10.5px;color:var(--mute);margin:3px 0 6px}
 .mg .rows{margin-top:0}
-.regime .lect{margin-top:8px;padding-top:7px;border-top:1px solid rgba(0,0,0,.12);font-size:13px}.regime .lect.attention b{color:#b45309}.regime .lect p{margin:5px 0 0;font-size:13px;line-height:1.45}
+.regime .lect{margin-top:8px;padding-top:7px;border-top:1px solid rgba(0,0,0,.12);font-size:13px}.regime .lect.attention b{color:#b45309}.regime .lect p{margin:5px 0 0;font-size:13px;line-height:1.45}.regime .lect .mu{margin-top:8px;font-size:11.5px;color:var(--mute)}
 .ana{display:block;font-size:12.5px;line-height:1.4;margin:6px 0 2px;color:var(--ink)}div.ana{margin-top:8px;padding-top:7px;border-top:1px solid var(--line)}.ana.attention b{color:#b45309}.ana b{font-weight:700}
 .adot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#e08a00;margin-right:6px;vertical-align:1px}
 .tile .lec{grid-column:1/-1;font-size:13px;margin-top:6px;border-top:1px solid var(--line);padding-top:6px}
@@ -1033,7 +1033,8 @@ async function getLib(t){if(libLocked(t))return null;if(t in libs)return libs[t]
 async function getFond(t){if(t in fonds)return fonds[t];fonds[t]=null;if(!db)return null;try{const s=await db.doc('fond/'+docId(t)).get();if(s.exists)fonds[t]=s.data()}catch(e){}return fonds[t]}
 
 /* ---------- MACRO ---------- */
-function lectOK(){return !!(macLect&&Array.isArray(macLect.synthese)&&macLect.synthese.length&&macro&&macLect.asOf&&macLect.asOf===macro.asOf)}
+function lectOK(){return !!(macLect&&Array.isArray(macLect.synthese)&&macLect.synthese.length&&macLect.maj&&Date.now()-Date.parse(macLect.maj)<8*864e5)}
+function lectJour(){return !!(lectOK()&&macro&&macLect.asOf===macro.asOf)}
 function renderMacro(){
   const box=$('#m-tiles');
   if(!macro||!macro.items||!macro.items.length){$('#m-meta').textContent='Pas encore de données macro';return}
@@ -1042,7 +1043,7 @@ function renderMacro(){
    const e=new Date();if(e.getHours()<9)e.setDate(e.getDate()-1);while(e.getDay()===0||e.getDay()===6)e.setDate(e.getDate()-1);
    const old=(macro.majServeur?ymd(new Date(macro.majServeur)):macro.generatedAt?ymd(d):String(macro.asOf||''))<ymd(e);M.style.color=old?'#c77700':'';M.title='';macro._old=old?z(d.getDate())+'/'+z(d.getMonth()+1):''}
   const R=macro.regime;
-  $('#m-regime').innerHTML=(macro._old?`<div class="note" style="color:#c77700;margin:0 0 8px">Macro pas mise à jour depuis le ${macro._old} : les chiffres ci-dessous peuvent être dépassés.</div>`:'')+(R&&R.titre&&R.date?`<div class="regime"><b>${esc(R.titre)}</b><p>${esc(R.recap||R.texte||'')}</p>${lectOK()?`<div class="lect ${esc(macLect.ton||R.ton||'neutre')}"><b>Lecture du jour</b>${macLect.synthese.map(x=>'<p>'+esc(x)+'</p>').join('')}</div>`:R.synthese?`<div class="lect ${esc(R.ton||'neutre')}"><b>${esc(R.lecture||'Lecture')}</b> ${esc(R.synthese)}</div>`:''}</div>`:'');
+  $('#m-regime').innerHTML=(macro._old?`<div class="note" style="color:#c77700;margin:0 0 8px">Macro pas mise à jour depuis le ${macro._old} : les chiffres ci-dessous peuvent être dépassés.</div>`:'')+(R&&R.titre&&R.date?`<div class="regime"><b>${esc(R.titre)}</b><p>${esc(R.recap||R.texte||'')}</p>${lectOK()?`<div class="lect ${esc(macLect.ton||R.ton||'neutre')}"><b>Lecture du ${esc(shortD(String(macLect.asOf||'').slice(0,10)))}</b>${macLect.synthese.map(x=>'<p>'+esc(x)+'</p>').join('')}<div class="mu">${(macLect.motifs||[]).length?'Réécrite car : '+esc(macLect.motifs.join(' ; '))+'. ':''}${lectJour()?'':'Rien d\'important n\'a bougé depuis, les chiffres du jour sont dans les lignes. '}${macLect.prochaine?'Prochaine réécriture au plus tard le '+esc(shortD(String(macLect.prochaine).slice(0,10)))+'.':''}</div></div>`:R.synthese?`<div class="lect ${esc(R.ton||'neutre')}"><b>${esc(R.lecture||'Lecture')}</b> ${esc(R.synthese)}</div>`:''}</div>`:'');
   const groups=[];for(const it of macro.items){if(it.cache||it.groupe==='Indices')continue;let g=groups.find(x=>x.n===it.groupe);if(!g){g={n:it.groupe||'Autres',a:[]};groups.push(g)}g.a.push(it)}
   const adj=it=>{const u=it.unite||'',isRate=u==='%';
     /* cours en direct (Yahoo, même relevé que la watchlist) s'il est plus récent que le brief : valeur et variation cohérentes (en % ; en points pour un taux) */
@@ -1056,7 +1057,7 @@ function renderMacro(){
   const scol=it=>it.var1j==null||it.var1j===0?'#6b7d8c':(it.sens==='inverse'?-it.var1j:it.var1j)>0?'#0d7a3c':'#c2124a';
   const spk=(it,n,w,h)=>{const sr=(it.serie||[]).slice(-n).filter(x=>typeof x==='number');if(sr.length<2)return'';const mn=Math.min(...sr),mx=Math.max(...sr),k=mx-mn||1;
     return'<svg width="'+(w||'100%')+'" height="'+h+'" viewBox="0 0 100 '+h+'" preserveAspectRatio="none"><polyline vector-effect="non-scaling-stroke" points="'+sr.map((v,i)=>(i/(sr.length-1)*96+2).toFixed(1)+','+(h-3-(v-mn)/k*(h-6)).toFixed(1)).join(' ')+'" fill="none" stroke="'+scol(it)+'" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg>'};
-  const anaT=it=>lectOK()&&macLect.lignes&&macLect.lignes[it.id]||(it.analyse&&it.analyse.texte)||'';
+  const anaT=it=>lectJour()&&macLect.lignes&&macLect.lignes[it.id]||(it.analyse&&it.analyse.texte)||'';
   const tn=it=>(it.analyse&&it.analyse.ton)||'neutre';
   const anaH=it=>anaT(it)?`<span class="ana ${esc(tn(it))}"><b>${tn(it)==='attention'?'À surveiller':tn(it)==='calme'?'Calme':'Lecture'}</b> ${esc(anaT(it))}</span><br>`:'';
   const anaB=it=>anaT(it)?`<div class="ana ${esc(tn(it))}"><b>${tn(it)==='attention'?'À surveiller':tn(it)==='calme'?'Calme':'Lecture'}</b> ${esc(anaT(it))}</div>`:'';
@@ -2956,7 +2957,7 @@ $('#cfg-show')&&($('#cfg-show').onclick=e=>{const f=[...document.querySelectorAl
     let k=0;M.forEach((m,i)=>{const c=document.querySelector(m[2]);if(c&&c.getBoundingClientRect().top<=140)k=i});bs.forEach((b,i)=>b.classList.toggle('act',i===k))}
   bs.forEach((b,i)=>b.onclick=()=>{const c=document.querySelector(M[i][2]);if(c&&c.tagName==='DETAILS')c.open=true;if(c)c.scrollIntoView({behavior:'smooth',block:'start'})});
   addEventListener('scroll',()=>setTimeout(maj,0),{passive:true});addEventListener('hashchange',()=>setTimeout(maj,50));setInterval(maj,1000);setTimeout(maj,300)})();
-const DESK_VER='2026-12-20 h';
+const DESK_VER='2026-12-20 i';
 if('serviceWorker' in navigator&&location.protocol==='https:'){
   const hadCtl=!!navigator.serviceWorker.controller;let reloaded=false;
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadCtl&&!reloaded){reloaded=true;location.reload()}});

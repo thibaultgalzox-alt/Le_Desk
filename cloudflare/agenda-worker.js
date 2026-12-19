@@ -4052,9 +4052,12 @@ async function macroLecture(env, now, opts = {}) {
   if (!S.cpt || S.cpt.jour !== jour) S.cpt = { jour, n: 0, ok: 0, refus: 0 };
   const items = M.items.filter(i => !i.cache && typeof i.valeur === "number");
   const cles = ["SPX", "NDQ", "CAC40", "VIX", "US10Y", "FR10Y", "BUND10Y", "DXY", "XAUUSD", "WTI"];
-  const sig = items.map(i => i.id + ":" + (cles.includes(i.id) ? String(i.date) + ":" + Math.round(i.valeur * 10) : String(i.date))).join("|");
-  if (!opts.force && S.sig === sig) return { saute: "chiffres inchangés" };
-  if (!opts.force && S.cpt.n >= (Number(env.ML_MAX_JOUR) || 8)) return { saute: "plafond du jour atteint" };
+  const moteur = mlMoteur(M, items, S, now);
+  const sig = moteur.sig;
+  if (!opts.force && !moteur.motifs.length) return { saute: "rien d'important n'a bougé", prochaine: moteur.prochaine };
+  if (!opts.force && S.cpt.n >= (Number(env.ML_MAX_JOUR) || 6)) return { saute: "plafond du jour atteint", motifs: moteur.motifs };
+  if (!opts.force && S.dernierEssai && now - Date.parse(S.dernierEssai) < 20 * 60e3) return { saute: "dernier essai il y a moins de 20 min", motifs: moteur.motifs };
+  S.dernierEssai = new Date(now).toISOString();
   const fr = items.find(i => i.id === "FR10Y"), de = items.find(i => i.id === "BUND10Y");
   const faits = {
     date: M.asOf || null,
@@ -4084,13 +4087,51 @@ async function macroLecture(env, now, opts = {}) {
   if (refus) { S.cpt.refus++; S.dernierRefus = { a: new Date(now).toISOString(), raison: refus }; }
   else {
     S.cpt.ok++; delete S.dernierRefus;
-    S.sig = sig; S.asOf = M.asOf || null; S.ton = ["calme", "neutre", "attention"].includes(o.ton) ? o.ton : "neutre";
+    S.sig = sig; S.banques = moteur.banques; S.base = moteur.base; S.anom = moteur.anom; S.tonRegles = (M.regime && M.regime.ton) || null; S.motifs = moteur.motifs.length ? moteur.motifs : ["réécriture demandée à la main"]; S.prochaine = new Date(now + 7 * 864e5).toISOString(); S.asOf = M.asOf || null; S.ton = ["calme", "neutre", "attention"].includes(o.ton) ? o.ton : "neutre";
     S.synthese = o.synthese; S.lignes = o.lignes; S.par = ecrit.modele; S.relu = relu.modele; S.maj = new Date(now).toISOString();
   }
-  if (opts.ecrire === false) return { refus, log, sortie: o, sig };
+  if (opts.ecrire === false) return { refus, log, sortie: o, sig, motifs: moteur.motifs };
   NREQ++;
   const w = await gh(env, ML_P, { method: "PUT", body: JSON.stringify({ message: "Macro : lecture " + (refus ? "refusée (" + refus.slice(0, 60) + ")" : "rédigée par " + ecrit.modele), content: b64e(JSON.stringify(S) + "\n"), sha }) });
-  return { ecrit: w.ok, statut: w.status, refus, log };
+  return { ecrit: w.ok, statut: w.status, refus, log, motifs: moteur.motifs };
+}
+// Moteur de décision : quand faut-il réécrire la lecture ? Seulement si un chiffre important a bougé depuis la dernière rédaction,
+// ou si un mouvement est anormal, ou si les chiffres d'inflation ou les banques centrales ont changé ; sinon une fois par semaine.
+function mlMoteur(M, items, S, now) {
+  const by = {}; for (const i of items) by[i.id] = i;
+  const B = S.base || {}, motifs = [], nv = x => (x == null ? null : x);
+  const fr = by.FR10Y, de = by.BUND10Y, ecart = fr && de ? fr.valeur - de.valeur : null;
+  const base = {}; for (const i of items) base[i.id] = { v: i.valeur, d: i.date };
+  if (ecart != null) base.ECART = { v: ecart };
+  const anom = items.filter(i => i.analyse && i.analyse.inhabituel && !["CPI", "PCECORE", "HICP", "UNRATE"].includes(i.id)).map(i => i.id + ":" + i.date);
+  if (!S.synthese) motifs.push("première lecture");
+  else {
+    const age = now - Date.parse(S.maj || 0);
+    if (age >= 7 * 864e5) motifs.push("réécriture hebdomadaire");
+    const nom = id => (by[id] && by[id].nom) || id, pf = x => String(Math.round(x * 10) / 10).replace(".", ",");
+    const rel = (id, seuil, lib) => { const b = B[id], i = by[id]; if (b && i && b.v && Math.abs(i.valeur / b.v - 1) * 100 >= seuil) motifs.push(lib + " : " + pf(b.v) + " puis " + pf(i.valeur)); };
+    const abs = (id, seuil, lib) => { const b = B[id], i = by[id]; if (b && i && b.v != null && Math.abs(i.valeur - b.v) >= seuil) motifs.push(lib + " : " + pf(b.v) + " puis " + pf(i.valeur)); };
+    const bande = v => v < 15 ? 0 : v < 20 ? 1 : v < 30 ? 2 : 3;
+    if (by.VIX && B.VIX && B.VIX.v != null) {
+      if (bande(by.VIX.valeur) !== bande(B.VIX.v)) motifs.push("le VIX change de zone de peur : " + pf(B.VIX.v) + " puis " + pf(by.VIX.valeur));
+      else rel("VIX", 20, "forte variation du VIX");
+    }
+    for (const id of ["SPX", "NDQ"]) { const i = by[id], b = B[id]; if (i && i.var1j != null && Math.abs(i.var1j) >= 2 && (!b || b.d !== i.date)) motifs.push(nom(id) + " bouge de " + pf(i.var1j) + " % sur la séance"); }
+    for (const id of ["US10Y", "FR10Y", "BUND10Y"]) abs(id, 0.15, "le " + nom(id).toLowerCase() + " a bougé");
+    if (ecart != null && B.ECART && B.ECART.v != null && ((ecart >= 1) !== (B.ECART.v >= 1) || Math.abs(ecart - B.ECART.v) >= 0.15)) motifs.push("l'écart France Allemagne passe de " + pf(B.ECART.v) + " à " + pf(ecart) + " pt");
+    rel("WTI", 5, "pétrole"); rel("XAUUSD", 3, "or"); rel("DXY", 1, "dollar"); rel("EURUSD", 1, "euro dollar");
+    for (const id of ["CPI", "PCECORE", "HICP", "UNRATE"]) if (by[id] && B[id] && B[id].d !== by[id].date) motifs.push("nouveau chiffre : " + nom(id));
+    const ba = JSON.stringify((M.banques || []).map(b => [b.nom, b.taux]));
+    if (S.banques && S.banques !== ba) motifs.push("une banque centrale a changé son taux");
+    const vieilles = new Set(S.anom || []);
+    const neuves = anom.filter(a => !vieilles.has(a));
+    if (neuves.length) motifs.push("mouvement anormal : " + neuves.map(a => nom(a.split(":")[0])).join(", "));
+    if (M.regime && M.regime.ton && S.tonRegles && M.regime.ton !== S.tonRegles) motifs.push("le ton d'ensemble passe de « " + S.tonRegles + " » à « " + M.regime.ton + " »");
+  }
+  const sig = JSON.stringify(base);
+  const ba2 = JSON.stringify((M.banques || []).map(b => [b.nom, b.taux]));
+  S.banques = S.banques || ba2;
+  return { motifs, base, anom, sig, prochaine: S.maj ? new Date(Date.parse(S.maj) + 7 * 864e5).toISOString() : null, banques: ba2 };
 }
 function mlRegles(o, faits, user) {
   if (!o || !Array.isArray(o.synthese) || o.synthese.length < 1 || o.synthese.length > 4) return "synthèse absente ou mal formée";

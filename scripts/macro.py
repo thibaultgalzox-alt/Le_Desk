@@ -330,10 +330,11 @@ def analyser(macro):
         ctx = ''
         if pos is not None and n >= 10:
             ctx = ' Le niveau actuel est ' + ('près du haut' if pos > 0.85 else 'près du bas' if pos < 0.15 else 'au milieu') + ' de sa fourchette des %d dernières séances.' % n
-        if z is not None and z >= 2.5:
+        inh = z is not None and z >= 2.5
+        if inh:
             ctx += ' Le mouvement du jour est inhabituel (bien plus grand que d\'ordinaire).'
             ton = 'attention' if ton == 'neutre' else ton
-        it['analyse'] = {'ton': ton, 'texte': texte + ctx}
+        it['analyse'] = {'ton': ton, 'texte': texte + ctx, 'inhabituel': bool(inh)}
 
     vix = its.get('VIX')
     if vix:
