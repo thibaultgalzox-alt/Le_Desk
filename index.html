@@ -1430,7 +1430,8 @@ function jpRows(E,b){const r=b&&R(b),d=E.donnees||{},rows=[];
   for(const x of L){const y=x.donnees||{};if(y.publie==null||y.publie==='')continue;
     rows.push({nom:L.length>1?jVarG(x,E):'',pub:jNum(y.publie,y.unite,y.echelle),att:y.attendu!=null?jNum(y.attendu,y.unite,y.echelle):'',prev:y.precedent!=null?jNum(y.precedent,y.unite,y.echelle):'',n:typeof y.publie==='number'&&typeof y.attendu==='number'?[y.publie,y.attendu]:null})}
   return rows.length?rows:null}
-function jPubVis(E,b){if(E.type!=='chiffre_macro'&&E.type!=='banque_centrale')return'';const R0=jpRows(E,b);if(!R0||!R0.length)return'';
+const PUBVIS_ON=false;/* 19 déc. 2026 : retour à l'ancien bloc Publié (demande de tHIBS) */
+function jPubVis(E,b){if(!PUBVIS_ON)return'';if(E.type!=='chiffre_macro'&&E.type!=='banque_centrale')return'';const R0=jpRows(E,b);if(!R0||!R0.length)return'';
   const mots={haut:['↑','plus haut que prévu'],bas:['↓','plus bas que prévu'],stable:['→','conforme']};
   return'<div class="pv">'+R0.map((x,i)=>{const a=x.n?x.n[0]:jpNb(x.pub),c=x.n?x.n[1]:jpNb(x.att);let k='',ec='';
     if(a!=null&&c!=null){k=jEg(a,c)?'stable':a>c?'haut':'bas';if(k!=='stable'){const dec=Math.max((String(x.pub).replace(',','.').split('.')[1]||'').replace(/\D.*/,'').length,(String(x.att).replace(',','.').split('.')[1]||'').replace(/\D.*/,'').length),u=String(x.pub).replace(/[-+−0-9.,\s ]/g,'').trim();ec=(a>c?'+':'−')+fmt(Math.abs(a-c),dec)+(u?' '+u:'')}}
@@ -2849,7 +2850,7 @@ $('#cfg-test').onclick=async e=>{
 };
 $('#cfg-show')&&($('#cfg-show').onclick=e=>{const f=[...document.querySelectorAll('#cfg-form input[id^="cfg-"]')].filter(i=>i.id!=='cfg-ghRepo');const vis=f.some(i=>i.type==='text');f.forEach(i=>{i.type=vis?'password':'text';i._eye&&i._eye()});e.target.textContent=vis?'Afficher les clés':'Masquer les clés'});
 /* ---------- Version de l'appli et mise à jour (même site pour le web, l'iPhone et l'APK Android) ---------- */
-const DESK_VER='2026-12-18 b';
+const DESK_VER='2026-12-19 a';
 if('serviceWorker' in navigator&&location.protocol==='https:'){
   const hadCtl=!!navigator.serviceWorker.controller;let reloaded=false;
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadCtl&&!reloaded){reloaded=true;location.reload()}});
