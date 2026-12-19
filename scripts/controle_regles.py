@@ -43,7 +43,7 @@ def regle(id_, texte, ok, detail=""):
     R.append({"id": id_, "regle": texte, "ok": bool(ok), "detail": detail})
 
 brief = lire("data/briefs/latest.json") or {}
-soir = lire("data/briefs/soir.json") or {}
+soir = brief.get("hier") or {}
 macro = lire("data/macro/latest.json") or {}
 sante = lire("data/meta/sante.json") or {}
 

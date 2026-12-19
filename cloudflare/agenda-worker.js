@@ -2706,7 +2706,7 @@ async function pourquoi(env, now, opts = {}) {
   }
   // le soir : raison donnée par le bilan Claude du brief, gardée à côté pour la comparaison à 30 jours
   if (now - PQ_BRIEF_A > 30 * 60e3 && NREQ < 40) { PQ_BRIEF_A = now;
-    try { NREQ++; const { v: S } = await lireJson(env, "data/briefs/soir.json"); const f = S && F[S.date];
+    try { NREQ++; const { v: L } = await lireJson(env, "data/briefs/latest.json"); const S = L && L.hier; const f = S && F[S.date];
       if (f) for (const m of S.mouvements || []) for (const [id, it] of Object.entries(f.v.items)) if (it.t === m.t && (!it.brief || it.brief.pourquoi !== m.pourquoi)) { it.brief = { pourquoi: m.pourquoi, var: m.var }; f.chg = true; } } catch (x) {} }
   if (opts.ecrire !== false) for (const s of seances) { const f = F[s]; if (!f.chg) continue; f.v.maj = new Date(now).toISOString(); NREQ++;
     await gh(env, PQ_DIR + s + ".json", { method: "PUT", body: JSON.stringify({ message: "Pourquoi ça bouge : " + s, content: b64e(JSON.stringify(f.v) + "\n"), sha: f.sha }) }); }
@@ -3462,7 +3462,7 @@ async function fEtapes(env, now, offP, offNY) {
   await ajoute("macro", "Macro en un coup d'œil", "data/macro/latest.json", v => [tsJour(v.generatedAt), tsJour(v.majServeur), v.asOf].filter(Boolean).sort().pop(), fJourOuvre(now, offP, 9.5));
   await ajoute("graphiques", "Graphiques du soir", "data/meta/graphiques.json", v => v.fin ? v.jour : fJourPrec(v.jour || "2000-01-02"), fSeance(now, offNY, 90));
   await ajoute("veille", "Veille événements", VEILLE, v => v.etat && (v.etat.etape === "fini" ? v.etat.jour : fJourPrec(v.etat.jour || "2000-01-02")), fSeance(now, offNY, 120));
-  await ajoute("bilan", "Bilan du soir", "data/briefs/soir.json", v => v.date, fSeance(now, offNY, 150));
+  await ajoute("bilan", "Rappel d'hier du brief", "data/briefs/latest.json", v => v.hier && v.hier.date, fSeance(now, offNY, 150));
   await ajoute("scanner", "Scanner", "data/meta/scanner.json", v => v.date, fJourOuvre(now, offP, 9.5));
   await ajoute("inities", "Initiés groupés", "data/meta/inities.json", v => tsJour(v.maj), fJourOuvre(now, offP, 15));
   const m3 = fJourOuvre(now - 2 * 864e5, offP, 9.5);
@@ -4214,12 +4214,12 @@ async function briefSecours(env, now, opts = {}) {
   }
   if (!o) { BS_DER = { erreur: err, log: log.slice(-5) }; return true; }
   const sp = cours.find(c => c.id === "^GSPC"), jour = sp ? sp.date : fJourPrec(aujourd), gen = new Date(now + offP).toISOString().slice(0, 19) + "+0" + Math.round(offP / 36e5) + ":00";
-  const brief = Object.assign({}, doc, { date: aujourd, generatedAt: gen, titre: "Brief de secours : " + o.brief.titre, contexte: o.brief.contexte, attention: (o.brief.attention || []).slice(0, 2), resultats: [], secours: true, secoursPar: o._k,
+  const brief = Object.assign({}, doc, { hier: null, date: aujourd, generatedAt: gen, titre: "Brief de secours : " + o.brief.titre, contexte: o.brief.contexte, attention: (o.brief.attention || []).slice(0, 2), resultats: [], secours: true, secoursPar: o._k,
     sources: [{ titre: "Cours Yahoo Finance relevés à " + gen.slice(11, 16), url: "https://finance.yahoo.com/" }] });
-  const soir = { date: jour, generatedAt: gen, titre: "Bilan de secours : " + o.soir.titre, bilan: o.soir.bilan, mouvements: [], retenir: o.soir.retenir || "", attention: [], secours: true, sources: brief.sources };
+  const hier = { date: jour, generatedAt: gen, titre: "Bilan de secours : " + o.soir.titre, bilan: o.soir.bilan, mouvements: [], retenir: o.soir.retenir || "", attention: [], secours: true, sources: brief.sources };
   const F = { [BS_FICHIER]: { jour: aujourd, essais, a: new Date(now).toISOString(), ok: true, modele: o._k } };
-  if (!opts.force || opts.ecrire) { F["data/briefs/latest.json"] = brief; F["data/briefs/soir.json"] = soir; }
+  if (!opts.force || opts.ecrire) { brief.hier = hier; F["data/briefs/latest.json"] = brief; }
   if (opts.ecrire !== false) await gCommit(env, F, "Brief de secours écrit par les IA gratuites (brief Claude absent à 8h30)");
-  BS_DER = { ok: true, ecrit: opts.ecrire !== false, modele: o._k, brief, soir };
+  BS_DER = { ok: true, ecrit: opts.ecrire !== false, modele: o._k, brief, hier };
   return true;
 }
