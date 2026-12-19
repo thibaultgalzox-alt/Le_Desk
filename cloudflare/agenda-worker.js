@@ -4035,10 +4035,10 @@ const ML_SYS = "Tu rédiges la lecture rapide du bloc « Macro en un coup d'œil
   "Commence par ce qui compte le plus aujourd'hui. Explique ce que les valeurs signifient pour un investisseur, sans réciter des définitions. " +
   "lignes : pour chaque ligne importante (au moins le VIX, les taux à 10 ans, le dollar, l'or, le pétrole, l'inflation), 1 à 2 phrases fluides sur ce que sa valeur d'aujourd'hui raconte ; une demi-phrase de définition seulement si elle aide vraiment. " +
   "Ton : neutre. Relativise ce qui est banal ou mécanique (un rebond après un creux, un taux qui bouge d'un centième), et alerte seulement quand les données le justifient, en disant pourquoi. Le champ ton résume l'ensemble. " +
-  "Règles strictes. 1) N'écris AUCUN chiffre qui ne figure pas dans les données fournies (tu peux arrondir : 17,39 devient 17,4). 2) Aucun conseil d'achat ou de vente, aucune prévision affirmée ; tu décris et tu expliques. " +
+  "Règles strictes. 1) N'écris AUCUN chiffre qui ne figure pas dans les données fournies (tu peux arrondir : 17,39 devient 17,4). 2) Aucun conseil d'achat ou de vente, aucune prévision affirmée : jamais « va durer », « va continuer », « justifie », « confirme » ; préfère « peut », « pourrait », « suggère ». Tu décris, tu expliques et tu nuances. " +
   "3) N'interpelle pas le lecteur (ni tu ni vous). 4) Aucun tiret long ou demi-cadratin ; phrases complètes, jamais de style télégraphique. 5) Ne contredis jamais les faits fournis ni leur ton.";
 const ML_REL = "Tu relis une lecture de marché rédigée pour un débutant. Tu reçois les chiffres du jour (données) et le texte à contrôler. " +
-  "Réponds uniquement par {\"ok\": true} ou {\"ok\": false, \"raison\": \"...\"}. Refuse seulement si : un chiffre ou un fait n'est pas dans les données, le sens d'un effet est faux (par exemple dire qu'un VIX qui baisse signale plus de peur), " +
+  "Réponds uniquement par un objet JSON {\"ok\": true} ou {\"ok\": false, \"raison\": \"...\"}. Refuse seulement si : un chiffre ou un fait n'est pas dans les données, le sens d'un effet est faux (par exemple dire qu'un VIX qui baisse signale plus de peur), " +
   "le texte donne un conseil d'achat ou de vente, il alarme sans que les données le justifient ou minimise un vrai signal du champ faits, ou il est télégraphique ou illisible. Ne refuse pas pour une question de style mineure.";
 async function macroLecture(env, now, opts = {}) {
   if (!env.GH_TOKEN) return { saute: "pas de jeton GitHub" };
