@@ -2746,10 +2746,19 @@ async function tvStory(id) {
   try { NREQ++; const r = await fetch("https://news-headlines.tradingview.com/v3/story?id=" + encodeURIComponent(id) + "&lang=en", { headers: tvH }); if (!r.ok) return "";
     const j = await r.json(); return (tvTexte(j.astDescription) || j.shortDescription || "").replace(/\s+\n/g, "\n").trim().slice(0, 2500); } catch (x) { return ""; }
 }
+// Ambiance des réseaux gratuits pour un titre (StockTwits + Bluesky cashtag). 19 déc. 2026 (choix de tHIBS : pas d'API X payante) :
+// en plus des messages, on récupère les LIENS que les gens partagent (articles de presse, communiqués) : ce sont des pistes que le trieur
+// juge comme toute dépêche. Un message ou un lien de réseau ne prouve jamais rien seul.
 async function ambiance(t) {
-  const out = [];
-  try { NREQ++; const r = await fetch("https://api.stocktwits.com/api/2/streams/symbol/" + encodeURIComponent(t.split(".")[0]) + ".json", { headers: { "User-Agent": UA, Accept: "application/json" } });
-    if (r.ok) for (const x of ((await r.json()).messages || []).slice(0, 25)) out.push({ texte: String(x.body || "").slice(0, 200), quand: Date.parse(x.created_at), reseau: "StockTwits" }); } catch (x) {}
+  const out = [], liens = [], sym = t.split(".")[0];
+  const lien = (u, titre, quand, media) => { if (/^https?:\/\//.test(u || "") && !/stocktwits\.com|bsky\.app|twitter\.com|x\.com/i.test(u) && !liens.some(l => l.lien === u)) liens.push({ lien: u, titre: String(titre || "").slice(0, 200), quand, media: media || (u.match(/^https?:\/\/(?:www\.)?([^\/]+)/) || [])[1] }); };
+  try { NREQ++; const r = await fetch("https://api.stocktwits.com/api/2/streams/symbol/" + encodeURIComponent(sym) + ".json", { headers: { "User-Agent": UA, Accept: "application/json" } });
+    if (r.ok) for (const x of ((await r.json()).messages || []).slice(0, 30)) { const q = Date.parse(x.created_at); out.push({ texte: String(x.body || "").slice(0, 200), quand: q, reseau: "StockTwits" });
+      for (const l of x.links || []) lien(l.url, l.title || l.description, q, l.source); } } catch (x) {}
+  try { NREQ++; const r = await fetch("https://public.api.bsky.app/xrpc/app.bsky.feed.searchPosts?q=" + encodeURIComponent("$" + sym) + "&sort=latest&limit=25", { headers: { "User-Agent": UA, Accept: "application/json" } });
+    if (r.ok) for (const x of (await r.json()).posts || []) { const rec = x.record || {}, q = Date.parse(rec.createdAt || x.indexedAt); if (!/\$/.test(rec.text || "")) continue; out.push({ texte: String(rec.text || "").slice(0, 200), quand: q, reseau: "Bluesky" });
+      const ex = (x.embed || {}).external; if (ex) lien(ex.uri, ex.title, q); } } catch (x) {}
+  out.liens = liens;
   return out;
 }
 const PQ_TRI = "Tu tries des informations pour TRADY. Une action a bougé (données : mouvement : variation, part du marché et du secteur, heure du décrochage) et tu reçois une liste de publications numérotées sur elle (titre, extrait, heure, minutes par rapport au début du décrochage : négatif = avant). " +
@@ -2791,6 +2800,7 @@ async function pqAnalyser(env, e, J, mv, now, etages = {}) {
     if (lg) try { NREQ++; const r = await fetch("https://news.google.com/rss/search?q=" + encodeURIComponent('"' + nom + '" when:2d') + "&hl=" + lg[0] + "&gl=" + lg[1] + "&ceid=" + lg[1] + ":" + lg[0], { headers: { "User-Agent": UA } });
       for (const x of lireRss(await r.text()).slice(0, 20)) ajoute({ titre: x.titre.replace(/\s+-\s+[^-]{2,60}$/, ""), resume: "", quand: x.quand, media: x.source, lien: null, origine: "dépêche" }); } catch (x) {} }
   const amb = await ambiance(t);
+  for (const l of (amb.liens || []).slice(0, 8)) ajoute({ titre: l.titre || l.media || "lien partagé", resume: "", quand: l.quand, media: (l.media || "") + " (lien partagé sur les réseaux)", lien: l.lien, origine: "dépêche" });
   const pairs = [...mv.values()].filter(m => m.tickers[0] !== t && m.id.split(":").pop() === e.id.split(":").pop() && ((m.donnees.groupe || {}).sym && (m.donnees.groupe || {}).sym === (d.groupe || {}).sym) && Math.sign(m.donnees.var) === Math.sign(d.var))
     .map(m => ({ titre: m.tickers[0], variationPct: m.donnees.var })).slice(0, 6);
   const mouvement = { societe: t + (nom ? " (" + nom + ")" : ""), variationPct: d.var, sens: d.var > 0 ? "hausse" : "baisse", marche: { nom: (d.marche || {}).nom, variationPct: (d.marche || {}).var, partExpliqueeParLeMarchePct: Math.round((d.var - d.anormal) * 10) / 10 },
