@@ -22,7 +22,7 @@ Fiche unique, rédigée le 18 déc. 2026 à partir du lisez-moi, de la mémoire 
 7. Les frais de TOUS les tests : Trade Republic, 1 € par ordre, soit 0,6 % par aller-retour (script mesure_commune.py, REF 0,6 %). Ne jamais coder de frais en dur.
 
 ## 3. Brief du matin (un seul brief : rappel d'hier puis aujourd'hui, depuis le 19 déc. 2026)
-1. Une seule tâche Claude planifiée : trig_018bxNMpoGWqkR2Ammbk4UZa (remplace trig_014PtqUTS6XeZKzBE5ngLjpT le 19 déc. 2026), 7h45 Paris, du lundi au vendredi, nouveau fil à chaque passage. Pour changer sa consigne : créer une nouvelle tâche puis supprimer l'ancienne, dans un tour qui répond à un message de tHIBS.
+1. Une seule tâche Claude planifiée : trig_01YRRMUap7tF46uaWyxPgwfz (remplace trig_014PtqUTS6XeZKzBE5ngLjpT et trig_018bxNMpoGWqkR2Ammbk4UZa le 19 déc. 2026), 7h45 Paris, du lundi au vendredi, nouveau fil à chaque passage. Pour changer sa consigne : créer une nouvelle tâche puis supprimer l'ancienne, dans un tour qui répond à un message de tHIBS.
 2. Elle lit et écrit seulement le dépôt le_desk_data : data/briefs/latest.json seul (champ hier = rappel de la séance de la veille ; plus de soir.json). La macro est tenue par le serveur seul, la tâche n'y touche plus. Jamais l'artefact, jamais le lisez-moi, jamais data/charts, meta ou scenarios, jamais Le_Desk.
 3. Économie : 6 recherches web au plus, qualité d'analyse prioritaire (3 paragraphes hier, 3 aujourd'hui, depuis le 19 déc. 2026), aucune relecture, aucune relance, aucune carte, aucun autre fil rouvert.
 4. Le brief doit TOUJOURS être publié. Une donnée macro manquante n'est jamais un échec. Seul un échec d'écriture dans le dépôt est un vrai échec.
