@@ -422,6 +422,9 @@ details.tp>summary::-webkit-details-marker{display:none}
 .tp-c{flex:none;width:9px;height:9px;border-right:2px solid var(--mute);border-bottom:2px solid var(--mute);transform:rotate(45deg);transition:transform .2s;margin:0 4px 3px 0}
 details.tp[open]>summary .tp-c{transform:rotate(-135deg);margin-bottom:-3px}
 .tp-b{padding:2px 14px 14px;border-top:1px solid var(--line);padding-top:12px}
+.tl-g{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0 12px}
+.tl-t{all:unset;cursor:pointer;box-sizing:border-box;border-radius:14px;padding:12px;min-height:88px;color:#fff;display:flex;flex-direction:column;gap:2px}
+.tl-t b{font-size:20px;line-height:1.15}.tl-t span{font-size:12.5px;opacity:.92}
 </style>
 
 <header style="position:relative"><button type="button" id="cfg-tap" aria-hidden="true" tabindex="-1" style="position:absolute;top:0;right:0;width:72px;height:72px;opacity:0;border:0;background:transparent;padding:0;min-height:0;z-index:5"></button><div class="band">
@@ -448,6 +451,7 @@ details.tp[open]>summary .tp-c{transform:rotate(-135deg);margin-bottom:-3px}
   <div class="rt-card" id="routine" hidden></div>
   <details class="tp" open id="macro-tp" data-k="macro-tp"><summary><span class="tp-i" style="background:#2f5fb3">🌍</span><span class="tp-x"><b>Macro en un coup d'œil</b><small id="m-meta">Chargement…</small></span><span class="tp-c" aria-hidden="true"></span></summary><div class="tp-b"><div id="m-regime"></div>
   <div class="mgroups" id="m-tiles"><div class="empty">Le tableau macro se remplit chaque matin à 7h45 (taux, courbe, dollar, VIX, pétrole, or, banques centrales).</div></div></div></details>
+  <details class="tp" open data-k="Le concept du jour"><summary><span class="tp-i" style="background:#2a8f9c">🎓</span><span class="tp-x"><b>Le concept du jour</b><small>Une notion, 1 minute</small></span><span class="tp-c" aria-hidden="true"></span></summary><div class="tp-b"><div id="b-lesson"></div></div></details>
   <div class="grid" style="margin-top:18px;grid-template-columns:1fr">
     <div hidden>
       <div class="card" hidden><h3>Ce qui peut bouger le marché</h3><div id="b-events"><p class="muted">Aucun événement pour l'instant.</p></div></div>
@@ -458,7 +462,7 @@ details.tp[open]>summary .tp-c{transform:rotate(-135deg);margin-bottom:-3px}
       <details class="tp" id="init-card" data-k="init-card"><summary><span class="tp-i" style="background:#7a4fb5">🕵️</span><span class="tp-x"><b>Initiés groupés</b><small>Dépôts SEC du matin</small></span><span class="tp-c" aria-hidden="true"></span></summary><div class="tp-b"><div id="b-init"><p class="muted">Relevé chaque matin de semaine dans les dépôts de la SEC, avant l'ouverture de New York.</p></div></div></details>
       <details class="tp" id="veille-card" data-k="veille-card"><summary><span class="tp-i" style="background:#c27a1a">👀</span><span class="tp-x"><b>Veille événements</b><small>Relevé du soir</small></span><span class="tp-c" aria-hidden="true"></span></summary><div class="tp-b"><div id="b-veille"><p class="muted">Relevé chaque soir après la clôture de New York.</p></div></div></details>
       <div class="card" hidden><h3>Mouvements notables</h3><div id="b-movers"><p class="muted">Calculés à partir des graphiques stockés.</p></div></div>
-      <details class="tp" data-k="Le concept du jour"><summary><span class="tp-i" style="background:#2a8f9c">🎓</span><span class="tp-x"><b>Le concept du jour</b><small>Une notion, 1 minute</small></span><span class="tp-c" aria-hidden="true"></span></summary><div class="tp-b"><div id="b-lesson"></div></div></details>
+      
       <details class="tp" data-k="Pose ta question"><summary><span class="tp-i" style="background:#b5483f">💬</span><span class="tp-x"><b>Pose ta question</b><small>Claude répond avec ton contexte</small></span><span class="tp-c" aria-hidden="true"></span></summary><div class="tp-b">
         <p class="small">Claude répond avec la macro, le brief et ta watchlist en contexte.</p>
         <textarea id="q-in" aria-label="Ta question" placeholder="Si le 10 ans repasse au-dessus de 5 %, pourquoi mes valeurs de logiciel baisseraient plus que mes semis ?"></textarea>
@@ -2934,7 +2938,7 @@ $('#cfg-show')&&($('#cfg-show').onclick=e=>{const f=[...document.querySelectorAl
     let k=0;M.forEach((m,i)=>{const c=document.querySelector(m[2]);if(c&&c.getBoundingClientRect().top<=140)k=i});bs.forEach((b,i)=>b.classList.toggle('act',i===k))}
   bs.forEach((b,i)=>b.onclick=()=>{const c=document.querySelector(M[i][2]);if(c&&c.tagName==='DETAILS')c.open=true;if(c)c.scrollIntoView({behavior:'smooth',block:'start'})});
   addEventListener('scroll',()=>setTimeout(maj,0),{passive:true});addEventListener('hashchange',()=>setTimeout(maj,50));setInterval(maj,1000);setTimeout(maj,300)})();
-const DESK_VER='2026-12-19 v';
+const DESK_VER='2026-12-19 x';
 if('serviceWorker' in navigator&&location.protocol==='https:'){
   const hadCtl=!!navigator.serviceWorker.controller;let reloaded=false;
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadCtl&&!reloaded){reloaded=true;location.reload()}});
@@ -3654,13 +3658,28 @@ function rtPop(){let p=$('#rt-pop');if(p){p.remove();return}const j=routine.jour
     +RT_STEPS.map(s=>{const ok=rtOk(j,s[0]);const aide={agenda:'Ouvre l\'Agenda du jour.',blocs:'Fais défiler au moins la moitié de ta Watchlist.',cartes:'Lis 3 cartes du fil de l\'Accueil ('+Math.min(3,j.cartes||0)+' sur 3).',notion:'Réponds à la notion du jour.'}[s[0]]||'';
       return '<a href="'+s[2]+'" class="rt-l'+(ok?' ok':'')+'"><span>'+(ok?'✅':'⬜')+'</span><span><b>'+esc(s[1])+'</b><br><span class="small">'+esc(aide)+'</span></span></a>'}).join('')+'</div>';
   document.body.appendChild(p);p.onclick=e=>{if(e.target===p||e.target.closest('.rt-x')||e.target.closest('a'))p.remove()}}
+/* Tuiles de l'Accueil (maquette B choisie par tHIBS, 19 déc. 2026) : 4 tuiles en aplat, un appui ouvre le bloc détaillé. */
+let meteoDoc=null;
+function tuilesHtml(){
+  const nq=macro&&macro.items&&macro.items.find(i=>i.id==='NQ'),vx=macro&&macro.items&&macro.items.find(i=>i.id==='VIX');
+  const pc=nq&&typeof nq.var1j==='number'?(nq.var1j>0?'+':'')+nq.var1j.toFixed(1).replace('.',',')+' %':'n.d.';
+  const m=meteoDoc&&meteoDoc.emoji?meteoDoc:null,ni=m?m.niveau:null;
+  const nsc=scanDoc&&scanDoc.retenus?(Array.isArray(scanDoc.retenus)?scanDoc.retenus.length:Object.keys(scanDoc.retenus).length):null;
+  const nin=initDoc&&initDoc.signaux?initDoc.signaux.length:null;
+  const T=(c,l,v,sub,go)=>'<button type="button" class="tl-t" data-go="'+go+'" style="background:'+c+'"><span>'+esc(l)+'</span><b>'+esc(v)+'</b><span>'+esc(sub)+'</span></button>';
+  return '<div class="tl-g">'
+   +T('#2f5fb3','Marchés hier',pc,'Nasdaq 100','#macro-tp')
+   +T(ni!=null?MT_COUL[ni]:'#5f7f9a','Météo',m?(MT_EMO[ni]||m.emoji)+' '+(MT_TIT[ni]||m.nom).replace('Journée ',''):'n.d.',vx&&typeof vx.valeur==='number'?'VIX '+String(vx.valeur).replace('.',','):'','#macro-tp')
+   +T('#c27a1a','Heure clé',m&&m.cle?m.cle.heure:'Rien de prévu',m&&m.cle?m.cle.quoi:'à fort enjeu','#b-title')
+   +T('#7a4fb5','Scanner · Initiés',(nsc==null?'–':nsc)+' · '+(nin==null?'–':nin),'titres · signaux','#scan-card')
+   +'</div>'}
 function renderBonjour(){const box=$('#bonjour');if(!box)return;
   // 9 déc. 2026 (demande de tHIBS) : plus de « Pistes du jour » ni « En tête » ; sous le sommaire, une simple liste
   // « Aujourd'hui, pistes hyper intéressantes » : ticker et raison (data/meta/pistes.json, tri du serveur)
   const P0=pistesDoc?[...(pistesDoc.tete||[]),...(pistesDoc.surveiller||[])]:[];
-  box.innerHTML='<div class="bj"><div class="bj-top"><h2 class="bj-h">Bonjour Thibault,</h2><span id="rt-ring"></span></div>'
+  box.innerHTML='<div class="bj"><div class="bj-top"><h2 class="bj-h">Bonjour Thibault,</h2><span id="rt-ring"></span></div>'+tuilesHtml()
     +(PISTES_ON&&P0.length?'<div class="bj-t" style="font-size:17px">🎯 Aujourd\'hui, pistes hyper intéressantes</div>'+P0.map(p=>'<div class="bj-p" style="--c:#2f5fb3"><div class="hd" data-tk="'+esc(p.t)+'"><span class="tk">'+esc(p.t)+'</span><span class="nm">'+esc(p.nom)+(p.wl?' · ta watchlist':'')+'</span></div><div class="pq">'+esc(p.pourquoi)+'</div></div>').join(''):'')+bjSommaire()+'</div>';
-  bjSomClic(box);box.querySelectorAll('[data-tk]').forEach(el=>el.onclick=()=>openTicker(el.dataset.tk));try{renderRing()}catch(x){}return;
+  box.querySelectorAll('.tl-t').forEach(b=>b.onclick=()=>{const c=document.querySelector(b.dataset.go);if(!c)return;if(c.tagName==='DETAILS')c.open=true;c.scrollIntoView({behavior:'smooth',block:'start'})});bjSomClic(box);box.querySelectorAll('[data-tk]').forEach(el=>el.onclick=()=>openTicker(el.dataset.tk));try{renderRing()}catch(x){}return;
   const D=pistesDoc;
   if(!D){box.innerHTML='<div class="bj"><h2 class="bj-h">Bonjour Thibault,</h2>'+bjSommaire()+'<div class="bj-v">Les pistes du jour arrivent chaque matin vers 7h10, triées par le serveur.</div></div>';bjSomClic(box);return}
   const R=D.resume||{},T=D.tete||[],V=D.surveiller||[],now=new Date().toISOString(),E=(D.evenements||[]).filter(e=>(e.quand||'')>=now.slice(0,16));
@@ -3838,7 +3857,7 @@ document.addEventListener('click',e=>{const d=$('#sante-dot'),p=$('#sante-pop');
   evWatch();
   jLoad(true,false);
   db.doc('briefs/soir').onSnapshot(s=>{soir=s.exists?s.data():null;renderBrief();try{renderBonjour()}catch(x){}},()=>{});
-  db.doc('macro/latest').onSnapshot(s=>{macro=s.exists?s.data():null;renderMacro();renderAttention();renderWL()},()=>{$('#m-meta').textContent='Macro illisible pour le moment'});
+  db.doc('macro/latest').onSnapshot(s=>{macro=s.exists?s.data():null;renderMacro();try{renderBonjour()}catch(x){}renderAttention();renderWL()},()=>{$('#m-meta').textContent='Macro illisible pour le moment'});
   db.doc('meta/audit').get().then(s=>{audit=s.exists?s.data():null}).catch(()=>{});
   db.doc('meta/libIndex').onSnapshot(s=>{libIdxAll=s.exists?s.data():null;libIdx=libIdxAll&&libIdxAll.items?{...libIdxAll,items:Object.fromEntries(Object.entries(libIdxAll.items).filter(([,r])=>((r.verif||{}).statut)==='vert'))}:libIdxAll;renderLib();renderTitreHome()},()=>{});
   db.doc('meta/bourses').get().then(s=>{bourses=s.exists?s.data():null;renderTitreHome()}).catch(()=>{});
@@ -3850,7 +3869,7 @@ document.addEventListener('click',e=>{const d=$('#sante-dot'),p=$('#sante-pop');
   db.doc('meta/inities').onSnapshot(s=>{initDoc=s.exists?s.data():null;renderInit();try{renderBonjour()}catch(x){}feedSoon();if(current&&location.hash==='#titre')try{ficheInit(current)}catch(x){}},()=>{});
   db.doc('meta/retro').get().then(s=>{retroDoc=s.exists?JSON.parse(JSON.stringify(s.data())):null;renderScan()}).catch(()=>{});
   db.doc('meta/suivi').onSnapshot(s=>{suiviDoc=s.exists?s.data():null;renderScan();renderJournal();feedSoon()},()=>{});
-  db.doc('meta/meteo').onSnapshot(s=>{try{renderMeteo(s.exists?s.data():null)}catch(x){}},()=>{});
+  db.doc('meta/meteo').onSnapshot(s=>{meteoDoc=s.exists?s.data():null;try{renderMeteo(meteoDoc);renderBonjour()}catch(x){}},()=>{});
   db.doc('meta/compteurs').onSnapshot(s=>{cptDoc=s.exists?s.data():null;try{renderFrais()}catch(x){}},()=>{});
   db.doc('meta/sante').onSnapshot(s=>{santeDoc=s.exists?s.data():null;try{renderFrais()}catch(x){}},()=>{});
   db.doc('meta/mesure').onSnapshot(s=>{mesureDoc=s.exists?s.data():null;renderScan();renderJournal()},()=>{});
