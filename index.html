@@ -1109,9 +1109,10 @@ function renderBrief(){
   let h='';
   if(H&&(H.bilan||H.contexte)){const sd=H.date?new Date(H.date+'T12:00:00').toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'}):'';
     h+='<div class="card"><h3>Hier sur les marchés'+(sd?' · '+esc(sd):'')+'</h3>'+(H.titre?'<p><b>'+esc(H.titre)+'</b></p>':'')+paras(H.bilan||H.contexte)
-      +(H.mouvements&&H.mouvements.length?'<p class="small muted" style="margin:10px 0 4px">Ce qui a bougé dans ta watchlist</p>'+H.mouvements.map(m=>`<p><button class="chip" data-t="${esc(m.t)}">${esc(m.t)}</button> <b class="${cls(num(m.var))}">${esc(m.var)}</b> ${esc(m.pourquoi||'')}</p>`).join(''):'')
-      +(H.retenir?'<p class="note"><b>À retenir.</b> '+esc(H.retenir)+'</p>':'')+'</div>'}
++'</div>'}
   h+='<h3 style="margin:14px 0 6px">Aujourd\'hui</h3>'+paras(B.contexte);
+  if(H&&((H.mouvements&&H.mouvements.length)||H.retenir))h+='<div class="card"><h3>Retour sur hier</h3>'      +(H.mouvements&&H.mouvements.length?'<p class="small muted" style="margin:0 0 4px">Ce qui a bougé dans ta watchlist</p>'+H.mouvements.map(m=>`<p><button class="chip" data-t="${esc(m.t)}">${esc(m.t)}</button> <b class="${cls(num(m.var))}">${esc(m.var)}</b> ${esc(m.pourquoi||'')}</p>`).join(''):'')
+      +(H.retenir?'<p class="note"><b>À retenir.</b> '+esc(H.retenir)+'</p>':'')+'</div>';
   if(B.sources&&B.sources.length)h+='<details class="bf-src"><summary>sources</summary><p class="small">'+B.sources.filter(s=>safeUrl(s.url)).map(s=>'<a href="'+esc(s.url)+'" target="_blank" rel="noopener">'+esc(s.titre)+'</a>').join(' · ')+'</p></details>';
   $('#b-context').innerHTML=h;
   const L=brief&&brief.lecon;
@@ -2851,7 +2852,7 @@ $('#cfg-test').onclick=async e=>{
 };
 $('#cfg-show')&&($('#cfg-show').onclick=e=>{const f=[...document.querySelectorAll('#cfg-form input[id^="cfg-"]')].filter(i=>i.id!=='cfg-ghRepo');const vis=f.some(i=>i.type==='text');f.forEach(i=>{i.type=vis?'password':'text';i._eye&&i._eye()});e.target.textContent=vis?'Afficher les clés':'Masquer les clés'});
 /* ---------- Version de l'appli et mise à jour (même site pour le web, l'iPhone et l'APK Android) ---------- */
-const DESK_VER='2026-12-19 c';
+const DESK_VER='2026-12-19 d';
 if('serviceWorker' in navigator&&location.protocol==='https:'){
   const hadCtl=!!navigator.serviceWorker.controller;let reloaded=false;
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadCtl&&!reloaded){reloaded=true;location.reload()}});
