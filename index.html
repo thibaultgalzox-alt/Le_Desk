@@ -145,6 +145,10 @@ label.f{display:flex;flex-direction:column;gap:4px;font-size:12.5px;color:var(--
 .mg .rw:first-child{border-top:0}.mg .rw .n{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.mg .rw .v{font:700 14px var(--f-d);font-variant-numeric:tabular-nums;white-space:nowrap;text-align:right}
 .mg .rw .c{font:500 12px var(--f-m);white-space:nowrap;text-align:right}.mg .rw .sp{display:block;height:18px}.mg .rw .lec{grid-column:1/-1;font-size:12px;color:var(--mute);padding:4px 0 2px}.mg .rw .lec[hidden]{display:none}
 .mg .tile{grid-template-columns:minmax(0,1fr)}
+.mtabs{display:flex;gap:6px;overflow-x:auto;margin:2px 0 8px;scrollbar-width:none}.mtabs::-webkit-scrollbar{display:none}.mtab{border:0;border-radius:999px;padding:7px 12px;font:600 12px var(--f-b);background:var(--card);color:var(--ink);white-space:nowrap;cursor:pointer}.mtab[aria-pressed=true]{background:var(--ink);color:#fff}
+.mg .hero{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:8px}.mg .hero .hn{font-size:12px;color:var(--mute);margin-bottom:4px}.mg .hero .hv b{font:700 24px var(--f-d)}.mg .hero .mu{color:var(--mute);font-size:12px}
+.mg .gau{position:relative;height:14px;background:#d7e8ef;border-radius:7px;margin:8px 0 0}.mg .gau i{position:absolute;top:-3px;width:6px;height:20px;border-radius:3px;background:var(--ink)}.mg .gz{display:flex;justify-content:space-between;font-size:10.5px;color:var(--mute);margin:3px 0 6px}
+.mg .rows{margin-top:0}
 .tile .lec{grid-column:1/-1;font-size:13px;margin-top:6px;border-top:1px solid var(--line);padding-top:6px}
 .regime{background:#f3dfae;color:#3a2a10;border-radius:14px;padding:16px 18px;margin-bottom:16px}
 .regime p{margin:.35em 0 0}.regime .small{color:inherit;opacity:.75}
@@ -859,7 +863,7 @@ const AV='Alpha Vantage MCP Server';
 const MKT=new Set(['index','fx','crypto','commo']);
 
 let db=null,mcp=null,sample=null;
-let wlErr=null,wl=null,brief=null,soir=null,macro=null,cal=null,pf=null,journal=null,editing=false,current=null,briefMode=null;
+let macTab='';let wlErr=null,wl=null,brief=null,soir=null,macro=null,cal=null,pf=null,journal=null,editing=false,current=null,briefMode=null;
 const charts={},fonds={};let cIdx=null,cSans=[];
 let quota=0;try{const q=JSON.parse(localStorage.getItem('desk-quota')||'{}');if(q.d===TODAY)quota=q.n}catch(e){}
 const bumpQuota=()=>{quota++;try{localStorage.setItem('desk-quota',JSON.stringify({d:TODAY,n:quota}))}catch(e){};showQuota()};
@@ -1013,18 +1017,32 @@ function renderMacro(){
   const R=macro.regime;
   $('#m-regime').innerHTML=(macro._old?`<div class="note" style="color:#c77700;margin:0 0 8px">Macro pas mise à jour depuis le ${macro._old} : les chiffres ci-dessous peuvent être dépassés.</div>`:'')+(R&&R.titre&&R.date?`<div class="regime"><b>${esc(R.titre)}</b><p>${esc(R.texte||'')}</p></div>`:'');
   const groups=[];for(const it of macro.items){if(it.cache||it.groupe==='Indices')continue;let g=groups.find(x=>x.n===it.groupe);if(!g){g={n:it.groupe||'Autres',a:[]};groups.push(g)}g.a.push(it)}
-  box.innerHTML=groups.map(g=>`<div class="mg"><h4>${esc(g.n)}</h4><div class="rows">${g.a.map((it,i)=>{
-    const u=it.unite||'';const isRate=u==='%';
+  const adj=it=>{const u=it.unite||'',isRate=u==='%';
     /* cours en direct (Yahoo, même relevé que la watchlist) s'il est plus récent que le brief : valeur et variation cohérentes (en % ; en points pour un taux) */
-    const Y=YQ&&YQ.q&&YQ.q[it.id];let live=null;
-    if(Y&&Y.p!=null&&Y.pc&&Y.t&&ymd(new Date(Y.t))>=String(it.date||'')){const d=new Date(Y.t),z=x=>String(x).padStart(2,'0');live={v:Y.p,ch:isRate?Y.p-Y.pc:(Y.p/Y.pc-1)*100,h:shortD(ymd(d))+' '+z(d.getHours())+':'+z(d.getMinutes())}}
-    if(live)it=Object.assign({},it,{valeur:live.v,var1j:live.ch,var1m:null,source:'Yahoo Finance en direct ('+live.h+')',date:null});
-    const f=x=>x==null?'n.d.':(x>0?'+':'')+fmt(x,isRate?2:Math.abs(x)<10?2:1)+(isRate||it.id==='CURVE'?' pt':live||u==='pts'?' %':u==='$'?' $':'');
-    const c=it.sens==='inverse'?cls(-(it.var1j||0)):cls(it.var1j);
-    const sr=(it.serie||[]).slice(-8).filter(x=>typeof x==='number'),sc=it.var1j==null||it.var1j===0?'#6b7d8c':(it.sens==='inverse'?-it.var1j:it.var1j)>0?'#0d7a3c':'#c2124a';
-    let sp='';if(sr.length>1){const mn=Math.min(...sr),mx=Math.max(...sr),k=mx-mn||1;sp='<svg width="56" height="18" viewBox="0 0 56 18"><polyline points="'+sr.map((v,i)=>(i/(sr.length-1)*52+2).toFixed(1)+','+(15-(v-mn)/k*12).toFixed(1)).join(' ')+'" fill="none" stroke="'+sc+'" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg>'}
-    return`<button class="rw" type="button" aria-expanded="false" data-mt><span class="n">${esc(it.nom)}</span><span class="v">${typeof it.valeur==='number'?fmt(it.valeur,it.dec??2)+(u&&u!=='$'?' '+esc(u):u==='$'?' $':''):esc(it.valeur??'n.d.')}</span><span class="c"><span class="${c}">${f(it.var1j)}</span></span><span class="sp">${sp}</span><span class="lec" hidden>${it.var1m!=null?'Sur 1 mois : <span class="'+cls(it.var1m)+'">'+f(it.var1m)+'</span><br>':''}${esc(it.lecture||'')}<br><span class="small">${esc(it.source||'')}${it.date?' · '+esc(shortD(it.date)):''}</span></span></button>`}).join('')}</div></div>`).join('')+
-   (macro.banques&&macro.banques.length?`<div class="mg"><h4>Banques centrales</h4>${macro.banques.map(b=>`<div class="tile" style="cursor:default;grid-column:1/-1"><span class="n">${esc(b.nom)} · prochaine réunion ${esc(b.prochaine||'n.d.')}</span><span class="v">${esc(b.taux||'')}</span><span class="small">${esc(b.attendu||'')}</span>${b.source?'<span class="small">'+esc(b.source)+'</span>':''}</div>`).join('')}</div>`:'');
+    const Y=YQ&&YQ.q&&YQ.q[it.id];
+    if(Y&&Y.p!=null&&Y.pc&&Y.t&&ymd(new Date(Y.t))>=String(it.date||'')){const d=new Date(Y.t),z=x=>String(x).padStart(2,'0');const live={v:Y.p,ch:isRate?Y.p-Y.pc:(Y.p/Y.pc-1)*100,h:shortD(ymd(d))+' '+z(d.getHours())+':'+z(d.getMinutes())};
+      it=Object.assign({},it,{valeur:live.v,var1j:live.ch,var1m:null,source:'Yahoo Finance en direct ('+live.h+')',date:null,_live:true})}
+    return it};
+  const fv=it=>{const u=it.unite||'';return typeof it.valeur==='number'?fmt(it.valeur,it.dec??2)+(u&&u!=='$'?' '+esc(u):u==='$'?' $':''):esc(it.valeur??'n.d.')};
+  const fch=(it,x)=>{const u=it.unite||'',isRate=u==='%';return x==null?'n.d.':(x>0?'+':'')+fmt(x,isRate?2:Math.abs(x)<10?2:1)+(isRate||it.id==='CURVE'?' pt':it._live||u==='pts'?' %':u==='$'?' $':'')};
+  const ccl=it=>it.sens==='inverse'?cls(-(it.var1j||0)):cls(it.var1j);
+  const scol=it=>it.var1j==null||it.var1j===0?'#6b7d8c':(it.sens==='inverse'?-it.var1j:it.var1j)>0?'#0d7a3c':'#c2124a';
+  const spk=(it,n,w,h)=>{const sr=(it.serie||[]).slice(-n).filter(x=>typeof x==='number');if(sr.length<2)return'';const mn=Math.min(...sr),mx=Math.max(...sr),k=mx-mn||1;
+    return'<svg width="'+(w||'100%')+'" height="'+h+'" viewBox="0 0 100 '+h+'" preserveAspectRatio="none"><polyline vector-effect="non-scaling-stroke" points="'+sr.map((v,i)=>(i/(sr.length-1)*96+2).toFixed(1)+','+(h-3-(v-mn)/k*(h-6)).toFixed(1)).join(' ')+'" fill="none" stroke="'+scol(it)+'" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg>'};
+  const mkRow=it=>{it=adj(it);
+    return`<button class="rw" type="button" aria-expanded="false" data-mt><span class="n">${esc(it.nom)}</span><span class="v">${fv(it)}</span><span class="c"><span class="${ccl(it)}">${fch(it,it.var1j)}</span></span><span class="sp">${spk(it,8,56,18)}</span><span class="lec" hidden>${it.var1m!=null?'Sur 1 mois : <span class="'+cls(it.var1m)+'">'+fch(it,it.var1m)+'</span><br>':''}${esc(it.lecture||'')}<br><span class="small">${esc(it.source||'')}${it.date?' · '+esc(shortD(it.date)):''}</span></span></button>`};
+  /* maquette D (19 déc.) : un onglet par thème, grande carte vedette puis liste ; le VIX a sa jauge (maquette C) */
+  const TL={'Volatilité et refuges':'Volatilité','Matières premières':'Matières','Inflation et emploi':'Inflation'};
+  const tabs=groups.map(g=>({k:g.n,l:TL[g.n]||g.n,g}));if(macro.banques&&macro.banques.length)tabs.push({k:'Banques centrales',l:'Banques',b:true});
+  if(!tabs.some(t=>t.k===macTab))macTab=tabs[0].k;
+  const T=tabs.find(t=>t.k===macTab);let body='';
+  if(T.b){body=`<div class="mg">${macro.banques.map(b=>`<div class="tile" style="cursor:default;grid-column:1/-1"><span class="n">${esc(b.nom)} · prochaine réunion ${esc(b.prochaine||'n.d.')}</span><span class="v">${esc(b.taux||'')}</span><span class="small">${esc(b.attendu||'')}</span>${b.source?'<span class="small">'+esc(b.source)+'</span>':''}</div>`).join('')}</div>`}
+  else{const arr=T.g.a.map(adj);let rest=arr,hero='';const vx=arr.find(x=>x.id==='VIX'&&typeof x.valeur==='number');
+    if(vx){rest=arr.filter(x=>x!==vx);const v=vx.valeur,pos=Math.min(v/40,1)*100,sr=(vx.serie||[]).filter(x=>typeof x==='number'),was=sr.length>5?sr[sr.length-6]:null;
+      hero=`<div class="hero"><div class="hn">Peur du marché (VIX)</div><div class="gau"><i style="left:calc(${pos}% - 3px)"></i></div><div class="gz"><span>0 calme</span><span>20</span><span>30</span><span>40+ panique</span></div><div class="hv"><b>${fmt(v,2)}</b> <span class="${ccl(vx)}">${fch(vx,vx.var1j)}</span>${was!=null?' <span class="mu">· était à '+fmt(was,1)+' il y a 5 séances</span>':''}</div></div>`}
+    else if(arr.length){const h=arr[0];rest=arr.slice(1);hero=`<div class="hero"><div class="hn">${esc(h.nom)}</div><div class="hv"><b>${fv(h)}</b> <span class="${ccl(h)}">${fch(h,h.var1j)}</span></div>${spk(h,20,'100%',38)}</div>`}
+    body=hero+(rest.length?`<div class="rows">${rest.map(mkRow).join('')}</div>`:'')}
+  box.innerHTML=`<div class="mg"><div class="mtabs">${tabs.map(t=>`<button class="mtab" type="button" data-mtab="${esc(t.k)}" aria-pressed="${t.k===macTab}">${esc(t.l)}</button>`).join('')}</div>${body}</div>`;
 }
 
 /* ---------- ATTENTION + BRIEF ---------- */
@@ -2893,7 +2911,7 @@ $('#cfg-show')&&($('#cfg-show').onclick=e=>{const f=[...document.querySelectorAl
     let k=0;M.forEach((m,i)=>{const c=document.querySelector(m[2]);if(c&&c.getBoundingClientRect().top<=140)k=i});bs.forEach((b,i)=>b.classList.toggle('act',i===k))}
   bs.forEach((b,i)=>b.onclick=()=>{const c=document.querySelector(M[i][2]);if(c)c.scrollIntoView({behavior:'smooth',block:'start'})});
   addEventListener('scroll',()=>setTimeout(maj,0),{passive:true});addEventListener('hashchange',()=>setTimeout(maj,50));setInterval(maj,1000);setTimeout(maj,300)})();
-const DESK_VER='2026-12-19 r';
+const DESK_VER='2026-12-19 s';
 if('serviceWorker' in navigator&&location.protocol==='https:'){
   const hadCtl=!!navigator.serviceWorker.controller;let reloaded=false;
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadCtl&&!reloaded){reloaded=true;location.reload()}});
@@ -3032,6 +3050,7 @@ window.addEventListener('hashchange',route);route();showQuota();
 document.addEventListener('click',e=>{
   const ot=e.target.closest('[data-ot]');if(ot){openTicker(ot.dataset.ot);return}
   const evb=e.target.closest('[data-ev]');if(evb&&!e.target.closest('a,button,.jplus')){const x=evb.querySelector('.evx');x.hidden=!x.hidden;evb.setAttribute('aria-expanded',!x.hidden);if(!x.hidden&&evb.classList.contains('jev'))jMontrer(evb);const nw=evb.querySelector(':scope>.jnew');if(nw&&evb.dataset.jsig){nw.remove();if(jVu){jVu[evb.dataset.jk]=evb.dataset.jsig;jVuSave()}}return}
+  const mtb=e.target.closest('[data-mtab]');if(mtb){macTab=mtb.dataset.mtab;renderMacro();return}
   const mt=e.target.closest('[data-mt]');if(mt){const l=mt.querySelector('.lec');l.hidden=!l.hidden;mt.setAttribute('aria-expanded',!l.hidden);return}
   const rm=e.target.closest('[data-rm]');if(rm){e.stopPropagation();const[s,i]=rm.dataset.rm.split(':').map(Number);wl.sections[s].items.splice(i,1);renderWL();saveWL();return}
   const pr=e.target.closest('[data-pfrm]');if(pr){pf.positions.splice(+pr.dataset.pfrm,1);savePF();return}
