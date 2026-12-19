@@ -447,6 +447,7 @@ details.tp[open]>summary .tp-c{transform:rotate(-135deg);margin-bottom:-3px}
       <div id="b-context"></div>
   </div>
   <div id="att-box"></div>
+  <details class="tp" id="mv-tp" data-k="mv-tp" hidden><summary><span class="tp-i" style="background:#c5493f">📈</span><span class="tp-x"><b>Ce qui a bougé hier</b><small id="mv-sub"></small></span><span class="tp-c" aria-hidden="true"></span></summary><div class="tp-b" id="mv-body"></div></details>
   <div id="frais"></div>
   <div class="rt-card" id="routine" hidden></div>
   <details class="tp" open id="macro-tp" data-k="macro-tp"><summary><span class="tp-i" style="background:#2f5fb3">🌍</span><span class="tp-x"><b>Macro en un coup d'œil</b><small id="m-meta">Chargement…</small></span><span class="tp-c" aria-hidden="true"></span></summary><div class="tp-b"><div id="m-regime"></div>
@@ -1159,7 +1160,7 @@ function renderBrief(){
   const ev=(brief&&brief.semaine)||[];
   $('#b-events').innerHTML=evHtml(ev)||'<p class="muted">Aucun événement.</p>';
   renderAgMacro();try{renderAgJ()}catch(x){}
-  if(!B){$('#b-title').textContent='Brief du matin';$('#b-meta').textContent='Le brief arrive chaque jour de semaine à 7h45.';$('#b-context').innerHTML='';renderAttention();return}
+  if(!B){$('#b-title').textContent='Brief du matin';$('#b-meta').textContent='Le brief arrive chaque jour de semaine à 7h45.';$('#b-context').innerHTML='';{const t=$('#mv-tp');if(t)t.hidden=true}renderAttention();return}
   $('#b-title').textContent=(H&&H.titre)||B.titre||'Brief du matin';
   {const n=new Date(),wd=n.getDay();$('#b-meta').textContent=B.date!==TODAY&&n.getHours()>=6&&wd>=1&&wd<=5?'Pas encore mis à jour aujourd\'hui':''}
   const bfN=t=>esc(t).replace(/([+\-−]?\d+(?:[,.]\d+)?\s?(?:%|pts?|points?|pb))/g,m=>'<span class="bf-n '+(/^[−-]/.test(m)?'dn':/^\+/.test(m)?'up':'')+'">'+m+'</span>');
@@ -1168,9 +1169,11 @@ function renderBrief(){
   if(H&&(H.bilan||H.contexte))h+=paras(H.bilan||H.contexte);
   if(H&&H.titre&&B.titre)h+='<h3 class="bf-h">'+esc(B.titre)+'</h3>';
   h+=paras(B.contexte);
-  if(H&&((H.mouvements&&H.mouvements.length)||H.retenir))h+='<section class="bf-mv"><h3 class="bf-mv-h">Ce qui a bougé hier'+(H.date?' <span>'+esc(shortD(H.date))+'</span>':'')+'</h3>'
+  {const tp=$('#mv-tp'),has=!!(H&&((H.mouvements&&H.mouvements.length)||H.retenir));if(tp)tp.hidden=!has;
+   if(has){const n=(H.mouvements||[]).length;$('#mv-sub').textContent=(H.date?shortD(H.date)+' · ':'')+(n?n+' mouvement'+(n>1?'s':''):'À retenir');
+    $('#mv-body').innerHTML='<section class="bf-mv" style="margin:0;border:0;padding:0">'
       +(H.mouvements&&H.mouvements.length?H.mouvements.map(m=>`<div class="bf-mv-r"><div class="bf-mv-k"><button class="chip" data-t="${esc(m.t)}">${esc(m.t)}</button><b class="${cls(num(m.var))}">${esc(m.var)}</b></div>${mvArbitre(m,H.date)}</div>`).join(''):'')
-      +(H.retenir?'<p class="note"><b>À retenir.</b> '+esc(H.retenir)+'</p>':'')+'</section>';
+      +(H.retenir?'<p class="note"><b>À retenir.</b> '+esc(H.retenir)+'</p>':'')+'</section>'}}
   if(B.sources&&B.sources.length)h+='<details class="bf-src"><summary>sources</summary><p class="small">'+B.sources.filter(s=>safeUrl(s.url)).map(s=>'<a href="'+esc(s.url)+'" target="_blank" rel="noopener">'+esc(s.titre)+'</a>').join(' · ')+'</p></details>';
   $('#b-context').innerHTML=h;
   const L=brief&&brief.lecon;
@@ -2938,7 +2941,7 @@ $('#cfg-show')&&($('#cfg-show').onclick=e=>{const f=[...document.querySelectorAl
     let k=0;M.forEach((m,i)=>{const c=document.querySelector(m[2]);if(c&&c.getBoundingClientRect().top<=140)k=i});bs.forEach((b,i)=>b.classList.toggle('act',i===k))}
   bs.forEach((b,i)=>b.onclick=()=>{const c=document.querySelector(M[i][2]);if(c&&c.tagName==='DETAILS')c.open=true;if(c)c.scrollIntoView({behavior:'smooth',block:'start'})});
   addEventListener('scroll',()=>setTimeout(maj,0),{passive:true});addEventListener('hashchange',()=>setTimeout(maj,50));setInterval(maj,1000);setTimeout(maj,300)})();
-const DESK_VER='2026-12-19 y';
+const DESK_VER='2026-12-19 z';
 if('serviceWorker' in navigator&&location.protocol==='https:'){
   const hadCtl=!!navigator.serviceWorker.controller;let reloaded=false;
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadCtl&&!reloaded){reloaded=true;location.reload()}});
