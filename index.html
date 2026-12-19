@@ -202,7 +202,8 @@ label.f{display:flex;flex-direction:column;gap:4px;font-size:12.5px;color:var(--
 .j3{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:6px;margin:4px 0 0}
 .j3>div{background:var(--soft);border-radius:10px;padding:6px 10px;font-size:13.5px}.j3 dt{font-size:11.5px;font-weight:700;color:var(--mute);text-transform:uppercase;letter-spacing:.04em}.j3 dd{margin:2px 0 0}
 .j3 .jso{background:#f3dfae;color:#3a2a10}.jev{position:relative}.jnew{position:absolute;top:-4px;right:-4px;width:13px;height:13px;border-radius:50%;background:#7c3aed;border:2px solid var(--bg,#fff);z-index:2}.jorig{display:inline-block;margin:8px 0 0;font-weight:600}.j3 .jso dt{color:inherit;opacity:.8}
-.j3 .jso:has(.pv){grid-column:1/-1}.pv{display:grid;gap:6px;margin-top:6px}.pvr{background:rgba(255,255,255,.6);border-radius:10px;padding:8px 10px}.pvm{background:#fff8e6}
+.pc{display:grid;gap:3px;margin-top:2px}.pcr{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 7px;font-size:14px;line-height:1.35}.pcn{flex:1 1 auto;min-width:0}.pcv{font-weight:800}.pca{font-weight:800}.pca-haut{color:#1d6fd1}.pca-bas{color:#c25e00}.pca-stable{color:var(--mute)}.pcs{flex-basis:100%;font-size:11.5px;opacity:.7;margin-top:-1px}
+.j3 .jso:has(.pc){grid-column:1/-1}.pv{display:grid;gap:6px;margin-top:6px}.pvr{background:rgba(255,255,255,.6);border-radius:10px;padding:8px 10px}.pvm{background:#fff8e6}
 .pvn{font-size:12.5px;font-weight:700;opacity:.85}.pvl{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin-top:2px}.pvv{font-size:21px;font-weight:800;line-height:1.1}.pvm .pvv{font-size:28px}
 .pvc{display:inline-block;border-radius:999px;padding:3px 10px;font-size:12.5px;font-weight:700;color:#fff;white-space:nowrap}.pvc-haut{background:#1d6f8f}.pvc-bas{background:#b4530a}.pvc-stable{background:#5f6b73}
 .pvs{display:flex;flex-wrap:wrap;gap:2px 14px;margin-top:4px;font-size:13px}.pvs i{font-style:normal;opacity:.75;margin-right:3px}
@@ -1414,7 +1415,7 @@ async function rxTitre(t){const box=$('#rx-box');if(!box)return;if(!RX_TITRE_ON)
 
 /* Bloc « Publié » visuel (17 déc. 2026) : une ligne par chiffre (nom en français, publié en gros, attendu, précédent, écart avec flèche) */
 const JP_FR=[[/s&p global composite pmi/i,'PMI composite (S&P Global)'],[/s&p global manufacturing pmi/i,'PMI manufacturier (S&P Global)'],[/s&p global services pmi/i,'PMI des services (S&P Global)'],[/hcob (flash )?composite pmi/i,'PMI composite'],[/manufacturing pmi/i,'PMI manufacturier'],[/services pmi/i,'PMI des services'],[/composite pmi/i,'PMI composite'],
- [/retail sales ex autos mom/i,'Ventes au détail hors voitures, sur un mois'],[/retail sales control group/i,'Ventes au détail, groupe de contrôle'],[/retail sales mom/i,'Ventes au détail, sur un mois'],[/retail sales yoy/i,'Ventes au détail, sur un an'],
+ [/retail sales ex fuel mom/i,'Ventes au détail hors carburant, sur un mois'],[/retail sales ex fuel yoy/i,'Ventes au détail hors carburant, sur un an'],[/retail sales ex autos mom/i,'Ventes au détail hors voitures, sur un mois'],[/retail sales control group/i,'Ventes au détail, groupe de contrôle'],[/retail sales mom/i,'Ventes au détail, sur un mois'],[/retail sales yoy/i,'Ventes au détail, sur un an'],
  [/core inflation rate mom/i,'Inflation sous-jacente, sur un mois'],[/core inflation rate yoy/i,'Inflation sous-jacente, sur un an'],[/inflation rate mom/i,'Inflation, sur un mois'],[/inflation rate yoy/i,'Inflation, sur un an'],[/core cpi mom/i,'Inflation sous-jacente, sur un mois'],[/core cpi yoy/i,'Inflation sous-jacente, sur un an'],[/cpi mom/i,'Inflation, sur un mois'],[/cpi yoy/i,'Inflation, sur un an'],[/ppi mom/i,'Prix à la production, sur un mois'],[/ppi yoy/i,'Prix à la production, sur un an'],
  [/non farm payrolls/i,'Créations d\'emplois non agricoles'],[/unemployment rate/i,'Taux de chômage'],[/average hourly earnings mom/i,'Salaire horaire moyen, sur un mois'],[/gdp growth rate qoq/i,'PIB, sur un trimestre'],[/gdp growth rate yoy/i,'PIB, sur un an'],[/industrial production mom/i,'Production industrielle, sur un mois'],[/consumer confidence/i,'Confiance des consommateurs'],[/initial jobless claims/i,'Inscriptions au chômage'],[/interest rate decision/i,'Décision de taux']];
 const jpFr=n=>{n=String(n||'').trim();for(const[r,f]of JP_FR)if(r.test(n))return f;return n};
@@ -1430,14 +1431,14 @@ function jpRows(E,b){const r=b&&R(b),d=E.donnees||{},rows=[];
   for(const x of L){const y=x.donnees||{};if(y.publie==null||y.publie==='')continue;
     rows.push({nom:L.length>1?jVarG(x,E):'',pub:jNum(y.publie,y.unite,y.echelle),att:y.attendu!=null?jNum(y.attendu,y.unite,y.echelle):'',prev:y.precedent!=null?jNum(y.precedent,y.unite,y.echelle):'',n:typeof y.publie==='number'&&typeof y.attendu==='number'?[y.publie,y.attendu]:null})}
   return rows.length?rows:null}
-const PUBVIS_ON=false;/* 19 déc. 2026 : retour à l'ancien bloc Publié (demande de tHIBS) */
+const PUBVIS_ON=true;/* 19 déc. 2026 : bloc Publié compact, une ligne par indicateur (demande de tHIBS) */
 function jPubVis(E,b){if(!PUBVIS_ON)return'';if(E.type!=='chiffre_macro'&&E.type!=='banque_centrale')return'';const R0=jpRows(E,b);if(!R0||!R0.length)return'';
-  const mots={haut:['↑','plus haut que prévu'],bas:['↓','plus bas que prévu'],stable:['→','conforme']};
-  return'<div class="pv">'+R0.map((x,i)=>{const a=x.n?x.n[0]:jpNb(x.pub),c=x.n?x.n[1]:jpNb(x.att);let k='',ec='';
-    if(a!=null&&c!=null){k=jEg(a,c)?'stable':a>c?'haut':'bas';if(k!=='stable'){const dec=Math.max((String(x.pub).replace(',','.').split('.')[1]||'').replace(/\D.*/,'').length,(String(x.att).replace(',','.').split('.')[1]||'').replace(/\D.*/,'').length),u=String(x.pub).replace(/[-+−0-9.,\s ]/g,'').trim();ec=(a>c?'+':'−')+fmt(Math.abs(a-c),dec)+(u?' '+u:'')}}
-    const ch=k?'<span class="pvc pvc-'+k+'">'+mots[k][0]+' '+mots[k][1]+(ec?' ('+esc(ec)+')':'')+'</span>':'';
-    return'<div class="pvr'+(i?'':' pvm')+'">'+(x.nom?'<div class="pvn">'+esc(x.nom)+'</div>':'')+'<div class="pvl"><span class="pvv">'+(x.n?x.pub:esc(x.pub))+'</span>'+ch+'</div>'
-      +(x.att||x.prev?'<div class="pvs">'+(x.att?'<span><i>Attendu</i> <b>'+(x.n?x.att:esc(x.att))+'</b></span>':'')+(x.prev?'<span><i>Précédent</i> <b>'+(x.n?x.prev:esc(x.prev))+'</b></span>':'')+'</div>':'')+'</div>'}).join('')+'</div>'}
+  const fl={haut:'↑',bas:'↓',stable:'→'};
+  const court=n=>String(n||'').replace(/, sur un mois/,' · mois').replace(/, sur un an/,' · an').replace(/, sur un trimestre/,' · trim.').replace('Ventes au détail','Ventes détail').replace(' (S&P Global)','');
+  return'<div class="pc">'+R0.map(x=>{const a=x.n?x.n[0]:jpNb(x.pub),c=x.n?x.n[1]:jpNb(x.att);let k='';
+    if(a!=null&&c!=null)k=jEg(a,c)?'stable':a>c?'haut':'bas';
+    const pet=(x.att?'att. '+(x.n?x.att:esc(x.att)):'')+(x.att&&x.prev?' · ':'')+(x.prev?'préc. '+(x.n?x.prev:esc(x.prev)):'');
+    return'<div class="pcr"><span class="pcn">'+esc(court(x.nom))+'</span><b class="pcv">'+(x.n?x.pub:esc(x.pub))+'</b>'+(k?'<span class="pca pca-'+k+'">'+fl[k]+'</span>':'')+(pet?'<span class="pcs">'+pet+'</span>':'')+'</div>'}).join('')+'</div>'}
 function jCarte(E,b,sec,ctx){const ty=etqLab(E)||['Non classé (brief)','#8a8f93'],imp=jImp(E,b),passe=Date.parse(E.quand)<Date.now();
   let sorti=jSorti(E,b,sec);const pubVis=sorti?jPubVis(E,b):'';if(pubVis)sorti=pubVis;const manque=b?evManque(b):'',lien=safeUrl(E.lien),secl=sec&&safeUrl(sec.lien);
   const st=sorti?'':manque?'':passe&&!(E.donnees&&E.donnees.sansHeure)?'<span class="jst">passé</span>':'<span class="jst">à venir</span>';
@@ -1457,7 +1458,7 @@ function jCarte(E,b,sec,ctx){const ty=etqLab(E)||['Non classé (brief)','#8a8f93
   return`<div class="jev${ctx.td?' td':''}${imp>=3?' imp3':''}" data-jk="${esc(etqK(E))}" data-jty="${esc(etqAu(E)?'p:'+etqAu(E):(E.type||''))}" ${ex||orig||JTY_AIDE[E.type]?'role="button" tabindex="0" aria-expanded="false" data-ev':''}${sig?' data-jsig="'+sig+'"':''}>${nouv?'<span class="jnew" aria-label="Nouveau"></span>':''}<div title="${esc(jQuand(E))}">${jT(E)}<div class="d">${[1,2,3].map(i=>'<span class="imp'+(i<=imp?' on':'')+'"></span>').join('')}</div></div><div style="min-width:0">`
    +`<div class="jtl"><span class="jty" style="--c:${ty[1]}">${esc(ty[0])}</span>${st}${jWl(jTk(E))?'<span class="jst">watchlist</span>':''}${etqChips(etqK(E))}</div><h3>${esc(E.titre)}</h3>${jLimL(E,sorti,sec)}`
    +(manque?'<div class="small warn" style="margin:2px 0 4px">⚠ '+esc(manque)+'</div>':'')
-   +(att||sorti?`<dl class="j3">${att?`<div><dt>${E.type==='evenement_societe'||E.type==='conference'||E.type==='depot_reglementaire'||(E.type==='?'&&!(b&&b.consensus))?'Sujet':'Attendu'}${jFlAtt(E)}</dt><dd>${att}</dd></div>`:''}${sorti?'<div class="jso"><dt><span class="jpw">'+(E.type==='depot_reglementaire'||sec?'Déposé':J_AG.slice(0,3).includes(E.type)?'Publié':'Ce qui en sort')+(hasAn||(R(b)&&R(b).analyse&&R(b).analyse.these)?'<span class="jan" title="Analyse IA disponible, ouvre la carte pour la lire" aria-label="Analyse IA disponible">📰</span>':'')+'</span>'+(pubVis?'':jFlPub(E,b))+'</dt><dd>'+sorti+'</dd></div>':''}</dl>`:'')
+   +(att||sorti?`<dl class="j3">${att?`<div><dt>${E.type==='evenement_societe'||E.type==='conference'||E.type==='depot_reglementaire'||(E.type==='?'&&!(b&&b.consensus))?'Sujet':'Attendu'}${jFlAtt(E)}</dt><dd>${att}</dd></div>`:''}${sorti?'<div class="jso"><dt><span class="jpw">'+(E.type==='depot_reglementaire'||sec?'Déposé':J_AG.slice(0,3).includes(E.type)?'Publié':'Ce qui en sort')+(hasAn||(R(b)&&R(b).analyse&&R(b).analyse.these)?'<span class="jan" title="Analyse IA disponible, ouvre la carte pour la lire" aria-label="Analyse IA disponible">📰</span>':'')+'</span>'+jFlPub(E,b)+'</dt><dd>'+sorti+'</dd></div>':''}</dl>`:'')
    +(passe?rxLigne(E):'')+`</div><div class="evx" hidden>${jLies(E)}${ex}${rxBloc(E)}${passe?'':noScen}${orig}${plus}</div></div>`}
 /* Recherche de l'Agenda : tous les mots tapés (sans accents) doivent se trouver dans la carte (titre, type, société, attendu, publié, analyse) */
 const jSans=x=>String(x||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'');
@@ -2850,7 +2851,7 @@ $('#cfg-test').onclick=async e=>{
 };
 $('#cfg-show')&&($('#cfg-show').onclick=e=>{const f=[...document.querySelectorAll('#cfg-form input[id^="cfg-"]')].filter(i=>i.id!=='cfg-ghRepo');const vis=f.some(i=>i.type==='text');f.forEach(i=>{i.type=vis?'password':'text';i._eye&&i._eye()});e.target.textContent=vis?'Afficher les clés':'Masquer les clés'});
 /* ---------- Version de l'appli et mise à jour (même site pour le web, l'iPhone et l'APK Android) ---------- */
-const DESK_VER='2026-12-19 a';
+const DESK_VER='2026-12-19 b';
 if('serviceWorker' in navigator&&location.protocol==='https:'){
   const hadCtl=!!navigator.serviceWorker.controller;let reloaded=false;
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadCtl&&!reloaded){reloaded=true;location.reload()}});
