@@ -140,8 +140,11 @@ label.f{display:flex;flex-direction:column;gap:4px;font-size:12.5px;color:var(--
 .tile .n{font-size:12.5px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tile .v{font:700 20px/1.15 var(--f-d);font-variant-numeric:tabular-nums;white-space:nowrap}
 .tile .c{font:500 12px var(--f-m);white-space:nowrap}
-.mg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;align-content:start}.mg h4{grid-column:1/-1;margin:4px 0 0}
-.mg .tile{grid-template-columns:minmax(0,1fr);padding:6px 9px;margin:0;border-radius:10px}.mg .tile .v{font-size:16px}.mg .tile .c{font-size:11px;white-space:normal}.mg .tile[aria-expanded=true]{grid-column:1/-1}
+.mg{display:block}.mg h4{margin:10px 2px 5px}.mg .rows{background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.mg .rw{display:grid;grid-template-columns:minmax(0,1fr) auto 74px 56px;gap:2px 8px;align-items:center;width:100%;padding:8px 10px;border:0;border-radius:0;margin:0;border-top:1px solid var(--line);background:transparent;color:var(--ink);font:inherit;text-align:left;cursor:pointer}
+.mg .rw:first-child{border-top:0}.mg .rw .n{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.mg .rw .v{font:700 14px var(--f-d);font-variant-numeric:tabular-nums;white-space:nowrap;text-align:right}
+.mg .rw .c{font:500 12px var(--f-m);white-space:nowrap;text-align:right}.mg .rw .sp{display:block;height:18px}.mg .rw .lec{grid-column:1/-1;font-size:12px;color:var(--mute);padding:4px 0 2px}.mg .rw .lec[hidden]{display:none}
+.mg .tile{grid-template-columns:minmax(0,1fr)}
 .tile .lec{grid-column:1/-1;font-size:13px;margin-top:6px;border-top:1px solid var(--line);padding-top:6px}
 .regime{background:#f3dfae;color:#3a2a10;border-radius:14px;padding:16px 18px;margin-bottom:16px}
 .regime p{margin:.35em 0 0}.regime .small{color:inherit;opacity:.75}
@@ -1010,15 +1013,17 @@ function renderMacro(){
   const R=macro.regime;
   $('#m-regime').innerHTML=(macro._old?`<div class="note" style="color:#c77700;margin:0 0 8px">Macro pas mise à jour depuis le ${macro._old} : les chiffres ci-dessous peuvent être dépassés.</div>`:'')+(R&&R.titre&&R.date?`<div class="regime"><b>${esc(R.titre)}</b><p>${esc(R.texte||'')}</p></div>`:'');
   const groups=[];for(const it of macro.items){if(it.cache||it.groupe==='Indices')continue;let g=groups.find(x=>x.n===it.groupe);if(!g){g={n:it.groupe||'Autres',a:[]};groups.push(g)}g.a.push(it)}
-  box.innerHTML=groups.map(g=>`<div class="mg"><h4>${esc(g.n)}</h4>${g.a.map((it,i)=>{
+  box.innerHTML=groups.map(g=>`<div class="mg"><h4>${esc(g.n)}</h4><div class="rows">${g.a.map((it,i)=>{
     const u=it.unite||'';const isRate=u==='%';
     /* cours en direct (Yahoo, même relevé que la watchlist) s'il est plus récent que le brief : valeur et variation cohérentes (en % ; en points pour un taux) */
     const Y=YQ&&YQ.q&&YQ.q[it.id];let live=null;
     if(Y&&Y.p!=null&&Y.pc&&Y.t&&ymd(new Date(Y.t))>=String(it.date||'')){const d=new Date(Y.t),z=x=>String(x).padStart(2,'0');live={v:Y.p,ch:isRate?Y.p-Y.pc:(Y.p/Y.pc-1)*100,h:shortD(ymd(d))+' '+z(d.getHours())+':'+z(d.getMinutes())}}
     if(live)it=Object.assign({},it,{valeur:live.v,var1j:live.ch,var1m:null,source:'Yahoo Finance en direct ('+live.h+')',date:null});
-    const f=x=>x==null?'n.d.':(x>0?'+':'')+fmt(x,isRate?2:Math.abs(x)<10?2:1)+(isRate?' pt':live?' %':u==='$'?' $':'');
+    const f=x=>x==null?'n.d.':(x>0?'+':'')+fmt(x,isRate?2:Math.abs(x)<10?2:1)+(isRate||it.id==='CURVE'?' pt':live||u==='pts'?' %':u==='$'?' $':'');
     const c=it.sens==='inverse'?cls(-(it.var1j||0)):cls(it.var1j);
-    return`<button class="tile" type="button" aria-expanded="false" data-mt><span class="n">${esc(it.nom)}</span><span class="v">${typeof it.valeur==='number'?fmt(it.valeur,it.dec??2)+(u&&u!=='$'?' '+esc(u):u==='$'?' $':''):esc(it.valeur??'n.d.')}</span><span class="c"><span class="${cls(it.var1j)}">${f(it.var1j)}</span>${it.var1m!=null?' · <span class="'+cls(it.var1m)+'">1 m '+f(it.var1m)+'</span>':''}</span><span class="lec" hidden>${esc(it.lecture||'')}<br><span class="small">${esc(it.source||'')}${it.date?' · '+esc(shortD(it.date)):''}</span></span></button>`}).join('')}</div>`).join('')+
+    const sr=(it.serie||[]).slice(-8).filter(x=>typeof x==='number'),sc=it.var1j==null||it.var1j===0?'#6b7d8c':(it.sens==='inverse'?-it.var1j:it.var1j)>0?'#0d7a3c':'#c2124a';
+    let sp='';if(sr.length>1){const mn=Math.min(...sr),mx=Math.max(...sr),k=mx-mn||1;sp='<svg width="56" height="18" viewBox="0 0 56 18"><polyline points="'+sr.map((v,i)=>(i/(sr.length-1)*52+2).toFixed(1)+','+(15-(v-mn)/k*12).toFixed(1)).join(' ')+'" fill="none" stroke="'+sc+'" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg>'}
+    return`<button class="rw" type="button" aria-expanded="false" data-mt><span class="n">${esc(it.nom)}</span><span class="v">${typeof it.valeur==='number'?fmt(it.valeur,it.dec??2)+(u&&u!=='$'?' '+esc(u):u==='$'?' $':''):esc(it.valeur??'n.d.')}</span><span class="c"><span class="${c}">${f(it.var1j)}</span></span><span class="sp">${sp}</span><span class="lec" hidden>${it.var1m!=null?'Sur 1 mois : <span class="'+cls(it.var1m)+'">'+f(it.var1m)+'</span><br>':''}${esc(it.lecture||'')}<br><span class="small">${esc(it.source||'')}${it.date?' · '+esc(shortD(it.date)):''}</span></span></button>`}).join('')}</div></div>`).join('')+
    (macro.banques&&macro.banques.length?`<div class="mg"><h4>Banques centrales</h4>${macro.banques.map(b=>`<div class="tile" style="cursor:default;grid-column:1/-1"><span class="n">${esc(b.nom)} · prochaine réunion ${esc(b.prochaine||'n.d.')}</span><span class="v">${esc(b.taux||'')}</span><span class="small">${esc(b.attendu||'')}</span>${b.source?'<span class="small">'+esc(b.source)+'</span>':''}</div>`).join('')}</div>`:'');
 }
 
@@ -2888,7 +2893,7 @@ $('#cfg-show')&&($('#cfg-show').onclick=e=>{const f=[...document.querySelectorAl
     let k=0;M.forEach((m,i)=>{const c=document.querySelector(m[2]);if(c&&c.getBoundingClientRect().top<=140)k=i});bs.forEach((b,i)=>b.classList.toggle('act',i===k))}
   bs.forEach((b,i)=>b.onclick=()=>{const c=document.querySelector(M[i][2]);if(c)c.scrollIntoView({behavior:'smooth',block:'start'})});
   addEventListener('scroll',()=>setTimeout(maj,0),{passive:true});addEventListener('hashchange',()=>setTimeout(maj,50));setInterval(maj,1000);setTimeout(maj,300)})();
-const DESK_VER='2026-12-19 q';
+const DESK_VER='2026-12-19 r';
 if('serviceWorker' in navigator&&location.protocol==='https:'){
   const hadCtl=!!navigator.serviceWorker.controller;let reloaded=false;
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadCtl&&!reloaded){reloaded=true;location.reload()}});
