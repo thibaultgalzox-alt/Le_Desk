@@ -27,11 +27,12 @@
     "CLSK"
    ],
    "cout": 0.00755,
-   "retard": false
+   "retard": false,
+   "entree": "2026-12-17"
   }
  ],
  "bilan": {
-  "maj": "2026-12-16",
+  "maj": "2026-12-17",
   "paniers_finis": 0,
   "net_moyen": null,
   "net_cumule": null,
