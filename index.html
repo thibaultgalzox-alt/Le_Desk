@@ -425,6 +425,8 @@ details.tp[open]>summary .tp-c{transform:rotate(-135deg);margin-bottom:-3px}
 .tl-g{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0 12px}
 .tl-t{all:unset;cursor:pointer;box-sizing:border-box;border-radius:14px;padding:12px;min-height:88px;color:#fff;display:flex;flex-direction:column;gap:2px}
 .tl-t b{font-size:20px;line-height:1.15}.tl-t span{font-size:12.5px;opacity:.92}
+details.tp{position:relative}
+.tp-dot{position:absolute;top:6px;left:6px;width:11px;height:11px;border-radius:50%;background:#ff3b30;border:2px solid var(--card);z-index:2;pointer-events:none}
 </style>
 
 <header style="position:relative"><button type="button" id="cfg-tap" aria-hidden="true" tabindex="-1" style="position:absolute;top:0;right:0;width:72px;height:72px;opacity:0;border:0;background:transparent;padding:0;min-height:0;z-index:5"></button><div class="band">
@@ -464,12 +466,7 @@ details.tp[open]>summary .tp-c{transform:rotate(-135deg);margin-bottom:-3px}
       <details class="tp" id="veille-card" data-k="veille-card"><summary><span class="tp-i" style="background:#c27a1a">👀</span><span class="tp-x"><b>Veille événements</b><small>Relevé du soir</small></span><span class="tp-c" aria-hidden="true"></span></summary><div class="tp-b"><div id="b-veille"><p class="muted">Relevé chaque soir après la clôture de New York.</p></div></div></details>
       <div class="card" hidden><h3>Mouvements notables</h3><div id="b-movers"><p class="muted">Calculés à partir des graphiques stockés.</p></div></div>
       
-      <details class="tp" data-k="Pose ta question"><summary><span class="tp-i" style="background:#b5483f">💬</span><span class="tp-x"><b>Pose ta question</b><small>Claude répond avec ton contexte</small></span><span class="tp-c" aria-hidden="true"></span></summary><div class="tp-b">
-        <p class="small">Claude répond avec la macro, le brief et ta watchlist en contexte.</p>
-        <textarea id="q-in" aria-label="Ta question" placeholder="Si le 10 ans repasse au-dessus de 5 %, pourquoi mes valeurs de logiciel baisseraient plus que mes semis ?"></textarea>
-        <div class="row" style="margin-top:8px"><button id="q-go">Expliquer</button></div>
-        <div class="md" id="q-out"></div>
-      </div></details>
+
     </aside>
   </div>
   <div style="margin-top:22px">
@@ -481,6 +478,17 @@ details.tp[open]>summary .tp-c{transform:rotate(-135deg);margin-bottom:-3px}
 <script>/* Modèle tp : mémorise ouvert/fermé par bloc */
 (function(){const K='desk_tp';let m={};try{m=JSON.parse(localStorage.getItem(K)||'{}')}catch(e){}
 document.querySelectorAll('details.tp').forEach(d=>{const k=d.dataset.k;if(k in m)d.open=!!m[k];d.addEventListener('toggle',()=>{m[k]=d.open;try{localStorage.setItem(K,JSON.stringify(m))}catch(e){}})})})();</script>
+<script>/* Pastille de nouveauté des blocs de l'Accueil : le texte d'un bloc change => point rouge en haut à gauche jusqu'à ce qu'il soit ouvert (ou refermé après lecture). */
+(function(){const K='desk_tp_seen';let m={};try{m=JSON.parse(localStorage.getItem(K)||'{}')}catch(e){}
+const sv=()=>{try{localStorage.setItem(K,JSON.stringify(m))}catch(e){}};
+const hs=t=>{let h=5381;for(let i=0;i<t.length;i++)h=(h*33^t.charCodeAt(i))>>>0;return h};
+document.querySelectorAll('details.tp').forEach(d=>{const k=d.dataset.k,b=d.querySelector('.tp-b');if(!b)return;let t=null;
+  const dot=document.createElement('i');dot.className='tp-dot';dot.hidden=true;d.appendChild(dot);
+  const cur=()=>{const x=(b.textContent||'').replace(/\s+/g,' ').trim();return x.length>20?hs(x):null};
+  const chk=()=>{const h=cur();if(h==null)return;if(d.open||!(k in m)){m[k]=h;sv();dot.hidden=true;return}dot.hidden=(m[k]===h)};
+  new MutationObserver(()=>{clearTimeout(t);t=setTimeout(chk,1200)}).observe(b,{childList:true,subtree:true,characterData:true});
+  d.addEventListener('toggle',()=>{if(d.open){const h=cur();if(h!=null){m[k]=h;sv()}dot.hidden=true}});
+  setTimeout(chk,2500)})})();</script>
 <!-- ============ AGENDA ============ -->
 <section class="view band" id="v-agenda">
   <div id="ag-new"><div class="ag-hd"><h2 style="margin:0" id="agj-h"><span id="agj-lab">Agenda<span id="agj-n"></span></span><input id="agj-q" type="search" enterkeyhint="search" autocomplete="off" placeholder="Rechercher : CPI, NVDA, Fed…" aria-label="Rechercher dans l'Agenda" hidden><button class="ag-ic" id="agj-s" aria-label="Rechercher dans l'Agenda" title="Rechercher"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg></button></h2><div class="ag-hd-d"><button class="agj-cyc" id="agj-cyc">Tout</button><button class="ag-ic" id="agj-past" aria-label="Afficher les 7 derniers jours" title="7 derniers jours"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></svg></button></div></div><div class="seg" role="group" aria-label="Type d'événements" id="agj-f" hidden><button data-f="tout" aria-pressed="true">Tout</button><button data-f="macro" aria-pressed="false">Macro</button><button data-f="soc" aria-pressed="false">Sociétés</button></div>
@@ -1160,7 +1168,7 @@ function renderBrief(){
   const ev=(brief&&brief.semaine)||[];
   $('#b-events').innerHTML=evHtml(ev)||'<p class="muted">Aucun événement.</p>';
   renderAgMacro();try{renderAgJ()}catch(x){}
-  if(!B){$('#b-title').textContent='Brief du matin';$('#b-meta').textContent='Le brief arrive chaque jour de semaine à 7h45.';$('#b-context').innerHTML='';{const t=$('#mv-tp');if(t)t.hidden=true}renderAttention();return}
+  if(!B){$('#b-title').textContent='Brief du matin';$('#b-meta').textContent='Le brief arrive chaque jour de semaine à 7h45.';$('#b-context').innerHTML='';{const t=$('#mv-tp');if(t)t.hidden=true}renderLecon();renderAttention();return}
   $('#b-title').textContent=(H&&H.titre)||B.titre||'Brief du matin';
   {const n=new Date(),wd=n.getDay();$('#b-meta').textContent=B.date!==TODAY&&n.getHours()>=6&&wd>=1&&wd<=5?'Pas encore mis à jour aujourd\'hui':''}
   const bfN=t=>esc(t).replace(/([+\-−]?\d+(?:[,.]\d+)?\s?(?:%|pts?|points?|pb))/g,m=>'<span class="bf-n '+(/^[−-]/.test(m)?'dn':/^\+/.test(m)?'up':'')+'">'+m+'</span>');
@@ -1176,10 +1184,13 @@ function renderBrief(){
       +(H.retenir?'<p class="note"><b>À retenir.</b> '+esc(H.retenir)+'</p>':'')+'</section>'}}
   if(B.sources&&B.sources.length)h+='<details class="bf-src"><summary>sources</summary><p class="small">'+B.sources.filter(s=>safeUrl(s.url)).map(s=>'<a href="'+esc(s.url)+'" target="_blank" rel="noopener">'+esc(s.titre)+'</a>').join(' · ')+'</p></details>';
   $('#b-context').innerHTML=h;
-  const L=brief&&brief.lecon;
-  $('#b-lesson').innerHTML=L?`<p><b>${esc(L.terme)}</b></p><p>${esc(L.sens)}</p><p><b>Logique.</b> ${esc(L.logique)}</p><p><b>À retenir.</b> ${esc(L.memo)}</p><p class="small">${esc(L.exemple)}</p>`:'<p class="muted">Pas de concept aujourd\'hui.</p>';
+  renderLecon();
   renderAttention();renderEarnWeek();feedSoon();
 }
+/* Concept du jour : celui du brief s'il date d'aujourd'hui ; sinon (week-end, brief absent) la notion du jour de la bibliothèque Apprendre, qui change chaque jour. */
+function renderLecon(){const box=$('#b-lesson');if(!box)return;let L=brief&&brief.lecon&&brief.date===TODAY?brief.lecon:null;
+  if(!L){try{const l=ALL_L[notionIdx()];if(l)L={terme:l.t,sens:l.s,logique:l.l,memo:l.m,exemple:l.e}}catch(x){}}
+  box.innerHTML=L?`<p><b>${esc(L.terme)}</b></p><p>${esc(L.sens)}</p><p><b>Logique.</b> ${esc(L.logique)}</p><p><b>À retenir.</b> ${esc(L.memo)}</p><p class="small">${esc(L.exemple)}</p>`:'<p class="muted">Pas de concept aujourd\'hui.</p>'}
 const tmLabel=t=>/pre/i.test(t)?'Avant ouverture':/post/i.test(t)?'Après clôture':'Non précisé';
 function renderEarnWeek(){
   const box=$('#b-earn');const notes={};(brief&&brief.resultats||[]).forEach(r=>notes[r.ticker]=r);
@@ -2941,7 +2952,7 @@ $('#cfg-show')&&($('#cfg-show').onclick=e=>{const f=[...document.querySelectorAl
     let k=0;M.forEach((m,i)=>{const c=document.querySelector(m[2]);if(c&&c.getBoundingClientRect().top<=140)k=i});bs.forEach((b,i)=>b.classList.toggle('act',i===k))}
   bs.forEach((b,i)=>b.onclick=()=>{const c=document.querySelector(M[i][2]);if(c&&c.tagName==='DETAILS')c.open=true;if(c)c.scrollIntoView({behavior:'smooth',block:'start'})});
   addEventListener('scroll',()=>setTimeout(maj,0),{passive:true});addEventListener('hashchange',()=>setTimeout(maj,50));setInterval(maj,1000);setTimeout(maj,300)})();
-const DESK_VER='2026-12-19 z';
+const DESK_VER='2026-12-20 b';
 if('serviceWorker' in navigator&&location.protocol==='https:'){
   const hadCtl=!!navigator.serviceWorker.controller;let reloaded=false;
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadCtl&&!reloaded){reloaded=true;location.reload()}});
@@ -3137,7 +3148,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-fia]');if(
 try{$('#td-speed').value=tdSpeed()}catch(e){}
 $('#td-speed').onchange=e=>{try{localStorage.setItem('desk-speed',e.target.value)}catch(x){};nextDelay();showTd()};$('#lb-sec').onchange=renderLib;
 
-$('#q-go').onclick=e=>{const q=$('#q-in').value.trim();if(!q)return;ask(`Question : ${q}\nMacro (JSON) : ${JSON.stringify(macro?{regime:macro.regime,items:(macro.items||[]).map(i=>({nom:i.nom,valeur:i.valeur,var1j:i.var1j,var1m:i.var1m}))}:{})}\nBrief du jour (JSON) : ${JSON.stringify(brief?{titre:brief.titre,contexte:brief.contexte,semaine:brief.semaine}:{})}\nTitres suivis : ${allItems().map(i=>i.t).join(', ')}`,$('#q-out'),e.target)};
+if($('#q-go'))$('#q-go').onclick=e=>{const q=$('#q-in').value.trim();if(!q)return;ask(`Question : ${q}\nMacro (JSON) : ${JSON.stringify(macro?{regime:macro.regime,items:(macro.items||[]).map(i=>({nom:i.nom,valeur:i.valeur,var1j:i.var1j,var1m:i.var1m}))}:{})}\nBrief du jour (JSON) : ${JSON.stringify(brief?{titre:brief.titre,contexte:brief.contexte,semaine:brief.semaine}:{})}\nTitres suivis : ${allItems().map(i=>i.t).join(', ')}`,$('#q-out'),e.target)};
 $('#pf-form').onsubmit=e=>{e.preventDefault();pf=pf||{positions:[]};pf.positions=pf.positions||[];pf.positions.push({t:$('#pf-t').value.trim().toUpperCase(),qte:num($('#pf-q').value),pru:num($('#pf-p').value),devise:$('#pf-c').value,horizon:$('#pf-h').value,date:TODAY});e.target.reset();savePF()};
 $('#pf-import').onclick=()=>{const L=$('#pf-paste').value.split(/\r?\n/).map(l=>l.trim()).filter(Boolean);let n=0;pf=pf||{positions:[]};pf.positions=pf.positions||[];
   for(const l of L){const c=l.split(/[;\t]/).map(x=>x.trim());if(c.length<3)continue;const t=c[0].toUpperCase(),q=num(c[1]),p=num(c[2]);if(!t||q==null||p==null)continue;pf.positions=pf.positions.filter(x=>x.t!==t);pf.positions.push({t,qte:q,pru:p,devise:/eur|€/i.test(c[3]||'')?'EUR':'USD',horizon:'Long terme',date:TODAY,src:'import'});n++}
@@ -3853,7 +3864,7 @@ document.addEventListener('click',e=>{const d=$('#sante-dot'),p=$('#sante-pop');
 (async()=>{
   const [D,M,S]=await Promise.all([claude.use('db').catch(()=>null),claude.use('mcp').catch(()=>null),claude.use('sample').catch(()=>null)]);
   db=D;mcp=M;sample=S;
-  if(!sample)$('#q-go').disabled=true;
+  if(!sample&&$('#q-go'))$('#q-go').disabled=true;
   if(!DESK_CFG.get().ghToken){$('#b-meta').textContent='Renseigne ton jeton GitHub et tes clés dans Réglages pour charger tes données.';$('#m-meta').textContent='Données non configurées';renderWL();if(!location.hash||location.hash==='#jour')location.hash='reglages';return}
   if(!db){$('#b-meta').textContent='Données indisponibles.';$('#m-meta').textContent='Données indisponibles';return}
   const timer=setTimeout(()=>{if(!brief)$('#b-meta').textContent='Le brief ne répond pas encore, il s\'affichera dès que possible.'},10000);
