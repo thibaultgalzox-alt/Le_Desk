@@ -85,6 +85,8 @@ export default {
           if (jr && jr.rien && !jr.quota && NREQ < 14) await journalAnalyses(env, Date.now(), { jour: parisJour(Date.now() - 864e5), rattrape: true }); } catch (x) {} } }
       // Scénarios de l'Agenda (IA gratuite, relue par un autre modèle) : un lot toutes les 12 minutes au plus, quand la minute est calme
       if (st.k <= 1 && NREQ < 10 && Date.now() - SC_A >= SC_PAS) { SC_A = Date.now(); try { await scenarios(env, Date.now()); } catch (x) {} }
+      // Lecture rédigée du bloc macro (IA gratuite, relue) : quand les chiffres ont bougé, 30 min d'écart au plus
+      if (st.k <= 1 && NREQ < 10 && Date.now() - ML_A >= 30 * 60e3) { ML_A = Date.now(); try { await macroLecture(env, Date.now()); } catch (x) {} }
       // 10 déc. 2026 : en plus du passage du soir, un rattrapage toutes les 15 min (titre ajouté à la watchlist dans la journée ou le week-end)
       if (st.k <= 1 && NREQ < 22 && ((sea && G_FINI !== gCle) || Date.now() - G_RATT > 15 * 60e3)) { G_RATT = Date.now(); try { const g = await graphiquesSoir(env, Date.now()); if (g.etape === "fini") G_FINI = gCle; } catch (x) {} }
       // Météo du marché : toutes les 30 min au plus, quand la minute est calme (le fichier dit lui-même s'il est à jour)
@@ -127,6 +129,10 @@ export default {
     if (url.pathname === "/analyse-test") { try { NREQ = 0; return Response.json(await analyseTest(env, url), { headers: CORS }); } catch (e) { return Response.json({ erreur: String(e) }, { status: 500, headers: CORS }); } }
     if (url.pathname === "/cerebras-modeles" || url.pathname === "/mistral-modeles") { try { const F = AN_FOURN[url.pathname.slice(1, -8)]; const r = await fetch(F.url.replace("/chat/completions", "/models"), { headers: { Authorization: "Bearer " + env[F.cle] } }); const j = await r.json(); return Response.json(j.data ? j.data.map(m => m.id).sort() : j, { headers: CORS }); } catch (e) { return Response.json({ erreur: String(e) }, { status: 500, headers: CORS }); } }
     if (url.pathname === "/groq-modeles") { try { const r = await fetch("https://api.groq.com/openai/v1/models", { headers: { Authorization: "Bearer " + env.GROQ_KEY } }); const j = await r.json(); return Response.json((j.data || []).map(m => m.id).sort(), { headers: CORS }); } catch (e) { return Response.json({ erreur: String(e) }, { status: 500, headers: CORS }); } }
+    if (url.pathname === "/macro-lecture-test" || url.pathname === "/macro-lecture-go") {
+      try { NREQ = 0; return Response.json(await macroLecture(env, Date.now(), { force: true, ecrire: url.pathname === "/macro-lecture-go" }), { headers: CORS }); }
+      catch (e) { return Response.json({ erreur: String(e).slice(0, 300) }, { status: 500, headers: CORS }); }
+    }
     if (url.pathname === "/scenarios-test" || url.pathname === "/scenarios-go") {
       try { NREQ = 0; return Response.json(await scenarios(env, Date.now(), { force: true, ecrire: url.pathname === "/scenarios-go" }), { headers: CORS }); }
       catch (e) { return Response.json({ erreur: String(e) }, { status: 500, headers: CORS }); }
@@ -4011,6 +4017,98 @@ async function scAppel(env, S, role, sys, user, exclure, log) {
       }
       if (r.status >= 500) break;
     }
+  }
+  return null;
+}
+
+// ---------- Lecture rédigée du bloc macro (19 déc. 2026, demande de tHIBS) ----------
+// Les règles fixes de scripts/macro.py calculent des FAITS (niveau dans la fourchette, écart France Allemagne, ton) mais lisent comme un
+// robot. Ici une IA gratuite (Gemini, Groq en secours) les RÉÉCRIT en texte fluide et neutre, un AUTRE modèle relit, puis des règles
+// serveur vérifient que chaque chiffre vient des données. Si quelque chose échoue, rien n'est écrit et l'appli garde la lecture par règles.
+// Fichier : data/macro/lecture.json (synthese[], lignes{ID}, asOf, sig). Essai sans écriture : /macro-lecture-test ; écrire : /macro-lecture-go
+const ML_P = "data/macro/lecture.json";
+let ML_A = 0;
+const ML_SYS = "Tu rédiges la lecture rapide du bloc « Macro en un coup d'œil » d'une appli personnelle d'investissement, pour un lecteur débutant en progrès. " +
+  "Tu reçois en JSON les chiffres du jour (valeur, variation, dates, dernières valeurs) et, pour chaque ligne, des faits déjà calculés par des règles (champ faits) qui sont exacts mais écrits sèchement. " +
+  "Réponds uniquement par un objet JSON {\"ton\": \"calme|neutre|attention\", \"synthese\": [\"paragraphe 1\", \"paragraphe 2\", \"paragraphe 3\"], \"lignes\": {\"VIX\": \"...\", ...}}. " +
+  "synthese : 2 ou 3 paragraphes de 2 à 3 phrases, écrits comme un bon chroniqueur de marché qui explique à un ami : un récit qui relie les chiffres entre eux (par exemple le retour au calme du VIX avec la hausse des indices, ou le coût de l'emprunt de la France face à l'Allemagne), pas une liste de notions. " +
+  "Commence par ce qui compte le plus aujourd'hui. Explique ce que les valeurs signifient pour un investisseur, sans réciter des définitions. " +
+  "lignes : pour chaque ligne importante (au moins le VIX, les taux à 10 ans, le dollar, l'or, le pétrole, l'inflation), 1 à 2 phrases fluides sur ce que sa valeur d'aujourd'hui raconte ; une demi-phrase de définition seulement si elle aide vraiment. " +
+  "Ton : neutre. Relativise ce qui est banal ou mécanique (un rebond après un creux, un taux qui bouge d'un centième), et alerte seulement quand les données le justifient, en disant pourquoi. Le champ ton résume l'ensemble. " +
+  "Règles strictes. 1) N'écris AUCUN chiffre qui ne figure pas dans les données fournies (tu peux arrondir : 17,39 devient 17,4). 2) Aucun conseil d'achat ou de vente, aucune prévision affirmée ; tu décris et tu expliques. " +
+  "3) N'interpelle pas le lecteur (ni tu ni vous). 4) Aucun tiret long ou demi-cadratin ; phrases complètes, jamais de style télégraphique. 5) Ne contredis jamais les faits fournis ni leur ton.";
+const ML_REL = "Tu relis une lecture de marché rédigée pour un débutant. Tu reçois les chiffres du jour (données) et le texte à contrôler. " +
+  "Réponds uniquement par {\"ok\": true} ou {\"ok\": false, \"raison\": \"...\"}. Refuse seulement si : un chiffre ou un fait n'est pas dans les données, le sens d'un effet est faux (par exemple dire qu'un VIX qui baisse signale plus de peur), " +
+  "le texte donne un conseil d'achat ou de vente, il alarme sans que les données le justifient ou minimise un vrai signal du champ faits, ou il est télégraphique ou illisible. Ne refuse pas pour une question de style mineure.";
+async function macroLecture(env, now, opts = {}) {
+  if (!env.GH_TOKEN) return { saute: "pas de jeton GitHub" };
+  if (!env.GEMINI_KEY && !env.GROQ_KEY) return { saute: "aucune clé IA" };
+  NREQ++;
+  const M = (await lireJson(env, "data/macro/latest.json")).v;
+  if (!M || !M.items) return { saute: "pas de macro" };
+  const { v, sha } = await lireJson(env, ML_P);
+  const S = v || {}; S.pause = S.pause || {};
+  const jour = parisJour(now);
+  if (!S.cpt || S.cpt.jour !== jour) S.cpt = { jour, n: 0, ok: 0, refus: 0 };
+  const items = M.items.filter(i => !i.cache && typeof i.valeur === "number");
+  const cles = ["SPX", "NDQ", "CAC40", "VIX", "US10Y", "FR10Y", "BUND10Y", "DXY", "XAUUSD", "WTI"];
+  const sig = items.map(i => i.id + ":" + (cles.includes(i.id) ? String(i.date) + ":" + Math.round(i.valeur * 10) : String(i.date))).join("|");
+  if (!opts.force && S.sig === sig) return { saute: "chiffres inchangés" };
+  if (!opts.force && S.cpt.n >= (Number(env.ML_MAX_JOUR) || 8)) return { saute: "plafond du jour atteint" };
+  const fr = items.find(i => i.id === "FR10Y"), de = items.find(i => i.id === "BUND10Y");
+  const faits = {
+    date: M.asOf || null,
+    recapDuServeur: M.regime && M.regime.recap || null,
+    lectureParRegles: M.regime && { ton: M.regime.ton, texte: M.regime.synthese } || null,
+    ecartFranceAllemagnePts: fr && de ? Math.round((fr.valeur - de.valeur) * 100) / 100 : null,
+    lignes: items.map(i => ({ id: i.id, nom: i.nom, valeur: i.valeur, unite: i.unite, variationDuJour: i.var1j ?? null, date: i.date,
+      dernieresValeurs: (i.serie || []).slice(-6), faits: i.analyse ? { ton: i.analyse.ton, texte: i.analyse.texte } : null })),
+    banquesCentrales: (M.banques || []).map(b => ({ nom: b.nom, taux: b.taux, attendu: String(b.attendu || "").slice(0, 200) })),
+    cibleInflation: 2
+  };
+  const user = JSON.stringify(faits), log = [];
+  S.cpt.n++;
+  const env2 = Object.assign({}, env, { SCEN_RECHERCHE: "non" });
+  const ecrit = await scAppel(env2, S, "ecrire", ML_SYS, user, null, log);
+  let o = null, refus = null;
+  if (!ecrit) refus = "aucun modèle n'a répondu";
+  else { try { o = scJson(ecrit.texte); } catch (x) { refus = "JSON illisible (" + ecrit.modele + ")"; } }
+  if (o) refus = mlRegles(o, faits, user);
+  let relu = null;
+  if (o && !refus) {
+    relu = await scAppel(env2, S, "relire", ML_REL, JSON.stringify({ donnees: faits, texte: { synthese: o.synthese, lignes: o.lignes } }), ecrit.modele.replace(/ \(.*$/, ""), log);
+    let a = null; if (relu) { try { a = scJson(relu.texte); } catch (x) { log.push("relecture illisible"); } }
+    if (!relu) refus = "aucun relecteur disponible";
+    else if (!a || a.ok !== true) refus = "relecture : " + String((a && a.raison) || "pas d'avis").slice(0, 200);
+  }
+  if (refus) { S.cpt.refus++; S.dernierRefus = { a: new Date(now).toISOString(), raison: refus }; }
+  else {
+    S.cpt.ok++; delete S.dernierRefus;
+    S.sig = sig; S.asOf = M.asOf || null; S.ton = ["calme", "neutre", "attention"].includes(o.ton) ? o.ton : "neutre";
+    S.synthese = o.synthese; S.lignes = o.lignes; S.par = ecrit.modele; S.relu = relu.modele; S.maj = new Date(now).toISOString();
+  }
+  if (opts.ecrire === false) return { refus, log, sortie: o, sig };
+  NREQ++;
+  const w = await gh(env, ML_P, { method: "PUT", body: JSON.stringify({ message: "Macro : lecture " + (refus ? "refusée (" + refus.slice(0, 60) + ")" : "rédigée par " + ecrit.modele), content: b64e(JSON.stringify(S) + "\n"), sha }) });
+  return { ecrit: w.ok, statut: w.status, refus, log };
+}
+function mlRegles(o, faits, user) {
+  if (!o || !Array.isArray(o.synthese) || o.synthese.length < 1 || o.synthese.length > 4) return "synthèse absente ou mal formée";
+  if (!o.lignes || typeof o.lignes !== "object") return "lignes absentes";
+  const ids = new Set(faits.lignes.map(l => l.id));
+  o.synthese = o.synthese.map(x => String(x || "").trim());
+  if (o.synthese.some(x => x.length < 40 || x.length > 600)) return "paragraphe trop court ou trop long";
+  for (const k of Object.keys(o.lignes)) { if (!ids.has(k)) { delete o.lignes[k]; continue; } o.lignes[k] = String(o.lignes[k] || "").trim(); if (o.lignes[k].length < 20 || o.lignes[k].length > 420) delete o.lignes[k]; }
+  if (Object.keys(o.lignes).length < 3) return "trop peu de lignes rédigées";
+  const textes = o.synthese.concat(Object.values(o.lignes));
+  if (textes.some(t => /[—–]/.test(t) || / - /.test(t))) return "tiret interdit";
+  if (textes.some(t => /\b(tu|toi|vous|votre|vos)\b/i.test(t))) return "le texte s'adresse au lecteur";
+  const base = [...user.matchAll(/\d+(?:[.,]\d+)?/g)].map(m => parseFloat(m[0].replace(",", ".")));
+  const petits = new Set([1, 2, 3, 5, 10, 20, 30, 40, 60]);
+  for (const t of textes) for (const m of t.matchAll(/\d+(?:[ \u00a0\u202f]\d{3})*(?:[.,]\d+)?/g)) {
+    const brut = m[0].replace(/[ \u00a0\u202f]/g, ""), n = parseFloat(brut.replace(",", ".")), d = (brut.split(/[.,]/)[1] || "").length;
+    if (petits.has(n) && d === 0) continue;
+    if (!base.some(f => Math.abs(f - n) <= 0.5 * Math.pow(10, -d) + 1e-9)) return "chiffre absent des données : " + m[0];
   }
   return null;
 }
