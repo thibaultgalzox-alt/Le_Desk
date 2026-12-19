@@ -2865,7 +2865,7 @@ $('#cfg-show')&&($('#cfg-show').onclick=e=>{const f=[...document.querySelectorAl
     if(k!==act){act=k;const b=el.querySelectorAll('button')[k];tr.style.transform='translateY('+(b.offsetTop-6)+'px)';tr.style.height=b.offsetHeight+'px'}}
   el.querySelectorAll('button').forEach((b,i)=>b.onclick=()=>{const c=document.querySelector(M[i][3]);if(c)c.scrollIntoView({behavior:'smooth',block:'start'})});
   addEventListener('scroll',maj,{passive:true});addEventListener('hashchange',()=>{act=-1;setTimeout(maj,50)});setInterval(maj,1500);setTimeout(maj,300)})();
-const DESK_VER='2026-12-19 h';
+const DESK_VER='2026-12-19 i';
 if('serviceWorker' in navigator&&location.protocol==='https:'){
   const hadCtl=!!navigator.serviceWorker.controller;let reloaded=false;
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadCtl&&!reloaded){reloaded=true;location.reload()}});
