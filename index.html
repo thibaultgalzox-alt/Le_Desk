@@ -334,6 +334,10 @@ input.rg-sw{appearance:none;-webkit-appearance:none;flex:none;box-sizing:border-
 .mz{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}.tag.up{color:var(--up)}.tag.down{color:var(--down)}
 @media(prefers-reduced-motion:no-preference){.view.on{animation:in .2s ease-out}@keyframes in{from{opacity:.4;transform:translateY(4px)}to{opacity:1}}}
 
+.dk-ov{position:fixed;inset:0;z-index:200;display:flex;align-items:center;justify-content:center;padding:22px;background:rgba(3,22,30,.55);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px);opacity:0;transition:opacity .18s}.dk-ov.on{opacity:1}
+.dk-box{width:min(340px,100%);background:var(--card);color:var(--ink);border-radius:22px;padding:22px 20px 16px;box-shadow:0 18px 50px rgba(0,0,0,.35);transform:translateY(10px) scale(.97);transition:transform .2s}.dk-ov.on .dk-box{transform:none}
+.dk-box h3{margin:0 0 8px;font:800 19px/1.2 var(--f-b)}.dk-box p{margin:0 0 18px;font-size:14.5px;line-height:1.45;color:var(--mute)}
+.dk-act{display:flex;gap:10px}.dk-act button{flex:1;border:0;border-radius:14px;padding:13px 10px;font:700 15px var(--f-b);cursor:pointer;-webkit-tap-highlight-color:transparent}.dk-no{background:var(--line);color:var(--ink)}.dk-ok{background:var(--hot);color:#fff}
 /* SwipeCarte : styles obligatoires. La pile se defile a la verticale (pan-y). */
 .sc-pile{position:relative;touch-action:pan-y}
 .sc-pile>.sc-carte{position:relative;z-index:2;will-change:transform}
@@ -1517,9 +1521,16 @@ function jToast(t){let b=$('#j-toast');if(!b){b=document.createElement('div');b.
 function jSwipe(){if(!window.SwipeCarte)return;document.querySelectorAll('#a-journal .jpile').forEach(p=>{const imp=+p.dataset.imp||1;
   SwipeCarte.brancher(p,{sens:1,tampon:null,peutPartir:()=>imp>=3?'3/3':true,onRefus:()=>jToast('Les infos 3/3 sont essentielles : elles ne se retirent pas.'),
     onPartir:p=>{const c=p.querySelector(':scope>.sc-carte');
-      if(imp===2&&!confirm('Retirer cette info 2/3 de l\'Agenda ? Elle ne reviendra plus.')){c.style.transition='transform .3s,opacity .3s';c.style.transform='';c.style.opacity='';return}
-      etq.masq=etq.masq||{};etq.masq[p.dataset.jk]=1;etqSauver();
-      p.style.height=p.offsetHeight+'px';p.offsetHeight;p.style.transition='height .25s,opacity .25s';p.style.height='0';p.style.opacity='0';setTimeout(()=>renderAgJ(),270)}})})}
+      const go=()=>{etq.masq=etq.masq||{};etq.masq[p.dataset.jk]=1;etqSauver();
+      p.style.height=p.offsetHeight+'px';p.offsetHeight;p.style.transition='height .25s,opacity .25s';p.style.height='0';p.style.opacity='0';setTimeout(()=>renderAgJ(),270)};
+      if(imp!==2){go();return}
+      deskConfirm('Retirer cette info ?','C\'est une info de niveau 2/3. Elle disparaît de l\'Agenda et n\'y reviendra plus.','Retirer','Garder').then(ok=>{if(ok)go();else{c.style.transition='transform .3s,opacity .3s';c.style.transform='';c.style.opacity=''}})}})})}
+/* Fenêtre de confirmation maison (19 déc. 2026), à la place de confirm()/alert() natifs : deskConfirm(titre,texte,oui,non) -> Promise<boolean>. */
+function deskConfirm(titre,texte,oui,non){return new Promise(res=>{const o=document.createElement('div');o.className='dk-ov';
+  o.innerHTML='<div class="dk-box" role="alertdialog" aria-modal="true" aria-label="'+esc(titre)+'"><h3>'+esc(titre)+'</h3><p>'+esc(texte)+'</p><div class="dk-act"><button type="button" class="dk-no">'+esc(non||'Annuler')+'</button><button type="button" class="dk-ok">'+esc(oui||'OK')+'</button></div></div>';
+  const fin=v=>{document.removeEventListener('keydown',kd,true);o.classList.remove('on');setTimeout(()=>o.remove(),180);res(v)},kd=e=>{if(e.key==='Escape'){e.preventDefault();fin(false)}};
+  o.addEventListener('click',e=>{if(e.target===o)fin(false)});o.querySelector('.dk-no').onclick=()=>fin(false);o.querySelector('.dk-ok').onclick=()=>fin(true);
+  document.addEventListener('keydown',kd,true);document.body.appendChild(o);requestAnimationFrame(()=>o.classList.add('on'));o.querySelector('.dk-no').focus()})}
 document.addEventListener('click',e=>{if(e.target.closest('[data-jremettre]')){etq.masq={};etqSauver();renderAgJ()}});
 function renderAgJ(){const box=$('#a-journal');if(!box)return;
   document.querySelectorAll('#agj-f button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.f===jFiltre));
@@ -2877,7 +2888,7 @@ $('#cfg-show')&&($('#cfg-show').onclick=e=>{const f=[...document.querySelectorAl
     let k=0;M.forEach((m,i)=>{const c=document.querySelector(m[2]);if(c&&c.getBoundingClientRect().top<=140)k=i});bs.forEach((b,i)=>b.classList.toggle('act',i===k))}
   bs.forEach((b,i)=>b.onclick=()=>{const c=document.querySelector(M[i][2]);if(c)c.scrollIntoView({behavior:'smooth',block:'start'})});
   addEventListener('scroll',()=>setTimeout(maj,0),{passive:true});addEventListener('hashchange',()=>setTimeout(maj,50));setInterval(maj,1000);setTimeout(maj,300)})();
-const DESK_VER='2026-12-19 m';
+const DESK_VER='2026-12-19 n';
 if('serviceWorker' in navigator&&location.protocol==='https:'){
   const hadCtl=!!navigator.serviceWorker.controller;let reloaded=false;
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadCtl&&!reloaded){reloaded=true;location.reload()}});
