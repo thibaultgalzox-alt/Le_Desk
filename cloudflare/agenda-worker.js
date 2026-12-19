@@ -227,12 +227,15 @@ async function historiqueYahoo(url) {
   if (!SYM_OK.test(s)) return Response.json({ err: "symbole invalide" }, { status: 400, headers: CORS });
   const d = Math.max(0, parseInt(url.searchParams.get("d") || "946684800", 10) || 0);
   const fin = Math.floor(Date.now() / 86400000) * 86400 + 86400;
+  // Mode intraday (courbes macro 1J / 5J) : /yh?s=^VIX&r=1d&iv=5m ou r=5d&iv=15m, cache 60 s
+  const rg = url.searchParams.get("r"), iv = url.searchParams.get("iv");
+  const intra = (rg === "1d" || rg === "5d") && (iv === "5m" || iv === "15m");
   try {
-    const r = await fetch("https://query1.finance.yahoo.com/v8/finance/chart/" + encodeURIComponent(s) + "?period1=" + d + "&period2=" + fin + "&interval=1d",
-      { headers: { "User-Agent": UA, Accept: "application/json" }, cf: { cacheTtl: 21600, cacheEverything: true } });
+    const r = await fetch("https://query1.finance.yahoo.com/v8/finance/chart/" + encodeURIComponent(s) + (intra ? "?range=" + rg + "&interval=" + iv : "?period1=" + d + "&period2=" + fin + "&interval=1d"),
+      { headers: { "User-Agent": UA, Accept: "application/json" }, cf: { cacheTtl: intra ? 60 : 21600, cacheEverything: true } });
     const t = await r.text();
     if (!r.ok || t[0] !== "{") return Response.json({ s, err: r.status }, { headers: CORS });
-    return new Response(t, { headers: Object.assign({ "Content-Type": "application/json", "Cache-Control": "public, max-age=21600" }, CORS) });
+    return new Response(t, { headers: Object.assign({ "Content-Type": "application/json", "Cache-Control": "public, max-age=" + (intra ? 60 : 21600) }, CORS) });
   } catch (e) { return Response.json({ s, err: String(e) }, { headers: CORS }); }
 }
 // Séries FRED (Fed de Saint-Louis, gratuites, sans clé) relayées à la demande (servaient à l'ancienne météo du marché, retirée le 7 déc. 2026) : GitHub Actions n'y accède pas.

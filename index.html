@@ -1035,6 +1035,35 @@ async function getFond(t){if(t in fonds)return fonds[t];fonds[t]=null;if(!db)ret
 /* ---------- MACRO ---------- */
 function lectOK(){return !!(macLect&&Array.isArray(macLect.synthese)&&macLect.synthese.length&&macLect.maj&&Date.now()-Date.parse(macLect.maj)<8*864e5)}
 function lectJour(){return !!(lectOK()&&macro&&macLect.asOf===macro.asOf)}
+/* ---------- courbes macro à durée choisie (1J, 5J, 10J, 15J, 1M) ---------- */
+let macRange=localStorage.getItem('desk-macrange')||'5J';const MAC_R=['1J','5J','10J','15J','1M'],MAC_DAYS={'10J':10,'15J':15,'1M':22},MAC_Y={SPX:'^GSPC',NDQ:'^NDX',CAC40:'^FCHI',VIX:'^VIX',US10Y:'^TNX',DXY:'DX-Y.NYB',EURUSD:'EURUSD=X',BTCUSD:'BTC-USD',XAUUSD:'GC=F',SILVER:'SI=F',COPPER:'HG=F',DAX:'^GDAXI',FTSE:'^FTSE',STOXX50:'^STOXX50E',NIKKEI:'^N225',DJI:'^DJI',RUT:'^RUT',WTI:'CL=F',BRENT:'BZ=F',NATGAS:'NG=F',US30Y:'^TYX'},MAC_IN={};
+function macItem(id){return((macro&&macro.items)||[]).find(x=>x.id===id)}
+function macChips(){return'<span class="mcr" style="display:flex;gap:6px;margin:6px 0">'+MAC_R.map(r=>'<span role="button" tabindex="0" class="mtab" data-mrg="'+r+'" aria-pressed="'+(r===macRange)+'" style="padding:3px 10px;font-size:12px;cursor:pointer">'+r+'</span>').join('')+'</span>'}
+function macChartHtml(it){return macChips()+'<span class="mcb" style="display:block"><span class="small muted">Chargement de la courbe…</span></span>'}
+async function macPoints(id,r){const it=macItem(id);if(!it)return null;const S=(it.serie||[]).filter(x=>typeof x==='number');
+  if(r==='1J'||r==='5J'){const y=MAC_Y[id];if(y){const key=id+r,c=MAC_IN[key];if(c&&Date.now()-c.at<60000)return c.p;
+    try{const base=await srvUrl();if(base){const j=await(await fetch(base+'/yh?s='+encodeURIComponent(y)+(r==='1J'?'&r=1d&iv=5m':'&r=5d&iv=15m'))).json();const R=j&&j.chart&&j.chart.result&&j.chart.result[0];
+      if(R&&R.timestamp){const q=R.indicators.quote[0].close,p=[];R.timestamp.forEach((ts,k)=>{if(q[k]!=null)p.push({v:q[k],t:ts*1000})});if(p.length>2){const o={p,intra:true,unit:r==='1J'?'5 min':'15 min'};MAC_IN[key]={at:Date.now(),p:o};return o}}}}catch(e){}}
+    const n=r==='1J'?2:5;return S.length>=2?{p:S.slice(-n-1).map((v,k,a)=>({v,l:k===a.length-1?'dernière clôture':'clôture −'+(a.length-1-k)})),intra:false,unit:'clôtures',fb:y?'Détail intraday indisponible : clôtures journalières.':'Pas de cours intraday pour cette ligne : clôtures journalières.'}:null}
+  const n=MAC_DAYS[r];return S.length>=2?{p:S.slice(-n-1).map((v,k,a)=>({v,l:k===a.length-1?'dernière clôture':'clôture −'+(a.length-1-k)})),intra:false,unit:'clôtures'}:null}
+function macDraw(box,P,it){const pts=P.p,W=300,H=100,vs=pts.map(x=>x.v),mn=Math.min(...vs),mx=Math.max(...vs),k=mx-mn||1,X=i=>2+i/(pts.length-1)*(W-4),Y=v=>H-6-(v-mn)/k*(H-12);
+  const up=vs[vs.length-1]>=vs[0],good=it.sens==='inverse'?!up:up,col=vs[vs.length-1]===vs[0]?'#6b7d8c':good?'#0d7a3c':'#c2124a',isRate=(it.unite||'')==='%'||it.id==='CURVE';
+  const fd=t=>{const d=new Date(t),z=x=>String(x).padStart(2,'0');return P.intra?(P.unit==='5 min'?'':z(d.getDate())+'/'+z(d.getMonth()+1)+' ')+z(d.getHours())+':'+z(d.getMinutes()):''};
+  const lab=x=>x.t?fd(x.t):x.l,per=P.intra?fd(pts[0].t)+' → '+fd(pts[pts.length-1].t)+' · 1 point = '+P.unit:(pts.length-1)+' séances · '+pts[0].l+' → '+pts[pts.length-1].l;
+  const rd=v=>fmt(v,it.dec??2)+(it.unite&&it.unite!=='$'&&it.unite!=='pts'?' '+esc(it.unite):it.unite==='$'?' $':'');
+  const chg=(a,b)=>isRate?(b-a>0?'+':'')+fmt(b-a,2)+' pt':(b/a-1>0?'+':'')+fmt((b/a-1)*100,2)+' %';
+  box.innerHTML='<span class="mcv" style="display:block;font-size:13px"><b>'+rd(vs[vs.length-1])+'</b> <span class="'+cls(good?1:-1)+'">'+chg(vs[0],vs[vs.length-1])+'</span> <span class="muted">sur la période</span></span>'
+   +'<svg viewBox="0 0 '+W+' '+H+'" style="width:100%;height:auto;display:block;touch-action:pan-y;cursor:crosshair" class="mcs"><polyline fill="none" stroke="'+col+'" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke" points="'+pts.map((x,i)=>X(i).toFixed(1)+','+Y(x.v).toFixed(1)).join(' ')+'"/><line class="mcl" y1="0" y2="'+H+'" stroke="currentColor" stroke-opacity=".4" stroke-width="1" vector-effect="non-scaling-stroke" style="display:none"/><circle class="mcd" r="3.5" fill="'+col+'" style="display:none"/></svg>'
+   +'<span class="mcr2 small muted" style="display:block;min-height:16px">'+esc(per)+'</span>'+(P.fb?'<span class="small" style="display:block;color:#c77700">'+esc(P.fb)+'</span>':'');
+  const sv=box.querySelector('svg'),L=box.querySelector('.mcl'),D=box.querySelector('.mcd'),T=box.querySelector('.mcr2'),V=box.querySelector('.mcv');
+  const mv=e=>{const b=sv.getBoundingClientRect(),f=Math.max(0,Math.min(1,(e.clientX-b.left)/b.width)),i=Math.round(f*(pts.length-1)),x=X(i);L.setAttribute('x1',x);L.setAttribute('x2',x);L.style.display='';D.setAttribute('cx',x);D.setAttribute('cy',Y(pts[i].v));D.style.display='';
+    V.innerHTML='<b>'+rd(pts[i].v)+'</b> <span class="'+cls(good?1:-1)+'">'+chg(vs[0],pts[i].v)+'</span> <span class="muted">depuis le début</span>';T.textContent=lab(pts[i])};
+  const lv=()=>{L.style.display='none';D.style.display='none';V.innerHTML='<b>'+rd(vs[vs.length-1])+'</b> <span class="'+cls(good?1:-1)+'">'+chg(vs[0],vs[vs.length-1])+'</span> <span class="muted">sur la période</span>';T.textContent=per};
+  sv.addEventListener('pointermove',mv);sv.addEventListener('pointerdown',mv);sv.addEventListener('pointerleave',lv);sv.addEventListener('pointerup',e=>{if(e.pointerType!=='mouse')lv()})}
+async function macChartFill(el){const id=el.dataset.mid,it=macItem(id),b=el.querySelector('.mcb');if(!it||!b)return;const r=macRange;const P=await macPoints(id,r);if(r!==macRange)return;if(!P)b.innerHTML='<span class="small muted">Pas assez de données pour tracer la courbe.</span>';else macDraw(b,P,it)}
+function macChartAll(){document.querySelectorAll('.mc').forEach(el=>{const row=el.closest('.rw');if(row&&row.getAttribute('aria-expanded')!=='true')return;macChartFill(el)})}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-mrg]');if(b){e.stopPropagation();macRange=b.dataset.mrg;try{localStorage.setItem('desk-macrange',macRange)}catch(x){}document.querySelectorAll('[data-mrg]').forEach(x=>x.setAttribute('aria-pressed',x.dataset.mrg===macRange));macChartAll();return}
+  if(e.target.closest('.mc')){e.stopPropagation();return}const rw=e.target.closest('.rw[data-mt]');if(rw)setTimeout(macChartAll,0)},true);
 function renderMacro(){
   const box=$('#m-tiles');
   if(!macro||!macro.items||!macro.items.length){$('#m-meta').textContent='Pas encore de données macro';return}
@@ -1057,13 +1086,14 @@ function renderMacro(){
   const scol=it=>it.var1j==null||it.var1j===0?'#6b7d8c':(it.sens==='inverse'?-it.var1j:it.var1j)>0?'#0d7a3c':'#c2124a';
   const spk=(it,n,w,h)=>{const sr=(it.serie||[]).slice(-n).filter(x=>typeof x==='number');if(sr.length<2)return'';const mn=Math.min(...sr),mx=Math.max(...sr),k=mx-mn||1;
     return'<svg width="'+(w||'100%')+'" height="'+h+'" viewBox="0 0 100 '+h+'" preserveAspectRatio="none"><polyline vector-effect="non-scaling-stroke" points="'+sr.map((v,i)=>(i/(sr.length-1)*96+2).toFixed(1)+','+(h-3-(v-mn)/k*(h-6)).toFixed(1)).join(' ')+'" fill="none" stroke="'+scol(it)+'" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg>'};
+  const macChartBox=it=>'<span class="mc" data-mid="'+esc(it.id)+'" style="display:block">'+macChartHtml(it)+'</span>';
   const perS=(it,n)=>{const k=Math.min(n,(it.serie||[]).filter(x=>typeof x==='number').length);return k<2?'':'Courbe : '+k+' dernières clôtures'+(it.date?', jusqu\'au '+esc(shortD(it.date)):'')+' ; variation : veille → dernière clôture'};
   const anaT=it=>lectJour()&&macLect.lignes&&macLect.lignes[it.id]||(it.analyse&&it.analyse.texte)||'';
   const tn=it=>(it.analyse&&it.analyse.ton)||'neutre';
   const anaH=it=>anaT(it)?`<span class="ana ${esc(tn(it))}"><b>${tn(it)==='attention'?'À surveiller':tn(it)==='calme'?'Calme':'Lecture'}</b> ${esc(anaT(it))}</span><br>`:'';
   const anaB=it=>anaT(it)?`<div class="ana ${esc(tn(it))}"><b>${tn(it)==='attention'?'À surveiller':tn(it)==='calme'?'Calme':'Lecture'}</b> ${esc(anaT(it))}</div>`:'';
   const mkRow=it=>{it=adj(it);
-    return`<button class="rw" type="button" aria-expanded="false" data-mt><span class="n">${it.analyse&&it.analyse.ton==='attention'?'<i class="adot" title="À surveiller"></i>':''}${esc(it.nom)}</span><span class="v">${fv(it)}</span><span class="c"><span class="${ccl(it)}">${fch(it,it.var1j)}</span></span><span class="sp" title="${esc(perS(it,8))}">${spk(it,8,56,18)}</span><span class="lec" hidden>${anaH(it)}${perS(it,8)?perS(it,8)+'<br>':''}${it.var1m!=null?'Sur 1 mois : <span class="'+cls(it.var1m)+'">'+fch(it,it.var1m)+'</span><br>':''}${esc(it.lecture||'')}<br><span class="small">${esc(it.source||'')}${it.date?' · '+esc(shortD(it.date)):''}</span></span></button>`};
+    return`<button class="rw" type="button" aria-expanded="false" data-mt><span class="n">${it.analyse&&it.analyse.ton==='attention'?'<i class="adot" title="À surveiller"></i>':''}${esc(it.nom)}</span><span class="v">${fv(it)}</span><span class="c"><span class="${ccl(it)}">${fch(it,it.var1j)}</span></span><span class="sp" title="${esc(perS(it,8))}">${spk(it,8,56,18)}</span><span class="lec" hidden>${macChartBox(it)}${anaH(it)}${it.var1m!=null?'Sur 1 mois : <span class="'+cls(it.var1m)+'">'+fch(it,it.var1m)+'</span><br>':''}${esc(it.lecture||'')}<br><span class="small">${esc(it.source||'')}${it.date?' · '+esc(shortD(it.date)):''}</span></span></button>`};
   /* maquette D (19 déc.) : un onglet par thème, grande carte vedette puis liste ; le VIX a sa jauge (maquette C) */
   const TL={'Volatilité et refuges':'Volatilité','Matières premières':'Matières','Inflation et emploi':'Inflation'};
   const tabs=groups.map(g=>({k:g.n,l:TL[g.n]||g.n,g}));if(macro.banques&&macro.banques.length)tabs.push({k:'Banques centrales',l:'Banques',b:true});
@@ -1073,9 +1103,10 @@ function renderMacro(){
   else{const arr=T.g.a.map(adj);let rest=arr,hero='';const vx=arr.find(x=>x.id==='VIX'&&typeof x.valeur==='number');
     if(vx){rest=arr.filter(x=>x!==vx);const v=vx.valeur,pos=Math.min(v/40,1)*100,sr=(vx.serie||[]).filter(x=>typeof x==='number'),was=sr.length>5?sr[sr.length-6]:null;
       hero=`<div class="hero"><div class="hn">Peur du marché (VIX)</div><div class="gau"><i style="left:calc(${pos}% - 3px)"></i></div><div class="gz"><span>0 calme</span><span>20</span><span>30</span><span>40+ panique</span></div><div class="hv"><b>${fmt(v,2)}</b> <span class="${ccl(vx)}">${fch(vx,vx.var1j)}</span>${was!=null?' <span class="mu">· était à '+fmt(was,1)+' il y a 5 séances</span>':''}</div>${anaB(vx)}</div>`}
-    else if(arr.length){const h=arr[0];rest=arr.slice(1);hero=`<div class="hero"><div class="hn">${esc(h.nom)}</div><div class="hv"><b>${fv(h)}</b> <span class="${ccl(h)}">${fch(h,h.var1j)}</span></div>${spk(h,20,'100%',38)}<div class="mu" style="font-size:12px">${perS(h,20)}</div>${anaB(h)}</div>`}
+    else if(arr.length){const h=arr[0];rest=arr.slice(1);hero=`<div class="hero"><div class="hn">${esc(h.nom)}</div><div class="hv"><b>${fv(h)}</b> <span class="${ccl(h)}">${fch(h,h.var1j)}</span></div>${macChartBox(h)}${anaB(h)}</div>`}
     body=hero+(rest.length?`<div class="rows">${rest.map(mkRow).join('')}</div>`:'')}
   box.innerHTML=`<div class="mg"><div class="mtabs">${tabs.map(t=>`<button class="mtab" type="button" data-mtab="${esc(t.k)}" aria-pressed="${t.k===macTab}">${esc(t.l)}</button>`).join('')}</div>${body}</div>`;
+  macChartAll();
 }
 
 /* ---------- ATTENTION + BRIEF ---------- */
@@ -2958,7 +2989,7 @@ $('#cfg-show')&&($('#cfg-show').onclick=e=>{const f=[...document.querySelectorAl
     let k=0;M.forEach((m,i)=>{const c=document.querySelector(m[2]);if(c&&c.getBoundingClientRect().top<=140)k=i});bs.forEach((b,i)=>b.classList.toggle('act',i===k))}
   bs.forEach((b,i)=>b.onclick=()=>{const c=document.querySelector(M[i][2]);if(c&&c.tagName==='DETAILS')c.open=true;if(c)c.scrollIntoView({behavior:'smooth',block:'start'})});
   addEventListener('scroll',()=>setTimeout(maj,0),{passive:true});addEventListener('hashchange',()=>setTimeout(maj,50));setInterval(maj,1000);setTimeout(maj,300)})();
-const DESK_VER='2026-12-20 j';
+const DESK_VER='2026-12-20 k';
 if('serviceWorker' in navigator&&location.protocol==='https:'){
   const hadCtl=!!navigator.serviceWorker.controller;let reloaded=false;
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadCtl&&!reloaded){reloaded=true;location.reload()}});
