@@ -133,7 +133,19 @@ def bundesbank():
 def stooq(s):
     rows = list(csv.reader(io.StringIO(get('https://stooq.com/q/d/l/?s=%s&i=d' % s))))
     out = [(r[0], float(r[4])) for r in rows[1:] if len(r) > 4 and re.match(r'\d{4}-\d{2}-\d{2}', r[0])]
+    if not out:
+        raise ValueError('Stooq n\'a rien renvoyé pour ' + s)
     return out[-30:], 'Stooq'
+
+def cnbc(sym):
+    """taux d'État par CNBC (cours courant + clôture de la veille) : sert au 10 ans français, que Yahoo et la Bundesbank n'ont pas"""
+    d = json.loads(get('https://quote.cnbc.com/quote-html-webservice/restQuote/symbolType/symbol?symbols=%s&requestMethod=itv&noform=1&partnerId=2&fund=1&exthrs=1&output=json&events=1' % sym))
+    q = d['FormattedQuoteResult']['FormattedQuote'][0]
+    num = lambda x: float(re.sub(r'[^0-9.\-]', '', str(x)))
+    last, prev = num(q['last']), num(q['previous_day_closing'])
+    t = datetime.fromtimestamp(int(q['last_time_msec']) / 1000, timezone.utc).astimezone(PARIS)
+    dj = t.strftime('%Y-%m-%d')
+    return [(veille_ouvree(dj), prev), (dj, last)], 'CNBC'
 
 def treasury(col):
     """rendement du Trésor américain (courbe officielle du jour, home.treasury.gov), colonne « 2 Yr » ou « 10 Yr »"""
@@ -156,7 +168,7 @@ def sources(i):
     if i == 'BUND10Y':
         return [bundesbank, lambda: stooq('10dey.b')]
     if i == 'FR10Y':
-        return [lambda: stooq('10fry.b')]
+        return [lambda: stooq('10fry.b'), lambda: cnbc('FR10Y')]
     if i in YSYM:
         return [lambda: yahoo(YSYM[i])]
     return []
