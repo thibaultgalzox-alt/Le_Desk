@@ -106,6 +106,17 @@ class Fraicheur(unittest.TestCase):
         self.assertIn('17,39', r['texte']); self.assertIn('+1,53 %', r['texte']); self.assertNotIn('22', r['texte'])
         self.assertTrue(r['titre'].startswith('Les actions rebondissent fortement'))
 
+    def test_analyse_neutre_et_alerte(self):
+        m = {'items': [ligne('VIX', '2026-12-18'), ligne('FR10Y', '2026-12-18'), ligne('BUND10Y', '2026-12-18')]}
+        m['items'][0].update(valeur=35.0, var1j=12.0, serie=[20, 21, 22, 22, 23, 24, 30, 35])
+        m['items'][1].update(valeur=4.5, var1j=0.0, unite='%'); m['items'][2].update(valeur=3.2, var1j=0.0, unite='%')
+        s = macro.analyser(m)
+        self.assertEqual(m['items'][0]['analyse']['ton'], 'attention')
+        self.assertEqual(s['ton'], 'attention')
+        self.assertIn('pas un conseil', s['texte'])
+        m['items'][0].update(valeur=12.0, var1j=0.0); m['items'][1]['valeur'] = 3.6
+        self.assertEqual(macro.analyser(m)['ton'], 'neutre')
+
 
 if __name__ == '__main__':
     unittest.main()

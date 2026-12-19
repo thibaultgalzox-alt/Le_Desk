@@ -302,6 +302,125 @@ def regime(macro):
         ph.append('Taux à 10 ans : ' + ', '.join(t) + '.')
     return {'titre': titre, 'texte': ' '.join(ph), 'date': d, 'source': 'Calculé par le serveur sur les chiffres des tuiles'}
 
+def _stats(serie, var):
+    """(position 0..1 dans la fourchette récente, nombre de séances, mouvement du jour en multiple de l'écart type habituel)"""
+    v = [x for x in (serie or []) if isinstance(x, (int, float))]
+    if len(v) < 6:
+        return None, len(v), None
+    mn, mx = min(v), max(v)
+    pos = (v[-1] - mn) / (mx - mn) if mx > mn else 0.5
+    d = [b - a for a, b in zip(v, v[1:])]
+    mu = sum(d) / len(d)
+    sd = (sum((x - mu) ** 2 for x in d) / len(d)) ** 0.5
+    ref = v[-1] - v[-2] if var is None else None
+    return pos, len(v), (abs(d[-1]) / sd if sd else None)
+
+def _fr(x, n=2):
+    return ('%.*f' % (n, x)).replace('.', ',')
+
+def analyser(macro):
+    """19 déc. 2026 : lecture neutre de chaque ligne (calme / neutre / à surveiller), calculée par règles fixes, sans IA ni coût.
+    Écrit it['analyse'] = {ton, texte} et renvoie la synthèse {ton, titre, texte}. Jamais de conseil : on décrit, on relativise ou on alerte."""
+    its = {x.get('id'): x for x in macro.get('items', []) if isinstance(x.get('valeur'), (int, float))}
+    vus = []   # (ton, phrase courte de synthèse)
+
+    def poser(i, ton, texte):
+        it = its[i]
+        pos, n, z = _stats(it.get('serie'), None)
+        ctx = ''
+        if pos is not None and n >= 10:
+            ctx = ' Le niveau actuel est ' + ('près du haut' if pos > 0.85 else 'près du bas' if pos < 0.15 else 'au milieu') + ' de sa fourchette des %d dernières séances.' % n
+        if z is not None and z >= 2.5:
+            ctx += ' Le mouvement du jour est inhabituel (bien plus grand que d\'ordinaire).'
+            ton = 'attention' if ton == 'neutre' else ton
+        it['analyse'] = {'ton': ton, 'texte': texte + ctx}
+
+    vix = its.get('VIX')
+    if vix:
+        v, c = vix['valeur'], vix.get('var1j') or 0
+        if v < 15:
+            t, x = 'calme', 'Niveau bas : les investisseurs achètent peu de protection, le marché est confiant. Un VIX très bas peut aussi traduire de la complaisance.'
+        elif v < 20:
+            t, x = 'neutre', 'Niveau modéré, dans la zone habituelle : pas de stress particulier.'
+        elif v < 30:
+            t, x = 'attention', 'Niveau élevé : les investisseurs paient plus cher pour se protéger, signe de nervosité.'
+        else:
+            t, x = 'attention', 'Niveau de stress : les marchés anticipent de fortes variations.'
+        if c <= -8:
+            x += ' La chute du jour (%s %%) ressemble à un retour au calme après un pic : à relativiser tant qu\'elle ne dure pas plusieurs séances.' % _fr(c, 1)
+        elif c >= 8:
+            x += ' La hausse du jour (+%s %%) montre une tension qui monte vite.' % _fr(c, 1)
+        poser('VIX', t, x)
+        vus.append((t, 'la peur est ' + ('faible' if v < 15 else 'modérée' if v < 20 else 'élevée' if v < 30 else 'extrême') + ' (VIX ' + _fr(v) + ')'))
+    for i, nom in (('US10Y', 'américain'), ('FR10Y', 'français'), ('BUND10Y', 'allemand')):
+        if i in its:
+            v, c = its[i]['valeur'], its[i].get('var1j') or 0
+            t = 'neutre'
+            x = 'Le taux à 10 ans %s est le coût d\'emprunt de l\'État à long terme, la référence des crédits et de la valorisation des actions.' % nom
+            x += ' ' + ('Il monte, ce qui pèse plutôt sur les valeurs de croissance.' if c >= 0.05 else 'Il baisse, ce qui allège la pression sur les valeurs de croissance.' if c <= -0.05 else 'Peu de mouvement aujourd\'hui.')
+            poser(i, t, x)
+    fr, de, us = its.get('FR10Y'), its.get('BUND10Y'), its.get('US10Y')
+    if fr and de:
+        e = fr['valeur'] - de['valeur']
+        t = 'attention' if e >= 1.0 else 'neutre'
+        txt = 'Écart France moins Allemagne : %s pt. ' % _fr(e) + ('Au-dessus de 1 pt, le marché demande une prime de risque notable pour prêter à la France : à surveiller.' if e >= 1.0 else 'Écart dans la zone habituelle, sans signal particulier.')
+        its['FR10Y']['analyse']['texte'] += ' ' + txt
+        its['FR10Y']['analyse']['ton'] = t if its['FR10Y']['analyse']['ton'] == 'neutre' else its['FR10Y']['analyse']['ton']
+        vus.append((t, 'l\'écart France Allemagne est de %s pt' % _fr(e)))
+    cv = its.get('CURVE')
+    if cv:
+        v = cv['valeur']
+        t = 'attention' if v < 0 else 'neutre'
+        poser('CURVE', t, ('Courbe inversée (le 2 ans rapporte plus que le 10 ans) : historiquement un signal de ralentissement, mais imparfait et sans calendrier.' if v < 0 else
+                           'Courbe positive, donc normale : le 10 ans rapporte plus que le 2 ans.' if v >= 0.5 else
+                           'Courbe presque plate (%s pt) : le marché ne voit ni forte croissance ni récession imminente.' % _fr(v)))
+    if 'DXY' in its:
+        c = its['DXY'].get('var1j') or 0
+        poser('DXY', 'neutre', 'Le dollar face à un panier de devises. Un dollar fort renchérit les matières premières et pèse sur les pays émergents et les multinationales américaines.' + (' Il progresse aujourd\'hui.' if c > 0.3 else ' Il recule aujourd\'hui.' if c < -0.3 else ''))
+    if 'EURUSD' in its:
+        poser('EURUSD', 'neutre', 'Combien de dollars vaut un euro. Un euro bas favorise les exportateurs européens et renchérit ce que l\'Europe importe en dollars (énergie).')
+    if 'XAUUSD' in its:
+        c = its['XAUUSD'].get('var1j'); sp = its.get('SPX', {}).get('var1j')
+        x = 'Valeur refuge : elle monte quand les investisseurs cherchent de la sécurité ou doutent des monnaies.'
+        if sp is not None and c is not None and sp > 0.5 and c < 0:
+            x += ' Qu\'elle recule alors que les actions montent va dans le sens d\'un appétit pour le risque.'
+        poser('XAUUSD', 'neutre', x)
+        vus.append(('neutre', 'l\'or ' + ('recule' if (c or 0) < 0 else 'progresse')))
+    if 'WTI' in its:
+        v = its['WTI']['valeur']
+        t = 'attention' if v >= 95 or v <= 55 else 'neutre'
+        poser('WTI', t, 'Prix du baril américain. ' + ('Au-dessus de 95 $, il alimente l\'inflation et pèse sur les consommateurs.' if v >= 95 else 'Sous 55 $, il peut signaler une demande faible.' if v <= 55 else 'Niveau intermédiaire, sans pression marquée sur l\'inflation.'))
+    if 'COPPER' in its:
+        poser('COPPER', 'neutre', 'Le cuivre sert d\'indicateur de l\'activité industrielle mondiale : il suit la demande de l\'industrie et de la construction.')
+    for i, nom in (('CPI', 'des prix à la consommation américains'), ('PCECORE', 'de l\'indice PCE de base, celui que suit la Fed'), ('HICP', 'des prix en zone euro')):
+        if i in its:
+            v = its[i]['valeur']
+            t = 'attention' if v >= 3 else 'neutre'
+            poser(i, t, 'Hausse sur un an %s : %s %%, pour une cible de 2 %% des banques centrales. ' % (nom, _fr(v, 1)) + ('Nettement au-dessus de la cible : les taux élevés peuvent durer.' if v >= 3 else 'Proche de la cible.' if v < 2.5 else 'Un peu au-dessus de la cible.'))
+            if t == 'attention' and not any('inflation' in p for _, p in vus):
+                vus.append((t, 'l\'inflation reste au-dessus de la cible de 2 %'))
+    if 'UNRATE' in its:
+        v = its['UNRATE']['valeur']
+        poser('UNRATE', 'attention' if v >= 5 else 'neutre', 'Taux de chômage américain : ' + ('au-dessus de 5 %, le marché de l\'emploi se détend nettement.' if v >= 5 else 'niveau bas, signe d\'un marché de l\'emploi solide, ce qui entretient l\'inflation des salaires.'))
+    spx, ndq = its.get('SPX'), its.get('NDQ')
+    for x in (spx, ndq):
+        if x and abs(x.get('var1j') or 0) >= 2:
+            vus.append(('attention', 'séance forte sur les actions (%s %%)' % _fr(x['var1j'], 1).replace('-', '−')))
+            break
+    if not vus:
+        return None
+    ton = 'attention' if sum(1 for t, _ in vus if t == 'attention') >= 2 else 'neutre' if any(t == 'attention' for t, _ in vus) else 'calme' if all(t == 'calme' for t, _ in vus) else 'neutre'
+    titre = {'calme': 'Lecture d\'ensemble : calme', 'neutre': 'Lecture d\'ensemble : neutre', 'attention': 'Lecture d\'ensemble : à surveiller'}[ton]
+    a = [p for t, p in vus if t == 'attention']
+    b = [p for t, p in vus if t != 'attention']
+    texte = ''
+    if a:
+        texte += 'Points à surveiller : ' + ', '.join(a) + '. '
+    if b:
+        texte += 'Plutôt rassurant ou neutre : ' + ', '.join(b) + '. '
+    texte += 'Description des chiffres, pas un conseil.'
+    return {'ton': ton, 'titre': titre, 'texte': texte}
+
 def est_retard(a):
     return bool(re.search(r'en retard|datent du|faute de clôture', (a.get('titre', '') + ' ' + a.get('texte', '')), re.I))
 
@@ -327,6 +446,13 @@ def main():
         fixed, still = complete(macro)
         r = regime(macro)
         if r:
+            try:
+                sy = analyser(macro)
+            except Exception as e:
+                print('analyse en échec :', e, file=sys.stderr); sy = None
+            if sy:
+                r['recap'] = r['texte']
+                r.update(ton=sy['ton'], lecture=sy['titre'], synthese=sy['texte'])
             macro['regime'] = r
         b = bloc(still)
         macro['attention'] = [x for x in macro.get('attention', []) if not est_retard(x)] + ([b] if b else [])
