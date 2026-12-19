@@ -1129,6 +1129,14 @@ function evDays(ev){let h='',last=null;for(const e of ev){if(e.jour!==last){last
 function evIsToday(e){const m=String(e.jour||'').toLowerCase().match(/(\d{1,2})\s+([a-zéû]+)/);if(!m)return false;const k=Object.keys(MOIS_FR).find(x=>m[2].startsWith(x));const n=new Date();return k!=null&&+m[1]===n.getDate()&&MOIS_FR[k]===n.getMonth()}
 function evHtml(ev){return ev.map(e=>`<div class="ev${evIsToday(e)?' td':''}${(e.importance||0)>=3?' imp3':''}" role="button" tabindex="0" aria-expanded="false" data-ev><div>${/^\s*\d{1,2}[:h]\d{2}\s*$/.test(e.heure||'')||!e.heure?'<div class="t">'+esc(e.heure||'')+'</div>':'<div class="t tx">'+esc(/apr[eè]s/i.test(e.heure)?'After-market':/avant/i.test(e.heure)?'Pre-market':e.heure)+'</div>'}<div class="d">${esc(e.jour||'')}<br>${esc(e.zone||'')}</div></div><div><h3>${esc(e.nom)}</h3>${evManque(e)?'<div class="small warn" style="margin:2px 0 4px">⚠ '+esc(evManque(e))+'</div>':R(e)&&R(e).provisoire?'<div class="small" style="margin:2px 0 4px;color:var(--up)">● En cours : '+esc(R(e).valeur)+'</div>':''}<div class="small">${[1,2,3].map(i=>'<span class="imp'+(i<=(e.importance||1)?' on':'')+'"></span>').join('')} ${e.consensus?'Attendu : <b>'+esc(e.consensus)+'</b>':''}${e.precedent?' · Précédent : '+esc(e.precedent):''}</div><div class="evx" hidden><p style="margin:6px 0 0">${esc(e.pourquoi||'')}</p>${e.siPlusHaut||e.siPlusBas?`<div class="ifs"><div class="${R(e)&&R(e).sens==='haut'?'hit':''}"><b class="down">Si plus haut que prévu</b>${esc(e.siPlusHaut||'')}</div><div class="${R(e)&&R(e).sens==='bas'?'hit':''}"><b class="up">Si plus bas que prévu</b>${esc(e.siPlusBas||'')}</div>${resBox(e)}</div>`:(R(e)?`<div class="ifs">${resBox(e)}</div>`:'')}</div></div></div>`).join('')}
 /* Brief unique (19 déc. 2026, demande de tHIBS) : rappel de la séance d'hier (brief.hier), puis le brief du jour. */
+/* « Ce qui a bougé hier » : le serveur propose la cause (vérifiée, sourcée), le brief arbitre.
+   Cause du serveur établie = affichée avec sa fiabilité ; sinon texte du brief, marqué « non recoupé » ; sinon aveu clair. */
+function mvArbitre(m,date){const P=date&&MVJ.pq[date]&&MVJ.pq[date].items&&MVJ.pq[date].items['mvt:'+m.t+':'+date],c=P&&P.cause,br=String(m.pourquoi||'').trim();
+  const aucune=/pas de nouvelle|aucune (nouvelle|cause)|non trouvée|introuvable/i.test(br);
+  if(c&&c.oui){const cf=PQ_CONF[c.confiance]||['',''];const calc=c.categorie==='marche'||c.categorie==='secteur'||!c.confiance;
+    return'<div><p>'+esc(c.texte||'')+(c.apresCoup?' <span class="tag">rapporté après coup</span>':'')+'</p><p class="small muted" style="margin:3px 0 0">'+(calc?'Calculé par le serveur sur les cours':'Cause vérifiée par le serveur'+(c.confiance?' · <span class="tag '+cf[1]+'">'+esc(cf[0])+'</span>':''))+(c.source&&safeUrl(c.source.lien)?' · <a href="'+esc(c.source.lien)+'" target="_blank" rel="noopener">'+esc(c.source.media||'source')+'</a>':'')+'</p></div>'}
+  if(br&&!aucune)return'<div><p>'+esc(br)+'</p><p class="small muted" style="margin:3px 0 0">Avis du brief, non recoupé par le serveur</p></div>';
+  return'<div><p>'+(br?esc(br):'Aucune cause établie.')+'</p><p class="small muted" style="margin:3px 0 0">Ni le serveur ni le brief n\'ont trouvé de source fiable : mieux vaut ne rien conclure.</p></div>'}
 const hier=()=>(brief&&brief.hier)||soir;
 function renderBrief(){
   const B=brief,H=hier();
@@ -1145,7 +1153,7 @@ function renderBrief(){
   if(H&&H.titre&&B.titre)h+='<h3 class="bf-h">'+esc(B.titre)+'</h3>';
   h+=paras(B.contexte);
   if(H&&((H.mouvements&&H.mouvements.length)||H.retenir))h+='<section class="bf-mv"><h3 class="bf-mv-h">Ce qui a bougé hier'+(H.date?' <span>'+esc(shortD(H.date))+'</span>':'')+'</h3>'
-      +(H.mouvements&&H.mouvements.length?H.mouvements.map(m=>`<div class="bf-mv-r"><div class="bf-mv-k"><button class="chip" data-t="${esc(m.t)}">${esc(m.t)}</button><b class="${cls(num(m.var))}">${esc(m.var)}</b></div><p>${esc(m.pourquoi||'')}</p></div>`).join(''):'')
+      +(H.mouvements&&H.mouvements.length?H.mouvements.map(m=>`<div class="bf-mv-r"><div class="bf-mv-k"><button class="chip" data-t="${esc(m.t)}">${esc(m.t)}</button><b class="${cls(num(m.var))}">${esc(m.var)}</b></div>${mvArbitre(m,H.date)}</div>`).join(''):'')
       +(H.retenir?'<p class="note"><b>À retenir.</b> '+esc(H.retenir)+'</p>':'')+'</section>';
   if(B.sources&&B.sources.length)h+='<details class="bf-src"><summary>sources</summary><p class="small">'+B.sources.filter(s=>safeUrl(s.url)).map(s=>'<a href="'+esc(s.url)+'" target="_blank" rel="noopener">'+esc(s.titre)+'</a>').join(' · ')+'</p></details>';
   $('#b-context').innerHTML=h;
@@ -2914,7 +2922,7 @@ $('#cfg-show')&&($('#cfg-show').onclick=e=>{const f=[...document.querySelectorAl
     let k=0;M.forEach((m,i)=>{const c=document.querySelector(m[2]);if(c&&c.getBoundingClientRect().top<=140)k=i});bs.forEach((b,i)=>b.classList.toggle('act',i===k))}
   bs.forEach((b,i)=>b.onclick=()=>{const c=document.querySelector(M[i][2]);if(c)c.scrollIntoView({behavior:'smooth',block:'start'})});
   addEventListener('scroll',()=>setTimeout(maj,0),{passive:true});addEventListener('hashchange',()=>setTimeout(maj,50));setInterval(maj,1000);setTimeout(maj,300)})();
-const DESK_VER='2026-12-19 t';
+const DESK_VER='2026-12-19 u';
 if('serviceWorker' in navigator&&location.protocol==='https:'){
   const hadCtl=!!navigator.serviceWorker.controller;let reloaded=false;
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadCtl&&!reloaded){reloaded=true;location.reload()}});
@@ -3347,7 +3355,7 @@ const MVJ={docs:{},pq:{},at:0,busy:null};
 async function mvLoad(force){if(!db)return;if(MVJ.busy)return MVJ.busy;if(!force&&Date.now()-MVJ.at<120000)return;
   MVJ.busy=(async()=>{const L=[0,-1,-2,-3].map(isoAdd);await Promise.all(L.map(async d=>{if(d!==TODAY&&d in MVJ.docs&&Date.now()-MVJ.at<9e5)return;try{const s=await db.doc('journal/'+d).get();MVJ.docs[d]=s.exists?s.data():null}catch(e){}
       try{const s=await db.doc('pourquoi/'+d).get();MVJ.pq[d]=s.exists?s.data():null}catch(e){}}));
-    MVJ.at=Date.now();MVJ.busy=null;feedSoon();const w=$('#why-box');if(w&&whyT&&whyFor){const t=whyT;whyFor='';const q=FQ[t]&&FQ[t].q;if(q)ficheWhy(t,q)}})();return MVJ.busy}
+    MVJ.at=Date.now();MVJ.busy=null;feedSoon();try{if(brief)renderBrief()}catch(x){}const w=$('#why-box');if(w&&whyT&&whyFor){const t=whyT;whyFor='';const q=FQ[t]&&FQ[t].q;if(q)ficheWhy(t,q)}})();return MVJ.busy}
 /* dernier mouvement d'un titre (moins de 20 h) ; tous : ceux de la dernière séance */
 function mvtOf(t){let best=null;for(const J of Object.values(MVJ.docs))for(const e of(J&&J.evenements)||[]){if(e.type!=='mouvement'||!(e.tickers||[]).includes(t))continue;const d=e.donnees||{};if(!best||(d.a||'')>(best.donnees.a||''))best=e}
   return best&&Date.now()-Date.parse(best.donnees.a)<20*36e5?best:null}
