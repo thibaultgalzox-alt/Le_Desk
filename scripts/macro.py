@@ -155,6 +155,8 @@ def sources(i):
         return [lambda: treasury('2 Yr'), lambda: yahoo('2YY=F')]
     if i == 'BUND10Y':
         return [bundesbank, lambda: stooq('10dey.b')]
+    if i == 'FR10Y':
+        return [lambda: stooq('10fry.b')]
     if i in YSYM:
         return [lambda: yahoo(YSYM[i])]
     return []
@@ -238,6 +240,55 @@ def courbe(macro, fixed):
     c['lecture'] = 'Écart de %s pt entre le 10 ans et le 2 ans au %s.' % (str(v).replace('.', ','), jour(a['date']))
     fixed.append('CURVE')
 
+FR10Y = {'id': 'FR10Y', 'groupe': 'Taux', 'nom': 'Taux 10 ans français', 'unite': '%', 'dec': 2, 'valeur': None, 'var1j': None,
+         'var1m': None, 'date': '', 'serie': [], 'source': 'Stooq'}
+
+def preparer(macro):
+    """19 déc. : ajoute la ligne FR10Y (10 ans français) si elle manque ; le 2 ans US reste relevé pour la courbe mais n'est plus affiché"""
+    its = macro.setdefault('items', [])
+    if not any(x.get('id') == 'FR10Y' for x in its):
+        k = next((n for n, x in enumerate(its) if x.get('id') == 'US10Y'), -1)
+        its.insert(k + 1, dict(FR10Y))
+    for x in its:
+        if x.get('id') == 'US2Y':
+            x['cache'] = True
+
+def vir(x, d=2, signe=False):
+    t = ('%+.*f' if signe else '%.*f') % (d, x)
+    return t.replace('.', ',')
+
+def regime(macro):
+    """titre et texte du haut du bloc macro, calculés sur les mêmes chiffres que les tuiles (plus de texte figé du brief)"""
+    m = {x.get('id'): x for x in macro.get('items', []) if isinstance(x.get('valeur'), (int, float))}
+    spx, ndq, vix = m.get('SPX'), m.get('NDQ'), m.get('VIX')
+    vs = [x['var1j'] for x in (spx, ndq) if x and x.get('var1j') is not None]
+    if not vs:
+        return None
+    moy = sum(vs) / len(vs)
+    titre = ('Les actions rebondissent fortement' if moy >= 1.2 else 'Les actions progressent nettement' if moy >= 0.7 else 'Les actions montent légèrement' if moy >= 0.2
+             else 'Les actions reculent fortement' if moy <= -1.2 else 'Les actions reculent nettement' if moy <= -0.7 else 'Les actions reculent légèrement' if moy <= -0.2
+             else 'Les actions sont stables')
+    ph = []
+    d = (spx or ndq).get('date')
+    a = []
+    for n, x in (('le S&P 500', spx), ('le Nasdaq 100', ndq), ('le CAC 40', m.get('CAC40'))):
+        if x and x.get('var1j') is not None:
+            a.append('%s %s %%' % (n, vir(x['var1j'], 2, True)))
+    ph.append('Séance du %s : %s.' % (jour(d), ', '.join(a)))
+    if vix:
+        v = vix['valeur']
+        niv = 'calme' if v < 15 else 'modérée' if v < 20 else 'élevée' if v < 30 else 'extrême'
+        titre += ', ' + ('la peur reste faible' if v < 15 else 'la peur reste modérée' if v < 20 else 'la peur reste élevée' if v < 30 else 'la peur est extrême')
+        ph.append('L\'indice de la peur (VIX) est à %s, ' % vir(v) + ('en baisse' if (vix.get('var1j') or 0) < 0 else 'en hausse') + ' de %s %% (tension %s).' % (vir(abs(vix.get('var1j') or 0), 1), niv))
+    t = []
+    for n, k in (('américain', 'US10Y'), ('français', 'FR10Y'), ('allemand', 'BUND10Y')):
+        x = m.get(k)
+        if x:
+            t.append('%s %s %%' % (n, vir(x['valeur'])) + ('' if x.get('var1j') is None else ' (%s pt)' % vir(x['var1j'], 2, True)))
+    if t:
+        ph.append('Taux à 10 ans : ' + ', '.join(t) + '.')
+    return {'titre': titre, 'texte': ' '.join(ph), 'date': d, 'source': 'Calculé par le serveur sur les chiffres des tuiles'}
+
 def est_retard(a):
     return bool(re.search(r'en retard|datent du|faute de clôture', (a.get('titre', '') + ' ' + a.get('texte', '')), re.I))
 
@@ -259,7 +310,11 @@ def main():
     def maj_macro(macro):
         if not macro:
             raise SystemExit('data/macro/latest.json introuvable')
+        preparer(macro)
         fixed, still = complete(macro)
+        r = regime(macro)
+        if r:
+            macro['regime'] = r
         b = bloc(still)
         macro['attention'] = [x for x in macro.get('attention', []) if not est_retard(x)] + ([b] if b else [])
         macro['majServeur'] = maintenant().isoformat(timespec='seconds')
