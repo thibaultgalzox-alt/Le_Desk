@@ -281,13 +281,13 @@ body.ap-open{overflow:hidden}
 #v-apprendre a,#ap-ov a{text-decoration:none}
 #v-apprendre .ap-h{margin:0 0 8px}#v-apprendre .ap-h h2{margin:0}
 .ap-h3{margin:20px 0 8px;font:800 18px var(--f-d)}
-.ap-stats{gap:10px;margin:4px 0 12px}
-.ap-stat{--sc:#2f7de1;display:grid;grid-template-columns:44px minmax(0,1fr);grid-template-rows:auto auto auto;column-gap:10px;align-items:center;padding:14px;border-radius:16px;min-height:96px;box-sizing:border-box}
+.ap-stats{gap:8px;margin:4px 0 10px}
+.ap-stat{--sc:#2f7de1;display:grid;grid-template-columns:30px minmax(0,1fr);grid-template-rows:auto auto auto;column-gap:8px;align-items:center;padding:8px 10px;border-radius:12px;min-height:0;box-sizing:border-box}
 .ap-stat:nth-child(1){--sc:#e8590c}.ap-stat:nth-child(2){--sc:#7a4bd1}.ap-stat:nth-child(3){--sc:#0b7a4b}.ap-stat:nth-child(4){--sc:#2f7de1}
-.ap-stat .ap-ico{grid-row:1/3;width:44px;height:44px;border-radius:14px;background:var(--sc);color:#fff;display:grid;place-items:center}
-.ap-stat .ap-ico svg{width:24px;height:24px}
-.ap-stat b{font-size:24px;color:var(--ink)}.ap-stat>span:not(.ap-ico){align-self:start;white-space:normal;line-height:1.3}
-.ap-stat .ap-bar{grid-column:1/-1;margin-top:10px;height:7px;background:color-mix(in srgb,var(--sc) 14%,var(--card));border:0}.ap-stat .ap-bar i{background:var(--sc)}
+.ap-stat .ap-ico{grid-row:1/3;width:30px;height:30px;border-radius:10px;background:var(--sc);color:#fff;display:grid;place-items:center}
+.ap-stat .ap-ico svg{width:17px;height:17px}
+.ap-stat b{font-size:16px;color:var(--ink)}.ap-stat>span:not(.ap-ico){align-self:start;white-space:normal;line-height:1.25;font-size:11.5px}
+.ap-stat .ap-bar{grid-column:1/-1;margin-top:5px;height:5px;background:color-mix(in srgb,var(--sc) 14%,var(--card));border:0}.ap-stat .ap-bar i{background:var(--sc)}
 .ap-go{gap:10px;margin:0 0 6px}
 .ap-go button,.ap-go button.hot{--gc:#1864ab;position:relative;overflow:hidden;min-height:104px;justify-content:flex-end;gap:3px;padding:14px;border-radius:16px;background:var(--gc);color:#fff;border:0;box-shadow:0 3px 0 color-mix(in srgb,var(--gc) 60%,#000);transition:transform .1s,box-shadow .1s}
 .ap-go button.hot{--gc:#ff2e7e}.ap-go button:nth-child(2){--gc:#0e8a8a}.ap-go button:nth-child(3){--gc:#d9480f}
