@@ -143,8 +143,9 @@ def cnbc(sym):
     q = d['FormattedQuoteResult']['FormattedQuote'][0]
     num = lambda x: float(re.sub(r'[^0-9.\-]', '', str(x)))
     last, prev = num(q['last']), num(q['previous_day_closing'])
-    t = datetime.fromtimestamp(int(q['last_time_msec']) / 1000, timezone.utc).astimezone(PARIS)
-    dj = t.strftime('%Y-%m-%d')
+    print('CNBC', sym, {k: q.get(k) for k in ('last', 'previous_day_closing', 'last_time', 'last_timedate', 'change')}, file=sys.stderr)
+    m = re.search(r'(\d{4}-\d{2}-\d{2})', json.dumps(q.get('last_time', '')))
+    dj = m.group(1) if m else maintenant().strftime('%Y-%m-%d')
     return [(veille_ouvree(dj), prev), (dj, last)], 'CNBC'
 
 def treasury(col):
