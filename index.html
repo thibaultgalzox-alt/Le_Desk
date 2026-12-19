@@ -1510,19 +1510,31 @@ async function agbCharger(){const c=$('#agb-c');if(!c||!db)return;try{const d=aw
   c.innerHTML=(C.jours?'<div class="card" style="margin:8px 0;padding:10px 12px"><b>Depuis le '+esc(frDate(B.debut))+' ('+C.jours+' jour'+(C.jours>1?'s':'')+' figé'+(C.jours>1?'s':'')+')</b><p style="margin:6px 0 0">Publiés : <b>'+agbPc(C.publies,C.total)+'</b> · analyses dues reçues : <b>'+agbPc(C.analysees,C.doivent)+'</b></p><p style="margin:4px 0 0">Délais moyens : « Publié » <b>'+agbMin(C.delaiPublieMoyMin)+'</b>, analyse <b>'+agbMin(C.delaiAnalyseMoyMin)+'</b></p></div>':'')
    +ks.slice(0,7).filter(k=>J[k].total).map(k=>agbJour(J[k],frDate(k))).join('')||'Aucune info relevée pour l\'instant.'}catch(e){c.textContent='Journal illisible pour l\'instant.'}}
 $('#agb')&&$('#agb').addEventListener('toggle',e=>{if(e.target.open)agbCharger()});
+/* Cartes de l'Agenda balayables vers la droite (19 déc. 2026) : 1/3 part tout de suite, 2/3 demande confirmation, 3/3 refuse. Masquage rangé dans etq.masq (data/etiquettes/agenda.json), jamais remis. */
+function jPile(x,ctx){const E=x[0],imp=jImp(E,x[1]);return'<div class="sc-pile jpile" data-jk="'+esc(etqK(E))+'" data-imp="'+imp+'"><div class="sc-carte">'+jCarte(E,x[1],x[2],ctx)+'</div></div>'}
+function jToast(t){let b=$('#j-toast');if(!b){b=document.createElement('div');b.id='j-toast';b.style.cssText='position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:9px 14px;border-radius:12px;font:600 13px var(--f-b);z-index:99;max-width:86vw;text-align:center;opacity:0;transition:opacity .2s;pointer-events:none';document.body.appendChild(b)}
+  b.textContent=t;b.style.opacity=1;clearTimeout(b._t);b._t=setTimeout(()=>{b.style.opacity=0},2600)}
+function jSwipe(){if(!window.SwipeCarte)return;document.querySelectorAll('#a-journal .jpile').forEach(p=>{const imp=+p.dataset.imp||1;
+  SwipeCarte.brancher(p,{sens:1,tampon:null,peutPartir:()=>imp>=3?'3/3':true,onRefus:()=>jToast('Les infos 3/3 sont essentielles : elles ne se retirent pas.'),
+    onPartir:p=>{const c=p.querySelector(':scope>.sc-carte');
+      if(imp===2&&!confirm('Retirer cette info 2/3 de l\'Agenda ? Elle ne reviendra plus.')){c.style.transition='transform .3s,opacity .3s';c.style.transform='';c.style.opacity='';return}
+      etq.masq=etq.masq||{};etq.masq[p.dataset.jk]=1;etqSauver();
+      p.style.height=p.offsetHeight+'px';p.offsetHeight;p.style.transition='height .25s,opacity .25s';p.style.height='0';p.style.opacity='0';setTimeout(()=>renderAgJ(),270)}})})}
+document.addEventListener('click',e=>{if(e.target.closest('[data-jremettre]')){etq.masq={};etqSauver();renderAgJ()}});
 function renderAgJ(){const box=$('#a-journal');if(!box)return;
   document.querySelectorAll('#agj-f button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.f===jFiltre));
   const pb=$('#agj-past');if(pb){pb.setAttribute('aria-pressed',jPast);pb.setAttribute('aria-label',jPast?'Masquer les jours passés':'Afficher les 7 derniers jours');pb.onclick=()=>{jPast=!jPast;renderAgJ();if(jPast&&jManque())jLoad(false,true)}}
   if(!db){box.innerHTML='<p class="muted">Journal non disponible.</p>';return}
   const ds=Object.keys(jDocs).sort().filter(d=>d>=TODAY||jPast||jQ);if(!ds.length){box.innerHTML='<p class="muted">Chargement du journal…</p>';return}
   let h='',vide=true,nb=0;const FL={tout:'Tout',macro:'Macro',soc:'Sociétés'};const cy=$('#agj-cyc');if(cy){cy.textContent=FL[jFiltre];cy.setAttribute('aria-label','Filtre : '+FL[jFiltre]+'. Toucher pour changer')}
-  for(const d of ds){if(d<TODAY&&!jPast&&!jQ)continue;const J=jJour(d);if(!J.main.length&&!J.autres.length)continue;vide=false;nb+=J.main.length+J.autres.length;const j=days(d);
+  const MQ=etq.masq||{},nm=Object.keys(MQ).length;
+  for(const d of ds){if(d<TODAY&&!jPast&&!jQ)continue;const J=jJour(d);J.main=J.main.filter(x=>!MQ[etqK(x[0])]);J.autres=J.autres.filter(x=>!MQ[etqK(x[0])]);if(!J.main.length&&!J.autres.length)continue;vide=false;nb+=J.main.length+J.autres.length;const j=days(d);
     const rel=j===0?'Aujourd\'hui':j===1?'Demain':j===-1?'Hier':j<0?'Il y a '+(-j)+' j':'';const na=J.autres.length,pa=na?'<button type="button" class="jautb" data-jaut="'+d+'" aria-pressed="false" aria-label="'+na+' événement'+(na>1?'s':'')+' secondaire'+(na>1?'s':'')+', moins suivis ou hors watchlist">+'+na+'<svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></button>':'';
     h+='<div class="ern-day jday'+(j===0?' td':'')+'"><span>'+esc(frDate(d))+'</span>'+(rel||pa?'<span class="jdr">'+(rel?'<span class="jrel">'+rel+'</span>':'')+pa+'</span>':'')+'</div>';
-    h+=J.main.map(x=>jCarte(x[0],x[1],x[2],{td:j===0})).join('')||([0,6].includes(new Date(d+'T12:00:00').getDay())?'':'<p class="small muted" style="margin:4px 2px">Rien d\'important ce jour.</p>');
-    if(na)h+='<details class="jaut" data-d="'+d+'"><summary>Secondaires</summary><div class="jaut-t">'+na+' événement'+(na>1?'s':'')+' moins suivi'+(na>1?'s':'')+' ou hors watchlist</div>'+J.autres.map(x=>jCarte(x[0],x[1],x[2],{td:false})).join('')+'</details>'}
+    h+=J.main.map(x=>jPile(x,{td:j===0})).join('')||([0,6].includes(new Date(d+'T12:00:00').getDay())?'':'<p class="small muted" style="margin:4px 2px">Rien d\'important ce jour.</p>');
+    if(na)h+='<details class="jaut" data-d="'+d+'"><summary>Secondaires</summary><div class="jaut-t">'+na+' événement'+(na>1?'s':'')+' moins suivi'+(na>1?'s':'')+' ou hors watchlist</div>'+J.autres.map(x=>jPile(x,{td:false})).join('')+'</details>'}
   const nn=$('#agj-n');if(nn){nn.textContent=nb||'';nn.setAttribute('aria-label',nb+' événement'+(nb>1?'s':''))}
-  if(!vide)jVuInit=false;jPoser(box,h+(vide?'<p class="muted">'+(jQ?'Aucune carte ne contient « '+esc(jQ)+' » sur les 7 derniers jours et les 14 prochains.':'Aucun événement dans le journal pour ces jours.')+'</p>':'')+'<p class="small muted" style="margin:14px 2px 0">Chaque carte vient du journal d\'événements : le type est donné par la source (calendrier TradingView, calendrier Nasdaq, SEC, ou annonce citée par le brief), jamais deviné dans le nom. Touche une carte pour le commentaire et les scénarios, appuie longuement pour lui mettre une étiquette.</p>');
+  if(!vide)jVuInit=false;if(nm)h+='<p class="small muted" style="margin:10px 2px 0">'+nm+' info'+(nm>1?'s':'')+' retirée'+(nm>1?'s':'')+' · <button type="button" data-jremettre style="font:inherit;background:none;border:0;color:inherit;text-decoration:underline;cursor:pointer;padding:0">Les remettre</button></p>';jPoser(box,h+(vide?'<p class="muted">'+(jQ?'Aucune carte ne contient « '+esc(jQ)+' » sur les 7 derniers jours et les 14 prochains.':'Aucun événement dans le journal pour ces jours.')+'</p>':'')+'<p class="small muted" style="margin:14px 2px 0">Chaque carte vient du journal d\'événements : le type est donné par la source (calendrier TradingView, calendrier Nasdaq, SEC, ou annonce citée par le brief), jamais deviné dans le nom. Touche une carte pour le commentaire et les scénarios, appuie longuement pour lui mettre une étiquette, balaie-la vers la droite pour la retirer (2/3 : confirmation, 3/3 : impossible).</p>');jSwipe()
 }
 /* Rafraîchissement sans déplacer la lecture : rien n'est touché si le contenu n'a pas changé ; sinon on garde
    les cartes dépliées, les blocs « autres » et « plus » ouverts, et la carte en haut de l'écran reste à la même hauteur. */
@@ -1575,8 +1587,8 @@ function jPoser(box,h){if(h===jPosH&&box.firstChild)return;jPosH=h;
    Les étiquettes personnelles s'ajoutent en plus, avec une couleur choisie dans la palette. */
 const ETQ_COUL=['#1d6fd8','#4c6ef5','#7048e8','#ae3ec9','#d6336c','#f06595','#c92a2a','#e8590c','#f08c00','#e0a800','#82c91e','#2f9e44','#20c997','#0c8599','#495057','#868e96'];
 const ETQ_VIEUX=['À suivre','Important pour moi','À comprendre'];
-function etqNet(x){x.types=x.types||{};x.liste=x.liste.filter(l=>!ETQ_VIEUX.includes(l.n)||Object.values(x.cartes).some(L=>L.includes(l.n)));return x}
-let etq=(()=>{try{const x=JSON.parse(localStorage.getItem('desk-etq')||'null');if(x&&x.liste&&x.cartes)return etqNet(x)}catch(e){}return{liste:[],cartes:{},types:{}}})(),etqLu=false,etqC=ETQ_COUL[0];
+function etqNet(x){x.types=x.types||{};x.masq=x.masq||{};x.liste=x.liste.filter(l=>!ETQ_VIEUX.includes(l.n)||Object.values(x.cartes).some(L=>L.includes(l.n)));return x}
+let etq=(()=>{try{const x=JSON.parse(localStorage.getItem('desk-etq')||'null');if(x&&x.liste&&x.cartes)return etqNet(x)}catch(e){}return{liste:[],cartes:{},types:{},masq:{}}})(),etqLu=false,etqC=ETQ_COUL[0];
 /* étiquette personnelle posée d'office : celle du serveur (E.etq, mots clés de data/etiquettes/agenda.json) ou, à défaut, la même règle ici
    mots clés d'une étiquette = son champ m s'il existe (m vide = jamais d'office), sinon son nom */
 const etqSans=s=>' '+String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,' ')+' ';
@@ -1587,7 +1599,7 @@ function etqLab(E){const t=etq.types[etqK(E)];if(t&&JTY[t])return JTY[t];if(t&&t
 function etqK(E){return E.id==='brief-seul'?'bs:'+String(E.quand||'').slice(0,10)+':'+(E.titre||''):String(E.id||'')}
 function etqCoul(n){const x=etq.liste.find(l=>l.n===n);return x?x.c:'#868e96'}
 function etqChips(k){return'';const L=(etq.cartes[k]||[]).filter(n=>etq.liste.some(l=>l.n===n));return L.map(n=>'<span class="jetq" style="--c:'+etqCoul(n)+'">'+esc(n)+'</span>').join('')}
-async function etqCharger(){if(etqLu||!db)return;etqLu=true;try{const d=await db.doc('etiquettes/agenda').get();if(d.exists){const v=d.data();if(v&&v.liste&&v.cartes){etq=etqNet(JSON.parse(JSON.stringify(v)));try{localStorage.setItem('desk-etq',JSON.stringify(etq))}catch(e){}if(typeof renderAgJ==='function')renderAgJ()}}}catch(e){}}
+async function etqCharger(){if(etqLu||!db)return;etqLu=true;try{const d=await db.doc('etiquettes/agenda').get();if(d.exists){const v=d.data();if(v&&v.liste&&v.cartes){const lm=etq.masq||{};etq=etqNet(JSON.parse(JSON.stringify(v)));etq.masq=Object.assign({},lm,etq.masq);try{localStorage.setItem('desk-etq',JSON.stringify(etq))}catch(e){}if(typeof renderAgJ==='function')renderAgJ()}}}catch(e){}}
 async function etqSauver(){etq.majA=new Date().toISOString();try{localStorage.setItem('desk-etq',JSON.stringify(etq))}catch(e){}if(db)try{await db.doc('etiquettes/agenda').set(etq)}catch(e){}}
 function etqMaj(k){document.querySelectorAll('.jev[data-jk]').forEach(c=>{if(c.dataset.jk!==k)return;const t=c.querySelector('.jtl');if(!t)return;t.querySelectorAll('.jetq').forEach(x=>x.remove());t.insertAdjacentHTML('beforeend',etqChips(k))})}
 function etqFeuille(k,titre,ty){
@@ -2865,7 +2877,7 @@ $('#cfg-show')&&($('#cfg-show').onclick=e=>{const f=[...document.querySelectorAl
     if(k!==act){act=k;const b=el.querySelectorAll('button')[k];tr.style.transform='translateY('+(b.offsetTop-6)+'px)';tr.style.height=b.offsetHeight+'px'}}
   el.querySelectorAll('button').forEach((b,i)=>b.onclick=()=>{const c=document.querySelector(M[i][3]);if(c)c.scrollIntoView({behavior:'smooth',block:'start'})});
   addEventListener('scroll',maj,{passive:true});addEventListener('hashchange',()=>{act=-1;setTimeout(maj,50)});setInterval(maj,1500);setTimeout(maj,300)})();
-const DESK_VER='2026-12-19 i';
+const DESK_VER='2026-12-19 j';
 if('serviceWorker' in navigator&&location.protocol==='https:'){
   const hadCtl=!!navigator.serviceWorker.controller;let reloaded=false;
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadCtl&&!reloaded){reloaded=true;location.reload()}});
