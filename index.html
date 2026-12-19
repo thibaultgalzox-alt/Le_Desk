@@ -2938,7 +2938,7 @@ $('#cfg-show')&&($('#cfg-show').onclick=e=>{const f=[...document.querySelectorAl
     let k=0;M.forEach((m,i)=>{const c=document.querySelector(m[2]);if(c&&c.getBoundingClientRect().top<=140)k=i});bs.forEach((b,i)=>b.classList.toggle('act',i===k))}
   bs.forEach((b,i)=>b.onclick=()=>{const c=document.querySelector(M[i][2]);if(c&&c.tagName==='DETAILS')c.open=true;if(c)c.scrollIntoView({behavior:'smooth',block:'start'})});
   addEventListener('scroll',()=>setTimeout(maj,0),{passive:true});addEventListener('hashchange',()=>setTimeout(maj,50));setInterval(maj,1000);setTimeout(maj,300)})();
-const DESK_VER='2026-12-19 x';
+const DESK_VER='2026-12-19 y';
 if('serviceWorker' in navigator&&location.protocol==='https:'){
   const hadCtl=!!navigator.serviceWorker.controller;let reloaded=false;
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadCtl&&!reloaded){reloaded=true;location.reload()}});
@@ -3661,14 +3661,15 @@ function rtPop(){let p=$('#rt-pop');if(p){p.remove();return}const j=routine.jour
 /* Tuiles de l'Accueil (maquette B choisie par tHIBS, 19 déc. 2026) : 4 tuiles en aplat, un appui ouvre le bloc détaillé. */
 let meteoDoc=null;
 function tuilesHtml(){
-  const nq=macro&&macro.items&&macro.items.find(i=>i.id==='NQ'),vx=macro&&macro.items&&macro.items.find(i=>i.id==='VIX');
+  const nq=macro&&macro.items&&macro.items.find(i=>i.id==='NDQ'),vx=macro&&macro.items&&macro.items.find(i=>i.id==='VIX');
   const pc=nq&&typeof nq.var1j==='number'?(nq.var1j>0?'+':'')+nq.var1j.toFixed(1).replace('.',',')+' %':'n.d.';
+  const jN=nq&&nq.date?['dimanche','lundi','mardi','mercredi','jeudi','vendredi','samedi'][new Date(nq.date+'T12:00:00').getDay()]:'',hier=nq&&nq.date===ymd(new Date(Date.now()-864e5)),lab=nq?(hier?'Marchés hier':'Marchés '+jN):'Marchés';
   const m=meteoDoc&&meteoDoc.emoji?meteoDoc:null,ni=m?m.niveau:null;
   const nsc=scanDoc&&scanDoc.retenus?(Array.isArray(scanDoc.retenus)?scanDoc.retenus.length:Object.keys(scanDoc.retenus).length):null;
   const nin=initDoc&&initDoc.signaux?initDoc.signaux.length:null;
   const T=(c,l,v,sub,go)=>'<button type="button" class="tl-t" data-go="'+go+'" style="background:'+c+'"><span>'+esc(l)+'</span><b>'+esc(v)+'</b><span>'+esc(sub)+'</span></button>';
   return '<div class="tl-g">'
-   +T('#2f5fb3','Marchés hier',pc,'Nasdaq 100','#macro-tp')
+   +T('#2f5fb3',lab,pc,'Nasdaq 100','#macro-tp')
    +T(ni!=null?MT_COUL[ni]:'#5f7f9a','Météo',m?(MT_EMO[ni]||m.emoji)+' '+(MT_TIT[ni]||m.nom).replace('Journée ',''):'n.d.',vx&&typeof vx.valeur==='number'?'VIX '+String(vx.valeur).replace('.',','):'','#macro-tp')
    +T('#c27a1a','Heure clé',m&&m.cle?m.cle.heure:'Rien de prévu',m&&m.cle?m.cle.quoi:'à fort enjeu','#b-title')
    +T('#7a4fb5','Scanner · Initiés',(nsc==null?'–':nsc)+' · '+(nin==null?'–':nin),'titres · signaux','#scan-card')
