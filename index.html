@@ -1937,7 +1937,8 @@ document.addEventListener('click',e=>{const a=e.target.closest('a[href="#titre"]
 document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches('.bx-l[data-t]')){e.preventDefault();openTicker(e.target.dataset.t)}});
 
 /* ---------- ANALYSE TITRE ---------- */
-let chartObj=null,rsiObj=null,tf='d',sub='graph';
+let chartObj=null,rsiObj=null,tf='d',sub='graph',ctype=(()=>{try{return localStorage.getItem('desk_ctype')||'bougies'}catch(e){return'bougies'}})();
+const CTYPES=[['bougies','Bougies'],['ha','Heikin-Ashi'],['barres','Barres'],['ligne','Ligne'],['aire','Aire']];
 function tvUrl(t){return'https://www.tradingview.com/symbols/'+encodeURIComponent(tvSym(t.replace(/_B$/,'')).replace(':','-'))+'/'}
 async function openTicker(t){
   t=String(t).trim().toUpperCase();if(!t)return;current=t;
@@ -1978,7 +1979,7 @@ function renderGraph(t,C,A,isMkt){
   if(!C){box.innerHTML='<div class="card" style="padding:0;overflow:hidden"><div id="tvg" style="height:min(60vh,520px)"></div></div><p class="small">Graphique TradingView en direct (aucun historique stocké dans TRADY pour ce titre, donc pas de signaux techniques calculés).</p>';tvWidget($('#tvg'),'advanced-chart',{autosize:true,symbol:tvSym(t),interval:'D',timezone:'Europe/Paris',theme:tvTheme(),style:'1',locale:'fr',allow_symbol_change:true,withdateranges:false,studies:['STD;RSI'],support_host:'https://www.tradingview.com'});return;
     box.innerHTML=`<div class="empty">Pas encore de graphique stocké pour ${esc(t)}. Les graphiques sont mis à jour chaque soir par rotation (titres qui publient bientôt et titres les plus anciens d'abord).${!isMkt?` <div class="row" style="margin-top:8px"><button id="ld-chart">Charger maintenant (2 requêtes Alpha Vantage)</button></div>`:''}</div>`;const b=$('#ld-chart');if(b)b.onclick=()=>loadChartNow(t,b);return}
   const S=signals(A,t);
-  box.innerHTML=`<div class="grid"><div><div class="card"><div class="row sp"><div class="seg" role="group" aria-label="Période"><button data-tf="d" aria-pressed="${tf==='d'}">Journalier (${C.d.length} séances)</button><button data-tf="w" aria-pressed="${tf==='w'}" ${!(C.w&&C.w.length)?'disabled':''}>Hebdo (3 ans)</button></div><span class="small">${esc((C.src||'Source inconnue').replace(/ \(.*\)$/,''))} · ${esc(shortD(C.asOf||A.date))}${String(C.asOf||A.date||'')<seanceUS(40)?' · <b style="color:#d99a1e">pas à jour</b>':''}</span></div>
+  box.innerHTML=`<div class="grid"><div><div class="card"><div class="row sp"><div class="seg" role="group" aria-label="Période"><button data-tf="d" aria-pressed="${tf==='d'}">Journalier (${C.d.length} séances)</button><button data-tf="w" aria-pressed="${tf==='w'}" ${!(C.w&&C.w.length)?'disabled':''}>Hebdo (3 ans)</button></div><div class="seg" role="group" aria-label="Type de graphique">${CTYPES.map(([k,l])=>`<button data-ct="${k}" aria-pressed="${ctype===k}">${l}</button>`).join('')}</div><span class="small">${esc((C.src||'Source inconnue').replace(/ \(.*\)$/,''))} · ${esc(shortD(C.asOf||A.date))}${String(C.asOf||A.date||'')<seanceUS(40)?' · <b style="color:#d99a1e">pas à jour</b>':''}</span></div>
   <div class="legend" id="lg"></div><div id="chart"></div><div class="small">RSI 14 (lignes à 30 et 70)</div><div id="rsi"></div></div>
   ${C.lecture?`<div class="card"><h3>Lecture du soir</h3>${['tendance','momentum','niveaux'].filter(k=>C.lecture[k]).map(k=>'<p><b>'+({tendance:'Tendance',momentum:'Momentum',niveaux:'Niveaux'}[k])+'.</b> '+esc(C.lecture[k])+'</p>').join('')}<p class="small">Rédigée le ${esc(shortD(C.asOf))}</p></div>`:''}</div>
   <aside><div class="card"><h3>Ce que dit le graphique</h3>${S.map(s=>`<div class="sig"><span class="k">${esc(s.k)}</span><span class="v ${s.c}">${esc(s.v)}</span><span></span><span style="font-size:14px">${esc(s.txt)}</span><span></span><details><summary>Ce que ça ne dit pas</summary><p class="small">${esc(s.no)}</p></details></div>`).join('')}</div>
@@ -2000,15 +2001,19 @@ function drawChart(C,A){
   const up=css('--up'),dn=css('--down'),ink=css('--ink'),hot=css('--hot');
   let lg='';
   if(tf==='d'){
-    const cs=chartObj.addCandlestickSeries({upColor:up,downColor:dn,borderVisible:false,wickUpColor:up,wickDownColor:dn});
-    cs.setData(C.d.map(x=>({time:x[0],open:x[1],high:x[2],low:x[3],close:x[4]})));
+    let cs;const raw=C.d.map(x=>({time:x[0],open:x[1],high:x[2],low:x[3],close:x[4]}));
+    if(ctype==='ligne'){cs=chartObj.addLineSeries({color:ink,lineWidth:2});cs.setData(raw.map(x=>({time:x.time,value:x.close})))}
+    else if(ctype==='aire'){cs=chartObj.addAreaSeries({lineColor:ink,topColor:ink+'33',bottomColor:ink+'05',lineWidth:2});cs.setData(raw.map(x=>({time:x.time,value:x.close})))}
+    else if(ctype==='barres'){cs=chartObj.addBarSeries({upColor:up,downColor:dn});cs.setData(raw)}
+    else if(ctype==='ha'){cs=chartObj.addCandlestickSeries({upColor:up,downColor:dn,borderVisible:false,wickUpColor:up,wickDownColor:dn});let po=null,pc=null;cs.setData(raw.map(x=>{const c=(x.open+x.high+x.low+x.close)/4,o=po==null?(x.open+x.close)/2:(po+pc)/2;po=o;pc=c;return{time:x.time,open:o,high:Math.max(x.high,o,c),low:Math.min(x.low,o,c),close:c}}))}
+    else{cs=chartObj.addCandlestickSeries({upColor:up,downColor:dn,borderVisible:false,wickUpColor:up,wickDownColor:dn});cs.setData(raw)}
     const vol=chartObj.addHistogramSeries({priceFormat:{type:'volume'},priceScaleId:'v'});chartObj.priceScale('v').applyOptions({scaleMargins:{top:.82,bottom:0}});
     vol.setData(C.d.map(x=>({time:x[0],value:x[5]||0,color:(x[4]>=x[1]?up:dn)+'66'})));
     const l20=chartObj.addLineSeries({color:hot,lineWidth:1.5,priceLineVisible:false,lastValueVisible:false});l20.setData(C.d.map((x,i)=>A.s20a[i]!=null?{time:x[0],value:A.s20a[i]}:null).filter(Boolean));
     const l50=chartObj.addLineSeries({color:ink,lineWidth:1.5,priceLineVisible:false,lastValueVisible:false});l50.setData(C.d.map((x,i)=>A.s50a[i]!=null?{time:x[0],value:A.s50a[i]}:null).filter(Boolean));
     for(const s of A.lv.sup)cs.createPriceLine({price:s.v,color:up,lineWidth:1,lineStyle:2,axisLabelVisible:true,title:'support'});
     for(const s of A.lv.res)cs.createPriceLine({price:s.v,color:dn,lineWidth:1,lineStyle:2,axisLabelVisible:true,title:'résistance'});
-    lg=`<span><i style="background:${hot}"></i>Moyenne 20 jours</span><span><i style="background:${ink}"></i>Moyenne 50 jours</span><span>Pointillés : supports et résistances</span><span>Barres du bas : volume</span>`;
+    lg=(ctype==='ha'?'<span>Heikin-Ashi : bougies lissées, les prix affichés sont moyennés (pas les cours réels)</span>':'')+`<span><i style="background:${hot}"></i>Moyenne 20 jours</span><span><i style="background:${ink}"></i>Moyenne 50 jours</span><span>Pointillés : supports et résistances</span><span>Barres du bas : volume</span>`;
     rsiObj=LightweightCharts.createChart(er,Object.assign({},opt,{timeScale:{visible:false}}));
     const rs=rsiObj.addLineSeries({color:hot,lineWidth:1.5,priceLineVisible:false});rs.setData(C.d.map((x,i)=>A.ra[i]!=null?{time:x[0],value:A.ra[i]}:null).filter(Boolean));
     rs.createPriceLine({price:70,color:css('--mute'),lineWidth:1,lineStyle:2,axisLabelVisible:false});rs.createPriceLine({price:30,color:css('--mute'),lineWidth:1,lineStyle:2,axisLabelVisible:false});
@@ -2989,7 +2994,7 @@ $('#cfg-show')&&($('#cfg-show').onclick=e=>{const f=[...document.querySelectorAl
     let k=0;M.forEach((m,i)=>{const c=document.querySelector(m[2]);if(c&&c.getBoundingClientRect().top<=140)k=i});bs.forEach((b,i)=>b.classList.toggle('act',i===k))}
   bs.forEach((b,i)=>b.onclick=()=>{const c=document.querySelector(M[i][2]);if(c&&c.tagName==='DETAILS')c.open=true;if(c)c.scrollIntoView({behavior:'smooth',block:'start'})});
   addEventListener('scroll',()=>setTimeout(maj,0),{passive:true});addEventListener('hashchange',()=>setTimeout(maj,50));setInterval(maj,1000);setTimeout(maj,300)})();
-const DESK_VER='2026-12-20 k';
+const DESK_VER='2026-12-20 l';
 if('serviceWorker' in navigator&&location.protocol==='https:'){
   const hadCtl=!!navigator.serviceWorker.controller;let reloaded=false;
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadCtl&&!reloaded){reloaded=true;location.reload()}});
@@ -3133,6 +3138,7 @@ document.addEventListener('click',e=>{
   const rm=e.target.closest('[data-rm]');if(rm){e.stopPropagation();const[s,i]=rm.dataset.rm.split(':').map(Number);wl.sections[s].items.splice(i,1);renderWL();saveWL();return}
   const pr=e.target.closest('[data-pfrm]');if(pr){pf.positions.splice(+pr.dataset.pfrm,1);savePF();return}
   const sb=e.target.closest('[data-sub]');if(sb){sub=sb.dataset.sub;document.querySelectorAll('[data-sub]').forEach(b=>b.setAttribute('aria-selected',b===sb));for(const k of['graph','fond','these','hist','cons','tv'])$('#sub-'+k).hidden=k!==sub;if(sub==='tv')renderTV(current);if(sub==='graph'&&chartObj)chartObj.timeScale().fitContent();if(sub==='hist')drawHist();return}
+  const ctb=e.target.closest('[data-ct]');if(ctb){ctype=ctb.dataset.ct;try{localStorage.setItem('desk_ctype',ctype)}catch(x){}document.querySelectorAll('[data-ct]').forEach(b=>b.setAttribute('aria-pressed',b===ctb));const C=charts[current];if(C)drawChart(C,analyse(C));return}
   const tfb=e.target.closest('[data-tf]');if(tfb&&!tfb.disabled){tf=tfb.dataset.tf;document.querySelectorAll('[data-tf]').forEach(b=>b.setAttribute('aria-pressed',b===tfb));const C=charts[current];drawChart(C,analyse(C));return}
   const th=e.target.closest('#lb-tbl th[data-sort]');if(th){const k=th.dataset.sort;lbSort=lbSort.k===k?{k,d:-lbSort.d}:{k,d:k==='t'?1:-1};renderLib();return}
   const pa=e.target.closest('[data-plact]');if(pa){e.stopPropagation();planAction(pa.dataset.plact,pa.dataset.id,pa);return}
