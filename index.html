@@ -449,7 +449,7 @@ details.tp{position:relative}
       <div id="b-context"></div>
   </div>
   <div id="att-box"></div>
-  <details class="tp" id="mv-tp" data-k="mv-tp" hidden><summary><span class="tp-i" style="background:#c5493f">📈</span><span class="tp-x"><b>Ce qui a bougé hier</b><small id="mv-sub"></small></span><span class="tp-c" aria-hidden="true"></span></summary><div class="tp-b" id="mv-body"></div></details>
+  <details class="tp" id="mv-tp" data-k="mv-tp" hidden><summary><span class="tp-i" style="background:#c5493f">📈</span><span class="tp-x"><b id="mv-t">Ce qui a bougé hier</b><small id="mv-sub"></small></span><span class="tp-c" aria-hidden="true"></span></summary><div class="tp-b" id="mv-body"></div></details>
   <div id="frais"></div>
   <div class="rt-card" id="routine" hidden></div>
   <details class="tp" open id="macro-tp" data-k="macro-tp"><summary><span class="tp-i" style="background:#2f5fb3">🌍</span><span class="tp-x"><b>Macro en un coup d'œil</b><small id="m-meta">Chargement…</small></span><span class="tp-c" aria-hidden="true"></span></summary><div class="tp-b"><div id="m-regime"></div>
@@ -1174,7 +1174,7 @@ function renderBrief(){
   if(H&&H.titre&&B.titre)h+='<h3 class="bf-h">'+esc(B.titre)+'</h3>';
   h+=paras(B.contexte);
   {const tp=$('#mv-tp'),has=!!(H&&((H.mouvements&&H.mouvements.length)||H.retenir));if(tp)tp.hidden=!has;
-   if(has){const n=(H.mouvements||[]).length;$('#mv-sub').textContent=(H.date?shortD(H.date)+' · ':'')+(n?n+' mouvement'+(n>1?'s':''):'À retenir');
+   if(has){const n=(H.mouvements||[]).length;$('#mv-t').textContent='Ce qui a bougé '+(H.date?jourRel(H.date):'hier');$('#mv-sub').textContent=(H.date?shortD(H.date)+' · ':'')+(n?n+' mouvement'+(n>1?'s':''):'À retenir');
     $('#mv-body').innerHTML='<section class="bf-mv" style="margin:0;border:0;padding:0">'
       +(H.mouvements&&H.mouvements.length?H.mouvements.map(m=>`<div class="bf-mv-r"><div class="bf-mv-k"><button class="chip" data-t="${esc(m.t)}">${esc(m.t)}</button><b class="${cls(num(m.var))}">${esc(m.var)}</b></div>${mvArbitre(m,H.date)}</div>`).join(''):'')
       +(H.retenir?'<p class="note"><b>À retenir.</b> '+esc(H.retenir)+'</p>':'')+'</section>'}}
@@ -2948,7 +2948,7 @@ $('#cfg-show')&&($('#cfg-show').onclick=e=>{const f=[...document.querySelectorAl
     let k=0;M.forEach((m,i)=>{const c=document.querySelector(m[2]);if(c&&c.getBoundingClientRect().top<=140)k=i});bs.forEach((b,i)=>b.classList.toggle('act',i===k))}
   bs.forEach((b,i)=>b.onclick=()=>{const c=document.querySelector(M[i][2]);if(c&&c.tagName==='DETAILS')c.open=true;if(c)c.scrollIntoView({behavior:'smooth',block:'start'})});
   addEventListener('scroll',()=>setTimeout(maj,0),{passive:true});addEventListener('hashchange',()=>setTimeout(maj,50));setInterval(maj,1000);setTimeout(maj,300)})();
-const DESK_VER='2026-12-20 c';
+const DESK_VER='2026-12-20 d';
 if('serviceWorker' in navigator&&location.protocol==='https:'){
   const hadCtl=!!navigator.serviceWorker.controller;let reloaded=false;
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadCtl&&!reloaded){reloaded=true;location.reload()}});
@@ -3672,11 +3672,14 @@ function rtPop(){let p=$('#rt-pop');if(p){p.remove();return}const j=routine.jour
       return '<a href="'+s[2]+'" class="rt-l'+(ok?' ok':'')+'"><span>'+(ok?'✅':'⬜')+'</span><span><b>'+esc(s[1])+'</b><br><span class="small">'+esc(aide)+'</span></span></a>'}).join('')+'</div>';
   document.body.appendChild(p);p.onclick=e=>{if(e.target===p||e.target.closest('.rt-x')||e.target.closest('a'))p.remove()}}
 /* Tuiles de l'Accueil (maquette B choisie par tHIBS, 19 déc. 2026) : 4 tuiles en aplat, un appui ouvre le bloc détaillé. */
+/* Jour relatif : « hier », « avant-hier » ou le nom du jour, selon la vraie distance à aujourd'hui (le week-end, vendredi = hier le samedi, avant-hier le dimanche). */
+function jourRel(d){if(!d)return'';const n=Math.round((Date.parse(TODAY+'T12:00:00')-Date.parse(d+'T12:00:00'))/864e5);
+  if(n===0)return'aujourd\'hui';if(n===1)return'hier';if(n===2)return'avant-hier';return['dimanche','lundi','mardi','mercredi','jeudi','vendredi','samedi'][new Date(d+'T12:00:00').getDay()]}
 let meteoDoc=null;
 function tuilesHtml(){
   const nq=macro&&macro.items&&macro.items.find(i=>i.id==='NDQ'),vx=macro&&macro.items&&macro.items.find(i=>i.id==='VIX');
   const pc=nq&&typeof nq.var1j==='number'?(nq.var1j>0?'+':'')+nq.var1j.toFixed(1).replace('.',',')+' %':'n.d.';
-  const jN=nq&&nq.date?['dimanche','lundi','mardi','mercredi','jeudi','vendredi','samedi'][new Date(nq.date+'T12:00:00').getDay()]:'',hier=nq&&nq.date===ymd(new Date(Date.now()-864e5)),lab=nq?(hier?'Marchés hier':'Marchés '+jN):'Marchés';
+  const lab=nq&&nq.date?'Marchés '+jourRel(nq.date):'Marchés';
   const m=meteoDoc&&meteoDoc.emoji?meteoDoc:null,ni=m?m.niveau:null;
   const nsc=scanDoc&&scanDoc.retenus?(Array.isArray(scanDoc.retenus)?scanDoc.retenus.length:Object.keys(scanDoc.retenus).length):null;
   const nin=initDoc&&initDoc.signaux?initDoc.signaux.length:null;
