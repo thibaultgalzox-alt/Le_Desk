@@ -281,7 +281,7 @@ body.ap-open{overflow:hidden}
 #v-apprendre a,#ap-ov a{text-decoration:none}
 #v-apprendre .ap-h{margin:0 0 8px}#v-apprendre .ap-h h2{margin:0}
 .ap-h3{margin:20px 0 8px;font:800 18px var(--f-d)}
-.ap-stats{gap:8px;margin:4px 0 10px}
+.ap-stats{gap:8px;margin:4px 0 10px;grid-auto-rows:1fr}.ap-stat{align-content:center}
 .ap-stat{--sc:#2f7de1;display:grid;grid-template-columns:30px minmax(0,1fr);grid-template-rows:auto auto auto;column-gap:8px;align-items:center;padding:8px 10px;border-radius:12px;min-height:0;box-sizing:border-box}
 .ap-stat:nth-child(1){--sc:#e8590c}.ap-stat:nth-child(2){--sc:#7a4bd1}.ap-stat:nth-child(3){--sc:#0b7a4b}.ap-stat:nth-child(4){--sc:#2f7de1}
 .ap-stat .ap-ico{grid-row:1/3;width:30px;height:30px;border-radius:10px;background:var(--sc);color:#fff;display:grid;place-items:center}
@@ -444,7 +444,7 @@ function apRender(){injectCss();const root=document.getElementById('ap-main');if
   const vus=F.filter(vue_).length;
   $('#ap-stats').innerHTML=
     '<div class="ap-stat"><span class="ap-ico">'+SVG('flame')+'</span><b>'+s+'</b><span>'+(s>1?'jours d\'affilée':'jour d\'affilée')+'</span></div>'
-   +'<div class="ap-stat"><span class="ap-ico">'+SVG('star')+'</span><b>'+esc(r.nom)+'</b><span>'+nf(x,0)+' XP'+(r.next?' · '+esc(r.nextNom)+' à '+nf(r.next,0):'')+'</span><div class="ap-bar"><i style="width:'+r.pct+'%"></i></div></div>'
+   +'<div class="ap-stat"><span class="ap-ico">'+SVG('star')+'</span><b>'+esc(r.nom)+'</b><span>'+nf(x,0)+' XP</span><div class="ap-bar"><i style="width:'+r.pct+'%"></i></div></div>'
    +'<div class="ap-stat"><span class="ap-ico">'+SVG('target')+'</span><b>'+Math.min(today,GOAL)+' / '+GOAL+'</b><span>objectif du jour (XP)</span><div class="ap-bar"><i style="width:'+Math.min(100,Math.round(100*today/GOAL))+'%"></i></div></div>'
    +'<div class="ap-stat"><span class="ap-ico">'+SVG('book')+'</span><b>'+vus+' / '+F.length+'</b><span>notions travaillées</span><div class="ap-bar"><i style="width:'+Math.round(100*vus/F.length)+'%"></i></div></div>';
   $('#ap-go').innerHTML='<button type="button" data-apgo="rev"'+(D.length?' class="hot"':'')+'>'+SVG('redo')+'<b>Réviser'+(D.length?' ('+D.length+')':'')+'</b><span>'+(D.length?'questions qui s\'effacent de ta mémoire':'rien ne s\'efface, séance au bon niveau')+'</span></button>'
