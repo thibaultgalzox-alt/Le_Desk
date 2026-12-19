@@ -393,6 +393,12 @@ body.navhid #al-pop{bottom:0}
 .ald-tout{align-self:flex-end;border:0;background:var(--soft);color:var(--ink);min-height:32px;padding:3px 12px;border-radius:999px;font-size:12.5px}
 /* Menu du bas visible sur l'écran d'un titre */
 body.wl-open nav{z-index:70;transform:none}html body.wl-open #ai-dock:not(.x){bottom:calc(var(--navh,64px) + 10px)}body.wl-open #wl-side{padding-bottom:calc(var(--navh,64px) + 16px)}
+
+/* Menu flottant de l'Accueil (19 déc. 2026, demande de tHIBS) : 3 modules en haut à droite, un trait suit le défilement. */
+#som-fl{position:fixed;z-index:45;right:8px;top:calc(env(safe-area-inset-top,0px) + 92px);display:none;flex-direction:column;gap:6px;padding:6px 6px 6px 10px;background:var(--bg);border-radius:14px;box-shadow:0 2px 12px rgba(0,0,0,.18)}
+#som-fl.on{display:flex}body.wl-open #som-fl{display:none}
+#som-fl button{all:unset;cursor:pointer;display:flex;align-items:center;gap:6px;font:700 13px var(--f-b,inherit);color:#fff;border-radius:10px;padding:7px 10px;min-height:20px}
+#som-fl .tr{position:absolute;left:3px;top:6px;width:4px;height:34px;border-radius:2px;background:var(--ink);transition:transform .25s}
 </style>
 
 <header style="position:relative"><button type="button" id="cfg-tap" aria-hidden="true" tabindex="-1" style="position:absolute;top:0;right:0;width:72px;height:72px;opacity:0;border:0;background:transparent;padding:0;min-height:0;z-index:5"></button><div class="band">
@@ -2850,7 +2856,16 @@ $('#cfg-test').onclick=async e=>{
 };
 $('#cfg-show')&&($('#cfg-show').onclick=e=>{const f=[...document.querySelectorAll('#cfg-form input[id^="cfg-"]')].filter(i=>i.id!=='cfg-ghRepo');const vis=f.some(i=>i.type==='text');f.forEach(i=>{i.type=vis?'password':'text';i._eye&&i._eye()});e.target.textContent=vis?'Afficher les clés':'Masquer les clés'});
 /* ---------- Version de l'appli et mise à jour (même site pour le web, l'iPhone et l'APK Android) ---------- */
-const DESK_VER='2026-12-19 e';
+/* Menu flottant de l'Accueil : un appui va au module, le trait glisse selon le défilement. */
+(function(){const M=[['brief','📰','Brief','#b-title','#2f5fb3'],['scan','🔎','Scanner','#scan-card','#1f7a6d'],['init','🕴️','Initiés','#init-card','#a3542a']];
+  const el=document.createElement('div');el.id='som-fl';el.innerHTML='<i class="tr"></i>'+M.map(m=>'<button data-m="'+m[0]+'" style="background:'+m[4]+'"><span>'+m[1]+'</span>'+m[2]+'</button>').join('');document.body.appendChild(el);
+  const tr=el.querySelector('.tr');let act=-1;
+  function maj(){const vj=document.getElementById('v-jour');const vis=!!(vj&&vj.classList.contains('on'));el.classList.toggle('on',vis);if(!vis)return;
+    let k=0;M.forEach((m,i)=>{const c=document.querySelector(m[3]);if(c&&c.getBoundingClientRect().top<=140)k=i});
+    if(k!==act){act=k;const b=el.querySelectorAll('button')[k];tr.style.transform='translateY('+(b.offsetTop-6)+'px)';tr.style.height=b.offsetHeight+'px'}}
+  el.querySelectorAll('button').forEach((b,i)=>b.onclick=()=>{const c=document.querySelector(M[i][3]);if(c)c.scrollIntoView({behavior:'smooth',block:'start'})});
+  addEventListener('scroll',maj,{passive:true});addEventListener('hashchange',()=>{act=-1;setTimeout(maj,50)});setInterval(maj,1500);setTimeout(maj,300)})();
+const DESK_VER='2026-12-19 f';
 if('serviceWorker' in navigator&&location.protocol==='https:'){
   const hadCtl=!!navigator.serviceWorker.controller;let reloaded=false;
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadCtl&&!reloaded){reloaded=true;location.reload()}});
@@ -3539,14 +3554,7 @@ function bjPiste(p,i){const D=pistesDoc,S=(D.signaux||{})[p.sig]||{},st=BJ_ST[S.
     +'<div class="pq"><b>'+esc(S.nom||p.sig)+'.</b> '+esc(p.pourquoi)+'</div><div class="me">'+bjMesure(S)+'</div>'
     +'<button class="ex" data-bjx="'+i+'">Ce que ça mesure</button><div class="xp" id="bjx'+i+'" hidden>'+esc(S.mesure||'')+'</div></div>'}
 /* Sommaire de l'Accueil (9 déc. 2026, demande de tHIBS) : les grandes fonctionnalités en tuiles, un appui descend au bloc. */
-function bjSommaire(){const T=[];
-  const B=typeof brief!=='undefined'?brief:null,S=null;
-  T.push(['brief','📰','Brief du matin',B&&B.titre?B.titre:'Il arrive chaque jour de semaine à 7h45.','#2f5fb3']);
-  const R=(typeof scanDoc!=='undefined'&&scanDoc&&scanDoc.retenus)||[];
-  T.push(['scan','🔎','Scanner',R.length?R.length+' retenu'+(R.length>1?'s':'')+' : '+R.map(r=>r.t).join(', '):'Il passe chaque matin vers 7h10.','#1f7a6d']);
-  const I=(typeof initDoc!=='undefined'&&initDoc&&initDoc.signaux)?initDoc.signaux.filter(x=>!x.ancien&&days(x.d)>=-7):[];
-  T.push(['init','🕴️','Initiés groupés',I.length?I.length+' grappe'+(I.length>1?'s':'')+' sur 7 jours : '+[...new Set(I.map(x=>x.t))].join(', '):'Aucune grappe sur 7 jours.','#a3542a']);
-  return '<div class="bj-som">'+T.map(t=>'<button data-som="'+t[0]+'" style="background:'+t[4]+'"><span class="ic">'+t[1]+'</span><b>'+esc(t[2])+'</b><span>'+esc(t[3])+'</span></button>').join('')+'</div>'}
+function bjSommaire(){return ''}
 function bjSomClic(box){box.querySelectorAll('[data-som]').forEach(el=>el.onclick=()=>{const k=el.dataset.som;
     const cible=$({brief:'#b-title',soir:'#b-title',scan:'#scan-card',init:'#init-card'}[k]);if(cible)cible.scrollIntoView({behavior:'smooth',block:'start'})})}
 /* Anneau de la routine de 5 minutes (9 déc. 2026, demande de tHIBS) : en haut à droite de l'Accueil, série au centre,
