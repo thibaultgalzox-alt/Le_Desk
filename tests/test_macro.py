@@ -88,6 +88,24 @@ class Fraicheur(unittest.TestCase):
         self.assertTrue(macro.est_retard(a))
         self.assertIsNone(macro.bloc([]))
 
+    def test_fr10y_ajoute_et_2ans_cache(self):
+        m = {'items': [ligne('US10Y', '2026-12-17'), ligne('US2Y', '2026-12-17')]}
+        macro.preparer(m); macro.preparer(m)
+        self.assertEqual([x['id'] for x in m['items']], ['US10Y', 'FR10Y', 'US2Y'])
+        self.assertTrue(m['items'][2]['cache'])
+        fr = [('2026-12-16', 3.4), ('2026-12-17', 3.45)]
+        with figer('2026-12-18 13:00'), mock.patch.dict(macro.__dict__, {'stooq': lambda s: (fr, 'Stooq'), 'yahoo': lambda s: ([], 'Y'), 'treasury': lambda c: ([], 'T')}):
+            fixed, still = macro.complete(m)
+        self.assertEqual(m['items'][1]['valeur'], 3.45)
+        self.assertEqual(m['items'][1]['var1j'], 0.05)
+
+    def test_regime_suit_les_chiffres(self):
+        m = {'items': [ligne('SPX', '2026-12-18'), ligne('NDQ', '2026-12-18'), ligne('VIX', '2026-12-18')]}
+        m['items'][0].update(valeur=7301.33, var1j=1.46); m['items'][1].update(valeur=27826.76, var1j=1.53); m['items'][2].update(valeur=17.39, var1j=-14.67)
+        r = macro.regime(m)
+        self.assertIn('17,39', r['texte']); self.assertIn('+1,53 %', r['texte']); self.assertNotIn('22', r['texte'])
+        self.assertTrue(r['titre'].startswith('Les actions rebondissent fortement'))
+
 
 if __name__ == '__main__':
     unittest.main()
