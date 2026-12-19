@@ -1057,12 +1057,13 @@ function renderMacro(){
   const scol=it=>it.var1j==null||it.var1j===0?'#6b7d8c':(it.sens==='inverse'?-it.var1j:it.var1j)>0?'#0d7a3c':'#c2124a';
   const spk=(it,n,w,h)=>{const sr=(it.serie||[]).slice(-n).filter(x=>typeof x==='number');if(sr.length<2)return'';const mn=Math.min(...sr),mx=Math.max(...sr),k=mx-mn||1;
     return'<svg width="'+(w||'100%')+'" height="'+h+'" viewBox="0 0 100 '+h+'" preserveAspectRatio="none"><polyline vector-effect="non-scaling-stroke" points="'+sr.map((v,i)=>(i/(sr.length-1)*96+2).toFixed(1)+','+(h-3-(v-mn)/k*(h-6)).toFixed(1)).join(' ')+'" fill="none" stroke="'+scol(it)+'" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg>'};
+  const perS=(it,n)=>{const k=Math.min(n,(it.serie||[]).filter(x=>typeof x==='number').length);return k<2?'':'Courbe : '+k+' dernières clôtures'+(it.date?', jusqu\'au '+esc(shortD(it.date)):'')+' ; variation : veille → dernière clôture'};
   const anaT=it=>lectJour()&&macLect.lignes&&macLect.lignes[it.id]||(it.analyse&&it.analyse.texte)||'';
   const tn=it=>(it.analyse&&it.analyse.ton)||'neutre';
   const anaH=it=>anaT(it)?`<span class="ana ${esc(tn(it))}"><b>${tn(it)==='attention'?'À surveiller':tn(it)==='calme'?'Calme':'Lecture'}</b> ${esc(anaT(it))}</span><br>`:'';
   const anaB=it=>anaT(it)?`<div class="ana ${esc(tn(it))}"><b>${tn(it)==='attention'?'À surveiller':tn(it)==='calme'?'Calme':'Lecture'}</b> ${esc(anaT(it))}</div>`:'';
   const mkRow=it=>{it=adj(it);
-    return`<button class="rw" type="button" aria-expanded="false" data-mt><span class="n">${it.analyse&&it.analyse.ton==='attention'?'<i class="adot" title="À surveiller"></i>':''}${esc(it.nom)}</span><span class="v">${fv(it)}</span><span class="c"><span class="${ccl(it)}">${fch(it,it.var1j)}</span></span><span class="sp">${spk(it,8,56,18)}</span><span class="lec" hidden>${anaH(it)}${it.var1m!=null?'Sur 1 mois : <span class="'+cls(it.var1m)+'">'+fch(it,it.var1m)+'</span><br>':''}${esc(it.lecture||'')}<br><span class="small">${esc(it.source||'')}${it.date?' · '+esc(shortD(it.date)):''}</span></span></button>`};
+    return`<button class="rw" type="button" aria-expanded="false" data-mt><span class="n">${it.analyse&&it.analyse.ton==='attention'?'<i class="adot" title="À surveiller"></i>':''}${esc(it.nom)}</span><span class="v">${fv(it)}</span><span class="c"><span class="${ccl(it)}">${fch(it,it.var1j)}</span></span><span class="sp" title="${esc(perS(it,8))}">${spk(it,8,56,18)}</span><span class="lec" hidden>${anaH(it)}${perS(it,8)?perS(it,8)+'<br>':''}${it.var1m!=null?'Sur 1 mois : <span class="'+cls(it.var1m)+'">'+fch(it,it.var1m)+'</span><br>':''}${esc(it.lecture||'')}<br><span class="small">${esc(it.source||'')}${it.date?' · '+esc(shortD(it.date)):''}</span></span></button>`};
   /* maquette D (19 déc.) : un onglet par thème, grande carte vedette puis liste ; le VIX a sa jauge (maquette C) */
   const TL={'Volatilité et refuges':'Volatilité','Matières premières':'Matières','Inflation et emploi':'Inflation'};
   const tabs=groups.map(g=>({k:g.n,l:TL[g.n]||g.n,g}));if(macro.banques&&macro.banques.length)tabs.push({k:'Banques centrales',l:'Banques',b:true});
@@ -1072,7 +1073,7 @@ function renderMacro(){
   else{const arr=T.g.a.map(adj);let rest=arr,hero='';const vx=arr.find(x=>x.id==='VIX'&&typeof x.valeur==='number');
     if(vx){rest=arr.filter(x=>x!==vx);const v=vx.valeur,pos=Math.min(v/40,1)*100,sr=(vx.serie||[]).filter(x=>typeof x==='number'),was=sr.length>5?sr[sr.length-6]:null;
       hero=`<div class="hero"><div class="hn">Peur du marché (VIX)</div><div class="gau"><i style="left:calc(${pos}% - 3px)"></i></div><div class="gz"><span>0 calme</span><span>20</span><span>30</span><span>40+ panique</span></div><div class="hv"><b>${fmt(v,2)}</b> <span class="${ccl(vx)}">${fch(vx,vx.var1j)}</span>${was!=null?' <span class="mu">· était à '+fmt(was,1)+' il y a 5 séances</span>':''}</div>${anaB(vx)}</div>`}
-    else if(arr.length){const h=arr[0];rest=arr.slice(1);hero=`<div class="hero"><div class="hn">${esc(h.nom)}</div><div class="hv"><b>${fv(h)}</b> <span class="${ccl(h)}">${fch(h,h.var1j)}</span></div>${spk(h,20,'100%',38)}${anaB(h)}</div>`}
+    else if(arr.length){const h=arr[0];rest=arr.slice(1);hero=`<div class="hero"><div class="hn">${esc(h.nom)}</div><div class="hv"><b>${fv(h)}</b> <span class="${ccl(h)}">${fch(h,h.var1j)}</span></div>${spk(h,20,'100%',38)}<div class="mu" style="font-size:12px">${perS(h,20)}</div>${anaB(h)}</div>`}
     body=hero+(rest.length?`<div class="rows">${rest.map(mkRow).join('')}</div>`:'')}
   box.innerHTML=`<div class="mg"><div class="mtabs">${tabs.map(t=>`<button class="mtab" type="button" data-mtab="${esc(t.k)}" aria-pressed="${t.k===macTab}">${esc(t.l)}</button>`).join('')}</div>${body}</div>`;
 }
@@ -2957,7 +2958,7 @@ $('#cfg-show')&&($('#cfg-show').onclick=e=>{const f=[...document.querySelectorAl
     let k=0;M.forEach((m,i)=>{const c=document.querySelector(m[2]);if(c&&c.getBoundingClientRect().top<=140)k=i});bs.forEach((b,i)=>b.classList.toggle('act',i===k))}
   bs.forEach((b,i)=>b.onclick=()=>{const c=document.querySelector(M[i][2]);if(c&&c.tagName==='DETAILS')c.open=true;if(c)c.scrollIntoView({behavior:'smooth',block:'start'})});
   addEventListener('scroll',()=>setTimeout(maj,0),{passive:true});addEventListener('hashchange',()=>setTimeout(maj,50));setInterval(maj,1000);setTimeout(maj,300)})();
-const DESK_VER='2026-12-20 i';
+const DESK_VER='2026-12-20 j';
 if('serviceWorker' in navigator&&location.protocol==='https:'){
   const hadCtl=!!navigator.serviceWorker.controller;let reloaded=false;
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadCtl&&!reloaded){reloaded=true;location.reload()}});
