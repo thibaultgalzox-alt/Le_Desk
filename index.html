@@ -2888,7 +2888,7 @@ $('#cfg-show')&&($('#cfg-show').onclick=e=>{const f=[...document.querySelectorAl
     let k=0;M.forEach((m,i)=>{const c=document.querySelector(m[2]);if(c&&c.getBoundingClientRect().top<=140)k=i});bs.forEach((b,i)=>b.classList.toggle('act',i===k))}
   bs.forEach((b,i)=>b.onclick=()=>{const c=document.querySelector(M[i][2]);if(c)c.scrollIntoView({behavior:'smooth',block:'start'})});
   addEventListener('scroll',()=>setTimeout(maj,0),{passive:true});addEventListener('hashchange',()=>setTimeout(maj,50));setInterval(maj,1000);setTimeout(maj,300)})();
-const DESK_VER='2026-12-19 p';
+const DESK_VER='2026-12-19 q';
 if('serviceWorker' in navigator&&location.protocol==='https:'){
   const hadCtl=!!navigator.serviceWorker.controller;let reloaded=false;
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadCtl&&!reloaded){reloaded=true;location.reload()}});
@@ -2958,7 +2958,10 @@ $('#push-on')&&($('#push-on').onclick=e=>{e.target.disabled=true;pushEnregistrer
 $('#push-off')&&($('#push-off').onclick=async()=>{try{if(NATIF){if(PN)await Promise.resolve(PN.unregister()).catch(()=>{});const d=await db.doc('meta/push').get();const v=(d.exists&&d.data())||{};if(v.abonnes&&v.abonnes[pushId()]){delete v.abonnes[pushId()];await db.doc('meta/push').set(v)}try{localStorage.removeItem('desk-push-ok')}catch(e){}$('#push-out').textContent='Notifications coupées sur cet appareil.';return}const reg=await navigator.serviceWorker.ready;const sub=await reg.pushManager.getSubscription();if(sub)await sub.unsubscribe();const d=await db.doc('meta/push').get();const v=(d.exists&&d.data())||{};if(v.abonnes&&v.abonnes[pushId()]){delete v.abonnes[pushId()];await db.doc('meta/push').set(v)}try{localStorage.removeItem('desk-push-ok')}catch(e){}$('#push-out').textContent='Notifications coupées sur cet appareil.'}catch(x){$('#push-out').textContent='Échec : '+(x.message||x)}});
 /* interrupteur des notifications : pilote les boutons cachés push-on / push-off */
 (()=>{const sw=$('#push-sw');if(!sw)return;const etat=()=>{try{return!!localStorage.getItem('desk-push-ok')&&(NATIF||('Notification' in window&&Notification.permission==='granted'))}catch(e){return false}};sw.checked=etat();
-  sw.onchange=()=>{sw.disabled=true;if(!sw.checked){$('#push-off').click();setTimeout(()=>{sw.disabled=false},1500);return}const b=$('#push-on');b.click();let n=0;const t=setInterval(()=>{if(!b.disabled||++n>60){clearInterval(t);setTimeout(()=>{sw.checked=etat();sw.disabled=false},400)}},500)}})();
+  // l'état suit le résultat réel de l'activation (plus de sondage du bouton caché)
+  sw.onchange=async()=>{const veut=sw.checked;sw.disabled=true;try{if(!veut){await $('#push-off').onclick();sw.checked=false}else{const ok=await pushEnregistrer(true);if(ok)try{localStorage.setItem('desk-push-ok',String(Date.now()))}catch(e){}sw.checked=!!ok&&etat()}}catch(x){$('#push-out').textContent='Échec : '+(x.message||x);sw.checked=etat()}finally{sw.disabled=false}};
+  // au retour sur l'écran (autorisation Android, reprise de l'appli) l'interrupteur se recale sur l'état réel
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!sw.disabled)sw.checked=etat()})})();
 // une fois par jour, l'appareil abonné revérifie son abonnement (il peut changer sans prévenir)
 setTimeout(()=>{try{const ok=+localStorage.getItem('desk-push-ok')||0;if(ok&&Date.now()-ok>864e5&&(NATIF||('Notification' in window&&Notification.permission==='granted')))pushEnregistrer(false).then(r=>{if(r)localStorage.setItem('desk-push-ok',String(Date.now()))}).catch(()=>{})}catch(e){}},8000);
 if($('#push-out')&&(NATIF||('Notification' in window&&Notification.permission==='granted'))){try{if(localStorage.getItem('desk-push-ok'))$('#push-out').textContent='Activées sur cet appareil.'}catch(e){}}
