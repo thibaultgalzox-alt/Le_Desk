@@ -2994,7 +2994,7 @@ $('#cfg-show')&&($('#cfg-show').onclick=e=>{const f=[...document.querySelectorAl
     let k=0;M.forEach((m,i)=>{const c=document.querySelector(m[2]);if(c&&c.getBoundingClientRect().top<=140)k=i});bs.forEach((b,i)=>b.classList.toggle('act',i===k))}
   bs.forEach((b,i)=>b.onclick=()=>{const c=document.querySelector(M[i][2]);if(c&&c.tagName==='DETAILS')c.open=true;if(c)c.scrollIntoView({behavior:'smooth',block:'start'})});
   addEventListener('scroll',()=>setTimeout(maj,0),{passive:true});addEventListener('hashchange',()=>setTimeout(maj,50));setInterval(maj,1000);setTimeout(maj,300)})();
-const DESK_VER='2026-12-20 l';
+const DESK_VER='2026-12-20 m';
 if('serviceWorker' in navigator&&location.protocol==='https:'){
   const hadCtl=!!navigator.serviceWorker.controller;let reloaded=false;
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadCtl&&!reloaded){reloaded=true;location.reload()}});
@@ -3228,17 +3228,18 @@ try{for(let k=localStorage.length-1;k>=0;k--){const x=localStorage.key(k);if(x&&
 
 /* ---------- routine de 5 minutes et série de jours ---------- */
 let routine=lsGet('desk-routine',{jours:{}});routine.jours=routine.jours||{};
-const RT_STEPS=[['agenda','Agenda du jour','#agenda'],['blocs','Watchlist','#watchlist'],['notion','Notion du jour','#jour']];
+const RT_STEPS=[['agenda','Agenda du jour','#agenda'],['blocs','Watchlist','#watchlist'],['notion','Notion du jour','#jour'],['qcm','QCM d\'Apprendre','#apprendre']];
+const RT_QCM_DEPUIS='2026-12-20'; // avant cette date, la routine se faisait sans QCM : l'ancienne série reste intacte
 let rtSaveT=null;
 const rtOk=(j,k)=>!!j&&(k==='cartes'?(j.cartes||0)>=3:!!j[k]);
-const rtDone=j=>RT_STEPS.every(s=>rtOk(j,s[0]));
+const rtDone=(j,d)=>RT_STEPS.every(s=>(s[0]==='qcm'&&d&&d<RT_QCM_DEPUIS)||rtOk(j,s[0]));
 function rtMark(k,v){const j=routine.jours[TODAY]=routine.jours[TODAY]||{};const nv=v===undefined?1:v;if(k==='cartes'?(j.cartes||0)>=nv:j[k])return;j[k]=nv;lsSet('desk-routine',routine);renderRoutine();
   clearTimeout(rtSaveT);rtSaveT=setTimeout(()=>{const lim=addDays(TODAY,-90);for(const d of Object.keys(routine.jours))if(d<lim)delete routine.jours[d];if(db)db.doc('routine/main').set(routine).catch(()=>{})},4000)}
 /* série : jours de semaine d'affilée où la routine est complète ; un week-end ne la casse pas (et compte s'il est fait) */
-function rtStreak(){let n=0,d=rtDone(routine.jours[TODAY])?TODAY:addDays(TODAY,-1);for(let k=0;k<400;k++){const ok=rtDone(routine.jours[d]);if(ok)n++;else if(isWeekday(d))break;d=addDays(d,-1)}return n}
-function rtBest(){const D=Object.keys(routine.jours).sort();let best=0,cur=0,prev=null;for(const d of D){if(!rtDone(routine.jours[d]))continue;let gap=false;if(prev){for(let x=addDays(prev,1);x<d;x=addDays(x,1))if(isWeekday(x)){gap=true;break}}cur=prev&&!gap?cur+1:1;best=Math.max(best,cur);prev=d}return best}
+function rtStreak(){let n=0,d=rtDone(routine.jours[TODAY],TODAY)?TODAY:addDays(TODAY,-1);for(let k=0;k<400;k++){const ok=rtDone(routine.jours[d],d);if(ok)n++;else if(isWeekday(d))break;d=addDays(d,-1)}return n}
+function rtBest(){const D=Object.keys(routine.jours).sort();let best=0,cur=0,prev=null;for(const d of D){if(!rtDone(routine.jours[d],d))continue;let gap=false;if(prev){for(let x=addDays(prev,1);x<d;x=addDays(x,1))if(isWeekday(x)){gap=true;break}}cur=prev&&!gap?cur+1:1;best=Math.max(best,cur);prev=d}return best}
 function renderRoutine(){try{renderRing()}catch(x){}const box=$('#routine');if(!box)return;const j=routine.jours[TODAY]||{};const n=RT_STEPS.filter(s=>rtOk(j,s[0])).length;const st=rtStreak(),best=rtBest();
-  box.innerHTML='<div class="rt-h"><b>Ta routine de 5 minutes</b><span class="small">'+n+' sur 4'+(st?' · <b>série de '+st+' jour'+(st>1?'s':'')+'</b> 🔥':'')+(best>st?' · record '+best:'')+'</span></div>'
+  box.innerHTML='<div class="rt-h"><b>Ta routine de 5 minutes</b><span class="small">'+n+' sur '+RT_STEPS.length+(st?' · <b>série de '+st+' jour'+(st>1?'s':'')+'</b> 🔥':'')+(best>st?' · record '+best:'')+'</span></div>'
     +'<div class="rt-s">'+RT_STEPS.map(s=>{const ok=rtOk(j,s[0]);return'<a href="'+s[2]+'" class="rt'+(ok?' ok':'')+'" data-rt="'+s[0]+'">'+(ok?'✓ ':'')+esc(s[1])+(s[0]==='cartes'&&!ok?' ('+(j.cartes||0)+')':'')+'</a>'}).join('')+'</div>'
 }
 /* étape Watchlist : validée quand au moins la moitié des lignes est passée à l'écran (clé « blocs » gardée pour l'historique) */
@@ -3715,7 +3716,7 @@ function rtPop(){let p=$('#rt-pop');if(p){p.remove();return}const j=routine.jour
   p=document.createElement('div');p.id='rt-pop';p.className='rt-pop';
   p.innerHTML='<div class="rt-pop-in"><div class="row sp" style="align-items:center"><b style="font-size:16px">🔥 Routine de 5 minutes</b><button class="rt-x" aria-label="Fermer">✕</button></div>'
     +'<div style="height:10px"></div>'
-    +RT_STEPS.map(s=>{const ok=rtOk(j,s[0]);const aide={agenda:'Ouvre l\'Agenda du jour.',blocs:'Fais défiler au moins la moitié de ta Watchlist.',cartes:'Lis 3 cartes du fil de l\'Accueil ('+Math.min(3,j.cartes||0)+' sur 3).',notion:'Réponds à la notion du jour.'}[s[0]]||'';
+    +RT_STEPS.map(s=>{const ok=rtOk(j,s[0]);const aide={agenda:'Ouvre l\'Agenda du jour.',blocs:'Fais défiler au moins la moitié de ta Watchlist.',cartes:'Lis 3 cartes du fil de l\'Accueil ('+Math.min(3,j.cartes||0)+' sur 3).',notion:'Réponds à la notion du jour.',qcm:'Réponds à une question du QCM dans Apprendre.'}[s[0]]||'';
       return '<a href="'+s[2]+'" class="rt-l'+(ok?' ok':'')+'"><span>'+(ok?'✅':'⬜')+'</span><span><b>'+esc(s[1])+'</b><br><span class="small">'+esc(aide)+'</span></span></a>'}).join('')+'</div>';
   document.body.appendChild(p);p.onclick=e=>{if(e.target===p||e.target.closest('.rt-x')||e.target.closest('a'))p.remove()}}
 /* Tuiles de l'Accueil (maquette B choisie par tHIBS, 19 déc. 2026) : 4 tuiles en aplat, un appui ouvre le bloc détaillé. */
