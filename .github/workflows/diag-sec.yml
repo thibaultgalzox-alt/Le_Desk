@@ -1,0 +1,24 @@
+name: Diagnostic lecture SEC
+# Diagnostic ciblé (quelques tickers, une requête SEC chacun). Lancé à la main ou par un envoi sur une branche claude/ qui touche le script.
+on:
+  workflow_dispatch:
+    inputs:
+      tickers: { description: 'tickers séparés par des espaces', default: 'ALNY MNST BKR ASTS IONQ TEAM EXC' }
+  push:
+    branches: ['claude/**']
+    paths: ['scripts/comptes/diag.py', '.github/workflows/diag-sec.yml']
+permissions:
+  contents: read
+jobs:
+  diag:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: scripts
+      - name: Diagnostic
+        env:
+          SEC_CONTACT: ${{ secrets.SEC_CONTACT || vars.SEC_CONTACT }}
+          TICKERS: ${{ github.event.inputs.tickers || 'ALNY MNST BKR ASTS IONQ TEAM EXC' }}
+        run: python3 scripts/comptes/diag.py
