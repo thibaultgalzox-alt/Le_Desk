@@ -432,6 +432,8 @@ def evenement_sec(f, t, noms, pieces):
                 x = texte_8k(f["lien"])
                 if x:
                     d["texte"] = x
+                elif x == "":
+                    d["routine"] = d["sansContenu"] = True
             except RuntimeError:
                 pass
         titre = t + " : " + RUB.get(prin, "dépôt") + (" (8-K, rubrique " + prin + ")" if prin in RUB else " (8-K)")
@@ -467,6 +469,8 @@ def evenement_sec(f, t, noms, pieces):
                 x = texte_8k(f["lien"])
                 if x:
                     d["texte"] = x
+                elif x == "":
+                    d["routine"] = d["sansContenu"] = True
             except RuntimeError:
                 pass
         return dict(base, type="communique", titre=t + " : communication d'une société étrangère (6-K)", donnees=d)
@@ -567,15 +571,24 @@ def a_lire(d):
     return F.startswith("8-K") and set(d.get("rubriques") or ["8.01"]) != {"9.01"}
 
 
+def corps_6k(t):
+    """texte d'un 6-K sans sa page de garde (cases à cocher, adresse) ; vide si le document n'est qu'une page de garde (TSM, images)"""
+    fin = 0
+    for m in re.finditer(r"Form\s+40-F\s*[xo☐☒✓✔]?(?=\W|$)|Rule\s+101\(b\)\(\d\)\s*\)?\s*:?\s*[xo☐☒✓✔]?(?=\W|$)", t[:6000], re.I):
+        fin = m.end()
+    t = t[fin:].strip(" .:_|")
+    return t if len(t) >= 150 else ""
+
+
 def texte_8k(lien):
     """texte d'un 8-K hors résultats (11 déc. 2026, NXPI 1.01 et 2.03 analysé sans son contenu, puis refusé) :
     corps du document 8-K à partir de la première rubrique (« Item 1.01 »…), puis début de la pièce 99.1 s'il y en a une.
-    Le serveur Cloudflare, que la SEC refuse, en tire l'analyse. 7 000 caractères au plus."""
+    Le serveur Cloudflare, que la SEC refuse, en tire l'analyse. 7 000 caractères au plus. "" : dépôt lu, mais sans contenu (page de garde seule)."""
     b = get(lien)
     if not b:
         return None
     s = b.decode("utf-8", "replace")
-    morceaux = []
+    morceaux, garde = [], False
     for types, n in ((("8-K", "8-K/A", "6-K", "6-K/A", "SC 13D", "SC 13D/A", "SCHEDULE 13D", "SCHEDULE 13D/A", "NT 10-Q", "NT 10-K"), 5500), (("EX-99.1", "EX-99"), 2500)):
         u = None
         for r in re.findall(r"<tr[^>]*>(.*?)</tr>", s, re.S | re.I):
@@ -596,17 +609,19 @@ def texte_8k(lien):
             m = re.search(r"Item\s+[1-8]\.\d\d", t, re.I) or re.search(r"Item\s+4\.?\s+Purpose", t, re.I)
             t = t[m.start():] if m else t
             t = re.split(r"\bSIGNATURES?\b\s+Pursuant to", t, flags=re.I)[0]
+            if re.search(r"FORM\s+6-K", t[:600], re.I):
+                t = corps_6k(t); garde = not t
         if t:
             morceaux.append(("PIÈCE 99.1 : " if types[0] != "8-K" else "") + t[:n])
-    return " | ".join(morceaux)[:7000] or None
+    return " | ".join(morceaux)[:7000] or ("" if garde else None)
 
 
-def communiques_manquants():
+def communiques_manquants(horaire=False):
     """textes officiels encore absents : aujourd'hui, et hier jusqu'à midi (dépôts du soir à New York)"""
     jours = [JOUR_P(MAINTENANT)]
     if MAINTENANT.astimezone(PARIS).hour < 12:
         jours.append(JOUR_P(MAINTENANT - datetime.timedelta(days=1)))
-    if MAINTENANT.minute < 5:       # une fois par heure : les 8 jours d'avant (texte refusé ou jamais demandé ce jour-là)
+    if horaire:       # une fois par heure : les 8 jours d'avant (texte refusé ou jamais demandé ce jour-là)
         jours += [j for j in (JOUR_P(MAINTENANT - datetime.timedelta(days=k)) for k in range(1, 9)) if j not in jours]
     return sum(textes_du_jour(j) for j in jours)
 
@@ -615,8 +630,10 @@ def textes_du_jour(jour):
     J, _ = lire("data/journal/" + jour + ".json")
     rap = lambda x: x.get("type") == "depot_reglementaire" and (x.get("donnees") or {}).get("comptes")
     wl = lambda x: (x.get("tickers") or [""])[0] in WL_TICKERS
+    garde_seule = lambda x: str(x["donnees"].get("forme", "")).upper().startswith("6-K") and " | " not in x["donnees"]["texte"] and re.search(r"FORM\s+6-K", x["donnees"]["texte"][:600], re.I) \
+        and not corps_6k(x["donnees"]["texte"])
     k8 = lambda x: x.get("type") in ("depot_reglementaire", "communique") and wl(x) and a_lire(x.get("donnees") or {}) \
-        and "texte" not in (x.get("donnees") or {}) and (x.get("donnees") or {}).get("essaisTexte", 0) < 3
+        and ("texte" not in (x.get("donnees") or {}) or garde_seule(x)) and (x.get("donnees") or {}).get("essaisTexte", 0) < 3
     # la watchlist d'abord : les dépôts des autres sociétés prenaient les 3 places de chaque passage
     tri = sorted((J or {}).get("evenements") or [], key=lambda y: (wl(y), y.get("quand", "")), reverse=True)
     K = [x for x in tri if str(x.get("id", "")).startswith("sec:") and x.get("lien") and k8(x)][:5]
@@ -649,7 +666,9 @@ def textes_du_jour(jour):
             if y.get("id") in lus:
                 d = y.setdefault("donnees", {})
                 cle_essais = "essaisTexte" if lus[y["id"]][0] == "texte" else "essaisCommunique"
-                if lus[y["id"]][1]:
+                if lus[y["id"]] == ("texte", ""):        # page de garde seule : rien à montrer ni à analyser
+                    d.pop("texte", None); d["routine"] = d["sansContenu"] = True
+                elif lus[y["id"]][1]:
                     d[lus[y["id"]][0]] = lus[y["id"]][1]; d.pop(cle_essais, None)
                 else:
                     d[cle_essais] = d.get(cle_essais, 0) + 1
@@ -936,9 +955,15 @@ def cal_resultats(U, noms, jours):
     evs = []
     MOM = {"time-pre-market": ("avant l'ouverture", "08:00"), "time-after-hours": ("après la clôture", "16:05")}
     for j in jours:
-        b = get("https://api.nasdaq.com/api/calendar/earnings?date=" + j,
-                dict(UA_WEB, Origin="https://www.nasdaq.com", Referer="https://www.nasdaq.com/"))
-        rows = ((json.loads(b or b"{}").get("data") or {}).get("rows")) or []
+        # 22 déc. 2026 : Nasdaq ne répond plus aux machines de GitHub depuis le 18 ; le serveur Cloudflare le lit (Finnhub en secours)
+        source = "Nasdaq"
+        try:
+            R = json.loads(get(SERVEUR + "/cal-res?jour=" + j, essais=2, delai=30) or b"{}")
+            rows, source = R["rows"], R["source"]
+        except (RuntimeError, KeyError, ValueError):
+            b = get("https://api.nasdaq.com/api/calendar/earnings?date=" + j,
+                    dict(UA_WEB, Origin="https://www.nasdaq.com", Referer="https://www.nasdaq.com/"), essais=1, delai=20)
+            rows = ((json.loads(b or b"{}").get("data") or {}).get("rows")) or []
         for r in rows:
             t = str(r.get("symbol", "")).upper().replace("-", ".")
             if t not in U:
@@ -946,8 +971,8 @@ def cal_resultats(U, noms, jours):
             mom, hm = MOM.get(r.get("time"), ("heure non précisée", "12:00"))
             q = datetime.datetime.fromisoformat(j + "T" + hm).replace(tzinfo=NY)
             att = str(r.get("epsForecast") or "").strip()
-            evs.append({"id": "cal:res:" + t + ":" + str(r.get("fiscalQuarterEnding", "")).replace("/", ""), "type": "resultats", "quand": ISO(q),
-                        "titre": t + " : résultats trimestriels attendus, " + mom, "source": "Nasdaq (calendrier des résultats)", "rang": 2,
+            evs.append({"id": "cal:res:" + t + ":" + str(r.get("fiscalQuarterEnding", "")).replace("/", "").replace(" ", ""), "type": "resultats", "quand": ISO(q),
+                        "titre": t + " : résultats trimestriels attendus, " + mom, "source": source + " (calendrier des résultats)", "rang": 2,
                         "tickers": [t], "lien": "https://www.nasdaq.com/market-activity/stocks/" + t.lower().replace(".", "-") + "/earnings",
                         "donnees": {k: v for k, v in {"moment": mom, "heureApprox": True, "trimestre": r.get("fiscalQuarterEnding"),
                                                         "bpaAttendu": att or None, "nbAnalystes": r.get("noOfEsts"),
@@ -1045,6 +1070,9 @@ def main():
     E["erreurs"] = []
     U, noms, wl = univers()
     tous, rapport = [], {"mode": MODE}
+    # premier passage de chaque heure, quel que soit son retard : « minute < 5 » était manqué dès qu'un passage attendait le précédent (22 déc. 2026)
+    heure = MAINTENANT.astimezone(PARIS).strftime("%Y-%m-%dT%H")
+    horaire, E["heureFaite"] = E.get("heureFaite") != heure, heure
     # 1. EDGAR
     try:
         ev, compte = veille_sec(E, U, noms)
@@ -1054,7 +1082,7 @@ def main():
     # 1 bis. texte des communiqués de résultats du jour encore absent (dépôt rangé avant le 9 déc. 2026 au soir, ou budget de
     #       pièces épuisé) : le serveur Cloudflare en tire le chiffre publié ; 3 par passage, 3 essais par communiqué
     try:
-        rapport["communiques"] = communiques_manquants()
+        rapport["communiques"] = communiques_manquants(horaire)
     except Exception as x:
         E["erreurs"].append("communiqués : " + str(x)[:160])
     # 2. dépêches et communiqués de la watchlist, un passage sur trois
@@ -1068,7 +1096,7 @@ def main():
     rapport.update(nouveaux=n, refuses=refus)
     # 3. calendriers : le matin, ou au premier passage du jour si celui de 7h00 a raté (rattrapage)
     cal_fait = ((E.get("calendrier") or {}).get("maj") or "")[:10] and JOUR_P(datetime.datetime.fromisoformat(E["calendrier"]["maj"].replace("Z", "+00:00"))) == JOUR_P(MAINTENANT)
-    if MODE in ("matin", "essai") or (not cal_fait and MAINTENANT.astimezone(PARIS).weekday() < 5):
+    if MODE in ("matin", "essai") or ((not cal_fait or horaire and "resultats" not in E["calendrier"]) and MAINTENANT.astimezone(PARIS).weekday() < 5):
         loc = MAINTENANT.astimezone(PARIS)
         jours = [(loc + datetime.timedelta(days=k)).strftime("%Y-%m-%d") for k in range(0, 15)]
         ouvres = [j for j in jours if datetime.date.fromisoformat(j).weekday() < 5][:10]
@@ -1102,15 +1130,16 @@ def main():
             loc = MAINTENANT.astimezone(PARIS)
             d0 = loc.replace(hour=0, minute=0, second=0, microsecond=0)
             # 22 déc. 2026 : une fois par heure, les 3 jours d'avant sont relus aussi (chiffre publié en retard, ou révélé après minuit)
-            recul = 3 if loc.minute < 5 or E.get("macroRattrapage") != JOUR_P(MAINTENANT) else 0
+            recul = 0 if not horaire else 3 if E.get("macro7") == JOUR_P(MAINTENANT) else 7      # 7 jours une fois par jour
             m = macro_jour(d0 - datetime.timedelta(days=recul), d0 + datetime.timedelta(days=1))
             jours_m = [(loc - datetime.timedelta(days=k)).strftime("%Y-%m-%d") for k in range(recul, -1, -1)]
             m = [e for e in m if JOUR_P(datetime.datetime.fromisoformat(e["quand"].replace("Z", "+00:00"))) in jours_m]
             if m:
                 # seul le jour même voit ses lignes retirées par le calendrier ; les jours passés sont seulement complétés
                 journaliser(m, remplacer="cal:macro:", jours_remplaces=[JOUR_P(MAINTENANT)])
-                E["macroRattrapage"] = JOUR_P(MAINTENANT)
                 rapport["macroDuJour"] = len(m)
+                if recul == 7:
+                    E["macro7"] = JOUR_P(MAINTENANT)
         except Exception as x:
             E["erreurs"].append("macro du jour : " + str(x)[:160])
     # 3 ter. événements de société annoncés par le brief (type et lien donnés par le brief), à chaque passage
@@ -1161,7 +1190,7 @@ def main():
     except Exception as x:
         E["erreurs"].append("réactions : " + (type(x).__name__ + " " + str(x))[:160])
     # 3 quinquies. journal de l'Agenda (publiés, analyses, délais) : le matin (veille figée), puis une fois par heure
-    if MODE in ("matin", "bilan", "essai") or (MODE == "veille" and MAINTENANT.astimezone(PARIS).minute < 5):
+    if MODE in ("matin", "bilan", "essai") or (MODE == "veille" and horaire):
         try:
             rapport["bilanAgenda"] = agenda_bilan.tourner(lire, ecrire, wl, MAINTENANT, PARIS, MODE in ("matin", "bilan", "essai"), ESSAI)
         except Exception as x:

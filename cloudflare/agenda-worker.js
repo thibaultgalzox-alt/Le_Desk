@@ -104,6 +104,7 @@ export default {
     if (url.pathname === "/brief-secours-test" || url.pathname === "/brief-secours-go") { try { NREQ = 0; return Response.json(await briefSecours(env, Date.now(), { force: true, ecrire: url.pathname === "/brief-secours-go" }) || BS_DER, { headers: CORS }); } catch (e) { return Response.json({ erreur: String(e) }, { status: 500, headers: CORS }); } }
     if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
     if (url.pathname === "/fh") return chiffresFinnhub(url, env);
+    if (url.pathname === "/cal-res") return calendrierResultats(url, env);
     if (url.pathname === "/fond") return fondamentauxDirect(url, env);
     if (url.pathname === "/yq") return coursYahoo(url);
     if (url.pathname === "/ys") return rechercheYahoo(url);
@@ -1334,6 +1335,27 @@ async function depot(env, e, doc, now, ecrire) {
   return d;
 }
 
+// ---------- Calendrier des résultats d'un jour, pour le veilleur GitHub (22 déc. 2026) ----------
+// Nasdaq ne répond plus aux machines de GitHub depuis le 18 déc. 2026 : les résultats attendus n'entraient plus dans l'Agenda, sans alerte.
+// Lu ici chez Nasdaq, sinon chez Finnhub, et rendu au format de Nasdaq. Données publiques, gardées une heure.
+async function calendrierResultats(url, env) {
+  const jour = url.searchParams.get("jour") || "";
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(jour) || Math.abs(Date.parse(jour) - Date.now()) > 40 * 864e5) return Response.json({ erreur: "jour invalide" }, { status: 400, headers: CORS });
+  const cle = new Request("https://cache.trady/cal-res/" + jour), C = caches.default, vu = await C.match(cle); if (vu) return vu;
+  let rows = null, source = null; const err = [];
+  try {
+    const x = await fetch("https://api.nasdaq.com/api/calendar/earnings?date=" + jour, { signal: AbortSignal.timeout(9000), headers: { Accept: "application/json, text/plain, */*", Origin: "https://www.nasdaq.com", Referer: "https://www.nasdaq.com/", "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131 Safari/537.36" } });
+    if (x.ok) { const j = await x.json(); if (j && j.data) { rows = j.data.rows || []; source = "Nasdaq"; } } else err.push("Nasdaq " + x.status);
+  } catch (x) { err.push("Nasdaq " + String(x).slice(0, 80)); }
+  if (!rows && env.FINNHUB_KEY) try {
+    const x = await fetch("https://finnhub.io/api/v1/calendar/earnings?from=" + jour + "&to=" + jour + "&token=" + env.FINNHUB_KEY, { signal: AbortSignal.timeout(9000) });
+    if (x.ok) { rows = ((await x.json()).earningsCalendar || []).map(e => ({ symbol: e.symbol, time: e.hour === "bmo" ? "time-pre-market" : e.hour === "amc" ? "time-after-hours" : "time-not-supplied",
+      epsForecast: e.epsEstimate == null ? "" : (e.epsEstimate < 0 ? "($" + Math.abs(e.epsEstimate).toFixed(2) + ")" : "$" + e.epsEstimate.toFixed(2)), fiscalQuarterEnding: "T" + e.quarter + " " + e.year })); source = "Finnhub"; } else err.push("Finnhub " + x.status);
+  } catch (x) { err.push("Finnhub " + String(x).slice(0, 80)); }
+  if (!rows) return Response.json({ erreur: err.join(" ; ") }, { status: 502, headers: CORS });
+  const rep = Response.json({ jour, source, rows }, { headers: Object.assign({ "Cache-Control": "public, max-age=3600" }, CORS) });
+  await C.put(cle, rep.clone()); return rep;
+}
 // ---------- GitHub (dépôt de données) ----------
 function gh(env, path, init = {}) {
   return fetch(`https://api.github.com/repos/${env.GH_REPO || "thibaultgalzox-alt/le_desk_data"}/contents/${path}`, Object.assign({}, init, {
@@ -1528,7 +1550,7 @@ function nbTolere(n, donnees) {
   const lis = x => (String(x == null ? "" : x).match(/-?\d+(?:[.,]\d+)?/g) || []).map(y => parseFloat(y.replace(",", ".")));
   const A = [donnees && donnees.publie, donnees && donnees.attendu, donnees && donnees.precedent].map(lis), T = A.flat();
   if (T.some(x => Math.abs(Math.abs(x) - v) < 1e-9)) return true;
-  for (let i = 0; i < 3; i++) for (let k = i + 1; k < 3; k++) for (const a of A[i]) for (const b of A[k]) if (Math.abs(Math.abs(a - b) - v) < 0.0051) return true;
+  for (let i = 0; i < 3; i++) for (let k = i + 1; k < 3; k++) for (const a of A[i]) for (const b of A[k]) if (Math.abs(Math.abs(a - b) - v) < 0.0051 || (b && Math.abs(Math.abs((a - b) / b) * 100 - v) < 0.51) || (a && Math.abs(Math.abs((a - b) / a) * 100 - v) < 0.51)) return true;   // écart, ou variation en %
   return false;
 }
 // Texte trop long : gardé jusqu'à la dernière phrase complète (un texte juste était refusé pour 5 caractères de trop, 18 déc. 2026)
@@ -1546,17 +1568,19 @@ function controle(t, donnees) {
 
 // ---------- Analyses 1/3 et 2/3 par Claude Haiku 5.5 (22 déc. 2026, accord de tHIBS) ----------
 // Les quotas gratuits s'épuisaient presque chaque jour : cartes vides ou servies le lendemain. Haiku écrit, puis relit dans un appel séparé
-// avec la consigne du relecteur ; deux corrections au plus, puis une version strictement factuelle, pour ne jamais laisser la carte vide.
+// avec la consigne du relecteur ; une correction au plus, puis une version strictement factuelle, pour ne jamais laisser la carte vide.
 // Dépense suivie à part (claude.json, champ haiku) et comptée dans le même plafond mensuel (PLAF.dollarsMois) ; HAIKU_MAX_JOUR analyses par jour.
 // Haiku bloqué (plafond, clé, panne) : les IA gratuites reprennent la main.
 const PRIX_H = { entree: 0.1 / 1e6, sortie: 0.5 / 1e6 }, HAIKU_MAX_JOUR = 60;
-async function haikuAppel(env, sys, user, conso) {
+// reflechir : réservé à la relecture. À la rédaction, la réflexion coûtait les trois quarts de la dépense (0,43 centime par analyse, 22 déc. 2026)
+// et finissait parfois le quota de jetons avant le texte.
+async function haikuAppel(env, sys, user, conso, reflechir = false) {
   NREQ++;
   let res, j;
   try {
     res = await fetch("https://api.anthropic.com/v1/messages", { method: "POST",
       headers: { "content-type": "application/json", "x-api-key": env.ANTHROPIC_KEY, "anthropic-version": "2026-10-21" },
-      body: JSON.stringify({ model: "claude-haiku-5-5", max_tokens: 2500, output_config: { effort: "low" }, system: sys, messages: [{ role: "user", content: user }] }) });
+      body: JSON.stringify({ model: "claude-haiku-5-5", max_tokens: reflechir ? 2500 : 900, output_config: { effort: "low" }, thinking: { type: reflechir ? "adaptive" : "disabled" }, system: sys, messages: [{ role: "user", content: user }] }) });
     j = await res.json();
   } catch (x) { return { erreur: "réseau : " + String(x).slice(0, 120) }; }
   if (j && j.usage) { conso.appels++; conso.entree += j.usage.input_tokens || 0; conso.sortie += j.usage.output_tokens || 0; }
@@ -1590,7 +1614,14 @@ async function analyseHaiku(env, e, r, doc, imp, ev = false) {
   return a;
 }
 async function haikuEcrire(env, e, r, doc, imp, ev, conso) {
-  const log = [], donnees = await anDonnees(env, e, r, doc), K = anConsignes(r, donnees, ev), H = ev ? "" : AN_HAIKU, modeles = ["claude-haiku-5-5"];
+  const log = [], donnees = await anDonnees(env, e, r, doc), K = anConsignes(r, donnees, ev), modeles = ["claude-haiku-5-5"];
+  if (!ev) {
+    const P = (r.depot8k || r.depot || r.communique || donnees.societe ? HK_SOCIETE : HK_MACRO) + (r.depot8k ? an8kSens(r.depot8k.rubriques) : "");
+    Object.assign(K, { redac: P, synth: P + " Le champ analyse est ta version précédente : garde ce qui est juste.", relire: HK_RELIRE + (r.depot8k ? an8kSens(r.depot8k.rubriques) : "") });
+    if (r.depot8k) { delete donnees.coursDeLaSeance; delete donnees.depeches; }   // le texte officiel suffit, le cours et les dépêches faisaient dévier
+  }
+  if (!ev) { delete donnees.contexteDuMatin; if (donnees.marche) delete donnees.marche.indicateurs; }
+  if (!ev) delete donnees.watchlistParSecteur;   // titres rattachés au hasard, puis refusés par la relecture ; la carte montre déjà les titres liés (table fixe)
   const rediger = async (sys, extra, err) => {
     for (let k = 0; k < 2; k++) {
       const w = await haikuAppel(env, sys, JSON.stringify(Object.assign({ donnees }, extra, err ? { aCorriger: err } : {})), conso);
@@ -1602,16 +1633,16 @@ async function haikuEcrire(env, e, r, doc, imp, ev, conso) {
     return { err };
   };
   const fini = (o, mode, etiquette) => ({ texte: o.texte, resume: o.resume, filtre: o.filtre, mode, modeles, log, etiquette });
-  let a = await rediger(K.redac + H, {});
+  let a = await rediger(K.redac, {});
   if (a.panne) return { bloque: a.panne.erreur, arret: a.panne.arret, log };
   let raison = a.err;
-  for (let k = 0; a.o && k < 3; k++) {
-    const v = await haikuAppel(env, K.relire + " Refuse seulement pour une erreur réelle et vérifiable dans les données, jamais pour une préférence.", JSON.stringify({ donnees, analyse: a.o }), conso);
+  for (let k = 0; a.o && k < 2; k++) {
+    const v = await haikuAppel(env, K.relire, JSON.stringify({ donnees, analyse: a.o }), conso, true);
     if (!v.o) { if (v.arret) return { bloque: v.erreur, arret: v.arret, log }; log.push("relecture illisible"); continue; }
     if (v.o.ok === true) return fini(a.o, "relu", "analyse Haiku, relue");
     raison = String(v.o.raison || "refus sans raison").slice(0, 300); log.push("relecteur : " + raison);
-    if (k === 2) break;
-    const s = await rediger(K.synth + H, { analyse: a.o, objections: { objections: [{ champ: "relecture", critique: raison, gravite: "forte" }] } }, "relecteur : " + raison);
+    if (k === 1) break;
+    const s = await rediger(K.synth, { analyse: a.o, objections: { objections: [{ champ: "relecture", critique: raison, gravite: "forte" }] } }, "relecteur : " + raison);
     if (s.panne) return { bloque: s.panne.erreur, arret: s.panne.arret, log };
     if (!s.o) { raison = s.err; break; }
     a = s;
@@ -1687,8 +1718,17 @@ const AN_8K_SENS = [
   [/^(7\.01|8\.01)/, "Dis le contenu même de la communication (pièce 99.1 quand elle est fournie), pas le fait qu'un document a été déposé."],
   [/^5\.07/, "Dis ce que les actionnaires ont approuvé ou rejeté."]];
 const an8kSens = L => { const S = AN_8K_SENS.filter(([m]) => (L || []).some(x => m.test(x))).map(x => x[1]); return S.length ? " Sens de ce dépôt : " + S.join(" ") : ""; };
-// Haiku remplissait avec ce qui manque ou ne concerne pas l'annonce
-const AN_HAIKU = " Va à l'essentiel : 300 à 700 caractères, chaque phrase apprend quelque chose. N'écris pas qu'une donnée manque, qu'aucun titre n'est concerné, ni un niveau de confiance ; ne cite un thème, une prochaine publication ou un titre que si le lien avec cette annonce est direct. Ne traduis jamais littéralement un terme juridique anglais : dis ce qu'il veut dire. Ne donne pas la valeur nominale des actions ni les références de dossier.";
+// Consignes propres à Haiku (22 déc. 2026) : celles du débat gratuit demandaient secteurs, titres, nuances et confiance, d'où du remplissage
+// et des sens inversés que la relecture refusait. Ici : le fait, ce qu'il veut dire, une conséquence directe, rien d'autre.
+const HK_COMMUN = " Écris en français simple, phrases complètes, un seul paragraphe, 250 à 650 caractères. Le lecteur est un investisseur débutant : explique un terme technique entre parenthèses. " +
+  "Aucun chiffre, date, tendance ou déclaration absent des données ; nombres à la française, avec leur unité. N'écris jamais ce qui manque dans les données, ni un niveau de confiance, ni une source, ni un numéro de rubrique, ni un conseil. Aucun autre titre que la société de l'annonce. Aucun tiret long. " +
+  "Si aCorriger ou refusDeLaVersionPrecedente est présent, corrige exactement ce point. Réponds uniquement par un objet JSON {\"texte\": \"...\"}.";
+const HK_MACRO = "Tu expliques un chiffre économique qui vient de sortir. 1) Le chiffre publié, comparé à l'attendu et au précédent, en disant si l'écart est petit ou net. 2) Ce que cet indicateur mesure et ce que ce chiffre dit de l'économie du pays. 3) Une seule conséquence directe, au conditionnel, pour la banque centrale du pays, les taux ou la devise, seulement si elle est claire. " +
+  "Sens à respecter : activité, emploi ou inflation plus forts que prévu, taux et devise plutôt en hausse ; plus faibles, plutôt en baisse ; moins de chômage ou d'inscriptions au chômage, c'est un emploi plus solide ; stocks de pétrole en baisse, prix du pétrole plutôt soutenu. Si l'écart est petit, dis que l'annonce change peu de choses et arrête-toi là." + HK_COMMUN;
+const HK_SOCIETE = "Tu expliques une publication officielle d'une société cotée (résultats, rapport, communiqué, dépôt à la SEC). Pars du texte officiel fourni. 1) Ce que la société annonce vraiment : opération, parties, montants, dates, conditions, ou chiffres publiés comparés à l'attendu et à l'an passé. Le plus important d'abord, le reste omis. " +
+  "2) Ce que cela change concrètement pour elle (activité, dette, nombre d'actions, bénéfice, dirigeants), sans exagérer et seulement si le texte le permet. Ne dis pas qu'une prévision est relevée ou abaissée si l'ancienne n'est pas donnée. Ne parle pas du cours de bourse." + HK_COMMUN;
+const HK_RELIRE = "Tu relis, avant publication, une courte analyse (champ analyse) destinée à un investisseur débutant, à partir des données officielles (champ donnees). Refuse seulement si une phrase est fausse ou trompeuse : chiffre ou fait contraire aux données ou inventé, sens économique inversé, unité fausse, conséquence attribuée à tort. " +
+  "Une nuance, un mot discutable, une omission ou une préférence de style ne justifient jamais un refus. Réponds uniquement par un objet JSON {\"ok\": true} ou {\"ok\": false, \"raison\": \"une phrase courte : le point faux et la bonne version\"}.";
 // Événement sans chiffre (audition, conférence, journée investisseurs) : « ce qui en sort », 10 déc. 2026
 const AN_L_EV = { resume: [30, 200], texte: [200, 1100] };
 const AN_FORMAT_EV = "Réponds uniquement par un objet JSON {\"filtre\": \"oui|partiel|non\", \"resume\": \"...\", \"texte\": \"...\"}. filtre : oui si des dépêches parues après le début rapportent le contenu réel de l'événement (déclarations, décisions, annonces, chiffres, réactions de participants), partiel si seulement quelques bribes, non si rien n'a filtré. " +
@@ -1770,7 +1810,7 @@ function anRegles(o, donnees, L = { texte: [200, 1100] }) {
   const src = JSON.stringify(donnees).replace(/\s/g, ""), out = {};
   if (L.resume && /^(oui|partiel|non)$/.test(o.filtre)) out.filtre = o.filtre;
   for (const [k, [mi, ma]] of Object.entries(L)) {
-    let t = String(o[k] || "").replace(/\s*[—–]\s*/g, ", ").replace(/(\d)\.(\d)/g, "$1,$2").replace(/\s+/g, " ").trim(); t = couper(t, ma);
+    let t = String(o[k] || "").replace(/\s*[—–]\s*/g, ", ").replace(/(?<!(?:rubriques?|pièce|jointe|Item) \d{0,2})(\d)\.(\d)/gi, "$1,$2").replace(/\s+/g, " ").trim(); t = couper(t, ma);
     if (t.length < mi) return { erreur: k + " trop court ou absent" };
     if (t.length > ma) return { erreur: k + " trop long (" + t.length + " caractères, " + ma + " au plus)" };
     { const x = sensContredit(t, donnees && donnees.sens); if (x) return { erreur: k + " : " + x }; }
@@ -1969,7 +2009,7 @@ const J_SAUT = new Map();   // carte bloquée (quota, plafond) : laissée de cô
 const J_ESSAIS = 4;
 // analyse Haiku écrite avant que le texte du dépôt soit lu : refaite une fois le texte arrivé
 // (lu = version des consignes qui a servi ; monter AN_8K_V fait refaire les analyses de dépôts des 30 dernières heures)
-const AN_8K_V = 2;
+const AN_8K_V = 3;
 const sansLecture = E => !!(E.analyse && E.analyse.texte && /Haiku/.test(E.analyse.etiquette || "") && Number(E.analyse.lu || 0) < AN_8K_V && (E.donnees || {}).texte);
 const J_RUB = { "3.02": "émission d'actions hors marché, sans offre publique", "3.03": "droits des actionnaires modifiés", "2.04": "événement qui accélère une dette", "4.01": "changement de commissaire aux comptes", "5.03": "statuts modifiés", "5.07": "votes de l'assemblée générale", "1.01": "accord important signé", "1.02": "fin d'un accord important", "2.01": "acquisition ou cession d'actifs", "2.03": "nouvelle dette ou garantie", "2.05": "plan de restructuration", "2.06": "dépréciation", "3.01": "cotation menacée", "4.02": "comptes passés à corriger", "5.01": "changement de contrôle", "5.02": "départ ou arrivée de dirigeants", "7.01": "communication au marché", "8.01": "autre événement", "9.01": "pièces jointes" };
 function jImpServeur(E, wl) {
@@ -3644,6 +3684,9 @@ async function fEtapes(env, now, offP, offNY) {
   E.push(ev);
   const ac = fJourOuvre(now, offP, 7.25), cm = V && V.calendrier && V.calendrier.maj;
   const ec = { id: "calendrier", nom: "Calendriers du matin (résultats, macro)", attendu: ac.jour, derniere: cm || null, statut: err ? "inconnu" : cm && tsJour(cm) >= ac.jour ? "ok" : "retard" };
+  // 22 déc. 2026 : le calendrier des résultats manquait depuis 4 jours et l'étape restait verte, parce que seule la date était regardée
+  const trou = ec.statut === "ok" ? [["macro", "macro"], ["resultats", "résultats"]].filter(([k]) => V.calendrier[k] == null).map(x => x[1]) : [];
+  if (trou.length) { ec.statut = "retard"; ec.alerte = "calendrier absent : " + trou.join(", "); }
   if (ec.statut === "retard") ec.depuisMin = Math.max(0, Math.round((now - ac.due) / 60e3));
   E.push(ec);
   F_VC = V && V.compte && V.compte.jour === fYmd(now + offP) ? V.compte : null;
