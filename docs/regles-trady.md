@@ -44,6 +44,7 @@ Fiche unique, rédigée le 18 déc. 2026 à partir du lisez-moi, de la mémoire 
 6. La réaction mesurée est masquée dans l'Agenda (RX_AGENDA_ON = false) : jamais de cause présumée.
 7. Tout dépôt officiel d'un titre de la watchlist (8-K, 6-K, 13D, retard) est montré et analysé, sauf la routine et les pièces jointes seules, et jamais avant que son texte soit lu.
 8. Chiffre macro absent de TradingView : seconde source MQL5, seulement si pays, indicateur, variante et heure concordent. Sinon la carte dit « pas encore publié ».
+9. Ordre des cartes d'un jour (demandé par tHIBS le 22 déc. 2026) : ce qui est tombé dans la nuit (de 0h à 6h, heure de Paris) est toujours tout en haut, dans l'ordre des heures ; ensuite 3/3, 2/3, 1/3, puis l'heure. Une carte sans heure sûre garde sa place.
 
 ## 6. Scanner, initiés, mesure honnête
 1. Scanner : GitHub Actions 7h10, du lundi au samedi, sans IA. Initiés groupés : 11h20 et 13h50 en semaine (formulaire 4, achats code P, au moins 10 k$, hors plans 10b5-1, grappe de 30 jours). Mesure honnête : 7h30 du mardi au samedi. Le veilleur du journal : toutes les 5 min de 8h à 22h30, puis jusqu'à 4h.
