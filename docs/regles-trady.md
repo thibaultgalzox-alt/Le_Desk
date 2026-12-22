@@ -38,10 +38,12 @@ Fiche unique, rédigée le 18 déc. 2026 à partir du lisez-moi, de la mémoire 
 ## 5. Agenda, analyses, scénarios
 1. Une carte par événement (le CPI fusionné, une date limite 10-Q et son dépôt SEC = une carte). Six types fixes plus initié, communiqué, dépêche, mouvement.
 2. Toute carte publiée ou déposée doit lire seule le contenu réel (communiqué, 10-Q) et produire l'analyse de son importance. Un contrôle automatique (la vigie, toutes les 3 min) relance jusqu'à 3 fois puis signale. Corriger toujours la cause générale, jamais le seul cas.
-3. Importance : 3/3 = Claude (plafond 12 par jour, 120 par mois, 3 $ par mois), sinon débat gratuit ; 2/3 = rédacteur, contradicteur, synthèse, relecteur ; 1/3 = rédacteur et relecteur d'une autre famille. Un refus n'affiche rien (la lecture du serveur reste).
+3. Importance (22 déc. 2026) : calculée par le veilleur (pertinence, journal.py), jamais recopiée du calendrier ni du brief ; les données de niche (porc, adjudications, crédit immobilier MBA) sont 1/3 sans analyse. 3/3 = Claude Sonnet 5.5, 1/3 et 2/3 = Claude Haiku 5.5 qui écrit, se relit, corrige, et en dernier recours n'écrit que les faits ; IA gratuites en secours. Plafond 1 $ par mois en tout, dont 0,60 $ de Sonnet au plus (ensuite les 3/3 passent sur Haiku).
 4. Chaque analyse : 200 à 1 100 caractères, chiffre et ticker présents dans les données, aucune source citée. Un avis NT 10-Q déposé plus de 2 jours avant l'échéance = délai prolongé, on attend le vrai rapport.
 5. Journal de l'Agenda (bloc en bas de l'Agenda) : publiés, analyses dues, délais, et fiche de chaque info manquante avec sa cause. Retard : Publié après 15 min, analyse après 30 min.
 6. La réaction mesurée est masquée dans l'Agenda (RX_AGENDA_ON = false) : jamais de cause présumée.
+7. Tout dépôt officiel d'un titre de la watchlist (8-K, 6-K, 13D, retard) est montré et analysé, sauf la routine et les pièces jointes seules, et jamais avant que son texte soit lu.
+8. Chiffre macro absent de TradingView : seconde source MQL5, seulement si pays, indicateur, variante et heure concordent. Sinon la carte dit « pas encore publié ».
 
 ## 6. Scanner, initiés, mesure honnête
 1. Scanner : GitHub Actions 7h10, du lundi au samedi, sans IA. Initiés groupés : 11h20 et 13h50 en semaine (formulaire 4, achats code P, au moins 10 k$, hors plans 10b5-1, grappe de 30 jours). Mesure honnête : 7h30 du mardi au samedi. Le veilleur du journal : toutes les 5 min de 8h à 22h30, puis jusqu'à 4h.
@@ -56,7 +58,7 @@ Fiche unique, rédigée le 18 déc. 2026 à partir du lisez-moi, de la mémoire 
 
 ## 8. IA et coûts
 1. Priorité absolue : économiser les jetons (tHIBS a perdu 28 % puis 50 % de session en un jour). Une seule tâche Claude planifiée. Le routinier passe sur le serveur (Cloudflare, GitHub Actions).
-2. API Claude payante seulement pour l'analyse 3/3 de l'Agenda, plafond ci-dessus, crédit restant à faire durer. Le brief sur API payante est annulé. Sinon : IA gratuites (Groq, Gemini, Mistral Experiment, Cerebras sans auto-recharge). Quotas gratuits épuisés = analyses en retard, ce n'est pas un bug de code.
+2. API Claude payante seulement pour les analyses de l'Agenda (Sonnet et Haiku), plafond de 1 $ par mois (5.3), crédit restant à faire durer. Le brief sur API payante est annulé. Sinon : IA gratuites (Groq, Gemini, Mistral Experiment, Cerebras sans auto-recharge). Quotas gratuits épuisés = analyses en retard, ce n'est pas un bug de code.
 3. Assistant flottant : Worker /ia, Gemini puis Groq gratuits. Cartes d'Apprendre : lien Claude pré-rempli, jamais d'API.
 
 ## 9. Façon de travailler (pour Claude)
