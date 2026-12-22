@@ -20,6 +20,7 @@ Fiche unique, rédigée le 18 déc. 2026 à partir du lisez-moi, de la mémoire 
 5. Les BPA de la SEC sont ajustés des divisions d'actions. ADR, devises mélangées et séries interrompues : PER historique désactivé.
 6. Toute fiche réimportée repart de la fiche en ligne et garde profil.description, profil.creation, chrono, these, sources, redacFr.
 7. Les frais de TOUS les tests : Trade Republic, 1 € par ordre, soit 0,6 % par aller-retour (script mesure_commune.py, REF 0,6 %). Ne jamais coder de frais en dur.
+8. Comparateur de concurrents (23 déc. 2026) : seulement de vrais concurrents (groupes tenus dans le_desk_data/scripts/concurrents_groupes.txt), des critères propres au métier et la même base de calcul pour tout le groupe. Une fiche non fiable n'y entre qu'avec ses chiffres recoupés un par un, avec la mention « chiffres partiels ». Le cours (PER et autres) est montré, jamais noté. On dit qui est devant « sur ces chiffres », jamais quoi faire.
 
 ## 3. Brief du matin (un seul brief : rappel d'hier puis aujourd'hui, depuis le 19 déc. 2026)
 1. Une seule tâche Claude planifiée : trig_01YRRMUap7tF46uaWyxPgwfz (remplace trig_014PtqUTS6XeZKzBE5ngLjpT et trig_018bxNMpoGWqkR2Ammbk4UZa le 19 déc. 2026), 7h45 Paris, du lundi au vendredi, nouveau fil à chaque passage. Consigne en cours : /mnt/project-files/brief/consigne-brief-v6.txt (22 déc. 2026). Pour la changer : modifier la tâche sur place.

@@ -574,6 +574,7 @@ document.querySelectorAll('details.tp').forEach(d=>{const k=d.dataset.k,b=d.quer
   <div class="seg big seg3" role="tablist" style="margin-bottom:14px"><a role="tab" class="segb" href="#titre">Un titre</a><a role="tab" class="segb on" href="#biblio">Bibliothèque</a><a role="tab" class="segb" href="#testeur">Testeur</a></div>
   <div class="row sp"><h2 style="margin:0">Bibliothèque</h2><span class="small" id="lb-meta">Chargement…</span></div>
   <div class="prog" aria-hidden="true"><span id="lb-bar"></span></div>
+  <div id="con-bib" style="margin-top:12px"></div>
   <div class="card" id="fia-card" style="margin-top:12px"><div class="row sp"><h3 style="margin:0">Fiabilité des données</h3><span class="small">Touche une case pour filtrer la liste</span></div>
     <div class="fia-k" id="fia-k"></div><div class="fia-bar" id="fia-bar" aria-hidden="true"></div>
     <p class="small">Chaque fiche est contrôlée chiffre par chiffre entre sources indépendantes (SEC, Yahoo, StockAnalysis…). <b>Sûr</b> : tout concorde à 1 % près. <b>À éclaircir</b> : 1 ou 2 chiffres en désaccord. <b>À refaire</b> : plus de 2 chiffres en désaccord. Un chiffre marqué « Compte officiel » est celui déposé par la société (SEC ou rapport annuel européen) : la fiche le reprend tel quel, d'autres sites le calculent autrement (autre ligne du compte, autre période) ; il compte comme concordant. Un point rouge signale qu'un chiffre clé (cours, chiffre d'affaires, bénéfice) est hors tolérance.</p></div>
@@ -870,7 +871,7 @@ window.SwipeCarte={brancher:brancher,enCours:bloque};
 })();
 
 </script>
-<script src="apprendre/lib-1.js"></script><script src="apprendre/lib-2.js"></script><script src="apprendre/lib-3.js"></script><script src="apprendre/lib-4.js"></script><script src="apprendre/lib-5.js"></script><script src="apprendre/app.js"></script><script src="testeur/app.js"></script>
+<script src="apprendre/lib-1.js"></script><script src="apprendre/lib-2.js"></script><script src="apprendre/lib-3.js"></script><script src="apprendre/lib-4.js"></script><script src="apprendre/lib-5.js"></script><script src="apprendre/app.js"></script><script src="testeur/app.js"></script><script src="concurrents.js"></script>
 <script>
 {
 const $=s=>document.querySelector(s);
@@ -1586,7 +1587,7 @@ function jCarte(E,b,sec,ctx){const ty=etqLab(E)||['Non classé (brief)','#8a8f93
    +`<div class="jtl"><span class="jty" style="--c:${ty[1]}">${esc(ty[0])}</span>${st}${jWl(jTk(E))?'<span class="jst">watchlist</span>':''}${etqChips(etqK(E))}</div><h3>${esc(E.titre)}</h3>${jLimL(E,sorti,sec)}`
    +(manque?'<div class="small warn" style="margin:2px 0 4px">⚠ '+esc(manque)+'</div>':'')
    +(att||sorti?`<dl class="j3">${att?`<div><dt>${E.type==='evenement_societe'||E.type==='conference'||E.type==='depot_reglementaire'||(E.type==='?'&&!(b&&b.consensus))?'Sujet':'Attendu'}${jFlAtt(E)}</dt><dd>${att}</dd></div>`:''}${sorti?'<div class="jso"><dt><span class="jpw">'+(E.type==='depot_reglementaire'||sec?'Déposé':J_AG.slice(0,3).includes(E.type)?'Publié':'Ce qui en sort')+(hasAn||(R(b)&&R(b).analyse&&R(b).analyse.these)?'<span class="jan" title="Analyse IA disponible, ouvre la carte pour la lire" aria-label="Analyse IA disponible">📰</span>':'')+'</span>'+jFlPub(E,b)+'</dt><dd>'+sorti+'</dd></div>':''}</dl>`:'')
-   +(passe?rxLigne(E):'')+`</div><div class="evx" hidden>${jLies(E)}${ex}${rxBloc(E)}${passe?'':noScen}${orig}${plus}</div></div>`}
+   +(passe?rxLigne(E):'')+`</div><div class="evx" hidden>${jLies(E)}${ex}${rxBloc(E)}${passe?'':noScen}${jTk(E)?'<div class="con-ag" data-cont="'+esc(jTk(E))+'"></div>':''}${orig}${plus}</div></div>`}
 /* Recherche de l'Agenda : tous les mots tapés (sans accents) doivent se trouver dans la carte (titre, type, société, attendu, publié, analyse) */
 const jSans=x=>String(x||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'');
 const jTxtC=new WeakMap();
@@ -1695,7 +1696,7 @@ function jPoser(box,h){if(h===jPosH&&box.firstChild)return;jPosH=h;
     if(best){anc=best[0];top=best[2]}}
   box.innerHTML=h;
   const ap=lire(),kap=nom(ap.C);
-  ap.C.forEach((el,i)=>{if(O.has(kap[i])){const x=el.querySelector('.evx');if(x){x.hidden=false;el.setAttribute('aria-expanded','true')}}if(P.has(kap[i])){const pl=el.querySelector('details.jplus');if(pl)pl.open=true}});
+  ap.C.forEach((el,i)=>{if(O.has(kap[i])){const x=el.querySelector('.evx');if(x){x.hidden=false;el.setAttribute('aria-expanded','true');if(window.conAg)conAg(el)}}if(P.has(kap[i])){const pl=el.querySelector('details.jplus');if(pl)pl.open=true}});
   ap.T.forEach(t=>{const d=[...box.children].slice(0,[...box.children].indexOf(t)).reverse().find(x=>x.classList.contains('jday'));if(A.has(d?d.firstChild.textContent:''))t.open=true});
   if(anc){let el=null;if(anc.startsWith('d:'))el=ap.D.find(x=>'d:'+x.firstChild.textContent===anc);else{const i=kap.indexOf(anc.slice(2));if(i>=0)el=ap.C[i]}
     if(el&&el.offsetParent!==null){const d=el.getBoundingClientRect().top-top;if(Math.abs(d)>1)window.scrollBy(0,d)}}}
@@ -1978,6 +1979,7 @@ function renderTitre(t,it,C,F){whyFor='';
   const att=[...autoAttention(A,F),...((F&&F.these&&F.these.attention)||[])];
   $('#t-body').innerHTML=`
   ${titreHead(t,it,nm,A)}
+  <div id="con-st"></div>
   <div id="why-box"></div>
   <div id="veille-box"></div>
   <div id="rx-box"></div>
@@ -1990,12 +1992,12 @@ function renderTitre(t,it,C,F){whyFor='';
   </div>
   ${att.length?'<div>'+att.map(a=>`<div class="att${/^Dernière clôture stockée/.test(typeof a==='string'?a:'')?' att-stale':''}"><b>Attention</b> ${esc(typeof a==='string'?a:a.texte||'')}</div>`).join('')+'</div>':''}
   <div id="dec-box"></div>
-  <div class="sub" role="tablist"><button role="tab" data-sub="graph" aria-selected="${sub==='graph'}">Graphique et technique</button><button role="tab" data-sub="fond" aria-selected="${sub==='fond'}">Fondamentaux</button><button role="tab" data-sub="these" aria-selected="${sub==='these'}">Thèses</button><button role="tab" data-sub="hist" aria-selected="${sub==='hist'}">Historique</button><button role="tab" data-sub="cons" aria-selected="${sub==='cons'}">Consensus et résultats</button><button role="tab" data-sub="tv" aria-selected="${sub==='tv'}">TradingView</button></div>
-  <div id="sub-graph" ${sub!=='graph'?'hidden':''}></div><div id="sub-fond" ${sub!=='fond'?'hidden':''}></div><div id="sub-these" ${sub!=='these'?'hidden':''}></div><div id="sub-hist" ${sub!=='hist'?'hidden':''}></div><div id="sub-cons" ${sub!=='cons'?'hidden':''}></div><div id="sub-tv" ${sub!=='tv'?'hidden':''}></div>`;
+  <div class="sub" role="tablist"><button role="tab" data-sub="graph" aria-selected="${sub==='graph'}">Graphique et technique</button><button role="tab" data-sub="fond" aria-selected="${sub==='fond'}">Fondamentaux</button><button role="tab" data-sub="conc" aria-selected="${sub==='conc'}">Concurrents</button><button role="tab" data-sub="these" aria-selected="${sub==='these'}">Thèses</button><button role="tab" data-sub="hist" aria-selected="${sub==='hist'}">Historique</button><button role="tab" data-sub="cons" aria-selected="${sub==='cons'}">Consensus et résultats</button><button role="tab" data-sub="tv" aria-selected="${sub==='tv'}">TradingView</button></div>
+  <div id="sub-graph" ${sub!=='graph'?'hidden':''}></div><div id="sub-fond" ${sub!=='fond'?'hidden':''}></div><div id="sub-conc" ${sub!=='conc'?'hidden':''}></div><div id="sub-these" ${sub!=='these'?'hidden':''}></div><div id="sub-hist" ${sub!=='hist'?'hidden':''}></div><div id="sub-cons" ${sub!=='cons'?'hidden':''}></div><div id="sub-tv" ${sub!=='tv'?'hidden':''}></div>`;
   if(sub==='tv')renderTV(t);
   ficheLive(t);
   $('#dec-go').onclick=e=>decision(t,e.target);
-  rxTitre(t);renderGraph(t,C,A,isMkt);renderFondTab(t,F,A,isMkt);renderThese(t,F,A);renderHist(t);renderCons(t,isMkt,it);
+  rxTitre(t);renderGraph(t,C,A,isMkt);renderFondTab(t,F,A,isMkt);renderThese(t,F,A);renderHist(t);renderCons(t,isMkt,it);if(window.conRendre)conRendre(t);
 }
 function renderGraph(t,C,A,isMkt){
   const box=$('#sub-graph');
@@ -2183,7 +2185,7 @@ function fiaBadge(r){const L=FIA[r.fia];return'<span class="pill '+L[0]+'" title
 function renderFia(all){const n=[0,0,0,0];all.forEach(r=>n[r.fia]++);const T=all.length||1,f=$('#lb-fia').value;
   $('#fia-k').innerHTML=[0,1,2,3].filter(i=>i<3||n[i]).map(i=>'<button class="fia-t'+(f===String(i)?' on':'')+'" data-fia="'+i+'"><b class="'+FIA[i][0]+'">'+n[i].toLocaleString('fr-FR')+'</b><span>'+FIA[i][1]+'</span><small>'+Math.round(n[i]/T*100)+' %</small></button>').join('');
   $('#fia-bar').innerHTML=[0,1,2,3].map(i=>n[i]?'<i class="'+FIA[i][0]+'" style="width:'+(n[i]/T*100)+'%"></i>':'').join('')}
-function renderLib(){try{renderSuivi()}catch(e){}
+function renderLib(){try{renderSuivi()}catch(e){}if(window.conBib)conBib();
   const items=(libIdxAll&&libIdxAll.items)||{};const U=(libMeta&&libMeta.univers)||[];const done=Object.keys(items);
   const nV=done.filter(t=>((items[t].verif||{}).statut)==='vert').length;
   $('#lb-meta').textContent=done.length.toLocaleString('fr-FR')+' fiche'+(done.length>1?'s':'')+' · '+nV.toLocaleString('fr-FR')+' vérifiée'+(nV>1?'s':'')+' sans écart, seules ouvertes'+(done.length>nV?' (les '+(done.length-nV).toLocaleString('fr-FR')+' autres s\'ouvrent dès leur passage au vert)':'');
@@ -3028,7 +3030,7 @@ $('#cfg-show')&&($('#cfg-show').onclick=e=>{const f=[...document.querySelectorAl
     let k=0;M.forEach((m,i)=>{const c=document.querySelector(m[2]);if(c&&c.getBoundingClientRect().top<=140)k=i});bs.forEach((b,i)=>b.classList.toggle('act',i===k))}
   bs.forEach((b,i)=>b.onclick=()=>{const c=document.querySelector(M[i][2]);if(c&&c.tagName==='DETAILS')c.open=true;if(c)c.scrollIntoView({behavior:'smooth',block:'start'})});
   addEventListener('scroll',()=>setTimeout(maj,0),{passive:true});addEventListener('hashchange',()=>setTimeout(maj,50));setInterval(maj,1000);setTimeout(maj,300)})();
-const DESK_VER='2026-12-22 g';
+const DESK_VER='2026-12-23 a';
 if('serviceWorker' in navigator&&location.protocol==='https:'){
   const hadCtl=!!navigator.serviceWorker.controller;let reloaded=false;
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadCtl&&!reloaded){reloaded=true;location.reload()}});
@@ -3171,7 +3173,7 @@ document.addEventListener('click',e=>{
   const mt=e.target.closest('[data-mt]');if(mt){const l=mt.querySelector('.lec');l.hidden=!l.hidden;mt.setAttribute('aria-expanded',!l.hidden);return}
   const rm=e.target.closest('[data-rm]');if(rm){e.stopPropagation();const[s,i]=rm.dataset.rm.split(':').map(Number);wl.sections[s].items.splice(i,1);renderWL();saveWL();return}
   const pr=e.target.closest('[data-pfrm]');if(pr){pf.positions.splice(+pr.dataset.pfrm,1);savePF();return}
-  const sb=e.target.closest('[data-sub]');if(sb){sub=sb.dataset.sub;document.querySelectorAll('[data-sub]').forEach(b=>b.setAttribute('aria-selected',b===sb));for(const k of['graph','fond','these','hist','cons','tv'])$('#sub-'+k).hidden=k!==sub;if(sub==='tv')renderTV(current);if(sub==='graph'&&chartObj)chartObj.timeScale().fitContent();if(sub==='hist')drawHist();return}
+  const sb=e.target.closest('[data-sub]');if(sb){sub=sb.dataset.sub;document.querySelectorAll('[data-sub]').forEach(b=>b.setAttribute('aria-selected',b===sb));for(const k of['graph','fond','conc','these','hist','cons','tv'])$('#sub-'+k).hidden=k!==sub;if(sub==='tv')renderTV(current);if(sub==='graph'&&chartObj)chartObj.timeScale().fitContent();if(sub==='hist')drawHist();return}
   const ctb=e.target.closest('[data-ct]');if(ctb){ctype=ctb.dataset.ct;try{localStorage.setItem('desk_ctype',ctype)}catch(x){}document.querySelectorAll('[data-ct]').forEach(b=>b.setAttribute('aria-pressed',b===ctb));const C=charts[current];if(C)drawChart(C,analyse(C));return}
   const tfb=e.target.closest('[data-tf]');if(tfb&&!tfb.disabled){tf=tfb.dataset.tf;document.querySelectorAll('[data-tf]').forEach(b=>b.setAttribute('aria-pressed',b===tfb));const C=charts[current];drawChart(C,analyse(C));return}
   const th=e.target.closest('#lb-tbl th[data-sort]');if(th){const k=th.dataset.sort;lbSort=lbSort.k===k?{k,d:-lbSort.d}:{k,d:k==='t'?1:-1};renderLib();return}
@@ -3288,6 +3290,7 @@ let learn=lsGet('desk-learn',{cartes:{},jours:{}});learn.cartes=learn.cartes||{}
 const LEIT=[0,1,3,7,14,30,60]; // jours avant la prochaine révision selon la boîte (1 à 6)
 let qzAns={},lnSaveT=null;
 apInit({learn,learnSave,LEIT,addDays,TODAY,esc,$,rtMark,seedRand,isWeekday,srvUrl,md}); // moteur d'Apprendre (apprendre/app.js)
+if(window.conInit)conInit({$,esc,fmt,big,shortD,libKey,FHP,openTicker,db:()=>db,current:()=>current,sub:()=>sub,setSub:v=>{sub=v},wl:()=>wl,libIdxAll:()=>libIdxAll}); // comparateur de concurrents (concurrents.js)
 if(window.tsInit)tsInit({$,esc,srvUrl,ySym,getWl:()=>wl,getLib:()=>libIdx}); // testeur de règles (testeur/app.js)
 setTimeout(()=>{try{renderNotions()}catch(e){}},0);
 function learnSave(){lsSet('desk-learn',learn);clearTimeout(lnSaveT);lnSaveT=setTimeout(()=>{const lim=addDays(TODAY,-60);for(const d of Object.keys(learn.jours))if(d<lim)delete learn.jours[d];if(db)db.doc('learn/main').set(learn).catch(()=>{})},3000)}
