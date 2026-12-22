@@ -3666,6 +3666,9 @@ async function fEtapes(env, now, offP, offNY) {
   E.push(ev);
   const ac = fJourOuvre(now, offP, 7.25), cm = V && V.calendrier && V.calendrier.maj;
   const ec = { id: "calendrier", nom: "Calendriers du matin (résultats, macro)", attendu: ac.jour, derniere: cm || null, statut: err ? "inconnu" : cm && tsJour(cm) >= ac.jour ? "ok" : "retard" };
+  // 22 déc. 2026 : le calendrier des résultats manquait depuis 4 jours et l'étape restait verte, parce que seule la date était regardée
+  const trou = ec.statut === "ok" ? [["macro", "macro"], ["resultats", "résultats"]].filter(([k]) => V.calendrier[k] == null).map(x => x[1]) : [];
+  if (trou.length) { ec.statut = "retard"; ec.alerte = "calendrier absent : " + trou.join(", "); }
   if (ec.statut === "retard") ec.depuisMin = Math.max(0, Math.round((now - ac.due) / 60e3));
   E.push(ec);
   F_VC = V && V.compte && V.compte.jour === fYmd(now + offP) ? V.compte : null;
