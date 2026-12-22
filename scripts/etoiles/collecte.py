@@ -215,7 +215,7 @@ def yahoo(cache):
     if not os.path.exists(p):
         open(p, "wb").write(get("https://www.sec.gov/files/company_tickers_exchange.json"))
     soc = [x for x in json.load(open(p))["data"] if x[3] in ("Nasdaq", "NYSE", "CBOE", "NYSE American", "NYSE Arca") and x[2]]
-    T = ["SPY", "QQQ", "RSP", "IWM", "MDY"] + sorted({x[2].upper() for x in soc})
+    T = ["SPY", "QQQ", "RSP", "IWM", "MDY", "^VIX", "HYG", "IEF"] + sorted({x[2].upper() for x in soc})
     manque = [t for t in T if not os.path.exists(os.path.join(d, t.replace("/", "_") + ".json"))]
     dire("Yahoo", len(T), "titres,", len(manque), "à lire")
     p1 = int(datetime.datetime(2007, 1, 1).timestamp())

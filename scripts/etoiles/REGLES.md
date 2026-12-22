@@ -3,6 +3,32 @@
 Question : une note de 1 à 5 étoiles, calculée seulement avec ce qui était public à la date de la note, désigne-t-elle
 des sociétés qui font mieux que l'indice sur 3 mois, 1 an ou 3 ans, frais réels compris ?
 
+## Révision du 23 déc. 2026, 0h40, avant toute lecture de résultat (demande de tHIBS)
+tHIBS précise : 5 étoiles doit être RARE et dire « tous les signaux sont au vert, dans le semestre » ; 1 étoile = « à fuir ».
+La note principale devient donc un système d'accord entre trois juges, à horizon 6 mois. Les notes en cinquièmes du test B restent en second rang.
+
+### Les trois juges (chacun en rang 0 à 100 dans l'univers du mois)
+- Fondamentaux : moyenne des piliers Valeur 30, Qualité 35, Discipline 15, Progrès 20 (définis au test B, par secteur).
+- Technique : moyenne égale de quatre rangs : cours 12 mois hors dernier mois, cours / moyenne 10 mois, cours / plus haut 12 mois, calme (volatilité 24 mois inversée).
+- Climat (macro), trois feux : marché (SPY au-dessus de sa moyenne 10 mois), crédit (HYG/IEF au-dessus de sa moyenne 10 mois),
+  secteur (rendement médian 6 mois du secteur hors du tiers le plus faible des secteurs). Vert = au moins 2 feux sur 3 dont le secteur.
+
+### Drapeaux rouges
+1. Pertes ET flux d'exploitation négatif sur 12 mois. 2. Nombre d'actions en hausse de plus de 10 % en un an.
+3. Cours à plus de 50 % sous son plus haut de 12 mois. 4. Dettes totales > 90 % des actifs hors finance, avec perte sur 12 mois.
+
+### Étoiles
+- 5 : fondamentaux >= 80, technique >= 70, climat vert, aucun drapeau.
+- 4 : fondamentaux >= 60, technique >= 50, aucun drapeau (et pas 5).
+- 1 : (fondamentaux <= 20 et technique <= 30) ou au moins 2 drapeaux.
+- 2 : (fondamentaux < 40 et technique < 50) ou 1 drapeau (et pas 1).
+- 3 : tout le reste.
+
+### Essais principaux (cohortes mensuelles gardées 6 mois, frais compris)
+P1 : les 5 étoiles battent l'univers à poids égaux ET SPY. P2 : les 1 étoile font moins bien que l'univers à poids égaux (avant frais).
+Un mois sans aucune 5 étoiles, l'argent de la cohorte reste en SPY.
+Même critère de réussite que plus bas. Benjamini-Hochberg sur 8 essais (P1, P2 et les 6 du second rang).
+
 ## Test A : 60 ans, sans biais de survivance (Ken French, base CRSP, sociétés disparues comprises)
 - Portefeuilles 5x5 taille x critère : valorisation (BM), rentabilité (OP), investissement (INV), émissions d'actions (NI),
   accruals (AC), risque (VAR), dynamique 12-2. Seulement les deux plus grandes tranches de taille (4 et 5), pondération par capitalisation.
@@ -30,14 +56,14 @@ des sociétés qui font mieux que l'indice sur 3 mois, 1 an ou 3 ans, frais rée
   | 3 mois | 10 | 20 | 0 | 40 | 20 | 10 |
   | 1 an | 25 | 25 | 15 | 20 | 5 | 10 |
   | 3 ans | 30 | 35 | 25 | 0 | 0 | 10 |
-- Étoiles = cinquièmes de la note dans l'univers du mois (5 = meilleurs 20 %).
+- Rang en cinquièmes de la note dans l'univers du mois (5 = meilleurs 20 %).
 - Variante apprise (une par horizon) : chaque année, les poids des 6 piliers sont réappris (régression ridge du rang du rendement
   futur) uniquement sur les cohortes dont le résultat était déjà connu ; au moins 36 mois d'apprentissage.
 - Portefeuille : une cohorte par mois à poids égaux, gardée 3, 12 ou 36 mois (cohortes qui se chevauchent), entrée à la clôture de fin
   de mois. Frais 0,6 % par aller-retour, comptés sur les lignes réellement changées au renouvellement.
 - Société qui disparaît : dernier cours connu, puis trésorerie à 0 % jusqu'au renouvellement ; -30 % de plus si rien n'indique un rachat
   (cours final en baisse de plus de 50 % sur 12 mois ou inférieur à 2 $).
-- 6 essais en tout (3 horizons x poids fixes ou appris) ; Benjamini-Hochberg à 5 % sur les 6.
+- Second rang : 6 essais (3 horizons x poids fixes ou appris) ; Benjamini-Hochberg à 5 % sur les 8 essais au total.
 - Développement : cohortes et rendements jusqu'à décembre 2019. Période finale : janvier 2020 à novembre 2026, ouverte UNE fois,
   après gel du code. Les corrections de données sont permises avant l'ouverture, jamais un changement de critères ou de poids.
 
