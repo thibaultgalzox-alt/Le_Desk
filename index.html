@@ -310,6 +310,7 @@ input.rg-sw{appearance:none;-webkit-appearance:none;flex:none;box-sizing:border-
 .bf .row.sp{align-items:center;gap:10px}.bf-t{margin:0;font-size:18px;line-height:1.3;max-width:60ch}.bf #b-meta{font-size:12.5px;margin:6px 0 10px}
 .bf-p{margin:0 0 10px;line-height:1.6;font-size:15.5px}.bf-lead{font-weight:400}
 .bf-seg{display:inline-flex;margin:0 0 10px}
+.bf-une,.bf-secs{margin:22px -16px 0;padding:2px 16px 0;border-top:6px solid var(--bg)}.bf-d{padding:4px 0 12px}.bf-d+.bf-d{border-top:1px solid var(--line);padding-top:14px}.bf-d h4{margin:0 0 8px;font-size:16.5px;line-height:1.3;text-align:left}.bf-d .bf-pt{margin:12px 0 2px;font-size:15.5px;line-height:1.4;text-align:left}.bf-tk{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px}.bf-s{padding:10px 0 2px}.bf-s+.bf-s{border-top:1px solid var(--line)}.bf-s-h{display:flex;justify-content:space-between;gap:10px;font-size:15px;margin:0 0 3px}.bf-s .bf-p{margin-bottom:8px}
 .bf-src summary{list-style:none;cursor:pointer;display:inline;text-decoration:underline;font-size:12.5px;color:var(--mute)}.bf-src summary::-webkit-details-marker{display:none}.bf-src p{margin:6px 0 0}
 #att-box{max-width:720px;margin:0 0 18px}.att-h{margin:0 0 8px}
 .att-c{padding:9px 12px;margin-bottom:8px;line-height:1.4}.att-c>div{margin-top:2px}
@@ -1205,6 +1206,15 @@ function mvArbitre(m,date){const P=date&&MVJ.pq[date]&&MVJ.pq[date].items&&MVJ.p
   if(br&&!aucune)return'<div><p>'+esc(br)+'</p><p class="small muted" style="margin:3px 0 0">Avis du brief, non recoupé par le serveur</p></div>';
   return'<div><p>'+(br?esc(br):'Aucune cause établie.')+'</p><p class="small muted" style="margin:3px 0 0">Ni le serveur ni le brief n\'ont trouvé de source fiable : mieux vaut ne rien conclure.</p></div>'}
 const hier=()=>(brief&&brief.hier)||soir;
+/* Sujets à la une et tour des secteurs (22 déc. 2026, demande de tHIBS) : champs facultatifs dossiers et secteurs de briefs/latest ; absents (brief de secours, ancien brief) = rien d'affiché. */
+const bfChips=l=>(l||[]).length?'<div class="bf-tk">'+l.map(t=>'<button class="chip" data-t="'+esc(t)+'">'+esc(t)+'</button>').join('')+'</div>':'';
+function bfDossiers(D,N){D=(Array.isArray(D)?D:[]).filter(d=>d&&d.titre);if(!D.length)return'';
+  return'<section class="bf-une"><h3 class="bf-h">À la une</h3>'+D.map(d=>'<article class="bf-d"><h4>'+esc(d.titre)+'</h4>'+bfChips(d.tickers)
+    +(d.intro?'<p class="bf-p">'+N(d.intro)+'</p>':'')
+    +(d.points||[]).filter(p=>p&&p.texte).map((p,i)=>'<p class="bf-pt"><b>'+(i+1)+'. '+esc(p.titre||'')+'</b></p><p class="bf-p">'+N(p.texte)+'</p>').join('')
+    +(d.enClair?'<p class="note"><b>Ce que ça change.</b> '+N(d.enClair)+'</p>':'')+'</article>').join('')+'</section>'}
+function bfSecteurs(S,N){S=(Array.isArray(S)?S:[]).filter(x=>x&&x.nom&&x.texte);if(!S.length)return'';
+  return'<section class="bf-secs"><h3 class="bf-h">Le tour des secteurs</h3>'+S.map(x=>'<div class="bf-s"><div class="bf-s-h"><b>'+esc(x.nom)+'</b>'+(x.var?'<b class="'+cls(num(x.var))+'">'+esc(x.var)+'</b>':'')+'</div><p class="bf-p">'+N(x.texte)+'</p>'+bfChips(x.tickers)+'</div>').join('')+'</section>'}
 function renderBrief(){
   const B=brief,H=hier();
   const ev=(brief&&brief.semaine)||[];
@@ -1213,12 +1223,13 @@ function renderBrief(){
   if(!B){$('#b-title').textContent='Brief du matin';$('#b-meta').textContent='Le brief arrive chaque jour de semaine à 7h45.';$('#b-context').innerHTML='';{const t=$('#mv-tp');if(t)t.hidden=true}renderLecon();renderAttention();return}
   $('#b-title').textContent=(H&&H.titre)||B.titre||'Brief du matin';
   {const n=new Date(),wd=n.getDay();$('#b-meta').textContent=B.date!==TODAY&&n.getHours()>=6&&wd>=1&&wd<=5?'Pas encore mis à jour aujourd\'hui':''}
-  const bfN=t=>esc(t).replace(/([+\-−]?\d+(?:[,.]\d+)?\s?(?:%|pts?|points?|pb))/g,m=>'<span class="bf-n '+(/^[−-]/.test(m)?'dn':/^\+/.test(m)?'up':'')+'">'+m+'</span>');
+  const bfN=t=>esc(t).replace(/([+\-−]?\d+(?:[ \u00a0\u202f]\d{3})*(?:[,.]\d+)?\s?(?:%|pts?|points?|pb))/g,m=>'<span class="bf-n '+(/^[−-]/.test(m)?'dn':/^\+/.test(m)?'up':'')+'">'+m+'</span>');
   const paras=v=>(Array.isArray(v)?v:String(v||'').split(/\n\s*\n/).filter(Boolean)).map((p,i)=>'<p class="bf-p'+(i===0?' bf-lead':'')+'">'+bfN(p)+'</p>').join('');
   let h='';
   if(H&&(H.bilan||H.contexte))h+=paras(H.bilan||H.contexte);
   if(H&&H.titre&&B.titre)h+='<h3 class="bf-h">'+esc(B.titre)+'</h3>';
   h+=paras(B.contexte);
+  h+=bfDossiers(B.dossiers,bfN)+bfSecteurs(B.secteurs,bfN);
   {const tp=$('#mv-tp'),has=!!(H&&((H.mouvements&&H.mouvements.length)||H.retenir));if(tp)tp.hidden=!has;
    if(has){const n=(H.mouvements||[]).length;$('#mv-t').textContent='Ce qui a bougé '+(H.date?jourRel(H.date):'hier');$('#mv-sub').textContent=(H.date?shortD(H.date)+' · ':'')+(n?n+' mouvement'+(n>1?'s':''):'À retenir');
     $('#mv-body').innerHTML='<section class="bf-mv" style="margin:0;border:0;padding:0">'
@@ -3011,7 +3022,7 @@ $('#cfg-show')&&($('#cfg-show').onclick=e=>{const f=[...document.querySelectorAl
     let k=0;M.forEach((m,i)=>{const c=document.querySelector(m[2]);if(c&&c.getBoundingClientRect().top<=140)k=i});bs.forEach((b,i)=>b.classList.toggle('act',i===k))}
   bs.forEach((b,i)=>b.onclick=()=>{const c=document.querySelector(M[i][2]);if(c&&c.tagName==='DETAILS')c.open=true;if(c)c.scrollIntoView({behavior:'smooth',block:'start'})});
   addEventListener('scroll',()=>setTimeout(maj,0),{passive:true});addEventListener('hashchange',()=>setTimeout(maj,50));setInterval(maj,1000);setTimeout(maj,300)})();
-const DESK_VER='2026-12-22 c';
+const DESK_VER='2026-12-22 d';
 if('serviceWorker' in navigator&&location.protocol==='https:'){
   const hadCtl=!!navigator.serviceWorker.controller;let reloaded=false;
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadCtl&&!reloaded){reloaded=true;location.reload()}});

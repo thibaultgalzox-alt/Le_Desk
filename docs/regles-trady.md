@@ -15,16 +15,16 @@ Fiche unique, rédigée le 18 déc. 2026 à partir du lisez-moi, de la mémoire 
 ## 2. Données (fiabilité)
 1. On n'invente jamais un chiffre. Chaque chiffre vient d'une source nommée dans les données (comptes officiels SEC/ESEF, Yahoo, Alpha Vantage, Finnhub, dépôt). Sinon champ vide ou null.
 2. Une valeur périmée n'est jamais réécrite avec la date du jour.
-3. Une fiche de la Bibliothèque n'est visible que si elle est « fiable » (vert honnête : recoupement, fraîcheur, complétude, provenance). Non vert = cachée. Périmé = cours de plus de 10 jours, ratios non recalés de plus de 30 jours, comptes de plus de 220 jours (trimestriel) ou 560 jours (annuel).
+3. Une fiche de la Bibliothèque n'est visible que si elle est « fiable » (vert honnête : recoupement, fraîcheur, complétude, provenance). Non vert = cachée, sauf sa thèse développée, toujours lisible (accord de tHIBS du 22 déc. 2026 : elle s'appuie sur les résultats publiés, sourcés dans la thèse). Périmé = cours de plus de 10 jours, ratios non recalés de plus de 30 jours, comptes de plus de 220 jours (trimestriel) ou 560 jours (annuel).
 4. En cas d'écart entre sources, la référence est le compte officiel (SEC, ESEF). Écart de 1 % ou moins : vert ; au-delà : orange ; chiffre clé hors tolérance : rouge ; jamais vert sans comptes.
 5. Les BPA de la SEC sont ajustés des divisions d'actions. ADR, devises mélangées et séries interrompues : PER historique désactivé.
 6. Toute fiche réimportée repart de la fiche en ligne et garde profil.description, profil.creation, chrono, these, sources, redacFr.
 7. Les frais de TOUS les tests : Trade Republic, 1 € par ordre, soit 0,6 % par aller-retour (script mesure_commune.py, REF 0,6 %). Ne jamais coder de frais en dur.
 
 ## 3. Brief du matin (un seul brief : rappel d'hier puis aujourd'hui, depuis le 19 déc. 2026)
-1. Une seule tâche Claude planifiée : trig_01YRRMUap7tF46uaWyxPgwfz (remplace trig_014PtqUTS6XeZKzBE5ngLjpT et trig_018bxNMpoGWqkR2Ammbk4UZa le 19 déc. 2026), 7h45 Paris, du lundi au vendredi, nouveau fil à chaque passage. Pour changer sa consigne : créer une nouvelle tâche puis supprimer l'ancienne, dans un tour qui répond à un message de tHIBS.
+1. Une seule tâche Claude planifiée : trig_01YRRMUap7tF46uaWyxPgwfz (remplace trig_014PtqUTS6XeZKzBE5ngLjpT et trig_018bxNMpoGWqkR2Ammbk4UZa le 19 déc. 2026), 7h45 Paris, du lundi au vendredi, nouveau fil à chaque passage. Consigne en cours : /mnt/project-files/brief/consigne-brief-v6.txt (22 déc. 2026). Pour la changer : modifier la tâche sur place.
 2. Elle lit et écrit seulement le dépôt le_desk_data : data/briefs/latest.json seul (champ hier = rappel de la séance de la veille ; plus de soir.json). La macro est tenue par le serveur seul, la tâche n'y touche plus. Jamais l'artefact, jamais le lisez-moi, jamais data/charts, meta ou scenarios, jamais Le_Desk.
-3. Économie : 6 recherches web au plus, qualité d'analyse prioritaire (3 paragraphes hier, 3 aujourd'hui, depuis le 19 déc. 2026), aucune relecture, aucune relance, aucune carte, aucun autre fil rouvert.
+3. Contenu (22 déc. 2026, demande de tHIBS) : 2 paragraphes hier, 2 aujourd'hui, 2 à 4 « dossiers » (À la une) et 6 à 8 « secteurs ». Matière : scripts/matiere_brief.py du dépôt le_desk_data, lu en entier (journal depuis la dernière séance, pas seulement celui du jour). Un titre de dépêche est une piste : on ouvre l'article et on vérifie sa date. Économie : 6 recherches et 8 pages au plus, aucune relance, aucune carte, aucun autre fil rouvert.
 4. Le brief doit TOUJOURS être publié. Une donnée macro manquante n'est jamais un échec. Seul un échec d'écriture dans le dépôt est un vrai échec.
 5. Envoi non destructif : git pull --rebase puis push, 3 essais, repli par l'API GitHub contents. Jamais reset --hard, push --force ni clean. On garde le resultat déjà écrit par le serveur dans la semaine.
 6. L'Agenda du brief vient du journal d'événements. Les scénarios (pourquoi, siPlusHaut, siPlusBas) sont écrits par le serveur, pas par le brief.
@@ -88,4 +88,4 @@ Le script scripts/controle_regles.py (dépôt Le_Desk) relit les données et con
 ## Ajouter ou changer une règle
 1. L'écrire ici, dans la bonne section, avec la date et la raison en une ligne.
 2. Si elle se mesure, ajouter son contrôle dans controle_regles.py.
-3. Si elle touche le prompt du brief, créer une nouvelle tâche puis supprimer l'ancienne.
+3. Si elle touche le prompt du brief, modifier la tâche sur place et mettre à jour brief/consigne-brief-v6.txt.
