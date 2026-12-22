@@ -1033,8 +1033,8 @@ function libFiable(r){return r&&('fiable' in r)?!!r.fiable:!!r&&(r.verif||{}).st
 const LIBAL={SOH1:'SOI.PA',NOVO_B:'NOVO-B.CO',STLAP:'STLAP.PA',NXI:'NXI.PA'};const libKey=t=>LIBAL[t]||t;
 function libLocked(t){const r=libIdxAll&&libIdxAll.items&&libIdxAll.items[libKey(t)];return !!r&&!libFiable(r)}
 async function getLib(t){if(libLocked(t))return null;if(t in libs)return libs[t];libs[t]=null;if(!db)return null;try{const s=await db.doc('lib/'+docId(libKey(t))).get();if(s.exists)libs[t]=s.data()}catch(e){}return libs[t]}
-/* thèse d'un titre suivi qui n'a pas (encore) de fiche : data/theses/TITRE.json */
-async function getTheseSeule(t){if(!db)return null;try{const s=await db.doc('theses/'+docId(t)).get();return s.exists?s.data().these:null}catch(e){return null}}
+/* thèse sans sa fiche : titre suivi qui n'en a pas (data/theses/TITRE.json), ou fiche en vérification, dont on ne lit que la thèse développée (accord de tHIBS, 22 déc. 2026) */
+async function getTheseSeule(t){if(!db)return null;try{if(libLocked(t)){const s=await db.doc('lib/'+docId(libKey(t))).get();const T=s.exists?s.data().these:null;return T&&T.v===2?T:null}const s=await db.doc('theses/'+docId(t)).get();return s.exists?s.data().these:null}catch(e){return null}}
 async function getFond(t){if(t in fonds)return fonds[t];fonds[t]=null;if(!db)return null;try{const s=await db.doc('fond/'+docId(t)).get();if(s.exists)fonds[t]=s.data()}catch(e){}return fonds[t]}
 
 /* ---------- MACRO ---------- */
@@ -1951,7 +1951,7 @@ async function openTicker(t){
   $('#t-in').value=t;const body=$('#t-body');const it=findItem(t);try{window.scrollTo({top:0})}catch(e){}
   body.innerHTML='<p class="muted" style="margin-top:16px">Chargement de '+esc(t)+'…</p>';
   const lk=libLocked(t);const [C,F0,L0]=await Promise.all([getChartFull(t),lk?null:getFond(t),getLib(t)]);const F=F0||(L0&&L0.ov?{t,asOf:L0.asOf,ov:L0.ov,q:(L0.fQ||[]).slice(-8),src:'ratios Yahoo Finance, comptes SEC'}:null);if(F&&!fonds[t])fonds[t]=F;if(F&&L0&&L0.these&&(!F.these||String(L0.these.majA||'')>String(F.these.majA||'')))F.these=L0.these;
-  if(!lk&&!L0){const th=await getTheseSeule(t);if(th){if(F)F.these=th;else theseSeule[t]=th}}
+  if(!L0){const th=await getTheseSeule(t);if(th){if(F)F.these=th;else theseSeule[t]=th}}
   if(current!==t)return;
   renderTitre(t,it,C,F);
 }
@@ -3008,7 +3008,7 @@ $('#cfg-show')&&($('#cfg-show').onclick=e=>{const f=[...document.querySelectorAl
     let k=0;M.forEach((m,i)=>{const c=document.querySelector(m[2]);if(c&&c.getBoundingClientRect().top<=140)k=i});bs.forEach((b,i)=>b.classList.toggle('act',i===k))}
   bs.forEach((b,i)=>b.onclick=()=>{const c=document.querySelector(M[i][2]);if(c&&c.tagName==='DETAILS')c.open=true;if(c)c.scrollIntoView({behavior:'smooth',block:'start'})});
   addEventListener('scroll',()=>setTimeout(maj,0),{passive:true});addEventListener('hashchange',()=>setTimeout(maj,50));setInterval(maj,1000);setTimeout(maj,300)})();
-const DESK_VER='2026-12-22 a';
+const DESK_VER='2026-12-22 b';
 if('serviceWorker' in navigator&&location.protocol==='https:'){
   const hadCtl=!!navigator.serviceWorker.controller;let reloaded=false;
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadCtl&&!reloaded){reloaded=true;location.reload()}});
