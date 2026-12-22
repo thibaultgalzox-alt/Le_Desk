@@ -54,7 +54,7 @@ OPEX = ["OperatingExpenses"]                                       # charges d'e
 BILAN_L = {"cap": EQ, "act": ["Assets"], "pas": ["Liabilities"], "ac": ["AssetsCurrent"], "pc": ["LiabilitiesCurrent"],
            "tre": ["CashAndCashEquivalentsAtCarryingValue", "CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents"],
            "dlt": ["LongTermDebtNoncurrent", "LongTermDebt"]}
-HIST = set(REV + GP + COUT + RO + CFO + CAPEX + NI + CHARGES + OPEX)
+HIST = set(REV + GP + COUT + RO + CFO + CAPEX + NI + CHARGES + OPEX + ["InterestIncomeExpenseNet", "NoninterestIncome"])
 UTILES = set(REV + NI + EPS + GP + COUT + RO + SH + EQ + BANQUE + NI_ORD)
 
 
@@ -330,6 +330,13 @@ def historique(f):
                         quelle = quelle or c
         return out, quelle
     ca, l_ca = annee(REV)
+    # banques sans ligne de revenus : produit net bancaire annuel (marge d'intérêts + autres revenus), comme les trimestres de la fiche
+    caF = {}
+    if "InterestIncomeExpenseNet" in F and "NoninterestIncome" in F and F["InterestIncomeExpenseNet"]["unit"] == F["NoninterestIncome"]["unit"]:
+        ia, ib = annuels(F["InterestIncomeExpenseNet"]["rows"]), annuels(F["NoninterestIncome"]["rows"])
+        for fin in ib:
+            if fin in ia and fin not in ca:
+                ca[fin], caF[fin] = ia[fin] + ib[fin], "NET_BANQUE"
     gp, l_gp = annee(GP)
     co, l_co = annee(COUT)
     ro, l_ro = annee(RO)
@@ -346,6 +353,8 @@ def historique(f):
                 r["ro"], r["roF"] = ca[fin] - ch[fin], "CA - coûts et charges"
             elif r["mb"] is not None and fin in ox:
                 r["ro"], r["roF"] = r["mb"] - ox[fin], "marge brute - charges d'exploitation"
+        if fin in caF and r["ca"] is not None:
+            r["caF"] = caF[fin]
         r = {k: v for k, v in r.items() if v is not None}
         if r:
             A[fin] = r
