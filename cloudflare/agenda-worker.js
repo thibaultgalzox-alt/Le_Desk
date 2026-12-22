@@ -104,6 +104,7 @@ export default {
     if (url.pathname === "/brief-secours-test" || url.pathname === "/brief-secours-go") { try { NREQ = 0; return Response.json(await briefSecours(env, Date.now(), { force: true, ecrire: url.pathname === "/brief-secours-go" }) || BS_DER, { headers: CORS }); } catch (e) { return Response.json({ erreur: String(e) }, { status: 500, headers: CORS }); } }
     if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
     if (url.pathname === "/fh") return chiffresFinnhub(url, env);
+    if (url.pathname === "/cal-res") return calendrierResultats(url, env);
     if (url.pathname === "/fond") return fondamentauxDirect(url, env);
     if (url.pathname === "/yq") return coursYahoo(url);
     if (url.pathname === "/ys") return rechercheYahoo(url);
@@ -1334,6 +1335,27 @@ async function depot(env, e, doc, now, ecrire) {
   return d;
 }
 
+// ---------- Calendrier des résultats d'un jour, pour le veilleur GitHub (22 déc. 2026) ----------
+// Nasdaq ne répond plus aux machines de GitHub depuis le 18 déc. 2026 : les résultats attendus n'entraient plus dans l'Agenda, sans alerte.
+// Lu ici chez Nasdaq, sinon chez Finnhub, et rendu au format de Nasdaq. Données publiques, gardées une heure.
+async function calendrierResultats(url, env) {
+  const jour = url.searchParams.get("jour") || "";
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(jour) || Math.abs(Date.parse(jour) - Date.now()) > 40 * 864e5) return Response.json({ erreur: "jour invalide" }, { status: 400, headers: CORS });
+  const cle = new Request("https://cache.trady/cal-res/" + jour), C = caches.default, vu = await C.match(cle); if (vu) return vu;
+  let rows = null, source = null; const err = [];
+  try {
+    const x = await fetch("https://api.nasdaq.com/api/calendar/earnings?date=" + jour, { signal: AbortSignal.timeout(9000), headers: { Accept: "application/json, text/plain, */*", Origin: "https://www.nasdaq.com", Referer: "https://www.nasdaq.com/", "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131 Safari/537.36" } });
+    if (x.ok) { const j = await x.json(); if (j && j.data) { rows = j.data.rows || []; source = "Nasdaq"; } } else err.push("Nasdaq " + x.status);
+  } catch (x) { err.push("Nasdaq " + String(x).slice(0, 80)); }
+  if (!rows && env.FINNHUB_KEY) try {
+    const x = await fetch("https://finnhub.io/api/v1/calendar/earnings?from=" + jour + "&to=" + jour + "&token=" + env.FINNHUB_KEY, { signal: AbortSignal.timeout(9000) });
+    if (x.ok) { rows = ((await x.json()).earningsCalendar || []).map(e => ({ symbol: e.symbol, time: e.hour === "bmo" ? "time-pre-market" : e.hour === "amc" ? "time-after-hours" : "time-not-supplied",
+      epsForecast: e.epsEstimate == null ? "" : (e.epsEstimate < 0 ? "($" + Math.abs(e.epsEstimate).toFixed(2) + ")" : "$" + e.epsEstimate.toFixed(2)), fiscalQuarterEnding: "T" + e.quarter + " " + e.year })); source = "Finnhub"; } else err.push("Finnhub " + x.status);
+  } catch (x) { err.push("Finnhub " + String(x).slice(0, 80)); }
+  if (!rows) return Response.json({ erreur: err.join(" ; ") }, { status: 502, headers: CORS });
+  const rep = Response.json({ jour, source, rows }, { headers: Object.assign({ "Cache-Control": "public, max-age=3600" }, CORS) });
+  await C.put(cle, rep.clone()); return rep;
+}
 // ---------- GitHub (dépôt de données) ----------
 function gh(env, path, init = {}) {
   return fetch(`https://api.github.com/repos/${env.GH_REPO || "thibaultgalzox-alt/le_desk_data"}/contents/${path}`, Object.assign({}, init, {

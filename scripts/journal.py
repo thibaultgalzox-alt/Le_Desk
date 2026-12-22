@@ -936,9 +936,15 @@ def cal_resultats(U, noms, jours):
     evs = []
     MOM = {"time-pre-market": ("avant l'ouverture", "08:00"), "time-after-hours": ("après la clôture", "16:05")}
     for j in jours:
-        b = get("https://api.nasdaq.com/api/calendar/earnings?date=" + j,
-                dict(UA_WEB, Origin="https://www.nasdaq.com", Referer="https://www.nasdaq.com/"))
-        rows = ((json.loads(b or b"{}").get("data") or {}).get("rows")) or []
+        # 22 déc. 2026 : Nasdaq ne répond plus aux machines de GitHub depuis le 18 ; le serveur Cloudflare le lit (Finnhub en secours)
+        source = "Nasdaq"
+        try:
+            R = json.loads(get(SERVEUR + "/cal-res?jour=" + j, essais=2, delai=30) or b"{}")
+            rows, source = R["rows"], R["source"]
+        except (RuntimeError, KeyError, ValueError):
+            b = get("https://api.nasdaq.com/api/calendar/earnings?date=" + j,
+                    dict(UA_WEB, Origin="https://www.nasdaq.com", Referer="https://www.nasdaq.com/"), essais=1, delai=20)
+            rows = ((json.loads(b or b"{}").get("data") or {}).get("rows")) or []
         for r in rows:
             t = str(r.get("symbol", "")).upper().replace("-", ".")
             if t not in U:
@@ -946,8 +952,8 @@ def cal_resultats(U, noms, jours):
             mom, hm = MOM.get(r.get("time"), ("heure non précisée", "12:00"))
             q = datetime.datetime.fromisoformat(j + "T" + hm).replace(tzinfo=NY)
             att = str(r.get("epsForecast") or "").strip()
-            evs.append({"id": "cal:res:" + t + ":" + str(r.get("fiscalQuarterEnding", "")).replace("/", ""), "type": "resultats", "quand": ISO(q),
-                        "titre": t + " : résultats trimestriels attendus, " + mom, "source": "Nasdaq (calendrier des résultats)", "rang": 2,
+            evs.append({"id": "cal:res:" + t + ":" + str(r.get("fiscalQuarterEnding", "")).replace("/", "").replace(" ", ""), "type": "resultats", "quand": ISO(q),
+                        "titre": t + " : résultats trimestriels attendus, " + mom, "source": source + " (calendrier des résultats)", "rang": 2,
                         "tickers": [t], "lien": "https://www.nasdaq.com/market-activity/stocks/" + t.lower().replace(".", "-") + "/earnings",
                         "donnees": {k: v for k, v in {"moment": mom, "heureApprox": True, "trimestre": r.get("fiscalQuarterEnding"),
                                                         "bpaAttendu": att or None, "nbAnalystes": r.get("noOfEsts"),
@@ -1071,7 +1077,7 @@ def main():
     rapport.update(nouveaux=n, refuses=refus)
     # 3. calendriers : le matin, ou au premier passage du jour si celui de 7h00 a raté (rattrapage)
     cal_fait = ((E.get("calendrier") or {}).get("maj") or "")[:10] and JOUR_P(datetime.datetime.fromisoformat(E["calendrier"]["maj"].replace("Z", "+00:00"))) == JOUR_P(MAINTENANT)
-    if MODE in ("matin", "essai") or (not cal_fait and MAINTENANT.astimezone(PARIS).weekday() < 5):
+    if MODE in ("matin", "essai") or ((not cal_fait or horaire and "resultats" not in E["calendrier"]) and MAINTENANT.astimezone(PARIS).weekday() < 5):
         loc = MAINTENANT.astimezone(PARIS)
         jours = [(loc + datetime.timedelta(days=k)).strftime("%Y-%m-%d") for k in range(0, 15)]
         ouvres = [j for j in jours if datetime.date.fromisoformat(j).weekday() < 5][:10]
