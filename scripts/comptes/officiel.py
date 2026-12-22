@@ -45,6 +45,11 @@ SH = ["WeightedAverageNumberOfDilutedSharesOutstanding", "WeightedAverageNumberO
 BANQUE = ["InterestIncomeExpenseNet", "InterestAndDividendIncomeOperating", "NoninterestIncome"]
 EQ = ["StockholdersEquity", "EquityAttributableToOwnersOfParent", "StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest", "Equity"]
 NI_ORD = ["NetIncomeLossAvailableToCommonStockholdersDiluted", "NetIncomeLossAvailableToCommonStockholdersBasic"]
+CFO = ["NetCashProvidedByUsedInOperatingActivities", "NetCashProvidedByUsedInOperatingActivitiesContinuingOperations",
+       "NetCashProvidedByOperatingActivities", "CashFlowsFromUsedInOperatingActivities"]
+CAPEX = ["PaymentsToAcquirePropertyPlantAndEquipment", "PaymentsToAcquireProductiveAssets", "PaymentsForCapitalImprovements",
+         "PaymentsToAcquireOtherPropertyPlantAndEquipment", "PurchaseOfPropertyPlantAndEquipmentClassifiedAsInvestingActivities"]
+HIST = set(REV + GP + COUT + RO + CFO + CAPEX + NI)
 UTILES = set(REV + NI + EPS + GP + COUT + RO + SH + EQ + BANQUE + NI_ORD)
 
 
@@ -106,7 +111,7 @@ def duree(st, en):
     return (D(en) - D(st)).days
 
 
-def faits(f, noms, ok_unit):
+def faits(f, noms, ok_unit, depuis="2022-01-01"):
     """{concept: {"unit", "rows": [(start, end, valeur, forme, déposé, accès, valeur_actuelle)]}}
     valeur = chiffre tel que publié la première fois (dépôt de la période elle-même) ; valeur_actuelle = dernière version
     déposée (comparatifs retraités, divisions d'actions). Le Desk retient la première : 4 trimestres d'un même millésime."""
@@ -120,7 +125,7 @@ def faits(f, noms, ok_unit):
                     continue
                 prem, dern = {}, {}
                 for r in rows:
-                    if r.get("end", "") < "2022-01-01" or not str(r.get("form") or "").startswith(("10-", "20-F", "40-F", "6-K", "8-K")):
+                    if r.get("end", "") < depuis or not str(r.get("form") or "").startswith(("10-", "20-F", "40-F", "6-K", "8-K")):
                         continue
                     k = (r.get("start"), r["end"])
                     fi = r.get("filed") or ""
@@ -262,6 +267,56 @@ def retraites(F, l, fins):
     return sorted(out)
 
 
+def historique(f):
+    """Historique long (depuis 2010) pour combler les n.d. des fiches : marge brute (mb), résultat opérationnel (ro),
+    flux d'exploitation (cfo) et investissements (capex) par exercice, et mb / ro par trimestre. Une ligne du compte par
+    chiffre et par période, priorité de la liste, première valeur publiée ; jamais d'estimation : absent => absent.
+    Renvoie {"a": {fin: {ca, mb, ro, cfo, capex}}, "q": {fin: {ca, mb, ro}}, "lignes": {...}} ou None."""
+    usd = lambda u: u == "USD" or re.fullmatch(r"[A-Z]{3}", u or "")
+    F = faits(f, HIST, usd, depuis="2010-01-01")
+    if not F:
+        return None
+    def annee(lignes):
+        out, quelle = {}, None
+        for c in lignes:
+            if c in F:
+                for fin, v in annuels(F[c]["rows"]).items():
+                    if fin not in out:
+                        out[fin] = v
+                        quelle = quelle or c
+        return out, quelle
+    ca, l_ca = annee(REV)
+    gp, l_gp = annee(GP)
+    co, l_co = annee(COUT)
+    ro, l_ro = annee(RO)
+    cfo, l_cfo = annee(CFO)
+    cx, l_cx = annee(CAPEX)
+    A = {}
+    for fin in sorted(set(ca) | set(gp) | set(ro) | set(cfo) | set(cx)):
+        r = {"ca": ca.get(fin), "mb": gp.get(fin) if fin in gp else (ca[fin] - co[fin] if fin in ca and fin in co else None),
+             "ro": ro.get(fin), "cfo": cfo.get(fin), "capex": cx.get(fin)}
+        r = {k: v for k, v in r.items() if v is not None}
+        if r:
+            A[fin] = r
+    # trimestres : mb et ro
+    def trim(lignes):
+        out = {}
+        for c in lignes:
+            if c in F:
+                for fin, (v, _) in trimestres(F[c]["rows"]).items():
+                    out.setdefault(fin, v)
+        return out
+    qca, qgp, qco, qro = trim(REV), trim(GP), trim(COUT), trim(RO)
+    Q = {}
+    for fin in sorted(set(qgp) | set(qro) | set(qco)):
+        mb = qgp.get(fin) if fin in qgp else (qca[fin] - qco[fin] if fin in qca and fin in qco else None)
+        r = {"ca": qca.get(fin), "mb": mb, "ro": qro.get(fin)}
+        r = {k: v for k, v in r.items() if v is not None}
+        if len(r) > 1:
+            Q[fin] = r
+    return {"a": A, "q": Q} if (A or Q) else None
+
+
 def une_societe(f):
     usd = lambda u: u == "USD" or re.fullmatch(r"[A-Z]{3}", u or "")
     F = faits(f, UTILES - set(SH) - set(EPS), usd)
@@ -367,6 +422,12 @@ def une_societe(f):
     if lgp and lca:
         mbs = [qgp[e][0] / qca[e][0] for e in sorted(qgp)[-4:] if e in qca and qca[e][0]]
         C["marge"] = [all(-0.5 <= m <= 1 for m in mbs) if mbs else None, "marges brutes " + ", ".join("%.0f %%" % (m * 100) for m in mbs)]
+    try:
+        h = historique(f)
+        if h:
+            R["hist"] = h
+    except Exception as e:
+        print("  historique : échec", type(e).__name__, flush=True)
     C["devise"] = [R["devise"] == "USD", R["devise"] or "?"]
     C["fraicheur"] = [bool(last) and (AUJ - D(last)).days <= 200, "dernier trimestre clos le " + (last or "?")]
     return R
