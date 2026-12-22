@@ -432,6 +432,8 @@ def evenement_sec(f, t, noms, pieces):
                 x = texte_8k(f["lien"])
                 if x:
                     d["texte"] = x
+                elif x == "":
+                    d["routine"] = d["sansContenu"] = True
             except RuntimeError:
                 pass
         titre = t + " : " + RUB.get(prin, "dépôt") + (" (8-K, rubrique " + prin + ")" if prin in RUB else " (8-K)")
@@ -467,6 +469,8 @@ def evenement_sec(f, t, noms, pieces):
                 x = texte_8k(f["lien"])
                 if x:
                     d["texte"] = x
+                elif x == "":
+                    d["routine"] = d["sansContenu"] = True
             except RuntimeError:
                 pass
         return dict(base, type="communique", titre=t + " : communication d'une société étrangère (6-K)", donnees=d)
@@ -567,15 +571,24 @@ def a_lire(d):
     return F.startswith("8-K") and set(d.get("rubriques") or ["8.01"]) != {"9.01"}
 
 
+def corps_6k(t):
+    """texte d'un 6-K sans sa page de garde (cases à cocher, adresse) ; vide si le document n'est qu'une page de garde (TSM, images)"""
+    fin = 0
+    for m in re.finditer(r"Form\s+40-F\s*[xo☐☒✓✔]?(?=\W|$)|Rule\s+101\(b\)\(\d\)\s*\)?\s*:?\s*[xo☐☒✓✔]?(?=\W|$)", t[:6000], re.I):
+        fin = m.end()
+    t = t[fin:].strip(" .:_|")
+    return t if len(t) >= 150 else ""
+
+
 def texte_8k(lien):
     """texte d'un 8-K hors résultats (11 déc. 2026, NXPI 1.01 et 2.03 analysé sans son contenu, puis refusé) :
     corps du document 8-K à partir de la première rubrique (« Item 1.01 »…), puis début de la pièce 99.1 s'il y en a une.
-    Le serveur Cloudflare, que la SEC refuse, en tire l'analyse. 7 000 caractères au plus."""
+    Le serveur Cloudflare, que la SEC refuse, en tire l'analyse. 7 000 caractères au plus. "" : dépôt lu, mais sans contenu (page de garde seule)."""
     b = get(lien)
     if not b:
         return None
     s = b.decode("utf-8", "replace")
-    morceaux = []
+    morceaux, garde = [], False
     for types, n in ((("8-K", "8-K/A", "6-K", "6-K/A", "SC 13D", "SC 13D/A", "SCHEDULE 13D", "SCHEDULE 13D/A", "NT 10-Q", "NT 10-K"), 5500), (("EX-99.1", "EX-99"), 2500)):
         u = None
         for r in re.findall(r"<tr[^>]*>(.*?)</tr>", s, re.S | re.I):
@@ -596,9 +609,11 @@ def texte_8k(lien):
             m = re.search(r"Item\s+[1-8]\.\d\d", t, re.I) or re.search(r"Item\s+4\.?\s+Purpose", t, re.I)
             t = t[m.start():] if m else t
             t = re.split(r"\bSIGNATURES?\b\s+Pursuant to", t, flags=re.I)[0]
+            if re.search(r"FORM\s+6-K", t[:600], re.I):
+                t = corps_6k(t); garde = not t
         if t:
             morceaux.append(("PIÈCE 99.1 : " if types[0] != "8-K" else "") + t[:n])
-    return " | ".join(morceaux)[:7000] or None
+    return " | ".join(morceaux)[:7000] or ("" if garde else None)
 
 
 def communiques_manquants(horaire=False):
@@ -615,8 +630,10 @@ def textes_du_jour(jour):
     J, _ = lire("data/journal/" + jour + ".json")
     rap = lambda x: x.get("type") == "depot_reglementaire" and (x.get("donnees") or {}).get("comptes")
     wl = lambda x: (x.get("tickers") or [""])[0] in WL_TICKERS
+    garde_seule = lambda x: str(x["donnees"].get("forme", "")).upper().startswith("6-K") and " | " not in x["donnees"]["texte"] and re.search(r"FORM\s+6-K", x["donnees"]["texte"][:600], re.I) \
+        and not corps_6k(x["donnees"]["texte"])
     k8 = lambda x: x.get("type") in ("depot_reglementaire", "communique") and wl(x) and a_lire(x.get("donnees") or {}) \
-        and "texte" not in (x.get("donnees") or {}) and (x.get("donnees") or {}).get("essaisTexte", 0) < 3
+        and ("texte" not in (x.get("donnees") or {}) or garde_seule(x)) and (x.get("donnees") or {}).get("essaisTexte", 0) < 3
     # la watchlist d'abord : les dépôts des autres sociétés prenaient les 3 places de chaque passage
     tri = sorted((J or {}).get("evenements") or [], key=lambda y: (wl(y), y.get("quand", "")), reverse=True)
     K = [x for x in tri if str(x.get("id", "")).startswith("sec:") and x.get("lien") and k8(x)][:5]
@@ -649,7 +666,9 @@ def textes_du_jour(jour):
             if y.get("id") in lus:
                 d = y.setdefault("donnees", {})
                 cle_essais = "essaisTexte" if lus[y["id"]][0] == "texte" else "essaisCommunique"
-                if lus[y["id"]][1]:
+                if lus[y["id"]] == ("texte", ""):        # page de garde seule : rien à montrer ni à analyser
+                    d.pop("texte", None); d["routine"] = d["sansContenu"] = True
+                elif lus[y["id"]][1]:
                     d[lus[y["id"]][0]] = lus[y["id"]][1]; d.pop(cle_essais, None)
                 else:
                     d[cle_essais] = d.get(cle_essais, 0) + 1

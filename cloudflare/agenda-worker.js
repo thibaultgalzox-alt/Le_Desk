@@ -1550,7 +1550,7 @@ function nbTolere(n, donnees) {
   const lis = x => (String(x == null ? "" : x).match(/-?\d+(?:[.,]\d+)?/g) || []).map(y => parseFloat(y.replace(",", ".")));
   const A = [donnees && donnees.publie, donnees && donnees.attendu, donnees && donnees.precedent].map(lis), T = A.flat();
   if (T.some(x => Math.abs(Math.abs(x) - v) < 1e-9)) return true;
-  for (let i = 0; i < 3; i++) for (let k = i + 1; k < 3; k++) for (const a of A[i]) for (const b of A[k]) if (Math.abs(Math.abs(a - b) - v) < 0.0051) return true;
+  for (let i = 0; i < 3; i++) for (let k = i + 1; k < 3; k++) for (const a of A[i]) for (const b of A[k]) if (Math.abs(Math.abs(a - b) - v) < 0.0051 || (b && Math.abs(Math.abs((a - b) / b) * 100 - v) < 0.51) || (a && Math.abs(Math.abs((a - b) / a) * 100 - v) < 0.51)) return true;   // écart, ou variation en %
   return false;
 }
 // Texte trop long : gardé jusqu'à la dernière phrase complète (un texte juste était refusé pour 5 caractères de trop, 18 déc. 2026)

@@ -53,6 +53,10 @@ class Depots(unittest.TestCase):
         self.assertFalse(J.a_lire({"forme": "8-K/A", "rubriques": ["9.01"]}))
         self.assertFalse(J.a_lire({"forme": "6-K", "routine": True})); self.assertTrue(J.a_lire({"forme": "6-K"}))
 
+    def test_page_de_garde(self):
+        g = "FORM 6-K REPORT Form 20-F x Form 40-F o Indicate by check mark if permitted by Regulation S-T Rule 101(b)(7): o  "
+        self.assertEqual(J.corps_6k(g), ""); self.assertTrue(J.corps_6k(g + "The board approved a new plan. " * 9).startswith("The board"))
+
 
 if __name__ == "__main__":
     unittest.main()
