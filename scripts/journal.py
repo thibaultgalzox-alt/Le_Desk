@@ -603,6 +603,8 @@ def communiques_manquants():
     jours = [JOUR_P(MAINTENANT)]
     if MAINTENANT.astimezone(PARIS).hour < 12:
         jours.append(JOUR_P(MAINTENANT - datetime.timedelta(days=1)))
+    if MAINTENANT.minute < 5:       # une fois par heure : les 8 jours d'avant (texte refusé ou jamais demandé ce jour-là)
+        jours += [j for j in (JOUR_P(MAINTENANT - datetime.timedelta(days=k)) for k in range(1, 9)) if j not in jours]
     return sum(textes_du_jour(j) for j in jours)
 
 

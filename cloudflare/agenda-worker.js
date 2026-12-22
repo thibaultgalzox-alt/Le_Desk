@@ -1678,7 +1678,7 @@ const AN_RELIRE = "Tu relis, avant publication, l'analyse d'une annonce économi
 
 // 8-K hors résultats (11 déc. 2026, NXPI) : l'annonce est propre à la société, lue dans le texte du dépôt
 const AN_8K = "Cas particulier : l'annonce est un dépôt 8-K d'une société (texteDuDepot = son texte officiel). L'analyse dit d'abord ce que contient réellement ce texte (opération, parties, montants, durée, conditions), puis ce que cela change pour la société elle-même. " +
-  "Elle ne rattache l'annonce à aucun autre titre ni à un thème de marché que le texte du dépôt ne nomme pas, et ne dit rien de l'effet sur le cours (ni hausse, ni baisse, ni absence d'effet) sauf la variation chiffrée si coursDeLaSeance est fourni (sinon, n'en parle pas du tout). Reste factuelle et sobre. Si refusDeLaVersionPrecedente est présent, évite exactement cette erreur.";
+  "Elle ne rattache l'annonce à aucun autre titre ni à un thème de marché que le texte du dépôt ne nomme pas, et ne dit rien de l'effet sur le cours (ni hausse, ni baisse, ni absence d'effet) sauf la variation chiffrée si coursDeLaSeance est fourni (sinon, n'en parle pas du tout). N'écris ni les numéros de rubrique, ni ce qui manque dans les données : va droit à ce que le texte apprend, avec ses montants et ses dates. Reste factuelle et sobre. Si refusDeLaVersionPrecedente est présent, évite exactement cette erreur.";
 // Événement sans chiffre (audition, conférence, journée investisseurs) : « ce qui en sort », 10 déc. 2026
 const AN_L_EV = { resume: [30, 200], texte: [200, 1100] };
 const AN_FORMAT_EV = "Réponds uniquement par un objet JSON {\"filtre\": \"oui|partiel|non\", \"resume\": \"...\", \"texte\": \"...\"}. filtre : oui si des dépêches parues après le début rapportent le contenu réel de l'événement (déclarations, décisions, annonces, chiffres, réactions de participants), partiel si seulement quelques bribes, non si rien n'a filtré. " +
@@ -1808,6 +1808,7 @@ function anConsignes(r, donnees, ev) {
   if (ev) { delete donnees.marche; delete donnees.contexteDuMatin; delete donnees.attendu; delete donnees.precedent; delete donnees.societe; }
   const k8 = !ev && !!r.depot8k, P8 = k8 ? " " + AN_8K : "";
   if (k8) { delete donnees.marche; delete donnees.watchlistParSecteur; }
+  for (const k of Object.keys(donnees)) if (donnees[k] == null || (Array.isArray(donnees[k]) && !donnees[k].length)) delete donnees[k];   // une case vide faisait écrire « donnée non disponible »
   return { redac: cpl ? AN_REDAC_CPL : ev ? AN_REDAC_EV : AN_REDAC + P8, synth: cpl ? AN_SYNTH_CPL : ev ? AN_SYNTH_EV : AN_SYNTH + P8,
     relire: cpl ? AN_RELIRE_CPL : ev ? AN_RELIRE_EV : AN_RELIRE + P8, L: cpl ? AN_L_CPL : ev ? AN_L_EV : undefined };
 }
@@ -1956,6 +1957,8 @@ function jSocDue(E, wl) {
 }
 const J_SAUT = new Map();   // carte bloquée (quota, plafond) : laissée de côté 10 min, pour ne pas retenir les suivantes
 const J_ESSAIS = 4;
+// analyse Haiku écrite avant que le texte du dépôt soit lu : refaite une fois le texte arrivé
+const sansLecture = E => !!(E.analyse && E.analyse.texte && /Haiku/.test(E.analyse.etiquette || "") && !E.analyse.lu && (E.donnees || {}).texte);
 const J_RUB = { "3.02": "émission d'actions hors marché, sans offre publique", "3.03": "droits des actionnaires modifiés", "2.04": "événement qui accélère une dette", "4.01": "changement de commissaire aux comptes", "5.03": "statuts modifiés", "5.07": "votes de l'assemblée générale", "1.01": "accord important signé", "1.02": "fin d'un accord important", "2.01": "acquisition ou cession d'actifs", "2.03": "nouvelle dette ou garantie", "2.05": "plan de restructuration", "2.06": "dépréciation", "3.01": "cotation menacée", "4.02": "comptes passés à corriger", "5.01": "changement de contrôle", "5.02": "départ ou arrivée de dirigeants", "7.01": "communication au marché", "8.01": "autre événement", "9.01": "pièces jointes" };
 function jImpServeur(E, wl) {
   const d = E.donnees || {};
@@ -1990,7 +1993,8 @@ async function journalAnalyses(env, now, opts = {}) {
   const copies = [];
   // 11 déc. 2026 (NXPI) : un refus du relecteur était définitif et la carte restait vide sans alerte. Désormais relancé
   // 3 fois (20 min d'écart, avec la raison du refus), puis signalé par la vigie dans la pastille de santé.
-  const relancable = E => E.analyse && E.analyse.refus && !E.analyse.texte && (E.analyse.essais || 1) < J_ESSAIS && now - Date.parse(E.analyse.a || 0) > 20 * 60e3;
+  const relancable = E => E.analyse && E.analyse.refus && !E.analyse.texte && (E.analyse.essais || 1) < J_ESSAIS && now - Date.parse(E.analyse.a || 0) > 20 * 60e3
+    || sansLecture(E);
   const cands = J.evenements.filter(E => {
     if ((E.analyse && !relancable(E)) || (J_SAUT.get(E.id) || 0) > now) return false;
     const d = E.donnees || {}, t = Date.parse(E.quand), age = now - t;
@@ -2008,8 +2012,9 @@ async function journalAnalyses(env, now, opts = {}) {
       const tk = (E.tickers || [])[0];
       if (!opts.jour && age < 20 * 60e3 && !d.texte && !d.extrait && !d.communique) return false;   // texte déjà lu : analyse immédiate
       if (d.comptes && !d.extrait && !opts.jour && age < 90 * 60e3) return false;
-      // 8-K hors résultats : attendre son texte (veilleur GitHub, 3 essais) sans bloquer les autres cartes ; 5 h au plus
-      if (E.type !== "resultats" && !d.comptes && !d.texte && (d.essaisTexte || 0) < 3 && !opts.jour && age < 5 * 36e5) return false;
+      // dépôt hors résultats : jamais d'analyse sans son texte (22 déc. 2026, VST : six lignes pour dire qu'on n'avait rien lu).
+      // Tant que le veilleur ne l'a pas lu, la carte attend et la vigie la signale.
+      if (E.type !== "resultats" && !d.comptes && !d.texte) return false;
       // rapport 10-Q, 10-K, 20-F attendu par une carte du brief : depot() et la vigie l'analysent ; filet au bout de 60 min
       if (d.comptes) {
         const b = (brief.semaine || []).find(x => estDepot(x) && new RegExp("^\\s*" + String(tk).replace(".", "\\.") + "\\b").test(x.nom || "") && [jour, parisJour(t - 864e5)].includes(String(x.date || "").slice(0, 10)));
@@ -2076,8 +2081,8 @@ async function journalAnalyses(env, now, opts = {}) {
     if (a.bloque || a.rejet) await jPoser(env, P_, E.id, { refus: String(a.rejet || a.bloque).slice(0, 200), essais: essai, a: new Date().toISOString() }, jPubCle(E));
     return { carte: E.titre, importance: imp, echec: a.rejet || a.bloque || a.erreur, log: a.log };
   }
-  await jPoser(env, P_, E.id, { texte: a.texte, etiquette: a.etiquette, a: new Date().toISOString() }, jPubCle(E));
-  if (imp >= 2) { try { await notifier(env, pe, Object.assign({}, r, { lecture: a.texte }), "analyse"); } catch (x) {} }
+  await jPoser(env, P_, E.id, { texte: a.texte, etiquette: a.etiquette, lu: d.texte ? true : undefined, a: new Date().toISOString() }, jPubCle(E));
+  if (imp >= 2 && now - tq < 12 * 36e5) { try { await notifier(env, pe, Object.assign({}, r, { lecture: a.texte }), "analyse"); } catch (x) {} }
   return { carte: E.titre, importance: imp, texte: a.texte, modeles: a.modeles, etiquette: a.etiquette };
 }
 // Écrit le champ analyse d'un événement du journal (relu juste avant, car le veilleur écrit aussi ce fichier)
