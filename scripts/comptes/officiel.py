@@ -148,7 +148,7 @@ def trimestres(rows, additif=True, version=6):
     """{fin: (valeur, dérivé?)} trimestriels. Trimestre publié seul : dernière version déposée (version=6) ou première
     (version=2). T4 = exercice - 9 mois, tous deux dans leur première version (même millésime), ou - 3 trimestres.
     Nombre moyen d'actions (non additif) : le T4 prend la moyenne de l'exercice."""
-    q, ann, ytd9 = {}, {}, {}
+    q, ann, ytd9, ytd6 = {}, {}, {}, {}
     for r in rows:
         st, en = r[0], r[1]
         if not st:
@@ -160,6 +160,27 @@ def trimestres(rows, additif=True, version=6):
             ann[en] = (st, r[2])
         elif 260 <= d <= 285:
             ytd9[en] = (st, r[2])
+        elif 170 <= d <= 195:
+            ytd6[en] = (st, r[2])
+    if additif:
+        # trimestre absent du compte (10-Q d'un trimestre non repris par la SEC) reconstitué par différence avec le cumul à 6 ou 9 mois
+        for en6, (st, v6) in ytd6.items():
+            try:
+                d0 = D(st)
+                m3 = d0.month + 2
+                fin1 = (datetime.date(d0.year + (m3 - 1) // 12, (m3 - 1) % 12 + 1, 1) + datetime.timedelta(days=32)).replace(day=1) - datetime.timedelta(days=1)
+            except Exception:
+                continue
+            q1 = next((e for e in q if abs((D(e) - fin1).days) <= 7), None)
+            if en6 in q and q1 is None:
+                q[fin1.isoformat()] = (v6 - q[en6][0], True)
+            elif q1 in q and en6 not in q:
+                q[en6] = (v6 - q[q1][0], True)
+        for en9, (st, v9) in ytd9.items():
+            if en9 not in q:
+                s6 = [x for e, x in ytd6.items() if x[0] == st and 80 <= (D(en9) - D(e)).days <= 100]
+                if s6:
+                    q[en9] = (v9 - s6[0][1], True)
     for en, (st, v) in ann.items():
         if en in q:
             continue
