@@ -6,7 +6,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import importlib.util
 sp = importlib.util.spec_from_file_location("c", os.path.join(os.path.dirname(os.path.abspath(__file__)), "communiques.py"))
 src = open(sp.origin).read().replace("\nmain()\n", "\n")
-ns = {}
+ns = {"__file__": sp.origin}
 exec(compile(src, "c", "exec"), ns)
 lire, texte = ns["lire"], ns["texte"]
 ICI = os.path.dirname(os.path.abspath(__file__))
