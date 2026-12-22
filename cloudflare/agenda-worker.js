@@ -1572,7 +1572,7 @@ async function analyseHaiku(env, e, r, doc, imp, ev = false) {
   if (h.pause && Date.now() < Date.parse(h.pause)) return { bloque: "Haiku en pause jusqu'à " + h.pause };
   if ((c.dollarsMois || 0) + h.dollars >= PLAF.dollarsMois - 0.01) return { bloque: "dépense du mois atteinte" };
   if (h.nJour >= HAIKU_MAX_JOUR) return { bloque: "plafond du jour Haiku atteint" };
-  if ((h.cles[cle] || 0) >= (ev ? 9 : 2)) return { bloque: "essais Haiku déjà faits pour cette annonce" };
+  if ((h.cles[cle] || 0) >= (ev ? 9 : 3)) return { bloque: "essais Haiku déjà faits pour cette annonce" };
   h.cles[cle] = (h.cles[cle] || 0) + 1; h.nJour++; h.n++;
   NREQ++; if (!(await ecrireCompteur(env, c, sha))) return { reserve: true, bloque: "réservation refusée (un autre tour s'en occupe)" };
   const conso = { appels: 0, entree: 0, sortie: 0 };
@@ -2051,7 +2051,7 @@ async function journalAnalyses(env, now, opts = {}) {
   const imp = opts.jour || now - tq > 6 * 36e5 ? Math.min(2, impPub(E)) : impPub(E);
   const essai = E.analyse && E.analyse.refus ? (E.analyse.essais || 1) + 1 : 1, refusPrecedent = E.analyse && E.analyse.refus || null;
   const hm = new Date(tq + offP).toISOString().slice(11, 16);
-  const fu = (x, y) => x == null ? null : String(x).replace(".", ",") + (y.unite ? (y.unite === "%" ? " %" : " " + y.unite) : "");
+  const fu = (x, y) => x == null ? null : String(x).replace(".", ",") + ({ B: " milliards", M: " millions", K: " milliers" }[y.echelle] || "") + (y.unite ? (y.unite === "%" ? " %" : " " + (y.echelle ? "de " : "") + y.unite) : "");   // 22 déc. 2026 : « 1,191 » mises en chantier, sans « millions »
   const f = x => fu(x, d);
   // toutes les lignes publiées du même communiqué, la plus suivie d'abord
   const mates = jPubCle(E) ? pubs.get(jPubCle(E)).filter(x => (x.donnees || {}).publie != null).sort((a, b) => ((b.donnees || {}).importance ?? -1) - ((a.donnees || {}).importance ?? -1)).slice(0, 10) : [E];
