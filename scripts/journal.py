@@ -1111,7 +1111,7 @@ def main():
             loc = MAINTENANT.astimezone(PARIS)
             d0 = loc.replace(hour=0, minute=0, second=0, microsecond=0)
             # 22 déc. 2026 : une fois par heure, les 3 jours d'avant sont relus aussi (chiffre publié en retard, ou révélé après minuit)
-            recul = 3 if horaire else 0
+            recul = 0 if not horaire else 3 if E.get("macro7") == JOUR_P(MAINTENANT) else 7      # 7 jours une fois par jour
             m = macro_jour(d0 - datetime.timedelta(days=recul), d0 + datetime.timedelta(days=1))
             jours_m = [(loc - datetime.timedelta(days=k)).strftime("%Y-%m-%d") for k in range(recul, -1, -1)]
             m = [e for e in m if JOUR_P(datetime.datetime.fromisoformat(e["quand"].replace("Z", "+00:00"))) in jours_m]
@@ -1119,6 +1119,8 @@ def main():
                 # seul le jour même voit ses lignes retirées par le calendrier ; les jours passés sont seulement complétés
                 journaliser(m, remplacer="cal:macro:", jours_remplaces=[JOUR_P(MAINTENANT)])
                 rapport["macroDuJour"] = len(m)
+                if recul == 7:
+                    E["macro7"] = JOUR_P(MAINTENANT)
         except Exception as x:
             E["erreurs"].append("macro du jour : " + str(x)[:160])
     # 3 ter. événements de société annoncés par le brief (type et lien donnés par le brief), à chaque passage
