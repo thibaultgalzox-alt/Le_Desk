@@ -1568,17 +1568,19 @@ function controle(t, donnees) {
 
 // ---------- Analyses 1/3 et 2/3 par Claude Haiku 5.5 (22 déc. 2026, accord de tHIBS) ----------
 // Les quotas gratuits s'épuisaient presque chaque jour : cartes vides ou servies le lendemain. Haiku écrit, puis relit dans un appel séparé
-// avec la consigne du relecteur ; deux corrections au plus, puis une version strictement factuelle, pour ne jamais laisser la carte vide.
+// avec la consigne du relecteur ; une correction au plus, puis une version strictement factuelle, pour ne jamais laisser la carte vide.
 // Dépense suivie à part (claude.json, champ haiku) et comptée dans le même plafond mensuel (PLAF.dollarsMois) ; HAIKU_MAX_JOUR analyses par jour.
 // Haiku bloqué (plafond, clé, panne) : les IA gratuites reprennent la main.
 const PRIX_H = { entree: 0.1 / 1e6, sortie: 0.5 / 1e6 }, HAIKU_MAX_JOUR = 60;
-async function haikuAppel(env, sys, user, conso) {
+// reflechir : réservé à la relecture. À la rédaction, la réflexion coûtait les trois quarts de la dépense (0,43 centime par analyse, 22 déc. 2026)
+// et finissait parfois le quota de jetons avant le texte.
+async function haikuAppel(env, sys, user, conso, reflechir = false) {
   NREQ++;
   let res, j;
   try {
     res = await fetch("https://api.anthropic.com/v1/messages", { method: "POST",
       headers: { "content-type": "application/json", "x-api-key": env.ANTHROPIC_KEY, "anthropic-version": "2026-10-21" },
-      body: JSON.stringify({ model: "claude-haiku-5-5", max_tokens: 2500, output_config: { effort: "low" }, system: sys, messages: [{ role: "user", content: user }] }) });
+      body: JSON.stringify({ model: "claude-haiku-5-5", max_tokens: reflechir ? 2500 : 900, output_config: { effort: "low" }, thinking: { type: reflechir ? "adaptive" : "disabled" }, system: sys, messages: [{ role: "user", content: user }] }) });
     j = await res.json();
   } catch (x) { return { erreur: "réseau : " + String(x).slice(0, 120) }; }
   if (j && j.usage) { conso.appels++; conso.entree += j.usage.input_tokens || 0; conso.sortie += j.usage.output_tokens || 0; }
@@ -1613,6 +1615,7 @@ async function analyseHaiku(env, e, r, doc, imp, ev = false) {
 }
 async function haikuEcrire(env, e, r, doc, imp, ev, conso) {
   const log = [], donnees = await anDonnees(env, e, r, doc), K = anConsignes(r, donnees, ev), H = ev ? "" : AN_HAIKU, modeles = ["claude-haiku-5-5"];
+  if (!ev) delete donnees.watchlistParSecteur;   // titres rattachés au hasard, puis refusés par la relecture ; la carte montre déjà les titres liés (table fixe)
   const rediger = async (sys, extra, err) => {
     for (let k = 0; k < 2; k++) {
       const w = await haikuAppel(env, sys, JSON.stringify(Object.assign({ donnees }, extra, err ? { aCorriger: err } : {})), conso);
@@ -1627,12 +1630,12 @@ async function haikuEcrire(env, e, r, doc, imp, ev, conso) {
   let a = await rediger(K.redac + H, {});
   if (a.panne) return { bloque: a.panne.erreur, arret: a.panne.arret, log };
   let raison = a.err;
-  for (let k = 0; a.o && k < 3; k++) {
-    const v = await haikuAppel(env, K.relire + " Refuse seulement pour une erreur réelle et vérifiable dans les données, jamais pour une préférence.", JSON.stringify({ donnees, analyse: a.o }), conso);
+  for (let k = 0; a.o && k < 2; k++) {
+    const v = await haikuAppel(env, K.relire + " Refuse seulement pour une erreur réelle et vérifiable dans les données, jamais pour une préférence, une nuance ou un mot discutable : seule une phrase fausse ou trompeuse pour le lecteur justifie un refus. Raison : une phrase courte.", JSON.stringify({ donnees, analyse: a.o }), conso, true);
     if (!v.o) { if (v.arret) return { bloque: v.erreur, arret: v.arret, log }; log.push("relecture illisible"); continue; }
     if (v.o.ok === true) return fini(a.o, "relu", "analyse Haiku, relue");
     raison = String(v.o.raison || "refus sans raison").slice(0, 300); log.push("relecteur : " + raison);
-    if (k === 2) break;
+    if (k === 1) break;
     const s = await rediger(K.synth + H, { analyse: a.o, objections: { objections: [{ champ: "relecture", critique: raison, gravite: "forte" }] } }, "relecteur : " + raison);
     if (s.panne) return { bloque: s.panne.erreur, arret: s.panne.arret, log };
     if (!s.o) { raison = s.err; break; }
@@ -1710,7 +1713,7 @@ const AN_8K_SENS = [
   [/^5\.07/, "Dis ce que les actionnaires ont approuvé ou rejeté."]];
 const an8kSens = L => { const S = AN_8K_SENS.filter(([m]) => (L || []).some(x => m.test(x))).map(x => x[1]); return S.length ? " Sens de ce dépôt : " + S.join(" ") : ""; };
 // Haiku remplissait avec ce qui manque ou ne concerne pas l'annonce
-const AN_HAIKU = " Va à l'essentiel : 300 à 700 caractères, chaque phrase apprend quelque chose. N'écris pas qu'une donnée manque, qu'aucun titre n'est concerné, ni un niveau de confiance ; ne cite un thème, une prochaine publication ou un titre que si le lien avec cette annonce est direct. Ne traduis jamais littéralement un terme juridique anglais : dis ce qu'il veut dire. Ne donne pas la valeur nominale des actions ni les références de dossier.";
+const AN_HAIKU = " Va à l'essentiel : 300 à 700 caractères, chaque phrase apprend quelque chose. N'écris pas qu'une donnée manque, qu'aucun titre n'est concerné, ni un niveau de confiance ; ne cite un thème ou une prochaine publication que si le lien avec cette annonce est direct, et aucun autre titre que la société de l'annonce (même si une consigne plus haut le demande). Ne traduis jamais littéralement un terme juridique anglais : dis ce qu'il veut dire. Ne donne pas la valeur nominale des actions ni les références de dossier.";
 // Événement sans chiffre (audition, conférence, journée investisseurs) : « ce qui en sort », 10 déc. 2026
 const AN_L_EV = { resume: [30, 200], texte: [200, 1100] };
 const AN_FORMAT_EV = "Réponds uniquement par un objet JSON {\"filtre\": \"oui|partiel|non\", \"resume\": \"...\", \"texte\": \"...\"}. filtre : oui si des dépêches parues après le début rapportent le contenu réel de l'événement (déclarations, décisions, annonces, chiffres, réactions de participants), partiel si seulement quelques bribes, non si rien n'a filtré. " +
