@@ -1068,6 +1068,15 @@ def main():
         jours = [(loc + datetime.timedelta(days=k)).strftime("%Y-%m-%d") for k in range(0, 15)]
         ouvres = [j for j in jours if datetime.date.fromisoformat(j).weekday() < 5][:10]
         cal, C = [], {}
+        if ESSAI:     # contrôle de la seconde source : lignes passées sans chiffre avant et après elle, sur 7 jours
+            try:
+                a7, z = loc - datetime.timedelta(days=7), loc + datetime.timedelta(days=1)
+                sans = lambda L: sum(1 for e in L if e["quand"] < ISO(MAINTENANT) and e["donnees"].get("publie") in (None, ""))
+                m7 = cal_macro(a7, z); avant = sans(m7)
+                C["secondeSource"] = {"sansChiffreAvant": avant, "poses": completer_macro(m7, lire_mql5(a7, z)), "sansChiffreApres": sans(m7)}
+                tous += [e for e in m7 if e["donnees"].get("publieSource") or e["donnees"].get("publie") in (None, "") and e["quand"] < ISO(MAINTENANT)]
+            except Exception as x:
+                E["erreurs"].append("seconde source : " + type(x).__name__)
         try:
             m = macro_jour(datetime.datetime.fromisoformat(jours[0]).replace(tzinfo=PARIS), datetime.datetime.fromisoformat(jours[-1]).replace(tzinfo=PARIS) + datetime.timedelta(days=1))
             cal += m; C["macro"] = len(m)
