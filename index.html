@@ -1597,6 +1597,9 @@ function jCherche(e,b){if(!jQ)return true;const ws=jSans(jQ).split(/[^a-z0-9.%]+
   const t=jTxt(e)+' '+jTxt(b)+' '+jSans((JTY[e.type]||[''])[0]);return ws.every(w=>t.includes(w))}
 /* 22 déc. 2026 : communiqués déposés à la SEC (8-K 7.01 et 8.01, 6-K) d'un titre de la watchlist, hors routine : montrés comme les autres dépôts */
 const jComm=e=>e.type==='communique'&&String(e.id).startsWith('sec:')&&!(e.donnees||{}).routine&&jWl(jTk(e))?Object.assign({},e,{type:'depot_reglementaire'}):e;
+/* Nuit écoulée (0h à 6h, heure de Paris) : toujours tout en haut du jour, dans l'ordre des heures. Une carte sans heure sûre garde sa place. */
+function jNuit(E){const D=E.donnees||{};return!D.sansHeure&&!D.heureApprox&&!jLimSEC(E)&&jParis(E.quand).h<'06:00'}
+function jNuitDabord(L){const n=L.filter(x=>jNuit(x[0])).sort((a,b)=>a[0].quand<b[0].quand?-1:a[0].quand>b[0].quand?1:0);return n.concat(L.filter(x=>!jNuit(x[0])))}
 function jJour(d){const J=jDocs[d],ev=jGrouper(((J&&J.evenements)||[]).map(jComm).filter(e=>J_AG.includes(e.type))),M=jApparie(d,ev),used=new Set(M.values()),main=[],autres=[];
   const secRes={};ev.forEach(e=>{if(e.type==='resultats'&&String(e.id).startsWith('sec:'))secRes[jTk(e)]=e});
   const calTk=new Set(ev.filter(e=>String(e.id).startsWith('cal:res:')).map(jTk));
@@ -1659,7 +1662,7 @@ function renderAgJ(){const box=$('#a-journal');if(!box)return;
   const ds=Object.keys(jDocs).sort().filter(d=>d>=TODAY||jPast||jQ);if(!ds.length){box.innerHTML='<p class="muted">Chargement du journal…</p>';return}
   let h='',vide=true,nb=0;const FL={tout:'Tout',macro:'Macro',soc:'Sociétés'};const cy=$('#agj-cyc');if(cy){cy.textContent=FL[jFiltre];cy.setAttribute('aria-label','Filtre : '+FL[jFiltre]+'. Toucher pour changer')}
   const MQ=etq.masq||{},nm=Object.keys(MQ).length;
-  for(const d of ds){if(d<TODAY&&!jPast&&!jQ)continue;const J=jJour(d);J.main=J.main.filter(x=>!MQ[etqK(x[0])]);J.autres=J.autres.filter(x=>!MQ[etqK(x[0])]);{const all=J.main.concat(J.autres).map(x=>[x,jImp(x[0],x[1])]).sort((u,v)=>v[1]-u[1]||(u[0][0].quand<v[0][0].quand?-1:1)).map(x=>x[0]),lim=jQ?all.length:8;J.main=all.slice(0,lim);J.autres=all.slice(lim)}   /* hiérarchie : 3/3, puis 2/3, puis 1/3, 8 cartes dépliées par jour, le reste derrière « +X » */
+  for(const d of ds){if(d<TODAY&&!jPast&&!jQ)continue;const J=jJour(d);J.main=J.main.filter(x=>!MQ[etqK(x[0])]);J.autres=J.autres.filter(x=>!MQ[etqK(x[0])]);{const all=J.main.concat(J.autres).map(x=>[x,jImp(x[0],x[1])]).sort((u,v)=>v[1]-u[1]||(u[0][0].quand<v[0][0].quand?-1:1)).map(x=>x[0]),lim=jQ?all.length:8;J.main=jNuitDabord(all.slice(0,lim));J.autres=jNuitDabord(all.slice(lim))}   /* 8 cartes dépliées par jour choisies par importance (3/3, 2/3, 1/3), le reste derrière « +X » ; dans chaque bloc, la nuit (0h à 6h, heure de Paris) passe en premier, puis la hiérarchie */
     if(!J.main.length&&!J.autres.length)continue;vide=false;nb+=J.main.length+J.autres.length;const j=days(d);
     const rel=j===0?'Aujourd\'hui':j===1?'Demain':j===-1?'Hier':j<0?'Il y a '+(-j)+' j':'';const na=J.autres.length,pa=na?'<button type="button" class="jautb" data-jaut="'+d+'" aria-pressed="false" aria-label="'+na+' événement'+(na>1?'s':'')+' de plus">+'+na+'<svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></button>':'';
     h+='<div class="ern-day jday'+(j===0?' td':'')+'"><span>'+esc(frDate(d))+'</span>'+(rel||pa?'<span class="jdr">'+(rel?'<span class="jrel">'+rel+'</span>':'')+pa+'</span>':'')+'</div>';
@@ -3025,7 +3028,7 @@ $('#cfg-show')&&($('#cfg-show').onclick=e=>{const f=[...document.querySelectorAl
     let k=0;M.forEach((m,i)=>{const c=document.querySelector(m[2]);if(c&&c.getBoundingClientRect().top<=140)k=i});bs.forEach((b,i)=>b.classList.toggle('act',i===k))}
   bs.forEach((b,i)=>b.onclick=()=>{const c=document.querySelector(M[i][2]);if(c&&c.tagName==='DETAILS')c.open=true;if(c)c.scrollIntoView({behavior:'smooth',block:'start'})});
   addEventListener('scroll',()=>setTimeout(maj,0),{passive:true});addEventListener('hashchange',()=>setTimeout(maj,50));setInterval(maj,1000);setTimeout(maj,300)})();
-const DESK_VER='2026-12-22 f';
+const DESK_VER='2026-12-22 g';
 if('serviceWorker' in navigator&&location.protocol==='https:'){
   const hadCtl=!!navigator.serviceWorker.controller;let reloaded=false;
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadCtl&&!reloaded){reloaded=true;location.reload()}});
