@@ -20,5 +20,6 @@ jobs:
       - name: Diagnostic
         env:
           SEC_CONTACT: ${{ secrets.SEC_CONTACT || vars.SEC_CONTACT }}
-          TICKERS: ${{ github.event.inputs.tickers || 'ALNY MNST BKR ASTS IONQ TEAM EXC' }}
+          TICKERS: ${{ github.event.inputs.tickers || 'ALNY EXC' }}
+          DETAIL: '1'
         run: python3 scripts/comptes/diag.py

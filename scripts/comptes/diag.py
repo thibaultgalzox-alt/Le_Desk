@@ -30,3 +30,9 @@ for t in T:
     print(" a", R.get("a"))
 # diag 1797946728
 # diag 1797946790
+    if os.environ.get("DETAIL"):
+        for fam in (o.REV, o.eps_all if hasattr(o, "eps_all") else o.EPS):
+            for n in fam:
+                rows = [(r.get("start"), r["end"], r["val"], r.get("form"), r.get("filed")) for u, v in ((g.get(n) or {}).get("units") or {}).items() for r in v if r["end"] >= "2025-12-31"]
+                if rows:
+                    print(" DETAIL", n, sorted(rows)[:12])
