@@ -49,7 +49,12 @@ CFO = ["NetCashProvidedByUsedInOperatingActivities", "NetCashProvidedByUsedInOpe
        "NetCashProvidedByOperatingActivities", "CashFlowsFromUsedInOperatingActivities"]
 CAPEX = ["PaymentsToAcquirePropertyPlantAndEquipment", "PaymentsToAcquireProductiveAssets", "PaymentsForCapitalImprovements",
          "PaymentsToAcquireOtherPropertyPlantAndEquipment", "PurchaseOfPropertyPlantAndEquipmentClassifiedAsInvestingActivities"]
-HIST = set(REV + GP + COUT + RO + CFO + CAPEX + NI)
+CHARGES = ["CostsAndExpenses", "OperatingCostsAndExpenses"]        # total des coûts et charges d'exploitation (CA - ceci = résultat opérationnel)
+OPEX = ["OperatingExpenses"]                                       # charges d'exploitation hors coût des ventes (marge brute - ceci = résultat opérationnel)
+BILAN_L = {"cap": EQ, "act": ["Assets"], "pas": ["Liabilities"], "ac": ["AssetsCurrent"], "pc": ["LiabilitiesCurrent"],
+           "tre": ["CashAndCashEquivalentsAtCarryingValue", "CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents"],
+           "dlt": ["LongTermDebtNoncurrent", "LongTermDebt"]}
+HIST = set(REV + GP + COUT + RO + CFO + CAPEX + NI + CHARGES + OPEX)
 UTILES = set(REV + NI + EPS + GP + COUT + RO + SH + EQ + BANQUE + NI_ORD)
 
 
@@ -289,12 +294,19 @@ def historique(f):
     gp, l_gp = annee(GP)
     co, l_co = annee(COUT)
     ro, l_ro = annee(RO)
+    ch, _ = annee(CHARGES)
+    ox, _ = annee(OPEX)
     cfo, l_cfo = annee(CFO)
     cx, l_cx = annee(CAPEX)
     A = {}
     for fin in sorted(set(ca) | set(gp) | set(ro) | set(cfo) | set(cx)):
         r = {"ca": ca.get(fin), "mb": gp.get(fin) if fin in gp else (ca[fin] - co[fin] if fin in ca and fin in co else None),
              "ro": ro.get(fin), "cfo": cfo.get(fin), "capex": cx.get(fin)}
+        if r["ro"] is None:   # résultat opérationnel recalculé SEULEMENT si le compte publie tous les composants
+            if fin in ca and fin in ch:
+                r["ro"], r["roF"] = ca[fin] - ch[fin], "CA - coûts et charges"
+            elif r["mb"] is not None and fin in ox:
+                r["ro"], r["roF"] = r["mb"] - ox[fin], "marge brute - charges d'exploitation"
         r = {k: v for k, v in r.items() if v is not None}
         if r:
             A[fin] = r
@@ -307,14 +319,44 @@ def historique(f):
                     out.setdefault(fin, v)
         return out
     qca, qgp, qco, qro = trim(REV), trim(GP), trim(COUT), trim(RO)
+    qch, qox = trim(CHARGES), trim(OPEX)
     Q = {}
     for fin in sorted(set(qgp) | set(qro) | set(qco)):
         mb = qgp.get(fin) if fin in qgp else (qca[fin] - qco[fin] if fin in qca and fin in qco else None)
         r = {"ca": qca.get(fin), "mb": mb, "ro": qro.get(fin)}
+        if r["ro"] is None:
+            if fin in qca and fin in qch:
+                r["ro"], r["roF"] = qca[fin] - qch[fin], "CA - coûts et charges"
+            elif mb is not None and fin in qox:
+                r["ro"], r["roF"] = mb - qox[fin], "marge brute - charges d'exploitation"
         r = {k: v for k, v in r.items() if v is not None}
         if len(r) > 1:
             Q[fin] = r
-    return {"a": A, "q": Q} if (A or Q) else None
+    return {"a": A, "q": Q, "b": bilan_instants(f, usd)} if (A or Q) else None
+
+
+def bilan_instants(f, usd):
+    """{fin: {cap, act, pas, ac, pc, tre, dlt}} : valeurs à date du bilan, depuis 2015, dernière version déposée ;
+    une ligne par rubrique (priorité de la liste), jamais d'estimation."""
+    out = {}
+    g = (f.get("facts") or {}).get("us-gaap") or {}
+    for cle, lignes in BILAN_L.items():
+        vus = set()
+        for nom in lignes:
+            for unit, rows in ((g.get(nom) or {}).get("units") or {}).items():
+                if not usd(unit):
+                    continue
+                best = {}
+                for r in rows:
+                    if r.get("start") or r.get("end", "") < "2015-01-01" or not str(r.get("form") or "").startswith(("10-", "20-F", "40-F")):
+                        continue
+                    if r["end"] not in best or (r.get("filed") or "") > (best[r["end"]].get("filed") or ""):
+                        best[r["end"]] = r
+                for en, r in best.items():
+                    if en not in vus:
+                        vus.add(en)
+                        out.setdefault(en, {})[cle] = r["val"]
+    return out
 
 
 def une_societe(f):
