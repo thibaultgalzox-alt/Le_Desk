@@ -16,9 +16,11 @@ jobs:
       - name: Lire les communiqués
         env:
           SEC_CONTACT: ${{ secrets.SEC_CONTACT || vars.SEC_CONTACT }}
-        run: python3 scripts/verif/communiques.py
+        run: |
+          if [ ! -d verif/src ]; then python3 scripts/verif/communiques.py; fi
+          python3 scripts/verif/rapports.py
       - name: Ranger sur la branche
         run: |
           git config user.name "communiques"; git config user.email "actions@users.noreply.github.com"
-          git add verif/src && git commit -qm "Communiqués officiels lus" || exit 0
+          git add verif && git commit -qm "Communiqués officiels lus" || exit 0
           git pull -q --rebase origin "$GITHUB_REF_NAME" && git push -q origin "HEAD:$GITHUB_REF_NAME"
