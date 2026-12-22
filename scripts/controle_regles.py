@@ -60,7 +60,7 @@ for nom, doc in (("brief", brief), ("bilan du soir", soir), ("macro", macro)):
 
 # 1.4 aucune source citée dans les textes rédigés
 mots_source = re.compile(r"\b(selon|d'après)\s+(Reuters|Bloomberg|CNBC|AFP|Les Échos|Yahoo|le Wall Street Journal|le Financial Times)", re.I)
-n = sum(1 for k in ("titre", "contexte") for t in textes(brief.get(k)) if mots_source.search(t))
+n = sum(1 for k in ("titre", "contexte", "dossiers", "secteurs") for t in textes(brief.get(k)) if mots_source.search(t))
 regle("1.4", "Aucun média cité dans le brief", n == 0, "%d citation(s)" % n if n else "")
 
 # 2.2 / 4.2 macro : aucune ligne de marché périmée de plus de 4 jours

@@ -262,6 +262,7 @@ table{border-collapse:collapse;width:100%;font-size:14px}
 .bars .vl{font:500 11px var(--f-m)}
 .th-col h4{display:flex;gap:8px;align-items:center}
 .th-col ul{padding-left:1.1em;margin:.3em 0 0}.th-col li{margin:.3em 0}
+.th-col p{margin:.5em 0 0;line-height:1.55}.th-dev li{margin:.7em 0;line-height:1.55}.th-res{font-size:1.06em;line-height:1.5}.th-bloc{margin-top:16px}.th-plus summary{cursor:pointer;line-height:1.5}
 .sub{display:flex;gap:4px;border-bottom:1px solid var(--line);margin:4px 0 14px;overflow-x:auto}
 .sub{scrollbar-width:none}.sub::-webkit-scrollbar{display:none}.sub button{white-space:nowrap;flex:none;background:transparent;color:var(--mute);border:0;border-bottom:3px solid transparent;border-radius:0;min-height:40px}
 .sub button[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--hot)}
@@ -309,6 +310,7 @@ input.rg-sw{appearance:none;-webkit-appearance:none;flex:none;box-sizing:border-
 .bf .row.sp{align-items:center;gap:10px}.bf-t{margin:0;font-size:18px;line-height:1.3;max-width:60ch}.bf #b-meta{font-size:12.5px;margin:6px 0 10px}
 .bf-p{margin:0 0 10px;line-height:1.6;font-size:15.5px}.bf-lead{font-weight:400}
 .bf-seg{display:inline-flex;margin:0 0 10px}
+.bf-une,.bf-secs{margin:22px -16px 0;padding:2px 16px 0;border-top:6px solid var(--bg)}.bf-d{padding:4px 0 12px}.bf-d+.bf-d{border-top:1px solid var(--line);padding-top:14px}.bf-d h4{margin:0 0 8px;font-size:16.5px;line-height:1.3;text-align:left}.bf-d .bf-pt{margin:12px 0 2px;font-size:15.5px;line-height:1.4;text-align:left}.bf-tk{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px}.bf-s{padding:10px 0 2px}.bf-s+.bf-s{border-top:1px solid var(--line)}.bf-s-h{display:flex;justify-content:space-between;gap:10px;font-size:15px;margin:0 0 3px}.bf-s .bf-p{margin-bottom:8px}
 .bf-src summary{list-style:none;cursor:pointer;display:inline;text-decoration:underline;font-size:12.5px;color:var(--mute)}.bf-src summary::-webkit-details-marker{display:none}.bf-src p{margin:6px 0 0}
 #att-box{max-width:720px;margin:0 0 18px}.att-h{margin:0 0 8px}
 .att-c{padding:9px 12px;margin-bottom:8px;line-height:1.4}.att-c>div{margin-top:2px}
@@ -1028,8 +1030,12 @@ const libs={};let libIdx=null,libIdxAll=null,libMeta=null,lbSort={k:'score',d:-1
 /* fiches non vertes : gardées dans les données, fermées dans l'appli tant qu'elles ne passent pas au vert */
 /* 15 déc. 2026 (fondations) : « fiable » = vert honnête calculé par le serveur (recoupé, complet, rien de périmé) ; ancien statut en secours */
 function libFiable(r){return r&&('fiable' in r)?!!r.fiable:!!r&&(r.verif||{}).statut==='vert'}
-function libLocked(t){const r=libIdxAll&&libIdxAll.items&&libIdxAll.items[t];return !!r&&!libFiable(r)}
-async function getLib(t){if(libLocked(t))return null;if(t in libs)return libs[t];libs[t]=null;if(!db)return null;try{const s=await db.doc('lib/'+docId(t)).get();if(s.exists)libs[t]=s.data()}catch(e){}return libs[t]}
+/* titres suivis sous un autre symbole que leur fiche */
+const LIBAL={SOH1:'SOI.PA',NOVO_B:'NOVO-B.CO',STLAP:'STLAP.PA',NXI:'NXI.PA'};const libKey=t=>LIBAL[t]||t;
+function libLocked(t){const r=libIdxAll&&libIdxAll.items&&libIdxAll.items[libKey(t)];return !!r&&!libFiable(r)}
+async function getLib(t){if(libLocked(t))return null;if(t in libs)return libs[t];libs[t]=null;if(!db)return null;try{const s=await db.doc('lib/'+docId(libKey(t))).get();if(s.exists)libs[t]=s.data()}catch(e){}return libs[t]}
+/* thèse sans sa fiche : titre suivi qui n'en a pas (data/theses/TITRE.json), ou fiche en vérification, dont on ne lit que la thèse développée (accord de tHIBS, 22 déc. 2026) */
+async function getTheseSeule(t){if(!db)return null;try{if(libLocked(t)){const s=await db.doc('lib/'+docId(libKey(t))).get();const T=s.exists?s.data().these:null;return T&&T.v===2?T:null}const s=await db.doc('theses/'+docId(t)).get();return s.exists?s.data().these:null}catch(e){return null}}
 async function getFond(t){if(t in fonds)return fonds[t];fonds[t]=null;if(!db)return null;try{const s=await db.doc('fond/'+docId(t)).get();if(s.exists)fonds[t]=s.data()}catch(e){}return fonds[t]}
 
 /* ---------- MACRO ---------- */
@@ -1200,6 +1206,15 @@ function mvArbitre(m,date){const P=date&&MVJ.pq[date]&&MVJ.pq[date].items&&MVJ.p
   if(br&&!aucune)return'<div><p>'+esc(br)+'</p><p class="small muted" style="margin:3px 0 0">Avis du brief, non recoupé par le serveur</p></div>';
   return'<div><p>'+(br?esc(br):'Aucune cause établie.')+'</p><p class="small muted" style="margin:3px 0 0">Ni le serveur ni le brief n\'ont trouvé de source fiable : mieux vaut ne rien conclure.</p></div>'}
 const hier=()=>(brief&&brief.hier)||soir;
+/* Sujets à la une et tour des secteurs (22 déc. 2026, demande de tHIBS) : champs facultatifs dossiers et secteurs de briefs/latest ; absents (brief de secours, ancien brief) = rien d'affiché. */
+const bfChips=l=>(l||[]).length?'<div class="bf-tk">'+l.map(t=>'<button class="chip" data-t="'+esc(t)+'">'+esc(t)+'</button>').join('')+'</div>':'';
+function bfDossiers(D,N){D=(Array.isArray(D)?D:[]).filter(d=>d&&d.titre);if(!D.length)return'';
+  return'<section class="bf-une"><h3 class="bf-h">À la une</h3>'+D.map(d=>'<article class="bf-d"><h4>'+esc(d.titre)+'</h4>'+bfChips(d.tickers)
+    +(d.intro?'<p class="bf-p">'+N(d.intro)+'</p>':'')
+    +(d.points||[]).filter(p=>p&&p.texte).map((p,i)=>'<p class="bf-pt"><b>'+(i+1)+'. '+esc(p.titre||'')+'</b></p><p class="bf-p">'+N(p.texte)+'</p>').join('')
+    +(d.enClair?'<p class="note"><b>Ce que ça change.</b> '+N(d.enClair)+'</p>':'')+'</article>').join('')+'</section>'}
+function bfSecteurs(S,N){S=(Array.isArray(S)?S:[]).filter(x=>x&&x.nom&&x.texte);if(!S.length)return'';
+  return'<section class="bf-secs"><h3 class="bf-h">Le tour des secteurs</h3>'+S.map(x=>'<div class="bf-s"><div class="bf-s-h"><b>'+esc(x.nom)+'</b>'+(x.var?'<b class="'+cls(num(x.var))+'">'+esc(x.var)+'</b>':'')+'</div><p class="bf-p">'+N(x.texte)+'</p>'+bfChips(x.tickers)+'</div>').join('')+'</section>'}
 function renderBrief(){
   const B=brief,H=hier();
   const ev=(brief&&brief.semaine)||[];
@@ -1208,12 +1223,13 @@ function renderBrief(){
   if(!B){$('#b-title').textContent='Brief du matin';$('#b-meta').textContent='Le brief arrive chaque jour de semaine à 7h45.';$('#b-context').innerHTML='';{const t=$('#mv-tp');if(t)t.hidden=true}renderLecon();renderAttention();return}
   $('#b-title').textContent=(H&&H.titre)||B.titre||'Brief du matin';
   {const n=new Date(),wd=n.getDay();$('#b-meta').textContent=B.date!==TODAY&&n.getHours()>=6&&wd>=1&&wd<=5?'Pas encore mis à jour aujourd\'hui':''}
-  const bfN=t=>esc(t).replace(/([+\-−]?\d+(?:[,.]\d+)?\s?(?:%|pts?|points?|pb))/g,m=>'<span class="bf-n '+(/^[−-]/.test(m)?'dn':/^\+/.test(m)?'up':'')+'">'+m+'</span>');
+  const bfN=t=>esc(t).replace(/([+\-−]?\d+(?:[ \u00a0\u202f]\d{3})*(?:[,.]\d+)?\s?(?:%|pts?|points?|pb))/g,m=>'<span class="bf-n '+(/^[−-]/.test(m)?'dn':/^\+/.test(m)?'up':'')+'">'+m+'</span>');
   const paras=v=>(Array.isArray(v)?v:String(v||'').split(/\n\s*\n/).filter(Boolean)).map((p,i)=>'<p class="bf-p'+(i===0?' bf-lead':'')+'">'+bfN(p)+'</p>').join('');
   let h='';
   if(H&&(H.bilan||H.contexte))h+=paras(H.bilan||H.contexte);
   if(H&&H.titre&&B.titre)h+='<h3 class="bf-h">'+esc(B.titre)+'</h3>';
   h+=paras(B.contexte);
+  h+=bfDossiers(B.dossiers,bfN)+bfSecteurs(B.secteurs,bfN);
   {const tp=$('#mv-tp'),has=!!(H&&((H.mouvements&&H.mouvements.length)||H.retenir));if(tp)tp.hidden=!has;
    if(has){const n=(H.mouvements||[]).length;$('#mv-t').textContent='Ce qui a bougé '+(H.date?jourRel(H.date):'hier');$('#mv-sub').textContent=(H.date?shortD(H.date)+' · ':'')+(n?n+' mouvement'+(n>1?'s':''):'À retenir');
     $('#mv-body').innerHTML='<section class="bf-mv" style="margin:0;border:0;padding:0">'
@@ -1384,7 +1400,8 @@ function jGrouper(ev){const G=new Map(),out=[];for(const e of ev){if(e.type!=='c
 function jImp(E,b){const d=E.donnees||{};
   /* résultats et dépôts de comptes (10-Q, 10-K, 20-F) d'un titre de la watchlist : toujours 3/3, comme sur le serveur */
   if(b&&/watchlist/i.test(b.zone||'')&&(b.type==='resultats'||/\b(10-Q|10-K|20-F|40-F)\b/.test(b.nom||'')))return 3;
-  if(b&&b.importance)return+b.importance;
+  /* 22 déc. 2026 : une carte macro du brief garde l'importance calculée par le veilleur, le brief recopiait parfois l'échelle du calendrier (1 = fort) */
+  if(b&&b.importance&&!((E.type==='chiffre_macro'||E.type==='banque_centrale')&&d.importance!=null&&E.id!=='brief-seul'))return+b.importance;
   if(d.comptes&&jWl(jTk(E)))return 3;
   if(E.type==='chiffre_macro'||E.type==='banque_centrale')return d.importance>=1?3:d.importance===0?2:1;
   if(E.type==='evenement_societe'||E.type==='conference')return d.importance?+d.importance:2;
@@ -1551,7 +1568,7 @@ function jPubVis(E,b){if(!PUBVIS_ON)return'';if(E.type!=='chiffre_macro'&&E.type
     return'<div class="pcr"><span class="pcn">'+esc(court(x.nom))+'</span><b class="pcv">'+(x.n?x.pub:esc(x.pub))+'</b>'+(k?'<span class="pca pca-'+k+'">'+fl[k]+'</span>':'')+(pet?'<span class="pcs">'+pet+'</span>':'')+'</div>'}).join('')+'</div>'}
 function jCarte(E,b,sec,ctx){const ty=etqLab(E)||['Non classé (brief)','#8a8f93'],imp=jImp(E,b),passe=Date.parse(E.quand)<Date.now();
   let sorti=jSorti(E,b,sec);const pubVis=sorti?jPubVis(E,b):'';if(pubVis)sorti=pubVis;const manque=b?evManque(b):'',lien=safeUrl(E.lien),secl=sec&&safeUrl(sec.lien);
-  const st=sorti?'':manque?'':passe&&!(E.donnees&&E.donnees.sansHeure)?'<span class="jst">passé</span>':'<span class="jst">à venir</span>';
+  const st=sorti?'':manque?'':passe&&!(E.donnees&&E.donnees.sansHeure)?'<span class="jst">'+(E.type==='chiffre_macro'?'pas encore publié':'passé')+'</span>':'<span class="jst">à venir</span>';
   const S0=jScn(E),soc0=E.type==='evenement_societe'||E.type==='conference',hb=b&&(b.siPlusHaut||b.siPlusBas)?b:S0?{pourquoi:(b&&b.pourquoi)||S0.p,siPlusHaut:S0.h,siPlusBas:S0.b}:null,sP=R(b)&&R(b).sens||jSensP(E.donnees||{});
   /* l'analyse (résultat lu, ou analyse du serveur) passe toujours en premier, au-dessus du « pourquoi » et des scénarios */
   const An=jAnDe(E,sec);   /* analyse de la carte, d'une de ses lignes (renvoi vers l'analyse du communiqué) ou du dépôt SEC rattaché */
@@ -1578,7 +1595,9 @@ function jTxt(o){if(!o||typeof o!=='object')return '';if(jTxtC.has(o))return jTx
   const t=jSans(A.join(' '));jTxtC.set(o,t);return t}
 function jCherche(e,b){if(!jQ)return true;const ws=jSans(jQ).split(/[^a-z0-9.%]+/).filter(Boolean);if(!ws.length)return true;
   const t=jTxt(e)+' '+jTxt(b)+' '+jSans((JTY[e.type]||[''])[0]);return ws.every(w=>t.includes(w))}
-function jJour(d){const J=jDocs[d],ev=jGrouper(((J&&J.evenements)||[]).filter(e=>J_AG.includes(e.type))),M=jApparie(d,ev),used=new Set(M.values()),main=[],autres=[];
+/* 22 déc. 2026 : communiqués déposés à la SEC (8-K 7.01 et 8.01, 6-K) d'un titre de la watchlist, hors routine : montrés comme les autres dépôts */
+const jComm=e=>e.type==='communique'&&String(e.id).startsWith('sec:')&&!(e.donnees||{}).routine&&jWl(jTk(e))?Object.assign({},e,{type:'depot_reglementaire'}):e;
+function jJour(d){const J=jDocs[d],ev=jGrouper(((J&&J.evenements)||[]).map(jComm).filter(e=>J_AG.includes(e.type))),M=jApparie(d,ev),used=new Set(M.values()),main=[],autres=[];
   const secRes={};ev.forEach(e=>{if(e.type==='resultats'&&String(e.id).startsWith('sec:'))secRes[jTk(e)]=e});
   const calTk=new Set(ev.filter(e=>String(e.id).startsWith('cal:res:')).map(jTk));
   for(const e of ev){if(e.type==='resultats'&&String(e.id).startsWith('sec:')&&calTk.has(jTk(e)))continue;   // rattaché à l'annonce du calendrier
@@ -1946,6 +1965,7 @@ async function openTicker(t){
   $('#t-in').value=t;const body=$('#t-body');const it=findItem(t);try{window.scrollTo({top:0})}catch(e){}
   body.innerHTML='<p class="muted" style="margin-top:16px">Chargement de '+esc(t)+'…</p>';
   const lk=libLocked(t);const [C,F0,L0]=await Promise.all([getChartFull(t),lk?null:getFond(t),getLib(t)]);const F=F0||(L0&&L0.ov?{t,asOf:L0.asOf,ov:L0.ov,q:(L0.fQ||[]).slice(-8),src:'ratios Yahoo Finance, comptes SEC'}:null);if(F&&!fonds[t])fonds[t]=F;if(F&&L0&&L0.these&&(!F.these||String(L0.these.majA||'')>String(F.these.majA||'')))F.these=L0.these;
+  if(!L0){const th=await getTheseSeule(t);if(th){if(F)F.these=th;else theseSeule[t]=th}}
   if(current!==t)return;
   renderTitre(t,it,C,F);
 }
@@ -2078,9 +2098,17 @@ async function loadFondNow(t,btn){
   }catch(e){btn.disabled=false;btn.textContent='Réessayer';btn.insertAdjacentHTML('afterend','<p class="err">'+esc(connMsg(e))+'</p>')}
 }
 function mapOverview(p){const n=k=>num(p[k]);return{nom:p.Name,secteur:p.Sector,industrie:p.Industry,capi:n('MarketCapitalization'),per:n('PERatio'),perFwd:n('ForwardPE'),peg:n('PEGRatio'),ps:n('PriceToSalesRatioTTM'),pb:n('PriceToBookRatio'),evEbitda:n('EVToEBITDA'),evCa:n('EVToRevenue'),margeOp:n('OperatingMarginTTM'),margeNette:n('ProfitMargin'),roe:n('ReturnOnEquityTTM'),croissCa:n('QuarterlyRevenueGrowthYOY'),croissBpa:n('QuarterlyEarningsGrowthYOY'),beta:n('Beta'),objectif:n('AnalystTargetPrice'),notes:{achatFort:n('AnalystRatingStrongBuy'),achat:n('AnalystRatingBuy'),conserver:n('AnalystRatingHold'),vente:n('AnalystRatingSell'),venteForte:n('AnalystRatingStrongSell')},caTTM:n('RevenueTTM'),hi52:n('52WeekHigh'),lo52:n('52WeekLow')}}
+const theseSeule={};
+/* « Titre : développement » : le titre passe en gras. Les thèses courtes (sans v) gardent l'ancienne liste. */
+function thPoint(x){const m=/^(.{3,90}?) : ([\s\S]+)$/.exec(String(x));return m?'<b>'+esc(m[1])+'.</b> '+esc(m[2].charAt(0).toUpperCase()+m[2].slice(1)):esc(x)}
+function thListe(a){return'<ul class="th-dev">'+(a||[]).map(x=>'<li>'+thPoint(x)+'</li>').join('')+'</ul>'}
+function thTexte(x){return String(x||'').split(/\n\s*\n/).filter(Boolean).map(p=>'<p>'+esc(p)+'</p>').join('')}
+function theseDev(T,carte){const c=(h,b)=>b?`<div class="${carte?'card ':'th-bloc '}th-col"><h4>${h}</h4>${b}</div>`:'';const l=a=>a&&a.length?thListe(a):'';
+  const src=(T.sources||[]).filter(s=>safeUrl(s.url));
+  return`<p class="th-res">${esc(T.resume||'')}</p>${c('Comprendre le secteur',thTexte(T.secteur))}${c('L\'entreprise dans ce secteur',thTexte(T.modele))}${c('Les enjeux',l(T.enjeux))}<div class="grid2">${c('<span class="dot up"></span>Thèse haussière',l(T.haussiere))}${c('<span class="dot down"></span>Thèse baissière',l(T.baissiere))}</div>${c('Ce qui départagera les deux',l(T.surveiller))}${c('Les mots à connaître',l(T.mots))}<p class="small">Rédigé le ${esc(shortD(T.majA))} avec les chiffres connus ce jour-là, qui ne bougent pas avec le cours. Ce n'est pas une recommandation : ces thèses servent à comprendre et à savoir quoi surveiller.${src.length?'<br>Sources : '+src.map(s=>'<a href="'+esc(s.url)+'" target="_blank" rel="noopener">'+esc(s.titre)+'</a>').join(' · '):''}</p>`}
 function renderThese(t,F,A){
-  const box=$('#sub-these');const T=F&&F.these;const J=(journal&&journal.entries||[]).filter(e=>e.t===t);
-  box.innerHTML=`${T?`<p>${esc(T.resume||'')}</p><div class="grid2"><div class="card th-col"><h4><span class="dot up"></span>Thèse haussière</h4><ul>${(T.haussiere||[]).map(x=>'<li>'+esc(x)+'</li>').join('')}</ul></div><div class="card th-col"><h4><span class="dot down"></span>Thèse baissière</h4><ul>${(T.baissiere||[]).map(x=>'<li>'+esc(x)+'</li>').join('')}</ul></div></div>${T.surveiller&&T.surveiller.length?`<div class="card th-col"><h4>Ce qui départagera les deux</h4><ul>${T.surveiller.map(x=>'<li>'+esc(x)+'</li>').join('')}</ul></div>`:''}<p class="small">Rédigé le ${esc(shortD(T.majA||F.asOf))}, à partir des fondamentaux stockés, des publications et de sources de presse.</p>`:`<div class="empty">Pas encore de thèses rédigées pour ${esc(t)}. Elles arrivent avec la rédaction en français des fiches de la bibliothèque. Tu peux en générer une maintenant avec Claude ci-dessous.</div>`}
+  const box=$('#sub-these');const T=(F&&F.these)||theseSeule[t]||null;const J=(journal&&journal.entries||[]).filter(e=>e.t===t);
+  box.innerHTML=`${T&&T.v===2?theseDev(T,true):T?`<p>${esc(T.resume||'')}</p><div class="grid2"><div class="card th-col"><h4><span class="dot up"></span>Thèse haussière</h4><ul>${(T.haussiere||[]).map(x=>'<li>'+esc(x)+'</li>').join('')}</ul></div><div class="card th-col"><h4><span class="dot down"></span>Thèse baissière</h4><ul>${(T.baissiere||[]).map(x=>'<li>'+esc(x)+'</li>').join('')}</ul></div></div>${T.surveiller&&T.surveiller.length?`<div class="card th-col"><h4>Ce qui départagera les deux</h4><ul>${T.surveiller.map(x=>'<li>'+esc(x)+'</li>').join('')}</ul></div>`:''}<p class="small">Rédigé le ${esc(shortD(T.majA||F.asOf))}, à partir des fondamentaux stockés, des publications et de sources de presse.</p>`:`<div class="empty">Pas encore de thèses rédigées pour ${esc(t)}. Elles arrivent avec la rédaction en français des fiches de la bibliothèque. Tu peux en générer une maintenant avec Claude ci-dessous.</div>`}
   <div class="card"><h3>Challenge ta propre thèse</h3><p class="small">Écris ce que tu penses de ${esc(t)} et pourquoi. Claude cherche les failles avec les données stockées, sans te dire quoi faire.</p><textarea id="th-in" aria-label="Ta thèse"></textarea><div class="row" style="margin-top:8px"><button id="th-go">Challenger</button>${!T?'<button class="ghost" id="th-gen">Générer thèses haussière et baissière</button>':''}</div><div class="md" id="th-out"></div></div>
   ${J.length?`<div class="card"><h3>Ton journal sur ${esc(t)}</h3>${J.map(jHtml).join('')}</div>`:''}`;
   const ctx=()=>JSON.stringify({ticker:t,technique:A?{clot:A.last,date:A.date,p1m:A.p1m,p3m:A.p3m,tendance:A.trend.t,rsi:A.rsi,hi52:A.hi52}:null,fondamentaux:F&&F.ov||null,trimestres:F&&F.q||null,theses:T||null,macro:macro&&macro.regime||null});
@@ -2220,7 +2248,7 @@ function renderHist(t){
   const L=libs[t];histL=L;
   if(!L){box.innerHTML=`<div class="empty">Pas encore de fiche historique pour ${esc(t)}. ${libMeta&&(libMeta.ordre||[]).includes(t)?'Elle est dans la file de la bibliothèque Nasdaq-100.':'Ce titre ne fait pas partie de la bibliothèque.'} ${libMeta&&!(libMeta.ordre||[]).slice(0,1).includes(t)?`<div class="row" style="margin-top:8px"><button id="lb-add">Mettre ${esc(t)} en tête de la file</button></div>`:''}</div>`;const b=$('#lb-add');if(b)b.onclick=async()=>{b.disabled=true;try{const s=await db.doc('meta/library').get();const M=JSON.parse(JSON.stringify(s.data()));M.ordre=[t,...(M.ordre||[]).filter(x=>x!==t)];if(M.echecs)delete M.echecs[t];await db.doc('meta/library').set(M);libMeta=M;b.textContent='Ajouté : prochaine fiche construite';renderLib()}catch(e){b.disabled=false;b.textContent='Échec, réessaie'}};return}
   const P=L.profil||{},R=L.radar||{},fA=L.fA||[],T=L.these;
-  const thCard=T?`<div class="card"><h3>Thèses</h3>${T.resume?'<p>'+esc(T.resume)+'</p>':''}<div class="grid2"><div class="th-col"><h4><span class="dot up"></span>Thèse haussière</h4><ul>${(T.haussiere||[]).map(x=>'<li>'+esc(x)+'</li>').join('')}</ul></div><div class="th-col"><h4><span class="dot down"></span>Thèse baissière</h4><ul>${(T.baissiere||[]).map(x=>'<li>'+esc(x)+'</li>').join('')}</ul></div></div>${T.surveiller&&T.surveiller.length?`<div class="th-col" style="margin-top:10px"><h4>Ce qui départagera les deux</h4><ul>${T.surveiller.map(x=>'<li>'+esc(x)+'</li>').join('')}</ul></div>`:''}<p class="small">Rédigé le ${esc(shortD(T.majA||L.asOf))} à partir des comptes de la fiche et de sources publiques. Ce n'est pas une recommandation : ces thèses servent à savoir quoi surveiller.</p></div>`:'';
+  const thCard=T&&T.v===2?`<div class="card"><h3>Thèses</h3><details class="th-plus"><summary>${esc(T.resume)}</summary>${theseDev(Object.assign({},T,{resume:''}),false)}</details></div>`:T?`<div class="card"><h3>Thèses</h3>${T.resume?'<p>'+esc(T.resume)+'</p>':''}<div class="grid2"><div class="th-col"><h4><span class="dot up"></span>Thèse haussière</h4><ul>${(T.haussiere||[]).map(x=>'<li>'+esc(x)+'</li>').join('')}</ul></div><div class="th-col"><h4><span class="dot down"></span>Thèse baissière</h4><ul>${(T.baissiere||[]).map(x=>'<li>'+esc(x)+'</li>').join('')}</ul></div></div>${T.surveiller&&T.surveiller.length?`<div class="th-col" style="margin-top:10px"><h4>Ce qui départagera les deux</h4><ul>${T.surveiller.map(x=>'<li>'+esc(x)+'</li>').join('')}</ul></div>`:''}<p class="small">Rédigé le ${esc(shortD(T.majA||L.asOf))} à partir des comptes de la fiche et de sources publiques. Ce n'est pas une recommandation : ces thèses servent à savoir quoi surveiller.</p></div>`:'';
   box.innerHTML=`<div class="grid"><div>${thCard}
    <div class="card"><div class="row sp"><h3 style="margin:0">Cours depuis ${esc((L.m&&L.m[0]&&L.m[0][0])||'n.d.')}</h3><span class="small">Mensuel, échelle logarithmique</span></div><div class="legend"><span><i style="background:${css('--ink')}"></i>Cours mensuel</span><span><i style="background:${css('--hot')}"></i>Moyenne 10 mois</span></div><div id="hchart"></div><p class="small">Un point par mois : le cours de clôture du dernier jour de bourse du mois. Le dernier point est la dernière clôture connue${L.m&&L.m.length?' ('+esc(fmt(L.m[L.m.length-1][1]))+' $)':''}, pas le début du mois. Pour le détail jour par jour, va dans « Graphique et technique ». Échelle logarithmique : une même distance verticale représente le même pourcentage de hausse, ce qui permet de comparer des décennies. ${esc(L.src||'')}.</p></div>
    <div class="card"><h3>PER dans le temps</h3><p class="small">Cours divisé par le bénéfice par action des 4 derniers trimestres publiés. Lignes : médiane et quartiles des 10 dernières années.</p><div id="pechart"></div>${R.per!=null?`<p>PER actuel <b>${fmt(R.per,1)}</b>, médiane 10 ans ${fmt(R.perMed10,1)}, plus cher que <b>${R.perPct} %</b> des mois des 10 dernières années.</p>`:'<p class="muted">'+esc(R.note||'PER historique en cours de recalcul (bénéfices par action ajustés des divisions d\'actions) ou non calculable (bénéfice négatif, historique trop court).')+'</p>'}</div>
@@ -2994,7 +3022,7 @@ $('#cfg-show')&&($('#cfg-show').onclick=e=>{const f=[...document.querySelectorAl
     let k=0;M.forEach((m,i)=>{const c=document.querySelector(m[2]);if(c&&c.getBoundingClientRect().top<=140)k=i});bs.forEach((b,i)=>b.classList.toggle('act',i===k))}
   bs.forEach((b,i)=>b.onclick=()=>{const c=document.querySelector(M[i][2]);if(c&&c.tagName==='DETAILS')c.open=true;if(c)c.scrollIntoView({behavior:'smooth',block:'start'})});
   addEventListener('scroll',()=>setTimeout(maj,0),{passive:true});addEventListener('hashchange',()=>setTimeout(maj,50));setInterval(maj,1000);setTimeout(maj,300)})();
-const DESK_VER='2026-12-20 m';
+const DESK_VER='2026-12-22 d';
 if('serviceWorker' in navigator&&location.protocol==='https:'){
   const hadCtl=!!navigator.serviceWorker.controller;let reloaded=false;
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadCtl&&!reloaded){reloaded=true;location.reload()}});

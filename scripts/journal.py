@@ -206,6 +206,13 @@ def journaliser(evs, remplacer=None, jours_remplaces=()):
                             dn["publieVu"] = pv
                         elif (anc.get("donnees") or {}).get("publie") not in (None, ""):
                             del dn["publieVu"]      # chiffre déjà là avant ce relevé : heure inconnue, rien d'inventé
+                    # 22 déc. 2026 : la relecture du calendrier remplaçait l'événement entier et effaçait son analyse, ainsi que
+                    # le chiffre trouvé par la seconde source quand TradingView ne le donne pas (PMI)
+                    da = anc.get("donnees") or {}
+                    if isinstance(dn, dict) and dn.get("publie") in (None, "") and da.get("publie") not in (None, "") and da.get("publieSource"):
+                        dn.update({k: da[k] for k in ("publie", "publieVu", "publieSource") if k in da})
+                    for k in anc:
+                        e.setdefault(k, anc[k])
                     if remplacer and e["id"].startswith(remplacer) and {k: anc.get(k) for k in e if k != "vu"} != {k: e[k] for k in e if k != "vu"}:
                         e["vu"] = anc.get("vu", e["vu"]); J["evenements"][idx[e["id"]]] = e; chg = True
                     continue
@@ -418,6 +425,15 @@ def evenement_sec(f, t, noms, pieces):
                     d["communique"] = g["texte"]
             except RuntimeError:
                 pass
+        # 22 déc. 2026 (IONQ, rubrique 3.02) : seules les rubriques « fortes » étaient lues ; tout 8-K de la watchlist l'est, tout de suite
+        if ty != "resultats" and t in WL_TICKERS and a_lire(d) and pieces[0] > 0:
+            pieces[0] -= 1
+            try:
+                x = texte_8k(f["lien"])
+                if x:
+                    d["texte"] = x
+            except RuntimeError:
+                pass
         titre = t + " : " + RUB.get(prin, "dépôt") + (" (8-K, rubrique " + prin + ")" if prin in RUB else " (8-K)")
         if len(r) > 1:
             titre += ", et " + ", ".join(RUB.get(x, x) for x in r if x != prin)[:90]
@@ -445,6 +461,14 @@ def evenement_sec(f, t, noms, pieces):
                 pass
         if ROUTINE.search(d.get("titreOriginal", "")):
             d["routine"] = True
+        elif t in WL_TICKERS and pieces[0] > 0:
+            pieces[0] -= 1
+            try:
+                x = texte_8k(f["lien"])
+                if x:
+                    d["texte"] = x
+            except RuntimeError:
+                pass
         return dict(base, type="communique", titre=t + " : communication d'une société étrangère (6-K)", donnees=d)
     if F.startswith("NT "):
         return dict(base, type="depot_reglementaire", titre=t + " : annonce un retard dans le dépôt de ses comptes (" + f["forme"] + ")", donnees=dict(d, important=True))
@@ -533,6 +557,14 @@ def extrait_rapport(lien):
     return out[:14000] or None
 
 
+def a_lire(d):
+    """dépôt de société dont le texte doit être lu et analysé : 8-K (sauf pièces jointes seules) et 6-K hors routine"""
+    F = str(d.get("forme", "")).upper()
+    if F.startswith("6-K"):
+        return not d.get("routine")
+    return F.startswith("8-K") and set(d.get("rubriques") or ["8.01"]) != {"9.01"}
+
+
 def texte_8k(lien):
     """texte d'un 8-K hors résultats (11 déc. 2026, NXPI 1.01 et 2.03 analysé sans son contenu, puis refusé) :
     corps du document 8-K à partir de la première rubrique (« Item 1.01 »…), puis début de la pièce 99.1 s'il y en a une.
@@ -542,7 +574,7 @@ def texte_8k(lien):
         return None
     s = b.decode("utf-8", "replace")
     morceaux = []
-    for types, n in ((("8-K", "8-K/A"), 5500), (("EX-99.1", "EX-99"), 2500)):
+    for types, n in ((("8-K", "8-K/A", "6-K", "6-K/A"), 5500), (("EX-99.1", "EX-99"), 2500)):
         u = None
         for r in re.findall(r"<tr[^>]*>(.*?)</tr>", s, re.S | re.I):
             if any(re.search(r">\s*" + re.escape(ty) + r"\s*<", r) for ty in types):
@@ -567,14 +599,23 @@ def texte_8k(lien):
 
 
 def communiques_manquants():
-    jour = JOUR_P(MAINTENANT)
+    """textes officiels encore absents : aujourd'hui, et hier jusqu'à midi (dépôts du soir à New York)"""
+    jours = [JOUR_P(MAINTENANT)]
+    if MAINTENANT.astimezone(PARIS).hour < 12:
+        jours.append(JOUR_P(MAINTENANT - datetime.timedelta(days=1)))
+    return sum(textes_du_jour(j) for j in jours)
+
+
+def textes_du_jour(jour):
     J, _ = lire("data/journal/" + jour + ".json")
     rap = lambda x: x.get("type") == "depot_reglementaire" and (x.get("donnees") or {}).get("comptes")
-    k8 = lambda x: x.get("type") in ("depot_reglementaire", "communique") and str((x.get("donnees") or {}).get("forme", "")).upper().startswith("8-K") \
-        and (x.get("donnees") or {}).get("important") and "texte" not in (x.get("donnees") or {}) and (x.get("donnees") or {}).get("essaisTexte", 0) < 3
-    K = [x for x in sorted((J or {}).get("evenements") or [], key=lambda y: y.get("quand", ""), reverse=True)
-         if str(x.get("id", "")).startswith("sec:") and x.get("lien") and k8(x)][:3]
-    L = [x for x in sorted((J or {}).get("evenements") or [], key=lambda y: y.get("quand", ""), reverse=True) if str(x.get("id", "")).startswith("sec:")
+    wl = lambda x: (x.get("tickers") or [""])[0] in WL_TICKERS
+    k8 = lambda x: x.get("type") in ("depot_reglementaire", "communique") and wl(x) and a_lire(x.get("donnees") or {}) \
+        and "texte" not in (x.get("donnees") or {}) and (x.get("donnees") or {}).get("essaisTexte", 0) < 3
+    # la watchlist d'abord : les dépôts des autres sociétés prenaient les 3 places de chaque passage
+    tri = sorted((J or {}).get("evenements") or [], key=lambda y: (wl(y), y.get("quand", "")), reverse=True)
+    K = [x for x in tri if str(x.get("id", "")).startswith("sec:") and x.get("lien") and k8(x)][:5]
+    L = [x for x in tri if str(x.get("id", "")).startswith("sec:")
          and (x.get("type") == "resultats" or rap(x)) and x.get("lien") and "communique" not in (x.get("donnees") or {}) and "extrait" not in (x.get("donnees") or {})
          and (x.get("donnees") or {}).get("essaisCommunique", 0) < 3][:3]
     if not L and not K:
@@ -702,6 +743,17 @@ def veille_depeches(E, wl, noms):
 
 # ---------------------------------------------------------------- calendriers (mode matin)
 MACRO_FR = [
+    (r"foreign direct investment", "Investissements directs étrangers"), (r"personal spending", "Dépenses des ménages"),
+    (r"personal income", "Revenus des ménages"), (r"current account", "Balance des paiements courants"),
+    (r"note auction|bond auction|bill auction|tips auction|frn auction", ""),   # adjudications : titre d'origine gardé
+    (r"goods trade balance", "Balance commerciale des biens"), (r"pending home sales", "Promesses de ventes de logements"),
+    (r"empire state", "Indice manufacturier de New York (Empire State)"), (r"philadelphia fed", "Indice manufacturier de Philadelphie"),
+    (r"nahb", "Moral des constructeurs de logements (NAHB)"), (r"api crude oil", "Stocks de pétrole brut (API)"),
+    (r"gasoline stocks", "Stocks d'essence (EIA)"), (r"import prices", "Prix à l'importation"), (r"export prices", "Prix à l'exportation"),
+    (r"construction output", "Production dans la construction"), (r"m3 money", "Masse monétaire M3"),
+    (r"chicago fed national", "Indice d'activité nationale (Fed de Chicago)"), (r"sentix", "Confiance des investisseurs Sentix"),
+    (r"unit labour costs", "Coûts salariaux unitaires"), (r"business inventories", "Stocks des entreprises"),
+    (r"case-shiller", "Prix des logements Case-Shiller"), (r"composite pmi", "PMI composite"), (r"construction pmi", "PMI de la construction"),
     (r"non ?farm payrolls", "Créations d'emplois non agricoles"), (r"unemployment rate", "Taux de chômage"),
     (r"average hourly earnings", "Salaire horaire moyen"), (r"initial jobless claims", "Inscriptions hebdomadaires au chômage"),
     (r"^exports", "Exportations"), (r"^imports", "Importations"), (r"adp", "Emplois privés ADP"), (r"jolts", "Offres d'emploi JOLTS"), (r"core pce", "Inflation PCE sous-jacente"),
@@ -722,7 +774,7 @@ MACRO_FR = [
 BC = re.compile(r"^interest rate|interest rate decision|deposit facility|rate projection|fomc|fed chair|ecb press|monetary policy|deposit facility|refinancing rate|rate statement|press conference|minutes", re.I)
 # étape 3 : variantes d'un même chiffre (sur un mois, sur un an...) et période en français, banques centrales nommées
 VARIANTES = [(r"\bMoM\b", "sur un mois"), (r"\bYoY\b", "sur un an"), (r"\bQoQ\b", "sur un trimestre"), (r"\bFlash\b", "première estimation"),
-             (r"\bPrel\b", "préliminaire"), (r"\bNSA\b", "non corrigé")]
+             (r"\bPrel\b", "préliminaire"), (r"\(YTD\)", "cumul de l'année"), (r"\bNSA\b", "non corrigé")]
 BANQUE = {"US": "la Fed", "EU": "la BCE", "GB": "la Banque d'Angleterre", "JP": "la Banque du Japon", "CN": "la Banque populaire de Chine"}
 MOIS_EN = {"Jan": "janv.", "Feb": "févr.", "Mar": "mars", "Apr": "avr.", "May": "mai", "Jun": "juin", "Jul": "juil.", "Aug": "août",
            "Sep": "sept.", "Oct": "oct.", "Nov": "nov.", "Dec": "déc."}
@@ -734,6 +786,29 @@ def periode_fr(x):
     x = re.sub(r"^w/o\s*", "semaine au ", x)
     x = re.sub(r"([a-zéû]+\.?) (\d{1,2}), (\d{4})", r"\2 \1 \3", x)
     return re.sub(r"\bQ([1-4])\b", r"T\1", x)
+
+
+# 22 déc. 2026 : importance propre à TRADY. Celle de TradingView met au même rang (2/3) les ventes de porc et l'indice PCE, ce qui
+# noyait l'Agenda et usait les quotas d'analyse. 1 = 3/3, 0 = 2/3, -1 = 1/3 (carte repliée, sans analyse). La note d'origine reste
+# dans donnees.importanceTV.
+NICHE = re.compile(r"pork|beef|poultry|soybean|corn|wheat|cotton|ethanol|wasde|usda|distillate|heating oil|cushing|refinery|"
+                   r"\bmba\b|rig count|tic flows|reserve assets|construction output|construction pmi|total accepted|bill auction|frn auction|tips auction|"
+                   r"\b(2|3|5|7|20)-year (note|bond) auction|car sales|truck sales|cpi-w|machinery manufacturing|excluding tobacco|"
+                   r"budget statement|redbook|crude oil exports|balance sheet|\byy \*|mortgage points|employed persons|real average weekly", re.I)
+SECOND = re.compile(r"foreign direct investment|unemployed persons|gfk|^exports|^imports|personal income|building permits", re.I)
+MAJEUR = [("US", re.compile(r"^(core )?pce price index|^(core )?inflation rate (mom|yoy)$|non ?farm payrolls|^unemployment rate|^ism (manufacturing|services) pmi$|"
+                            r"^gdp growth rate|^retail sales mom|^core ppi mom|^ppi mom|interest rate decision|^interest rate$|fomc minutes|^jolts", re.I)),
+          ("EU", re.compile(r"^(core )?inflation rate yoy|ecb interest rate|deposit facility|^gdp growth rate|composite pmi flash|ecb press", re.I))]
+
+
+def pertinence(en, p, imp):
+    if NICHE.search(en):
+        return -1
+    if any(p == z and m.search(en) for z, m in MAJEUR):
+        return 1
+    if SECOND.search(en):
+        return min(imp, 0)
+    return imp
 
 
 def titre_macro(en, p, bc):
@@ -764,10 +839,92 @@ def cal_macro(d0, d1):
                     "quand": x["date"].replace(".000Z", "Z"), "titre": PAYS_FR.get(p, p) + " : " + (fr + (" (" + periode_fr(x["period"]) + ")" if x.get("period") else "") if fr else en),
                     "source": "TradingView (calendrier)" + (", " + x["source"] if x.get("source") else ""), "rang": 2,
                     "lien": x.get("source_url") or "https://www.tradingview.com/economic-calendar/",
-                    "donnees": {k: v for k, v in {"pays": p, "titreOriginal": en, "importance": imp, "attendu": x.get("forecast"),
+                    "donnees": {k: v for k, v in {"pays": p, "titreOriginal": en, "importance": pertinence(en, p, imp), "importanceTV": imp, "attendu": x.get("forecast"),
                                                     "precedent": x.get("previous"), "publie": x.get("actual"), "unite": x.get("unit"),
                                                     "echelle": x.get("scale"), "periode": x.get("period")}.items() if v not in (None, "")}})
     return evs
+
+
+# ---------------------------------------------------------------- seconde source des chiffres macro (22 déc. 2026)
+# TradingView ne donne jamais les PMI de S&P Global (« publié » toujours vide) et tarde parfois sur d'autres chiffres. Le calendrier
+# public de MQL5 les a. Une ligne n'est reprise que si le pays, l'indicateur, sa variante (mois, an) et l'heure concordent, et si le
+# précédent ne contredit pas : dans le doute, la case reste vide.
+MQL_DEVISE = {"USD": "US", "EUR": "EU", "GBP": "GB", "CNY": "CN", "JPY": "JP"}
+MQL_PAYS = {"germany": "DE", "france": "FR", "european union": "EU", "united states": "US", "united kingdom": "GB", "china": "CN", "japan": "JP"}
+INDIC = [(k, re.compile(v, re.I)) for k, v in [
+    ("pmi_manuf_sp", r"(s&p global|markit|hcob|cips|ratingdog|caixin).*manufacturing pmi"), ("pmi_serv_sp", r"(s&p global|markit|hcob|cips|ratingdog|caixin).*services pmi"),
+    ("pmi_comp_sp", r"(s&p global|markit|hcob|cips|ratingdog|caixin).*composite pmi"), ("pmi_constr", r"construction pmi"),
+    ("pmi_nbs", r"^(nbs )?manufacturing pmi$"), ("ism_manuf", r"^ism manufacturing pmi$"), ("ism_serv", r"^ism (services|non-manufacturing) pmi$"),
+    ("ide", r"foreign direct investment"), ("cpi_core", r"^core (cpi|hicp|inflation rate)"), ("cpi", r"^(cpi|hicp|inflation rate)\b"),
+    ("ppi_core", r"^core ppi"), ("ppi", r"^ppi\b"), ("pce_core", r"^core pce"), ("pce", r"^pce price"),
+    ("ventes_coeur", r"^(core retail sales|retail sales ex autos)"), ("ventes", r"^retail sales\b"), ("prod", r"^industrial production\b"),
+    ("chomage", r"^unemployment rate"), ("pib", r"^gdp\b"), ("gfk", r"^gfk "), ("ifo", r"^ifo business climate"),
+    ("zew", r"^zew (economic sentiment|indicator of economic sentiment)"), ("mich", r"^michigan consumer sentiment"),
+    ("cb", r"^cb consumer confidence"), ("jolts", r"^jolts job openings")]]
+
+
+def indic(nom):
+    n = re.sub(r"\s+", " ", str(nom or "")).strip()
+    k = next((k for k, m in INDIC if m.search(n)), None)
+    if not k or re.search(r"ex[. ]|excluding", n, re.I) and k != "ventes_coeur":
+        return None
+    v = "m" if re.search(r"\bmom\b|m/m", n, re.I) else "q" if re.search(r"\bqoq\b|q/q", n, re.I) else "a" if re.search(r"\byoy\b|y/y", n, re.I) else ""
+    return (k, v)
+
+
+def nombre(x):
+    """nombre d'un calendrier (« 52.1 », « -2.4% », « 1 234.5 ») ; une valeur avec multiplicateur (K, M, B) n'est pas reprise"""
+    m = re.fullmatch(r"\s*(-?\d[\d\s\u00a0,]*(?:\.\d+)?)\s*%?\s*", str(x if x is not None else "").replace("\u2212", "-"))
+    return float(re.sub(r"[\s\u00a0,]", "", m.group(1))) if m else None
+
+
+def lire_mql5(d0, d1):
+    corps = urllib.parse.urlencode({"date_mode": 1, "from": d0.strftime("%Y-%m-%dT00:00:00"), "to": d1.strftime("%Y-%m-%dT00:00:00"), "importance": 15, "currencies": 262143}).encode()
+    q = urllib.request.Request("https://www.mql5.com/en/economic-calendar/content", data=corps, headers=dict(UA_WEB, **{
+        "X-Requested-With": "XMLHttpRequest", "Content-Type": "application/x-www-form-urlencoded", "Referer": "https://www.mql5.com/en/economic-calendar"}))
+    with urllib.request.urlopen(q, timeout=20) as r:
+        return json.loads(r.read())
+
+
+def completer_macro(evs, lignes):
+    """pose le chiffre de la seconde source sur les événements passés sans « publié » ; renvoie le nombre de chiffres posés"""
+    par = {}
+    for x in lignes:
+        v, k = nombre(x.get("ActualValue")), indic(x.get("EventName"))
+        pays = MQL_PAYS.get(str(x.get("CountryName") or "").strip().lower()) or (MQL_DEVISE.get(x.get("CurrencyCode")) if not x.get("CountryName") else None)
+        if v is None or not k or not pays or not x.get("FullDate"):
+            continue
+        par.setdefault((pays,) + k, []).append((datetime.datetime.fromisoformat(x["FullDate"][:19]).replace(tzinfo=datetime.timezone.utc), v, nombre(x.get("PreviousValue"))))
+    n = 0
+    for e in evs:
+        d = e.get("donnees") or {}
+        t = datetime.datetime.fromisoformat(e["quand"].replace("Z", "+00:00"))
+        k = indic(d.get("titreOriginal"))
+        if d.get("publie") not in (None, "") or t > MAINTENANT or not k or d.get("echelle"):
+            continue
+        C = [c for c in par.get((d.get("pays"),) + k, []) if abs((c[0] - t).total_seconds()) <= 45 * 60]
+        if len(C) != 1:
+            continue
+        _, v, prec = C[0]
+        p = d.get("precedent")
+        if isinstance(p, (int, float)) and prec is not None and abs(p - prec) > max(0.35, abs(p) * 0.05):
+            continue          # les deux calendriers ne parlent pas de la même série
+        d["publie"], d["publieSource"] = v, "MQL5 (calendrier)"
+        if p in (None, "") and prec is not None:
+            d["precedent"] = prec
+        n += 1
+    return n
+
+
+def macro_jour(d0, d1):
+    m = cal_macro(d0, d1)
+    if any((e["donnees"].get("publie") in (None, "")) and indic(e["donnees"].get("titreOriginal")) and
+           datetime.datetime.fromisoformat(e["quand"].replace("Z", "+00:00")) < MAINTENANT for e in m):
+        try:
+            completer_macro(m, lire_mql5(d0.astimezone(datetime.timezone.utc), d1.astimezone(datetime.timezone.utc) + datetime.timedelta(days=1)))
+        except Exception as x:       # la seconde source ne doit jamais bloquer la première
+            print("seconde source macro indisponible : " + type(x).__name__, flush=True)
+    return m
 
 
 def cal_resultats(U, noms, jours):
@@ -911,8 +1068,17 @@ def main():
         jours = [(loc + datetime.timedelta(days=k)).strftime("%Y-%m-%d") for k in range(0, 15)]
         ouvres = [j for j in jours if datetime.date.fromisoformat(j).weekday() < 5][:10]
         cal, C = [], {}
+        if ESSAI:     # contrôle de la seconde source : lignes passées sans chiffre avant et après elle, sur 7 jours
+            try:
+                a7, z = loc - datetime.timedelta(days=7), loc + datetime.timedelta(days=1)
+                sans = lambda L: sum(1 for e in L if e["quand"] < ISO(MAINTENANT) and e["donnees"].get("publie") in (None, ""))
+                m7 = cal_macro(a7, z); avant = sans(m7)
+                C["secondeSource"] = {"sansChiffreAvant": avant, "poses": completer_macro(m7, lire_mql5(a7, z)), "sansChiffreApres": sans(m7)}
+                tous += [e for e in m7 if e["donnees"].get("publieSource") or e["donnees"].get("publie") in (None, "") and e["quand"] < ISO(MAINTENANT)]
+            except Exception as x:
+                E["erreurs"].append("seconde source : " + type(x).__name__)
         try:
-            m = cal_macro(datetime.datetime.fromisoformat(jours[0]).replace(tzinfo=PARIS), datetime.datetime.fromisoformat(jours[-1]).replace(tzinfo=PARIS) + datetime.timedelta(days=1))
+            m = macro_jour(datetime.datetime.fromisoformat(jours[0]).replace(tzinfo=PARIS), datetime.datetime.fromisoformat(jours[-1]).replace(tzinfo=PARIS) + datetime.timedelta(days=1))
             cal += m; C["macro"] = len(m)
         except Exception as x:
             E["erreurs"].append("calendrier macro : " + str(x)[:160])
@@ -930,9 +1096,15 @@ def main():
         try:
             loc = MAINTENANT.astimezone(PARIS)
             d0 = loc.replace(hour=0, minute=0, second=0, microsecond=0)
-            m = [e for e in cal_macro(d0, d0 + datetime.timedelta(days=1)) if JOUR_P(datetime.datetime.fromisoformat(e["quand"].replace("Z", "+00:00"))) == JOUR_P(MAINTENANT)]
+            # 22 déc. 2026 : une fois par heure, les 3 jours d'avant sont relus aussi (chiffre publié en retard, ou révélé après minuit)
+            recul = 3 if loc.minute < 5 or E.get("macroRattrapage") != JOUR_P(MAINTENANT) else 0
+            m = macro_jour(d0 - datetime.timedelta(days=recul), d0 + datetime.timedelta(days=1))
+            jours_m = [(loc - datetime.timedelta(days=k)).strftime("%Y-%m-%d") for k in range(recul, -1, -1)]
+            m = [e for e in m if JOUR_P(datetime.datetime.fromisoformat(e["quand"].replace("Z", "+00:00"))) in jours_m]
             if m:
+                # seul le jour même voit ses lignes retirées par le calendrier ; les jours passés sont seulement complétés
                 journaliser(m, remplacer="cal:macro:", jours_remplaces=[JOUR_P(MAINTENANT)])
+                E["macroRattrapage"] = JOUR_P(MAINTENANT)
                 rapport["macroDuJour"] = len(m)
         except Exception as x:
             E["erreurs"].append("macro du jour : " + str(x)[:160])

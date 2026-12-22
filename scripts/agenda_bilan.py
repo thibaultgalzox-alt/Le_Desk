@@ -16,7 +16,7 @@ Heures : parution = heure de l'événement (heure EDGAR pour un dépôt) ; « Pu
 chiffre (donnees.publieVu posé par le veilleur, ou chiffreA de la carte du brief), ou heure où le veilleur a vu le dépôt EDGAR ;
 analyse reçue = analyse.a (journal) ou resultat.majA (carte du brief). Une info sans heure précise n'entre pas dans les délais.
 Doit recevoir une analyse (même règle que la vigie du serveur) : chiffre macro publié d'importance 2 ou 3 ; info de société
-publiée d'un titre de la watchlist (résultats, comptes, 8-K important, carte du brief).
+publiée d'un titre de la watchlist (résultats, carte du brief, tout dépôt SEC sauf la routine et les seules pièces jointes).
 Chaque jour, « manques » liste une à une les infos privées de leur « Publié » ou de leur analyse due, avec la cause relevée,
 et « enRetard » celles servies au-delà de 15 min (Publié) ou 30 min (analyse) après la parution.
 Ce fichier ne lit que des données déjà rangées : aucune requête extérieure, aucune IA.
@@ -39,6 +39,22 @@ def _t(x):
 
 def _tk(e):
     return ((e.get("tickers") or [None])[0]) or None
+
+
+def _comm(e, wl):
+    """22 déc. 2026 (IONQ, rubrique 3.02) : communiqué déposé à la SEC par un titre de la watchlist = dépôt comme les autres"""
+    if e.get("type") == "communique" and str(e.get("id", "")).startswith("sec:") and _tk(e) in wl and not (e.get("donnees") or {}).get("routine"):
+        return dict(e, type="depot_reglementaire")
+    return e
+
+
+def _depot_du(s):
+    """dépôt SEC qui doit recevoir une analyse : même règle que jSocDue du serveur (tout sauf la routine et les seules pièces jointes)"""
+    d = (s or {}).get("donnees") or {}
+    if not s or d.get("routine"):
+        return False
+    r = d.get("rubriques") or []
+    return not (str(d.get("forme", "")).upper().startswith("8-K") and r and all(x == "9.01" for x in r))
 
 
 def _imp_macro(e):
@@ -73,6 +89,7 @@ def bilan_jour(jour, evD, evD1, brief, wl, paris):
                 bj[x["jid"]] = x
             elif not any((e.get("donnees") or {}).get("briefNom") == x.get("nom") for e in evD):
                 bseuls.append(x)
+    evD, evD1 = [_comm(e, wl) for e in evD], [_comm(e, wl) for e in evD1]
     A = [e for e in evD if e.get("type") in J_AG]
     sec = [e for e in A if str(e.get("id", "")).startswith("sec:")]
     sec += [e for e in evD1 if str(e.get("id", "")).startswith("sec:") and e.get("type") in J_AG and jparis(e["quand"]).hour < 6]
@@ -179,7 +196,7 @@ def bilan_jour(jour, evD, evD1, brief, wl, paris):
         if I["fam"] == "macro":
             doit = pub and imp >= 2
         else:
-            doit = pub and bool(tk and tk in wl) and (b0["type"] == "resultats" or bool(dd.get("important") or dd.get("comptes") or d0.get("comptes")) or bool(bc) or b0["type"] in ("evenement_societe", "conference"))
+            doit = pub and bool(tk and tk in wl) and (b0["type"] == "resultats" or _depot_du(s) or bool(d0.get("comptes")) or bool(bc) or b0["type"] in ("evenement_societe", "conference"))
         passe = tq is not None and tq < maint
         dpub = round(max(0, tpub - t0) / 60, 1) if tpub and t0 else None
         dan = round(max(0, ta - t0) / 60, 1) if an and ta and t0 else None
@@ -197,7 +214,7 @@ def bilan_jour(jour, evD, evD1, brief, wl, paris):
             if enCours:
                 why = "carte encore « En cours » (résultat provisoire du serveur, jamais passé en définitif)"
             elif I["fam"] == "macro":
-                why = "aucun chiffre publié reçu du calendrier TradingView (" + str(len(parts)) + " ligne(s), " + \
+                why = "aucun chiffre publié reçu des deux calendriers, TradingView et MQL5 (" + str(len(parts)) + " ligne(s), " + \
                       ("prévision connue" if any((p.get("donnees") or {}).get("attendu") is not None for p in parts) else "sans prévision") + ")" + \
                       (" ; carte du brief sans résultat" if bc else "")
             elif str(b0.get("id", "")).startswith("cal:res:"):
