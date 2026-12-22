@@ -10,14 +10,14 @@ permissions:
 jobs:
   lire:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
       - name: Lire les communiqués
         env:
           SEC_CONTACT: ${{ secrets.SEC_CONTACT || vars.SEC_CONTACT }}
         run: |
-          if [ ! -d verif/src ]; then python3 scripts/verif/communiques.py; fi
+          python3 scripts/verif/communiques.py
           python3 scripts/verif/rapports.py
       - name: Ranger sur la branche
         run: |
