@@ -1,0 +1,24 @@
+name: Communiqués officiels
+# Lit à la SEC les communiqués de résultats des titres de scripts/verif/tickers.txt et les range dans verif/src
+# de la branche claude/ qui a déclenché le travail. Sert à vérifier les chiffres des thèses.
+on:
+  push:
+    branches: ['claude/**']
+    paths: ['scripts/verif/**', '.github/workflows/verif-theses.yml']
+permissions:
+  contents: write
+jobs:
+  lire:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Lire les communiqués
+        env:
+          SEC_CONTACT: ${{ secrets.SEC_CONTACT || vars.SEC_CONTACT }}
+        run: python3 scripts/verif/communiques.py
+      - name: Ranger sur la branche
+        run: |
+          git config user.name "communiques"; git config user.email "actions@users.noreply.github.com"
+          git add verif/src && git commit -qm "Communiqués officiels lus" || exit 0
+          git pull -q --rebase origin "$GITHUB_REF_NAME" && git push -q origin "HEAD:$GITHUB_REF_NAME"
