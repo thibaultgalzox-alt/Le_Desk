@@ -558,10 +558,12 @@ def extrait_rapport(lien):
 
 
 def a_lire(d):
-    """dépôt de société dont le texte doit être lu et analysé : 8-K (sauf pièces jointes seules) et 6-K hors routine"""
+    """dépôt de société dont le texte doit être lu et analysé : 8-K (sauf pièces jointes seules), 6-K hors routine, 13D et avis de retard"""
     F = str(d.get("forme", "")).upper()
     if F.startswith("6-K"):
         return not d.get("routine")
+    if "13D" in F or F.startswith("NT "):
+        return True
     return F.startswith("8-K") and set(d.get("rubriques") or ["8.01"]) != {"9.01"}
 
 
@@ -574,11 +576,11 @@ def texte_8k(lien):
         return None
     s = b.decode("utf-8", "replace")
     morceaux = []
-    for types, n in ((("8-K", "8-K/A", "6-K", "6-K/A"), 5500), (("EX-99.1", "EX-99"), 2500)):
+    for types, n in ((("8-K", "8-K/A", "6-K", "6-K/A", "SC 13D", "SC 13D/A", "SCHEDULE 13D", "SCHEDULE 13D/A", "NT 10-Q", "NT 10-K"), 5500), (("EX-99.1", "EX-99"), 2500)):
         u = None
         for r in re.findall(r"<tr[^>]*>(.*?)</tr>", s, re.S | re.I):
             if any(re.search(r">\s*" + re.escape(ty) + r"\s*<", r) for ty in types):
-                h = re.search(r'href="([^"]+\.(?:htm|html|txt))"', r, re.I)
+                h = re.search(r'href="([^"]+\.(?:htm|html|txt)|[^"]*/xsl[^"]+\.xml)"', r, re.I)
                 if h:
                     u = urllib.parse.urljoin("https://www.sec.gov", h.group(1).replace("/ix?doc=", ""))
                     break
@@ -590,7 +592,8 @@ def texte_8k(lien):
         t = html.unescape(re.sub(r"<[^>]+>", " ", d.decode("utf-8", "replace")[:400000]))
         t = re.sub(r"\s+", " ", t).strip()
         if types[0] == "8-K":
-            m = re.search(r"Item\s+[1-8]\.\d\d", t, re.I)
+            # 8-K : à partir de la première rubrique ; 13D : à partir du but déclaré (Item 4)
+            m = re.search(r"Item\s+[1-8]\.\d\d", t, re.I) or re.search(r"Item\s+4\.?\s+Purpose", t, re.I)
             t = t[m.start():] if m else t
             t = re.split(r"\bSIGNATURES?\b\s+Pursuant to", t, flags=re.I)[0]
         if t:
@@ -603,6 +606,8 @@ def communiques_manquants():
     jours = [JOUR_P(MAINTENANT)]
     if MAINTENANT.astimezone(PARIS).hour < 12:
         jours.append(JOUR_P(MAINTENANT - datetime.timedelta(days=1)))
+    if MAINTENANT.minute < 5:       # une fois par heure : les 8 jours d'avant (texte refusé ou jamais demandé ce jour-là)
+        jours += [j for j in (JOUR_P(MAINTENANT - datetime.timedelta(days=k)) for k in range(1, 9)) if j not in jours]
     return sum(textes_du_jour(j) for j in jours)
 
 
