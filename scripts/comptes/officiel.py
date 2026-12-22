@@ -361,8 +361,15 @@ def bilan_instants(f, usd):
 
 def une_societe(f):
     usd = lambda u: u == "USD" or re.fullmatch(r"[A-Z]{3}", u or "")
+    # lignes de BPA que la société utilise sans être dans la liste connue (ex. Baker Hughes, Monster, AST SpaceMobile : le BPA publié
+    # est sous un autre nom après 2022) : toute ligne de bénéfice par action des comptes, rangée après les lignes connues. Le contrôle
+    # « bpa » (BPA publié contre résultat / actions, à 3 %) écarte une ligne qui n'est pas le BPA total.
+    eps_x = sorted(n for n in ((f.get("facts") or {}).get("us-gaap") or {}) if n not in EPS
+                   and re.search(r"PerDilutedShare|PerBasicAndDilutedShare|PerBasicShare|EarningsLossPerShare|EarningsPerShare", n)
+                   and not re.search(r"Antidilut|Dividend|ProForma|Discontinued|Extraordinary|Cumulative|Declared|Distributed|Undistributed|Segment|Noncontrolling|Preferred", n))
+    eps_all = EPS + eps_x
     F = faits(f, UTILES - set(SH) - set(EPS), usd)
-    F.update(faits(f, set(EPS), lambda u: bool(re.fullmatch(r"[A-Z]{3}/shares", u or ""))))
+    F.update(faits(f, set(eps_all), lambda u: bool(re.fullmatch(r"[A-Z]{3}/shares", u or ""))))
     F.update(faits(f, set(SH + SH_BASE), lambda u: u == "shares"))
     dei = ((f.get("facts") or {}).get("dei") or {})
     so = []
@@ -377,7 +384,7 @@ def une_societe(f):
                                                     for r in F[b]["rows"] if (r[0], r[1]) in ia]}
     lca, qca = choisir(F, REV)
     lrn, qrn = choisir(F, NI)
-    lbpa, qbpa = choisir(F, EPS)
+    lbpa, qbpa = choisir(F, eps_all)
     lsh, qsh = choisir(F, SH, additif=False)
     lgp, qgp = choisir(F, GP)
     lro, qro = choisir(F, RO)
@@ -404,7 +411,7 @@ def une_societe(f):
     l_sh = R["lignes"]["actions"]
     q_sh0 = trimestres(F[l_sh]["rows"], additif=False, version=2) if l_sh else {}
     div0 = divisions(q_sh0, sorted(q_sh0)[-8:], preuves)
-    for k, fam in (("ca", REV + ["NET_BANQUE", "BRUT_BANQUE"]), ("rn", NI), ("bpa", EPS)):
+    for k, fam in (("ca", REV + ["NET_BANQUE", "BRUT_BANQUE"]), ("rn", NI), ("bpa", eps_all)):
         for l in fam:
             if l not in F:
                 continue
@@ -440,7 +447,7 @@ def une_societe(f):
         f4 = sorted(q)[-4:]
         C["periode_" + k] = [suivis(f4), "4 trimestres " + (f4[0] + " à " + f4[-1] if f4 else "absents")]
         # une seule ligne : les autres lignes de la même famille ne doivent pas avoir de trimestres plus récents
-        autres = [c for c in (REV if k == "ca" else NI if k == "rn" else EPS) if c != l and c in F]
+        autres = [c for c in (REV if k == "ca" else NI if k == "rn" else eps_all) if c != l and c in F]
         plus_recent = [c for c in autres if sorted(trimestres(F[c]["rows"]))[-1:] > f4[-1:]]
         C["ligne_" + k] = [not plus_recent, l + (" ; ligne plus récente ailleurs : " + plus_recent[0] if plus_recent else "")]
     rt = sorted(set(retraites(F, lca, sorted(qca)[-4:])) | set(retraites(F, lrn, sorted(qrn)[-4:])))
