@@ -458,7 +458,7 @@ def une_societe(f):
     R["devise"] = (F.get(lca) or F.get(lrn) or {}).get("unit")
     g = lambda q, e: None if e not in q else q[e][0]
     R["q"] = [[e, g(qca, e), g(qrn, e), g(qbpa, e), g(qgp, e), g(qro, e), g(qsh, e), int(any(e in q and q[e][1] for q in (qca, qrn, qbpa)))] for e in fins]
-    A = {k: annuels(F[l]["rows"]) for k, l in (("ca", lca), ("rn", lrn), ("bpa", lbpa)) if l}
+    A = {k: annuels(F[l]["rows"]) for k, l in (("ca", lca), ("rn", lrn), ("bpa", lbpa)) if l and l in F}
     fa = sorted(set().union(*[set(v) for v in A.values()]) if A else set())[-3:]
     R["a"] = [[e] + [A.get(k, {}).get(e) for k in ("ca", "rn", "bpa")] for e in fa]
     eq = instant(F, EQ)
