@@ -1386,7 +1386,7 @@ async function ecrireRes(env, e, r, now, par = "serveur") {
 //  4. Crédit épuisé, clé refusée ou trop de requêtes : le serveur s'arrête 24 h et le note dans le compteur.
 //  5. Contrôle du texte : aucune formule de conseil d'achat ou de vente, aucun chiffre absent des données. Un texte trop long est
 //     coupé à la dernière phrase complète, jamais jeté. Un texte écarté reste lisible dans le compteur (champ ecartes).
-const PLAF = { jour: 12, mois: 120, essaisJour: 2, dollarsMois: 3 };
+const PLAF = { jour: 12, mois: 120, essaisJour: 2, dollarsMois: 1 };   // 22 déc. 2026, tHIBS : 1 $ par mois, 3/3 et Haiku compris
 const PRIX = { entree: 2 / 1e6, sortie: 10 / 1e6 };   // Claude Sonnet 5.5, $ par jeton
 const CPT = "data/meta/claude.json";
 const parisJour = t => new Date(t).toLocaleDateString("fr-CA", { timeZone: "Europe/Paris" });
@@ -1570,7 +1570,7 @@ async function analyseHaiku(env, e, r, doc, imp, ev = false) {
   const cle = (e.jour + " " + e.heure + " " + e.nom).slice(0, 150) + (e.relance ? " #" + e.relance : "");
   NREQ++; const { data, sha } = await lireCompteur(env), c = remettreANeuf(data, Date.now()), h = c.haiku;
   if (h.pause && Date.now() < Date.parse(h.pause)) return { bloque: "Haiku en pause jusqu'à " + h.pause };
-  if ((c.dollarsMois || 0) + h.dollars >= PLAF.dollarsMois) return { bloque: "dépense du mois atteinte" };
+  if ((c.dollarsMois || 0) + h.dollars >= PLAF.dollarsMois - 0.15) return { bloque: "dépense du mois atteinte" };   // les derniers 15 centimes restent aux 3/3
   if (h.nJour >= HAIKU_MAX_JOUR) return { bloque: "plafond du jour Haiku atteint" };
   if ((h.cles[cle] || 0) >= (ev ? 9 : 2)) return { bloque: "essais Haiku déjà faits pour cette annonce" };
   h.cles[cle] = (h.cles[cle] || 0) + 1; h.nJour++; h.n++;
