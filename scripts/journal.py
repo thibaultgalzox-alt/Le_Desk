@@ -601,12 +601,12 @@ def texte_8k(lien):
     return " | ".join(morceaux)[:7000] or None
 
 
-def communiques_manquants():
+def communiques_manquants(horaire=False):
     """textes officiels encore absents : aujourd'hui, et hier jusqu'à midi (dépôts du soir à New York)"""
     jours = [JOUR_P(MAINTENANT)]
     if MAINTENANT.astimezone(PARIS).hour < 12:
         jours.append(JOUR_P(MAINTENANT - datetime.timedelta(days=1)))
-    if MAINTENANT.minute < 5:       # une fois par heure : les 8 jours d'avant (texte refusé ou jamais demandé ce jour-là)
+    if horaire:       # une fois par heure : les 8 jours d'avant (texte refusé ou jamais demandé ce jour-là)
         jours += [j for j in (JOUR_P(MAINTENANT - datetime.timedelta(days=k)) for k in range(1, 9)) if j not in jours]
     return sum(textes_du_jour(j) for j in jours)
 
@@ -1045,6 +1045,9 @@ def main():
     E["erreurs"] = []
     U, noms, wl = univers()
     tous, rapport = [], {"mode": MODE}
+    # premier passage de chaque heure, quel que soit son retard : « minute < 5 » était manqué dès qu'un passage attendait le précédent (22 déc. 2026)
+    heure = MAINTENANT.astimezone(PARIS).strftime("%Y-%m-%dT%H")
+    horaire, E["heureFaite"] = E.get("heureFaite") != heure, heure
     # 1. EDGAR
     try:
         ev, compte = veille_sec(E, U, noms)
@@ -1054,7 +1057,7 @@ def main():
     # 1 bis. texte des communiqués de résultats du jour encore absent (dépôt rangé avant le 9 déc. 2026 au soir, ou budget de
     #       pièces épuisé) : le serveur Cloudflare en tire le chiffre publié ; 3 par passage, 3 essais par communiqué
     try:
-        rapport["communiques"] = communiques_manquants()
+        rapport["communiques"] = communiques_manquants(horaire)
     except Exception as x:
         E["erreurs"].append("communiqués : " + str(x)[:160])
     # 2. dépêches et communiqués de la watchlist, un passage sur trois
@@ -1102,14 +1105,13 @@ def main():
             loc = MAINTENANT.astimezone(PARIS)
             d0 = loc.replace(hour=0, minute=0, second=0, microsecond=0)
             # 22 déc. 2026 : une fois par heure, les 3 jours d'avant sont relus aussi (chiffre publié en retard, ou révélé après minuit)
-            recul = 3 if loc.minute < 5 or E.get("macroRattrapage") != JOUR_P(MAINTENANT) else 0
+            recul = 3 if horaire else 0
             m = macro_jour(d0 - datetime.timedelta(days=recul), d0 + datetime.timedelta(days=1))
             jours_m = [(loc - datetime.timedelta(days=k)).strftime("%Y-%m-%d") for k in range(recul, -1, -1)]
             m = [e for e in m if JOUR_P(datetime.datetime.fromisoformat(e["quand"].replace("Z", "+00:00"))) in jours_m]
             if m:
                 # seul le jour même voit ses lignes retirées par le calendrier ; les jours passés sont seulement complétés
                 journaliser(m, remplacer="cal:macro:", jours_remplaces=[JOUR_P(MAINTENANT)])
-                E["macroRattrapage"] = JOUR_P(MAINTENANT)
                 rapport["macroDuJour"] = len(m)
         except Exception as x:
             E["erreurs"].append("macro du jour : " + str(x)[:160])
@@ -1161,7 +1163,7 @@ def main():
     except Exception as x:
         E["erreurs"].append("réactions : " + (type(x).__name__ + " " + str(x))[:160])
     # 3 quinquies. journal de l'Agenda (publiés, analyses, délais) : le matin (veille figée), puis une fois par heure
-    if MODE in ("matin", "bilan", "essai") or (MODE == "veille" and MAINTENANT.astimezone(PARIS).minute < 5):
+    if MODE in ("matin", "bilan", "essai") or (MODE == "veille" and horaire):
         try:
             rapport["bilanAgenda"] = agenda_bilan.tourner(lire, ecrire, wl, MAINTENANT, PARIS, MODE in ("matin", "bilan", "essai"), ESSAI)
         except Exception as x:
