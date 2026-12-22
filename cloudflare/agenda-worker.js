@@ -2053,6 +2053,7 @@ async function journalAnalyses(env, now, opts = {}) {
     if ((!opts.jour || opts.rattrape) && (age < 0 || age > 30 * 36e5)) return false;   // 30 h : une carte restée sans analyse faute de quota est reprise à la remise à zéro (17 déc. 2026)
     if (E.type === "chiffre_macro" || E.type === "banque_centrale") {
       if (d.publie == null) return false;
+      if (impPub(E) < 2) return false;   // 22 déc. 2026 : donnée de niche (adjudications, porc), 1/3 sans analyse (règle 5.3)
       const mates = pubs.get(jPubCle(E));
       if (mates.some(x => x !== E && x.analyse && !relancable(x))) return false;   // publication déjà analysée (ou refusée) par une autre ligne
       // attendre que toutes les lignes attendues du communiqué soient publiées (10 min au plus)
@@ -2101,7 +2102,7 @@ async function journalAnalyses(env, now, opts = {}) {
   const pe = { nom: noms.length > 1 ? noms.slice(0, 3).join(" et ") : E.titre, zone: d.pays || ((E.tickers || [])[0] ? "Watchlist" : ""), jour: jour, heure: hm, importance: imp,
     consensus: mates.length > 1 ? lignes("attendu") : f(d.attendu), precedent: mates.length > 1 ? lignes("precedent") : f(d.precedent) };
   let r;
-  if (d.publie != null) r = { valeur: (mates.length > 1 ? lignes("publie") : f(d.publie)) + (d.periode ? " (" + d.periode + ")" : ""), sens: d.attendu != null ? (d.publie > d.attendu ? "haut" : d.publie < d.attendu ? "bas" : "conforme") : null };
+  if (d.publie != null) r = { valeur: (mates.length > 1 ? lignes("publie") : f(d.publie)) + (d.periode ? " (" + String(d.periode).replace(/^w\/o\s*/i, "semaine du relevé : ") + ")" : ""), sens: d.attendu != null ? (d.publie > d.attendu ? "haut" : d.publie < d.attendu ? "bas" : "conforme") : null };
   else if (E.type === "resultats" && d.communique && (r = await chiffresCommunique(env, pe, E.tickers[0], now, tq))) {
     const px = await mouvement(E.tickers[0], tq); if (px) r.cours = px;
   } else if (d.comptes) {
