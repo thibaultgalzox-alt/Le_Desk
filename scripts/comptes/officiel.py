@@ -467,6 +467,7 @@ def une_societe(f):
     try:
         h = historique(f)
         if h:
+            h["dev"] = R.get("devise")
             R["hist"] = h
     except Exception as e:
         print("  historique : échec", type(e).__name__, flush=True)
