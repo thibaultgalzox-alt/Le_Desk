@@ -80,7 +80,8 @@ export default {
       if (st.k <= 1 && NREQ < 12 && Date.now() - ALC_A > 180e3) { try { await alertes(env, Date.now()); } catch (x) {} }
       // Analyses écrites des annonces 1/3 et 2/3 (IA gratuites, relues) : une par minute au plus, dès que la minute le permet
       if (NREQ < 20) { let fait = null; try { fait = await analysesLibres(env, Date.now(), st); } catch (x) {}
-        if (!fait && NREQ < 16) { try { const jr = await journalAnalyses(env, Date.now());
+        // 22 déc. 2026 : une carte du brief en attente de quota renvoyait « bloque » chaque minute et empêchait TOUTES les analyses du journal (17 déc. de 13h à 9h le lendemain)
+        if ((!fait || fait.bloque || fait.quota) && NREQ < 16) { try { const jr = await journalAnalyses(env, Date.now());
           // rien à faire aujourd'hui : cartes d'hier restées sans analyse (quota épuisé la veille au soir), 30 h au plus
           if (jr && jr.rien && !jr.quota && NREQ < 14) await journalAnalyses(env, Date.now(), { jour: parisJour(Date.now() - 864e5), rattrape: true }); } catch (x) {} } }
       // Scénarios de l'Agenda (IA gratuite, relue par un autre modèle) : un lot toutes les 12 minutes au plus, quand la minute est calme
@@ -270,6 +271,7 @@ async function tour(env, now, ecrire, essaiClaude = false, st = { k: 0 }) {
   const doc = st.doc;
   const ev = (doc && doc.semaine) || [];
   ev.forEach(impWatch);
+  await impBrief(env, ev, now);
   const dus = ev.filter(e => aTraiter(e, now));
   const diag = { ok: true, maintenant: new Date(now).toISOString(), jeton: !!env.GH_TOKEN, finnhub: !!env.FINNHUB_KEY, claude: !!env.ANTHROPIC_KEY, fcm: !!env.FCM_SA, bls: env.BLS_KEY ? "clé" : "sans clé",
     evenements: ev.map(e => ({ nom: e.nom, jour: e.jour, heure: e.heure, a: evAtSC(e, now) && new Date(evAtSC(e, now)).toISOString(), importance: e.importance, resultat: !!(e.resultat && e.resultat.valeur) })), essais: [] };
@@ -1192,6 +1194,16 @@ const DEPOT_FIN = 271;   // minutes après la date limite : 22h01 à New York, f
 // Étape 3 de la refonte : quand le brief donne le type de l'événement (champ type, un des 6 types fixes du journal), il fait foi
 // 9 déc. 2026 (NVDA, 10-Q noté 2/3 par le brief, donc sans analyse Claude) : résultats et dépôts de comptes (10-Q, 10-K, 20-F)
 // d'un titre de la watchlist valent toujours 3/3, quoi que le brief ait noté
+// 22 déc. 2026 (PCE et PIB américains affichés 1/3) : le brief recopie parfois l'échelle du calendrier (1 = fort) au lieu de la nôtre
+// (3 = fort). L'importance d'une carte macro du brief est donc relue dans le journal, où elle est calculée par le veilleur.
+async function impBrief(env, ev, now) {
+  const L = ev.filter(e => e && String(e.jid || "").startsWith("cal:macro:") && e.date && Math.abs(Date.parse(e.date) - now) < 2 * 864e5);
+  for (const j of [...new Set(L.map(e => e.date))].slice(0, 2)) {
+    let J = null; try { J = await scLire(env, "data/journal/" + j + ".json", 30 * 60e3); } catch (x) {}
+    if (!J) continue;
+    for (const e of L) if (e.date === j) { const E = (J.evenements || []).find(x => x.id === e.jid), i = E && (E.donnees || {}).importance; if (i != null) e.importance = i >= 1 ? 3 : i === 0 ? 2 : 1; }
+  }
+}
 const impWatch = e => { if (e && /watchlist/i.test(e.zone || "") && (e.type === "resultats" || estDepot(e))) e.importance = Math.max(+e.importance || 1, 3); return e; };
 const estDepot = e => e.type ? e.type === "depot_reglementaire" && FORMES.test(e.nom || "") : /watchlist/i.test(e.zone || "") && FORMES.test(e.nom || "") && /d[ée]p[ôo]t|dépos|filing|rapport/i.test(e.nom || "");
 function depotEcheance(e, now) {
@@ -1394,6 +1406,9 @@ function remettreANeuf(c, now) {
   if (c.jour !== j) { c.jour = j; c.nJour = 0; c.essaisJour = 0; }
   if (c.mois !== m) { c.mois = m; c.nMois = 0; c.dollarsMois = 0; c.annonces = {}; }
   c.annonces = c.annonces || {};
+  const h = c.haiku = c.haiku || {};
+  if (h.mois !== m) Object.assign(h, { moisPrecedent: h.mois ? { mois: h.mois, n: h.n, dollars: h.dollars } : undefined, mois: m, n: 0, appels: 0, dollars: 0, entree: 0, sortie: 0 });
+  if (h.jour !== j) { h.jour = j; h.nJour = 0; h.cles = {}; }
   return c;
 }
 async function analyseSure(env, e, r, doc, genre) {
@@ -1410,7 +1425,7 @@ async function analyseSure(env, e, r, doc, genre) {
     if (c.nJour >= PLAF.jour) return { bloque: "plafond du jour atteint (" + PLAF.jour + ")" };
     if (c.nMois >= PLAF.mois) return { bloque: "plafond du mois atteint (" + PLAF.mois + ")" };
   }
-  if ((c.dollarsMois || 0) >= PLAF.dollarsMois) return { bloque: "dépense du mois atteinte (" + PLAF.dollarsMois + " $)" };
+  if ((c.dollarsMois || 0) + c.haiku.dollars >= PLAF.dollarsMois) return { bloque: "dépense du mois atteinte (" + PLAF.dollarsMois + " $)" };
   if (genre === "essai") c.essaisJour++; else { c.nJour++; c.nMois++; c.annonces[cle] = new Date(now).toISOString(); }
   if (!(await ecrireCompteur(env, c, sha))) return { bloque: "réservation refusée (un autre tour s'en occupe)" };
   // Un seul appel, jamais de 2e essai payant
@@ -1470,7 +1485,7 @@ async function prepAnalyse(env, e, r, doc) {
   if (r.depot8k) {
     // 8-K hors résultats (11 déc. 2026, NXPI 1.01 et 2.03 resté sans analyse) : on lit le TEXTE du dépôt rangé par le veilleur GitHub,
     // pas seulement les dépêches, et l'annonce reste propre à la société (le modèle l'avait rattachée aux titres de l'IA, relecture refusée)
-    sys = consigne.replace(/Une annonce économique[^.]*\./, "Une société suivie vient de déposer un 8-K auprès de la SEC (le gendarme de la Bourse américaine) : une annonce officielle propre à cette société (accord, dette, dirigeants, acquisition, restructuration). Son texte est fourni (texteDuDepot).")
+    sys = consigne.replace(/Une annonce économique[^.]*\./, "Une société suivie vient de déposer un document officiel (8-K, 6-K ou déclaration d'actionnaire) auprès de la SEC (le gendarme de la Bourse américaine) : une annonce officielle propre à cette société (accord, dette, dirigeants, acquisition, restructuration). Son texte est fourni (texteDuDepot).")
       .replace(/Écris 3 à 5 phrases simples en français, dans cet ordre : [\s\S]*?contredire\)\./, "Écris 3 à 5 phrases simples en français, dans cet ordre : 1) ce que dit réellement le dépôt d'après son texte (nature de l'opération, parties, montants, durée, conditions) ; 2) ce que cela change concrètement pour la société (dette, trésorerie, activité, dirigeants), en proportion de sa taille si les données le permettent ; 3) la limite de cette lecture (ce que le texte ne dit pas). Ne rattache l'annonce à aucun autre titre ni à un thème de marché si le texte du dépôt ne le fait pas.")
       .replace("ne décris pas la réaction du marché (tu ne la connais pas)", "pour la réaction du marché, cite seulement la variation du cours fournie, sans en déduire de cause certaine ; distingue ce qui est officiel (texte du dépôt) de ce que rapportent les dépêches ; si aucun cours n'est fourni, n'en parle pas du tout");
     donnees = { annonce: e.nom, heure: e.heure, publie: r.depot8k.statut, rubriques: r.depot8k.rubriques, texteDuDepot: r.depot8k.texte,
@@ -1506,6 +1521,18 @@ async function envoiClaude(env, sys, donnees) {
   return rejet ? { rejet, jetons, texteEcarte: texte } : { texte, jetons };
 }
 // Contrôle du texte avant affichage
+// Nombres qu'un texte peut citer sans les trouver tels quels dans les données : même valeur écrite autrement (3,10 pour 3,1) et écart
+// entre le publié, l'attendu et le précédent (« un recul de 1,1 point »). 22 déc. 2026 : des textes justes étaient jetés pour cela.
+function nbTolere(n, donnees) {
+  const v = Math.abs(parseFloat(String(n).replace(",", "."))); if (!isFinite(v)) return false;
+  const lis = x => (String(x == null ? "" : x).match(/-?\d+(?:[.,]\d+)?/g) || []).map(y => parseFloat(y.replace(",", ".")));
+  const A = [donnees && donnees.publie, donnees && donnees.attendu, donnees && donnees.precedent].map(lis), T = A.flat();
+  if (T.some(x => Math.abs(Math.abs(x) - v) < 1e-9)) return true;
+  for (let i = 0; i < 3; i++) for (let k = i + 1; k < 3; k++) for (const a of A[i]) for (const b of A[k]) if (Math.abs(Math.abs(a - b) - v) < 0.0051) return true;
+  return false;
+}
+// Texte trop long : gardé jusqu'à la dernière phrase complète (un texte juste était refusé pour 5 caractères de trop, 18 déc. 2026)
+function couper(t, max) { if (t.length <= max) return t; const k = t.slice(0, max).search(/[.!?](?=[^.!?]*$)/); return k > max * 0.5 ? t.slice(0, k + 1) : t; }
 function controle(t, donnees) {
   if (!t || t.length < 60) return "texte vide";
   { const x = sensContredit(t, donnees && donnees.sens); if (x) return x; }
@@ -1513,11 +1540,92 @@ function controle(t, donnees) {
   // chaque nombre avec décimale ou pourcentage doit apparaître dans les données fournies
   const source = JSON.stringify(donnees).replace(/\s/g, "");
   const nombres = (t.match(/\d+(?:[.,]\d+)?\s?%|\d+[.,]\d+/g) || []).map(x => x.replace(/\s/g, "").replace("%", ""));
-  for (const n of nombres) { const a = n.replace(",", "."), b = n.replace(".", ","); if (!source.includes(a) && !source.includes(b)) return "chiffre absent des données : " + n; }
+  for (const n of nombres) { const a = n.replace(",", "."), b = n.replace(".", ","); if (!source.includes(a) && !source.includes(b) && !nbTolere(n, donnees)) return "chiffre absent des données : " + n; }
   return null;
 }
 
-// ---------- Analyses écrites 1/3 et 2/3 : IA gratuites qui débattent, puis relecture (8 déc. 2026) ----------
+// ---------- Analyses 1/3 et 2/3 par Claude Haiku 5.5 (22 déc. 2026, accord de tHIBS) ----------
+// Les quotas gratuits s'épuisaient presque chaque jour : cartes vides ou servies le lendemain. Haiku écrit, puis relit dans un appel séparé
+// avec la consigne du relecteur ; deux corrections au plus, puis une version strictement factuelle, pour ne jamais laisser la carte vide.
+// Dépense suivie à part (claude.json, champ haiku) et comptée dans le même plafond mensuel (PLAF.dollarsMois) ; HAIKU_MAX_JOUR analyses par jour.
+// Haiku bloqué (plafond, clé, panne) : les IA gratuites reprennent la main.
+const PRIX_H = { entree: 0.1 / 1e6, sortie: 0.5 / 1e6 }, HAIKU_MAX_JOUR = 60;
+async function haikuAppel(env, sys, user, conso) {
+  NREQ++;
+  let res, j;
+  try {
+    res = await fetch("https://api.anthropic.com/v1/messages", { method: "POST",
+      headers: { "content-type": "application/json", "x-api-key": env.ANTHROPIC_KEY, "anthropic-version": "2026-10-21" },
+      body: JSON.stringify({ model: "claude-haiku-5-5", max_tokens: 2500, output_config: { effort: "low" }, system: sys, messages: [{ role: "user", content: user }] }) });
+    j = await res.json();
+  } catch (x) { return { erreur: "réseau : " + String(x).slice(0, 120) }; }
+  if (j && j.usage) { conso.appels++; conso.entree += j.usage.input_tokens || 0; conso.sortie += j.usage.output_tokens || 0; }
+  if (!res.ok) { const msg = String((j && j.error && j.error.message) || "HTTP " + res.status).slice(0, 200);
+    return { erreur: msg, arret: [401, 403].includes(res.status) || /credit|balance|billing/i.test(msg) ? 24 * 36e5 : 15 * 60e3 }; }
+  if (j.stop_reason === "refusal") return { erreur: "refus du modèle" };
+  try { return { o: scJson((j.content || []).filter(b => b.type === "text").map(b => b.text).join("")) }; } catch (x) { return { illisible: true, erreur: "réponse illisible (" + j.stop_reason + ")" }; }
+}
+async function analyseHaiku(env, e, r, doc, imp, ev = false) {
+  if (!env.ANTHROPIC_KEY || !env.GH_TOKEN) return { bloque: "pas de clé Claude" };
+  const cle = (e.jour + " " + e.heure + " " + e.nom).slice(0, 150) + (e.relance ? " #" + e.relance : "");
+  NREQ++; const { data, sha } = await lireCompteur(env), c = remettreANeuf(data, Date.now()), h = c.haiku;
+  if (h.pause && Date.now() < Date.parse(h.pause)) return { bloque: "Haiku en pause jusqu'à " + h.pause };
+  if ((c.dollarsMois || 0) + h.dollars >= PLAF.dollarsMois) return { bloque: "dépense du mois atteinte" };
+  if (h.nJour >= HAIKU_MAX_JOUR) return { bloque: "plafond du jour Haiku atteint" };
+  if ((h.cles[cle] || 0) >= (ev ? 9 : 2)) return { bloque: "essais Haiku déjà faits pour cette annonce" };
+  h.cles[cle] = (h.cles[cle] || 0) + 1; h.nJour++; h.n++;
+  NREQ++; if (!(await ecrireCompteur(env, c, sha))) return { reserve: true, bloque: "réservation refusée (un autre tour s'en occupe)" };
+  const conso = { appels: 0, entree: 0, sortie: 0 };
+  let a; try { a = await haikuEcrire(env, e, r, doc, imp, ev, conso); } catch (x) { a = { bloque: String(x).slice(0, 160) }; }
+  const cout = conso.entree * PRIX_H.entree + conso.sortie * PRIX_H.sortie;
+  for (let k = 0; k < 3; k++) {
+    try {
+      NREQ += 2; const { data: d0, sha: s2 } = await lireCompteur(env), d = remettreANeuf(d0, Date.now()), H = d.haiku;
+      H.appels += conso.appels; H.entree += conso.entree; H.sortie += conso.sortie; H.dollars = Math.round((H.dollars + cout) * 1e6) / 1e6;
+      if (a.arret) H.pause = new Date(Date.now() + a.arret).toISOString();
+      H.dernier = { annonce: e.nom, a: new Date().toISOString(), ok: !!a.texte, mode: a.mode || null, rejet: a.rejet || a.bloque || null, cout: Math.round(cout * 1e6) / 1e6, jetons: conso, journal: (a.log || []).slice(-6) };
+      if (await ecrireCompteur(env, d, s2)) break;
+    } catch (x) { break; }
+  }
+  return a;
+}
+async function haikuEcrire(env, e, r, doc, imp, ev, conso) {
+  const log = [], donnees = await anDonnees(env, e, r, doc), K = anConsignes(r, donnees, ev), modeles = ["claude-haiku-5-5"];
+  const rediger = async (sys, extra, err) => {
+    for (let k = 0; k < 2; k++) {
+      const w = await haikuAppel(env, sys, JSON.stringify(Object.assign({ donnees }, extra, err ? { aCorriger: err } : {})), conso);
+      if (w.illisible) { err = "réponds par l'objet JSON demandé, rien d'autre"; continue; }
+      if (!w.o) return { panne: w };
+      const g = anRegles(w.o, donnees, K.L); if (g.o) return { o: g.o };
+      err = g.erreur; log.push("règles : " + err);
+    }
+    return { err };
+  };
+  const fini = (o, mode, etiquette) => ({ texte: o.texte, resume: o.resume, filtre: o.filtre, mode, modeles, log, etiquette });
+  let a = await rediger(K.redac, {});
+  if (a.panne) return { bloque: a.panne.erreur, arret: a.panne.arret, log };
+  let raison = a.err;
+  for (let k = 0; a.o && k < 3; k++) {
+    const v = await haikuAppel(env, K.relire + " Refuse seulement pour une erreur réelle et vérifiable dans les données, jamais pour une préférence.", JSON.stringify({ donnees, analyse: a.o }), conso);
+    if (!v.o) { if (v.arret) return { bloque: v.erreur, arret: v.arret, log }; log.push("relecture illisible"); continue; }
+    if (v.o.ok === true) return fini(a.o, "relu", "analyse Haiku, relue");
+    raison = String(v.o.raison || "refus sans raison").slice(0, 300); log.push("relecteur : " + raison);
+    if (k === 2) break;
+    const s = await rediger(K.synth, { analyse: a.o, objections: { objections: [{ champ: "relecture", critique: raison, gravite: "forte" }] } }, "relecteur : " + raison);
+    if (s.panne) return { bloque: s.panne.erreur, arret: s.panne.arret, log };
+    if (!s.o) { raison = s.err; break; }
+    a = s;
+  }
+  if (ev) return { rejet: "relecture : " + raison, log, modeles };
+  // Dernier recours : les faits des données, sans aucune interprétation, contrôlés par les règles du serveur
+  const f = await rediger("Tu écris pour un investisseur débutant. À partir des données fournies, dis UNIQUEMENT les faits, en 2 à 4 phrases simples et complètes en français (250 à 600 caractères) : ce qui est publié ou déposé, comparé à l'attendu et au précédent s'ils existent, " +
+    "ou ce que dit le texte officiel du dépôt (opération, parties, montants, dates, conditions). Aucune cause, aucune conséquence, aucun titre rattaché, aucune réaction du marché. N'écris aucun chiffre absent des données. Aucune source ni média cité, aucun tiret long, aucun conseil. " +
+    "Réponds uniquement par un objet JSON {\"texte\": \"...\"}.", {}, "évite cette erreur d'une version précédente : " + raison);
+  if (f.o) return fini(f.o, "factuel", "analyse Haiku, faits seulement");
+  return { rejet: "rédaction : " + (f.err || (f.panne || {}).erreur || raison), log, modeles };
+}
+
+// ---------- Analyses écrites 1/3 et 2/3 (secours depuis le 22 déc. 2026) : IA gratuites qui débattent, puis relecture (8 déc. 2026) ----------
 // Importance 3/3 : Claude (payant, plafonné, ci-dessus). 1/3 : un rédacteur, puis un relecteur d'une AUTRE famille de modèles.
 // 2/3 : un rédacteur, un contradicteur d'une autre famille qui cherche les failles, une synthèse, puis un relecteur d'une autre famille.
 // Format imposé : faits, thèse, contre-thèse, ce qui confirmerait, ce qui invaliderait, soupçon du matin, niveau de confiance.
@@ -1652,18 +1760,18 @@ function anRegles(o, donnees, L = { texte: [200, 1100] }) {
   const src = JSON.stringify(donnees).replace(/\s/g, ""), out = {};
   if (L.resume && /^(oui|partiel|non)$/.test(o.filtre)) out.filtre = o.filtre;
   for (const [k, [mi, ma]] of Object.entries(L)) {
-    const t = String(o[k] || "").replace(/\s*[—–]\s*/g, ", ").replace(/(\d)\.(\d)/g, "$1,$2").replace(/\s+/g, " ").trim();
+    let t = String(o[k] || "").replace(/\s*[—–]\s*/g, ", ").replace(/(\d)\.(\d)/g, "$1,$2").replace(/\s+/g, " ").trim(); t = couper(t, ma);
     if (t.length < mi) return { erreur: k + " trop court ou absent" };
     if (t.length > ma) return { erreur: k + " trop long (" + t.length + " caractères, " + ma + " au plus)" };
     { const x = sensContredit(t, donnees && donnees.sens); if (x) return { erreur: k + " : " + x }; }
     const tm = t.replace(AN_NOMS, "");   // le nom officiel d'un indicateur (« ventes au détail ») reste permis
     if (SC_SOURCE.test(t)) return { erreur: k + " : source citée" };
     // un ticker cité (NXPI, MCHP…) doit figurer dans les données : pas de société plaquée
-    for (const w of t.match(/\b[A-Z]{2,5}\b/g) || []) if (!/^(PIB|BCE|FED|FMI|USA|UE|IA|CA|BPA|PER|ISM|PMI|IPC|CPI|PCE|NFP|OPEP|ETF|ADR|SEC|ZEW|IFO|EIA|BOJ|BOE|BNS|PDG|TVA|USD|EUR|JPY|GBP|CHF|CNY|RSI|NB|OK)$/.test(w) && !src.includes(w)) return { erreur: k + " : titre absent des données (" + w + ")" };
+    for (const w of t.match(/\b[A-Z]{2,5}\b/g) || []) if (!/^(PIB|BCE|FED|FMI|USA|UE|IA|CA|BPA|PER|ISM|PMI|IPC|CPI|PCE|NFP|OPEP|ETF|ADR|SEC|ZEW|IFO|EIA|BOJ|BOE|BNS|PDG|TVA|EPS|FDA|EMA|CEO|CFO|COO|CTO|ARR|GAAP|IPO|ATM|LLC|FDI|IDE|NAHB|NBS|USD|EUR|JPY|GBP|CHF|CNY|RSI|NB|OK)$/.test(w) && !src.includes(w)) return { erreur: k + " : titre absent des données (" + w + ")" };
     for (const n of t.match(/\d+(?:[.,]\d+)?\s?%?/g) || []) {
       const x = scNum(n).replace("%", ""); if (/^\d$/.test(x)) continue;
       const a = x.replace(",", "."), b = x.replace(".", ",");
-      if (!src.includes(a) && !src.includes(b)) return { erreur: k + " : chiffre absent des données (" + n.trim() + ")" };
+      if (!src.includes(a) && !src.includes(b) && !nbTolere(x, donnees)) return { erreur: k + " : chiffre absent des données (" + n.trim() + ")" };
     }
     if (t) out[k] = t;
   }
@@ -1692,17 +1800,21 @@ async function anDonnees(env, e, r, doc) {
   if (s.length > 9000 && d.marche) { delete d.marche.indicateurs; s = JSON.stringify(d); }
   return d;
 }
+// Consignes selon le cas (chiffre, événement, complément, dépôt de société) ; retire des données le contexte qui noierait l'analyse
+function anConsignes(r, donnees, ev) {
+  // Événement sans chiffre (10 déc. 2026) : consignes propres (« ce qui en sort »), sans le contexte macro (l'audition de NVDA était
+  // commentée avec la Fed et l'indice des prix), et une seule rédaction relue
+  const cpl = ev === "complement";
+  if (ev) { delete donnees.marche; delete donnees.contexteDuMatin; delete donnees.attendu; delete donnees.precedent; delete donnees.societe; }
+  const k8 = !ev && !!r.depot8k, P8 = k8 ? " " + AN_8K : "";
+  if (k8) { delete donnees.marche; delete donnees.watchlistParSecteur; }
+  return { redac: cpl ? AN_REDAC_CPL : ev ? AN_REDAC_EV : AN_REDAC + P8, synth: cpl ? AN_SYNTH_CPL : ev ? AN_SYNTH_EV : AN_SYNTH + P8,
+    relire: cpl ? AN_RELIRE_CPL : ev ? AN_RELIRE_EV : AN_RELIRE + P8, L: cpl ? AN_L_CPL : ev ? AN_L_EV : undefined };
+}
 // Analyse gratuite d'une annonce (1/3 ou 2/3). Ne fait que calculer : l'écriture est faite par l'appelant.
 async function analyseLibre(env, e, r, doc, P, imp, ev = false) {
   const log = [], rates = new Set(), donnees = await anDonnees(env, e, r, doc), modeles = [];
-  // Événement sans chiffre (10 déc. 2026) : consignes propres (« ce qui en sort »), sans le contexte macro qui noyait l'analyse
-  // (l'audition de NVDA était commentée avec la Fed et l'indice des prix), et une seule rédaction relue
-  const cpl = ev === "complement";
-  if (ev) { delete donnees.marche; delete donnees.contexteDuMatin; delete donnees.attendu; delete donnees.precedent; delete donnees.societe; imp = 1; }
-  const k8 = !ev && !!r.depot8k;
-  if (k8) { delete donnees.marche; delete donnees.watchlistParSecteur; }
-  const P8 = k8 ? " " + AN_8K : "";
-  const S_REDAC = cpl ? AN_REDAC_CPL : ev ? AN_REDAC_EV : AN_REDAC + P8, S_SYNTH = cpl ? AN_SYNTH_CPL : ev ? AN_SYNTH_EV : AN_SYNTH + P8, S_RELIRE = cpl ? AN_RELIRE_CPL : ev ? AN_RELIRE_EV : AN_RELIRE + P8, L = cpl ? AN_L_CPL : ev ? AN_L_EV : undefined;
+  const K = anConsignes(r, donnees, ev), S_REDAC = K.redac, S_SYNTH = K.synth, S_RELIRE = K.relire, L = K.L; if (ev) imp = 1;
   const D = JSON.stringify(donnees);
   const rediger = async (sys, extra, excl, err = null) => {
     // 2 essais : la 2e fois, la règle serveur refusée est renvoyée au rédacteur (err : critique du relecteur, s'il y en a une)
@@ -1747,7 +1859,7 @@ async function analyseLibre(env, e, r, doc, P, imp, ev = false) {
 async function anCompteur(env) { const { v, sha } = await lireJson(env, AN_CPT); const P = v || {}; const j = parisJour(Date.now());
   if (P.jour !== j) { P.jour = j; P.n = 0; P.cles = {}; } P.pause = P.pause || {}; P.cles = P.cles || {}; return { P, sha }; }
 async function anEcrire(env, P, sha) { NREQ++; const w = await gh(env, AN_CPT, { method: "PUT", body: JSON.stringify({ message: "Compteur analyses gratuites", content: b64e(JSON.stringify(P, null, 1) + "\n"), sha }) }); return w.ok ? (await w.json()).content.sha : null; }
-// Aiguillage : 3/3 Claude, sinon IA gratuites. Si Claude est bloqué (plafond, clé absente, crédit), débat gratuit à la place.
+// Aiguillage : 3/3 Claude Sonnet, sinon Claude Haiku, sinon IA gratuites (analyseGratuite commence par Haiku).
 async function analyser(env, e, r, doc, genre) {
   const imp = e.importance || 1;
   if (imp >= 3 && env.ANTHROPIC_KEY) { const a = await analyseSure(env, e, r, doc, genre); if (a.texte || (a.rejet && genre === "essai")) return Object.assign(a, { etiquette: "analyse Claude" });
@@ -1756,6 +1868,7 @@ async function analyser(env, e, r, doc, genre) {
   return analyseGratuite(env, e, r, doc, Math.min(imp, 2));
 }
 async function analyseGratuite(env, e, r, doc, imp, ev = false) {
+  { const h = await analyseHaiku(env, e, r, doc, imp, ev); if (h.texte || h.rejet || h.reserve) return h; }   // Haiku d'abord ; bloqué : IA gratuites
   if (!env.GH_TOKEN || !anListe(env).length) return { bloque: "aucune IA gratuite configurée" };
   const cle = (e.jour + " " + e.heure + " " + e.nom).slice(0, 150) + (e.relance ? " #" + e.relance : "");
   NREQ++;
@@ -1834,9 +1947,16 @@ async function analyseTest(env, url) {
 // Les cartes de l'Agenda qui viennent seulement du journal (chiffres macro du calendrier, dépôts 8-K et résultats de la watchlist)
 // n'avaient aucune analyse. Même règle : 3/3 Claude, 2/3 et 1/3 IA gratuites. Écrit dans le journal (champ analyse de l'événement).
 // Une par minute, quand la minute est calme. Rattrapage d'un jour passé : /journal-analyses-go?jour=AAAA-MM-JJ (2/3 et 1/3 seulement).
-const J_TYPES_SOC = ["depot_reglementaire", "resultats"];
+// 22 déc. 2026 (IONQ, 8-K rubrique 3.02 : 22 M d'actions émises sans un mot d'analyse) : seules les rubriques « importantes » étaient analysées,
+// et les autres ne comptaient même pas comme manquantes. Tout dépôt officiel d'un titre suivi est désormais dû, sauf la routine et les pièces jointes seules.
+function jSocDue(E, wl) {
+  const d = E.donnees || {}, F = String(d.forme || "").toUpperCase();
+  if (!String(E.id || "").startsWith("sec:") || !["depot_reglementaire", "resultats", "communique"].includes(E.type) || !wl.has((E.tickers || [])[0]) || d.routine) return false;
+  return !(F.startsWith("8-K") && (d.rubriques || []).length && d.rubriques.every(x => x === "9.01"));
+}
+const J_SAUT = new Map();   // carte bloquée (quota, plafond) : laissée de côté 10 min, pour ne pas retenir les suivantes
 const J_ESSAIS = 4;
-const J_RUB = { "1.01": "accord important signé", "1.02": "fin d'un accord important", "2.01": "acquisition ou cession d'actifs", "2.03": "nouvelle dette ou garantie", "2.05": "plan de restructuration", "2.06": "dépréciation", "3.01": "cotation menacée", "4.02": "comptes passés à corriger", "5.01": "changement de contrôle", "5.02": "départ ou arrivée de dirigeants", "7.01": "communication au marché", "8.01": "autre événement", "9.01": "pièces jointes" };
+const J_RUB = { "3.02": "émission d'actions hors marché, sans offre publique", "3.03": "droits des actionnaires modifiés", "2.04": "événement qui accélère une dette", "4.01": "changement de commissaire aux comptes", "5.03": "statuts modifiés", "5.07": "votes de l'assemblée générale", "1.01": "accord important signé", "1.02": "fin d'un accord important", "2.01": "acquisition ou cession d'actifs", "2.03": "nouvelle dette ou garantie", "2.05": "plan de restructuration", "2.06": "dépréciation", "3.01": "cotation menacée", "4.02": "comptes passés à corriger", "5.01": "changement de contrôle", "5.02": "départ ou arrivée de dirigeants", "7.01": "communication au marché", "8.01": "autre événement", "9.01": "pièces jointes" };
 function jImpServeur(E, wl) {
   const d = E.donnees || {};
   if (E.type === "chiffre_macro" || E.type === "banque_centrale") return d.importance >= 1 ? 3 : d.importance === 0 ? 2 : 1;
@@ -1872,7 +1992,7 @@ async function journalAnalyses(env, now, opts = {}) {
   // 3 fois (20 min d'écart, avec la raison du refus), puis signalé par la vigie dans la pastille de santé.
   const relancable = E => E.analyse && E.analyse.refus && !E.analyse.texte && (E.analyse.essais || 1) < J_ESSAIS && now - Date.parse(E.analyse.a || 0) > 20 * 60e3;
   const cands = J.evenements.filter(E => {
-    if (E.analyse && !relancable(E)) return false;
+    if ((E.analyse && !relancable(E)) || (J_SAUT.get(E.id) || 0) > now) return false;
     const d = E.donnees || {}, t = Date.parse(E.quand), age = now - t;
     if ((!opts.jour || opts.rattrape) && (age < 0 || age > 30 * 36e5)) return false;   // 30 h : une carte restée sans analyse faute de quota est reprise à la remise à zéro (17 déc. 2026)
     if (E.type === "chiffre_macro" || E.type === "banque_centrale") {
@@ -1884,11 +2004,12 @@ async function journalAnalyses(env, now, opts = {}) {
       const b = jBriefMacro(brief, mates, now);
       if (b && b.resultat && b.resultat.par === "ia") { copies.push([E, b]); return false; }     // la carte du brief l'a déjà analysée : recopiée plus bas
       if (b && !opts.jour && age < 45 * 60e3) return false;              // la carte du brief s'en charge ; filet au bout de 45 min
-    } else if (J_TYPES_SOC.includes(E.type)) {
+    } else if (jSocDue(E, wl)) {
       const tk = (E.tickers || [])[0];
-      if (!(d.important || d.comptes) || !wl.has(tk) || (!opts.jour && age < 20 * 60e3)) return false;
+      if (!opts.jour && age < 20 * 60e3 && !d.texte && !d.extrait && !d.communique) return false;   // texte déjà lu : analyse immédiate
+      if (d.comptes && !d.extrait && !opts.jour && age < 90 * 60e3) return false;
       // 8-K hors résultats : attendre son texte (veilleur GitHub, 3 essais) sans bloquer les autres cartes ; 5 h au plus
-      if (E.type !== "resultats" && /^8-K/i.test(d.forme || "") && !d.texte && (d.essaisTexte || 0) < 3 && !opts.jour && age < 5 * 36e5) return false;
+      if (E.type !== "resultats" && !d.comptes && !d.texte && (d.essaisTexte || 0) < 3 && !opts.jour && age < 5 * 36e5) return false;
       // rapport 10-Q, 10-K, 20-F attendu par une carte du brief : depot() et la vigie l'analysent ; filet au bout de 60 min
       if (d.comptes) {
         const b = (brief.semaine || []).find(x => estDepot(x) && new RegExp("^\\s*" + String(tk).replace(".", "\\.") + "\\b").test(x.nom || "") && [jour, parisJour(t - 864e5)].includes(String(x.date || "").slice(0, 10)));
@@ -1899,8 +2020,6 @@ async function journalAnalyses(env, now, opts = {}) {
     else return false;
     // résultats d'une société déjà dans le brief : le tour du serveur les chiffre et les analyse (évite une 2e analyse, payante en 3/3)
     if (E.type === "resultats" && (brief.semaine || []).some(x => x.type === "resultats" && new RegExp("^\\s*" + String((E.tickers || [])[0]).replace(".", "\\.") + "\\b").test(x.nom || "") && parisJour(evAt(x, now) || 0) === jour)) return false;
-    const imp = impPub(E); if (opts.jour && imp >= 3) return false;   // rattrapage : jamais d'appel payant
-    if (!opts.jour && imp >= 3 && age > 6 * 36e5) return false;       // Claude (payant) : seulement dans les 6 h comme avant
     return true;
   }).sort((a, b) => impPub(b) - impPub(a) || jImpServeur(b, wl) - jImpServeur(a, wl) || ((b.donnees || {}).importance ?? -1) - ((a.donnees || {}).importance ?? -1));
   const vus = new Set(), recopiees = [];
@@ -1910,7 +2029,9 @@ async function journalAnalyses(env, now, opts = {}) {
   }
   if (recopiees.length) return { recopiees, jour };
   if (!cands.length) return { rien: "aucune carte à analyser", jour };
-  const E = cands[0], d = E.donnees || {}, imp = impPub(E), tq = Date.parse(E.quand);
+  const E = cands[0], d = E.donnees || {}, tq = Date.parse(E.quand);
+  // Claude Sonnet dans les 6 h seulement, jamais en rattrapage ; passé ce délai la carte est confiée à Haiku au lieu d'être abandonnée
+  const imp = opts.jour || now - tq > 6 * 36e5 ? Math.min(2, impPub(E)) : impPub(E);
   const essai = E.analyse && E.analyse.refus ? (E.analyse.essais || 1) + 1 : 1, refusPrecedent = E.analyse && E.analyse.refus || null;
   const hm = new Date(tq + offP).toISOString().slice(11, 16);
   const fu = (x, y) => x == null ? null : String(x).replace(".", ",") + (y.unite ? (y.unite === "%" ? " %" : " " + y.unite) : "");
@@ -1928,21 +2049,20 @@ async function journalAnalyses(env, now, opts = {}) {
     const px = await mouvement(E.tickers[0], tq); if (px) r.cours = px;
   } else if (d.comptes) {
     // rapport trimestriel ou annuel : le texte du rapport (rangé par le veilleur GitHub) est lu, pas seulement les dépêches
-    if (!d.extrait && now - tq < 90 * 60e3) return { rien: "extrait du rapport attendu (veilleur GitHub) pour " + E.titre };
     const tk = E.tickers[0], news = await depeches(env, tk, tq, { mots: motsCles({ nom: E.titre }) }), px = await mouvement(tk, tq);
     r = { valeur: E.titre + " : déposé sur EDGAR à " + hm, sens: null, cours: px, depeches: news.slice(0, 10).map(x => ({ titre: x.titre, resume: x.resume, heure: x.heure, source: x.source, surLEvenement: x.pertinent })),
       depot: { statut: (d.forme || "Rapport") + " déposé sur EDGAR à " + hm + " (Paris)", extraitDuRapport: d.extrait || null, lien: E.lien || null } };
-  } else if (String(d.forme || "").toUpperCase().startsWith("8-K")) {
+  } else if (E.type !== "resultats" && (d.texte || String(d.forme || "").toUpperCase().startsWith("8-K"))) {
     // 8-K hors résultats : le texte du dépôt (rangé par le veilleur GitHub) est la source ; dépêches et cours en complément
     const tk = E.tickers[0], news = await depeches(env, tk, tq, { mots: motsCles({ nom: E.titre }) }), px = await mouvement(tk, tq);
     if (!d.texte && !news.length && !px) { await jPoser(env, P_, E.id, { vide: true, a: new Date().toISOString() }); return { rien: "ni texte du 8-K, ni dépêche, ni cours pour " + E.titre }; }
     r = { valeur: E.titre + " : déposé à " + hm, sens: null, cours: px, refusPrecedent,
       depeches: news.slice(0, 6).map(x => ({ titre: x.titre, resume: x.resume, heure: x.heure, source: x.source, surLEvenement: x.pertinent })),
-      depot8k: { statut: "8-K déposé sur EDGAR à " + hm + " (Paris)", rubriques: (d.rubriques || []).map(x => x + (J_RUB[x] ? " (" + J_RUB[x] + ")" : "")), texte: d.texte || null } };
+      depot8k: { statut: (d.forme || "8-K") + " déposé sur EDGAR à " + hm + " (Paris)", rubriques: (d.rubriques || []).map(x => x + (J_RUB[x] ? " (" + J_RUB[x] + ")" : "")), texte: d.texte || null } };
   } else {
     const tk = E.tickers[0], news = await depeches(env, tk, tq, { mots: motsCles({ nom: E.titre }) }), px = await mouvement(tk, tq);
     if (!news.length && !px) { await jPoser(env, P_, E.id, { vide: true, a: new Date().toISOString() }); return { rien: "aucune dépêche ni cours pour " + E.titre }; }
-    r = { valeur: E.titre + " : déposé à " + hm, sens: null, enCours: false, cours: px,
+    r = { valeur: E.titre + " : déposé à " + hm, sens: null, enCours: false, cours: px, communique: d.communique || undefined,
       depeches: news.slice(0, 10).map(x => ({ titre: x.titre, resume: x.resume, heure: x.heure, source: x.source, surLEvenement: x.pertinent })) };
   }
   if (essai > 1) { pe.relance = essai; r.refusPrecedent = refusPrecedent; }
@@ -1952,7 +2072,7 @@ async function journalAnalyses(env, now, opts = {}) {
   const a = await analyser(env, pe, r, brief, "annonce");
   if (!a.texte) {
     // quota épuisé, plafond ou pause : ce n'est pas un refus du relecteur, aucun essai n'est consommé, la carte sera reprise dès que les IA répondent (17 déc. 2026)
-    if (a.quota || /plafond|pause jusqu'à|réservation/.test(a.bloque || "") || /aucun modèle|aucun relecteur/.test(a.rejet || "")) return { carte: E.titre, importance: imp, quota: true, echec: a.rejet || a.bloque, log: a.log };
+    if (a.quota || /plafond|pause jusqu'à|réservation/.test(a.bloque || "") || /aucun modèle|aucun relecteur/.test(a.rejet || "")) { J_SAUT.set(E.id, now + 10 * 60e3); return { carte: E.titre, importance: imp, quota: true, echec: a.rejet || a.bloque, log: a.log }; }
     if (a.bloque || a.rejet) await jPoser(env, P_, E.id, { refus: String(a.rejet || a.bloque).slice(0, 200), essais: essai, a: new Date().toISOString() }, jPubCle(E));
     return { carte: E.titre, importance: imp, echec: a.rejet || a.bloque || a.erreur, log: a.log };
   }
@@ -3698,7 +3818,7 @@ function vgPauvre(e) {
 }
 async function vigie(env, now) {
   if (!env.GH_TOKEN) return null;
-  NREQ++; const doc = (await lire(env)).doc; const ev = ((doc && doc.semaine) || []).map(impWatch);
+  NREQ++; const doc = (await lire(env)).doc; const ev = ((doc && doc.semaine) || []).map(impWatch); await impBrief(env, ev, now);
   const manque = [], fait = [];
   for (const e of ev) {
     const r0 = e.resultat; if (!r0 || !r0.valeur || r0.provisoire || r0.essai || r0.vide) continue;
@@ -3745,7 +3865,7 @@ async function vigie(env, now) {
       const an = E.analyse;
       if ((an && (an.texte || an.ref)) || age < 30 || age > 30 * 60) continue;
       const pub = (E.type === "chiffre_macro" || E.type === "banque_centrale") ? d.publie != null && jImpServeur(E, wl) >= 2
-        : J_TYPES_SOC.includes(E.type) && d.important !== false && (d.important || d.comptes) && wl.has((E.tickers || [])[0]) && !briefTk.has((E.tickers || [])[0]);
+        : jSocDue(E, wl) && !briefTk.has((E.tickers || [])[0]);
       if (pub) manque.push({ nom: E.titre, depuisMin: Math.round(age), raison: an && an.refus ? "analyse refusée (" + (an.essais || 1) + "/" + J_ESSAIS + ") : " + String(an.refus).slice(0, 90) : an && an.vide ? "rien à lire (ni texte, ni dépêche, ni cours)" : "carte du journal sans analyse" });
     }
   } catch (x) {}
@@ -3951,7 +4071,10 @@ function scJson(t) {
 // Sens écrit dans un texte par rapport à l'attendu (contrôle du 9 déc. 2026 : balance allemande publiée plus bas, texte « supérieure aux prévisions »)
 const SENS_HAUT = /(sup[ée]rieure?s? (aux|à l'|a l'|au) (pr[ée]visions?|attentes?|attendu|consensus)|plus (haut|fort|[ée]lev[ée])e?s? que (pr[ée]vu|l'attendu|attendu)|au[- ]dessus (des|de l') ?(attentes?|pr[ée]visions?|attendu|consensus)|d[ée]passe (les|l') ?(attentes?|pr[ée]visions?|attendu|consensus))/i;
 const SENS_BAS = /(inf[ée]rieure?s? (aux|à l'|a l'|au) (pr[ée]visions?|attentes?|attendu|consensus)|plus (bas|faible)s? que (pr[ée]vu|l'attendu|attendu)|en dessous (des|de l') ?(attentes?|pr[ée]visions?|attendu|consensus)|en[- ]de[çc]à (des|de l') ?(attentes?|pr[ée]visions?|attendu|consensus))/i;
-function sensContredit(t, sens) {
+const SENS_RECUL = /(recul|repli|baisse|chute|contraction|d[ée]gradation|d[ée]t[ée]rioration|ralentissement|d[ée]ficit|perte|pessimisme|[ée]cart)[^.;]{0,40}$/i;
+function sensContredit(t0, sens) {
+  // 22 déc. 2026 (confiance allemande) : « un recul plus fort que prévu » décrit bien un chiffre sous l'attendu ; ces tournures ne sont pas jugées
+  const t = String(t0).replace(/plus (haut|fort|[ée]lev[ée]|marqu[ée]|bas|faible)e?s? que (pr[ée]vu|l'attendu|attendu)/gi, (m, _a, _b, i) => SENS_RECUL.test(String(t0).slice(0, i)) ? "" : m);
   if (sens === "bas" && SENS_HAUT.test(t)) return "sens inversé : le chiffre est sous l'attendu, le texte dit « " + t.match(SENS_HAUT)[0] + " »";
   if (sens === "haut" && SENS_BAS.test(t)) return "sens inversé : le chiffre est au-dessus de l'attendu, le texte dit « " + t.match(SENS_BAS)[0] + " »";
   if (sens === "conforme" && (SENS_HAUT.test(t) || SENS_BAS.test(t))) return "sens inversé : le chiffre est conforme à l'attendu";

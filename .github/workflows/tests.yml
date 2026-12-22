@@ -12,6 +12,8 @@ on:
       - scripts/inities_test.py
       - scripts/reactions.py
       - scripts/macro.py
+      - scripts/journal.py
+      - scripts/agenda_bilan.py
       - cloudflare/agenda-worker.js
       - tests/**
       - .github/workflows/tests.yml

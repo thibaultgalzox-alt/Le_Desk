@@ -1389,7 +1389,8 @@ function jGrouper(ev){const G=new Map(),out=[];for(const e of ev){if(e.type!=='c
 function jImp(E,b){const d=E.donnees||{};
   /* résultats et dépôts de comptes (10-Q, 10-K, 20-F) d'un titre de la watchlist : toujours 3/3, comme sur le serveur */
   if(b&&/watchlist/i.test(b.zone||'')&&(b.type==='resultats'||/\b(10-Q|10-K|20-F|40-F)\b/.test(b.nom||'')))return 3;
-  if(b&&b.importance)return+b.importance;
+  /* 22 déc. 2026 : une carte macro du brief garde l'importance calculée par le veilleur, le brief recopiait parfois l'échelle du calendrier (1 = fort) */
+  if(b&&b.importance&&!((E.type==='chiffre_macro'||E.type==='banque_centrale')&&d.importance!=null&&E.id!=='brief-seul'))return+b.importance;
   if(d.comptes&&jWl(jTk(E)))return 3;
   if(E.type==='chiffre_macro'||E.type==='banque_centrale')return d.importance>=1?3:d.importance===0?2:1;
   if(E.type==='evenement_societe'||E.type==='conference')return d.importance?+d.importance:2;
@@ -1556,7 +1557,7 @@ function jPubVis(E,b){if(!PUBVIS_ON)return'';if(E.type!=='chiffre_macro'&&E.type
     return'<div class="pcr"><span class="pcn">'+esc(court(x.nom))+'</span><b class="pcv">'+(x.n?x.pub:esc(x.pub))+'</b>'+(k?'<span class="pca pca-'+k+'">'+fl[k]+'</span>':'')+(pet?'<span class="pcs">'+pet+'</span>':'')+'</div>'}).join('')+'</div>'}
 function jCarte(E,b,sec,ctx){const ty=etqLab(E)||['Non classé (brief)','#8a8f93'],imp=jImp(E,b),passe=Date.parse(E.quand)<Date.now();
   let sorti=jSorti(E,b,sec);const pubVis=sorti?jPubVis(E,b):'';if(pubVis)sorti=pubVis;const manque=b?evManque(b):'',lien=safeUrl(E.lien),secl=sec&&safeUrl(sec.lien);
-  const st=sorti?'':manque?'':passe&&!(E.donnees&&E.donnees.sansHeure)?'<span class="jst">passé</span>':'<span class="jst">à venir</span>';
+  const st=sorti?'':manque?'':passe&&!(E.donnees&&E.donnees.sansHeure)?'<span class="jst">'+(E.type==='chiffre_macro'?'pas encore publié':'passé')+'</span>':'<span class="jst">à venir</span>';
   const S0=jScn(E),soc0=E.type==='evenement_societe'||E.type==='conference',hb=b&&(b.siPlusHaut||b.siPlusBas)?b:S0?{pourquoi:(b&&b.pourquoi)||S0.p,siPlusHaut:S0.h,siPlusBas:S0.b}:null,sP=R(b)&&R(b).sens||jSensP(E.donnees||{});
   /* l'analyse (résultat lu, ou analyse du serveur) passe toujours en premier, au-dessus du « pourquoi » et des scénarios */
   const An=jAnDe(E,sec);   /* analyse de la carte, d'une de ses lignes (renvoi vers l'analyse du communiqué) ou du dépôt SEC rattaché */
@@ -1583,7 +1584,9 @@ function jTxt(o){if(!o||typeof o!=='object')return '';if(jTxtC.has(o))return jTx
   const t=jSans(A.join(' '));jTxtC.set(o,t);return t}
 function jCherche(e,b){if(!jQ)return true;const ws=jSans(jQ).split(/[^a-z0-9.%]+/).filter(Boolean);if(!ws.length)return true;
   const t=jTxt(e)+' '+jTxt(b)+' '+jSans((JTY[e.type]||[''])[0]);return ws.every(w=>t.includes(w))}
-function jJour(d){const J=jDocs[d],ev=jGrouper(((J&&J.evenements)||[]).filter(e=>J_AG.includes(e.type))),M=jApparie(d,ev),used=new Set(M.values()),main=[],autres=[];
+/* 22 déc. 2026 : communiqués déposés à la SEC (8-K 7.01 et 8.01, 6-K) d'un titre de la watchlist, hors routine : montrés comme les autres dépôts */
+const jComm=e=>e.type==='communique'&&String(e.id).startsWith('sec:')&&!(e.donnees||{}).routine&&jWl(jTk(e))?Object.assign({},e,{type:'depot_reglementaire'}):e;
+function jJour(d){const J=jDocs[d],ev=jGrouper(((J&&J.evenements)||[]).map(jComm).filter(e=>J_AG.includes(e.type))),M=jApparie(d,ev),used=new Set(M.values()),main=[],autres=[];
   const secRes={};ev.forEach(e=>{if(e.type==='resultats'&&String(e.id).startsWith('sec:'))secRes[jTk(e)]=e});
   const calTk=new Set(ev.filter(e=>String(e.id).startsWith('cal:res:')).map(jTk));
   for(const e of ev){if(e.type==='resultats'&&String(e.id).startsWith('sec:')&&calTk.has(jTk(e)))continue;   // rattaché à l'annonce du calendrier
@@ -3008,7 +3011,7 @@ $('#cfg-show')&&($('#cfg-show').onclick=e=>{const f=[...document.querySelectorAl
     let k=0;M.forEach((m,i)=>{const c=document.querySelector(m[2]);if(c&&c.getBoundingClientRect().top<=140)k=i});bs.forEach((b,i)=>b.classList.toggle('act',i===k))}
   bs.forEach((b,i)=>b.onclick=()=>{const c=document.querySelector(M[i][2]);if(c&&c.tagName==='DETAILS')c.open=true;if(c)c.scrollIntoView({behavior:'smooth',block:'start'})});
   addEventListener('scroll',()=>setTimeout(maj,0),{passive:true});addEventListener('hashchange',()=>setTimeout(maj,50));setInterval(maj,1000);setTimeout(maj,300)})();
-const DESK_VER='2026-12-22 b';
+const DESK_VER='2026-12-22 c';
 if('serviceWorker' in navigator&&location.protocol==='https:'){
   const hadCtl=!!navigator.serviceWorker.controller;let reloaded=false;
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadCtl&&!reloaded){reloaded=true;location.reload()}});
