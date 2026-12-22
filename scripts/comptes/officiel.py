@@ -206,6 +206,24 @@ def choisir(F, lignes, n=4, additif=True):
     return bons[0][3], bons[0][4]
 
 
+def combler(F, fam, l, q, additif=True):
+    """trimestres absents de la ligne retenue, repris d'une autre ligne de la même famille SEULEMENT si les deux lignes donnent
+    les mêmes chiffres (à 0,5 %) sur tous leurs trimestres communs (au moins 3) : même définition, pas un mélange de lignes"""
+    if not l or l not in F or not q:
+        return q
+    q = dict(q)
+    for c in fam:
+        if c == l or c not in F:
+            continue
+        q2 = trimestres(F[c]["rows"], additif)
+        com = [e for e in q if e in q2]
+        if len(com) >= 3 and all(q[e][0] and abs(q2[e][0] / q[e][0] - 1) <= 0.005 for e in com):
+            for e, v in q2.items():
+                if e not in q and e >= min(q):
+                    q[e] = v
+    return q
+
+
 def instant(F, lignes):
     """dernière valeur à date (bilan) : (date, valeur, ligne)"""
     best = None
@@ -364,9 +382,10 @@ def une_societe(f):
     # lignes de BPA que la société utilise sans être dans la liste connue (ex. Baker Hughes, Monster, AST SpaceMobile : le BPA publié
     # est sous un autre nom après 2022) : toute ligne de bénéfice par action des comptes, rangée après les lignes connues. Le contrôle
     # « bpa » (BPA publié contre résultat / actions, à 3 %) écarte une ligne qui n'est pas le BPA total.
-    eps_x = sorted(n for n in ((f.get("facts") or {}).get("us-gaap") or {}) if n not in EPS
+    eps_x = sorted((n for n in ((f.get("facts") or {}).get("us-gaap") or {}) if n not in EPS
                    and re.search(r"PerDilutedShare|PerBasicAndDilutedShare|PerBasicShare|EarningsLossPerShare|EarningsPerShare", n)
-                   and not re.search(r"Antidilut|Dividend|ProForma|Discontinued|Extraordinary|Cumulative|Declared|Distributed|Undistributed|Segment|Noncontrolling|Preferred", n))
+                   and not re.search(r"Antidilut|Dividend|ProForma|Discontinued|Extraordinary|Cumulative|Declared|Distributed|Undistributed|Segment|Noncontrolling|Preferred", n)),
+                   key=lambda n: ("Diluted" not in n, n))   # diluée d'abord
     eps_all = EPS + eps_x
     F = faits(f, UTILES - set(SH) - set(EPS), usd)
     F.update(faits(f, set(eps_all), lambda u: bool(re.fullmatch(r"[A-Z]{3}/shares", u or ""))))
@@ -386,6 +405,7 @@ def une_societe(f):
     lrn, qrn = choisir(F, NI)
     lbpa, qbpa = choisir(F, eps_all)
     lsh, qsh = choisir(F, SH, additif=False)
+    qca, qrn, qbpa = combler(F, REV, lca, qca), combler(F, NI, lrn, qrn), combler(F, eps_all, lbpa, qbpa)
     lgp, qgp = choisir(F, GP)
     lro, qro = choisir(F, RO)
     if not lgp:
@@ -402,6 +422,16 @@ def une_societe(f):
     if div:
         qbpa = {e: ((v / div[e]) if e in div else v, d) for e, (v, d) in qbpa.items()}
         qsh = {e: ((v * div[e]) if e in div else v, d) for e, (v, d) in qsh.items()}
+    # BPA absent des comptes récents (la société ne le publie plus sous un nom lisible) : résultat net / nombre moyen d'actions,
+    # trimestre par trimestre, seulement pour les trimestres sans BPA publié, et signalé comme calculé
+    derive = False
+    if qrn and lsh and (not qbpa or max(qbpa) < max(qrn)):
+        base = dict(qbpa)
+        for e in sorted(qrn)[-8:]:
+            if e in qsh and qsh[e][0] and (not qbpa or e > max(qbpa)):
+                base[e] = (qrn[e][0] / qsh[e][0], True)
+        if suivis(sorted(base)[-4:]) and max(base) == max(qrn):
+            qbpa, lbpa, derive = base, "CALCULE : résultat net / nombre moyen d'actions", True
     fins = sorted(set(qca) | set(qrn))[-8:]
     R["lignes"] = {"ca": lca, "rn": lrn, "bpa": lbpa, "actions": lsh, "mb": lgp, "ro": lro}
     if div:
@@ -421,6 +451,9 @@ def une_societe(f):
                 continue
             ad = lambda v, e, dv: (v / dv[e]) if (k == "bpa" and e in dv) else v
             cand.setdefault(k, {})[l] = [[e, ad(a_[e][0], e, div), ad(b_[e][0], e, div0) if e in b_ else None] for e in ff]
+    if derive:
+        cand.setdefault("bpa", {})["calcule"] = [[e, qbpa[e][0], qbpa[e][0]] for e in sorted(qbpa)[-6:]]
+        R["lignes"]["bpa"] = "calcule"
     R["cand"] = cand
     R["devise"] = (F.get(lca) or F.get(lrn) or {}).get("unit")
     g = lambda q, e: None if e not in q else q[e][0]
@@ -478,6 +511,8 @@ def une_societe(f):
             R["hist"] = h
     except Exception as e:
         print("  historique : échec", type(e).__name__, flush=True)
+    if derive:
+        C["bpa"] = [None, "BPA calculé : résultat net / nombre moyen d'actions (le compte ne publie plus le BPA sous un nom lisible)"]
     C["devise"] = [R["devise"] == "USD", R["devise"] or "?"]
     C["fraicheur"] = [bool(last) and (AUJ - D(last)).days <= 200, "dernier trimestre clos le " + (last or "?")]
     return R

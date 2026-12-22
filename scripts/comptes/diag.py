@@ -28,3 +28,4 @@ for t in T:
     for x in R["q"]:
         print("  ", x)
     print(" a", R.get("a"))
+# diag 1797946728
