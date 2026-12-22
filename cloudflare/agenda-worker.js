@@ -2296,7 +2296,10 @@ async function envoiFcm(env, token, msg) {
 // vol (volume du jour au moins 2 fois la moyenne de 20 séances), res (résultats dans 3 jours ou moins).
 // Plans : « ouvert » -> stop touché, objectif atteint ; « prevu » -> cours à moins de 1 % du prix d'entrée.
 const fmtP = v => v == null ? "?" : (Math.abs(v) < 10 ? v.toFixed(3) : v.toFixed(2)).replace(".", ",");
-async function lireJson(env, P) { const r = await gh(env, P); if (r.status === 404) return { v: null, sha: undefined }; if (!r.ok) throw new Error(P + " " + r.status); const j = await r.json(); return { v: JSON.parse(b64d(j.content)), sha: j.sha }; }
+async function lireJson(env, P) { const r = await gh(env, P); if (r.status === 404) return { v: null, sha: undefined }; if (!r.ok) throw new Error(P + " " + r.status); const j = await r.json();
+  // au-delà de 1 Mo, GitHub renvoie un contenu vide : le journal du 17 déc. 2026 (1,1 Mo) devenait illisible et plus aucune analyse ne partait ce jour-là
+  if (!j.content) { NREQ++; const b = await fetch("https://api.github.com/repos/" + (env.GH_REPO || "thibaultgalzox-alt/le_desk_data") + "/git/blobs/" + j.sha, { headers: { Authorization: "Bearer " + env.GH_TOKEN, Accept: "application/vnd.github.raw+json", "User-Agent": "le-desk-agenda" } }); if (!b.ok) throw new Error(P + " " + b.status); return { v: await b.json(), sha: j.sha }; }
+  return { v: JSON.parse(b64d(j.content)), sha: j.sha }; }
 function rsi14(c) {
   if (c.length < 16) return null;
   let g = 0, l = 0;
