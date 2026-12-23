@@ -46,7 +46,13 @@ function limites(){const s=doc&&doc.suivi;
   return'<p class="et-c">J\'ai rejoué la note mois par mois de 2012 à 2026 sur les 1 500 plus grosses sociétés américaines, faillites comprises, sans jamais lui montrer la suite.</p>'
   +'<p class="et-c"><b>Elle repère le danger.</b> De 2020 à 2026, 19 % des sociétés à 1 étoile ont perdu au moins 30 % en six mois, contre 3 % de celles à 5 étoiles.</p>'
   +'<p class="et-c"><b>Elle ne repère pas les gagnantes.</b> Sur la même période, les 5 étoiles ont rapporté 11,9 % par an après frais, et un simple fonds S&P 500 14,2 %. Cinq étoiles veut donc dire « signaux alignés et risque plus faible », pas « le cours va monter ».</p><p class="et-c">Le test ne couvrait ni les petites sociétés ni les étrangères : pour elles, la note reste une indication.</p>'
-  +(s&&s.releves?'<p class="et-c"><b>Depuis la mise en ligne</b>, sur '+s.releves+' relevés d\'au moins six mois : '+Object.entries(s.etoiles).map(([e,v])=>e+' étoile'+(e>1?'s':'')+' '+(v.moy>0?'+':'')+String(v.moy).replace('.',',')+' %').join(', ')+'.</p>':'<p class="et-c">Les notes sont aussi enregistrées chaque semaine depuis le 23 décembre 2026, sans être réécrites. Le premier bilan réel sera possible fin juin 2027.</p>')}
+  +journal(s)}
+/* journal des notes (le_desk_data/data/etoiles) : ce que les notes données en vrai sont devenues, à l'horizon le plus long déjà écoulé */
+function journal(s){const j=s&&s.journal;if(!j)return'';
+  const h=['1 an','6 mois','3 mois','1 mois'].find(k=>s.horizons&&s.horizons[k]),H=h&&s.horizons[h],pc=v=>(v>0?'+':'')+String(v).replace('.',',')+' %';
+  return'<p class="et-c"><b>Le journal des notes.</b> Depuis le '+esc(shortD(j.premier))+', chaque séance de Bourse est enregistrée sans jamais être réécrite : '+j.seances+' relevé'+(j.seances>1?'s':'')+' et '+j.changements.toLocaleString('fr-FR')+' changement'+(j.changements>1?'s':'')+' de note.</p>'
+  +(H?'<p class="et-c">Ce que les sociétés sont devenues '+h+' après leur note : '+Object.entries(H.etoiles).reverse().map(([e,v])=>e+' étoile'+(e>1?'s':'')+' '+pc(v.moy)+' en moyenne, '+String(v.chute30).replace('.',',')+' % ont perdu au moins 30 %').join(' ; ')+'.'+(H.spy!=null?' Le S&P 500 a fait '+pc(H.spy)+'.':'')+(h==='6 mois'||h==='1 an'?'':' C\'est trop court pour conclure.')+'</p>'
+   :'<p class="et-c">Premier bilan provisoire un mois après le premier relevé. Le vrai bilan, à six mois, sera possible fin juin 2027.</p>')}
 /* ---------- Bibliothèque ---------- */
 function bib(){const b=$('#et-bib');if(!b||!doc)return;const I=A0.libIdxAll(),L=I&&I.items||{},n={1:0,2:0,3:0,4:0,5:0};let b5=0;
   for(const t in doc.items){const x=doc.items[t];if(x.ok&&L[t]){n[x.e]++;if(x.b5)b5++}}
