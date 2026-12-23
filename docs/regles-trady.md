@@ -52,6 +52,7 @@ Fiche unique, rédigée le 18 déc. 2026 à partir du lisez-moi, de la mémoire 
 2. Ce sont des radars d'information, sans promesse : les tests à l'aveugle les ont déclarés non prouvés après frais. Pistes de l'Accueil EN PAUSE jusqu'à ce que tHIBS dise de les remettre (lui rappeler).
 3. Tout test de signal : seuils fixés avant, sans regarder le futur, frais 0,6 %, correction Benjamini-Hochberg, contre un indice bas coût comme référence.
 4. Notifications : seulement Firebase (FCM) ; Web Push coupé. Alerte initiés seulement pour PDG, dir. financier ou au moins 3 initiés.
+5. Mes idées (23 déc. 2026, demandé par tHIBS) : l'appli écrit data/idees/main.json, le serveur data/idees/mesures.json (scripts/idees.py, 22h35 et 6h20), jamais l'inverse. Titre, sens, départ et échéance sont figés ; une idée ne s'efface plus après 24 h et une idée arrêtée reste mesurée jusqu'au bout. Bourse fermée : départ à l'ouverture suivante. Comparaison au Nasdaq 100 (QQQ), dividendes et devise compris, frais du moteur commun. Une raison n'est jugée qu'à partir de 10 idées finies sur 6 périodes qui ne se chevauchent pas, avec correction de Benjamini-Hochberg ; avant, on écrit « trop tôt pour conclure ». Ne pas changer ces seuils en regardant les résultats.
 
 ## 7. Santé et horloge
 1. Horloge unique : le Worker desk-agenda lance lui-même les workflows (les crons de GitHub n'ont jamais démarré). Le Worker se déploie tout seul à chaque envoi sur main de cloudflare/agenda-worker.js, jamais de code à coller.

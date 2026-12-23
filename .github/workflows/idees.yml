@@ -1,0 +1,33 @@
+name: Mesure des idées
+# 23 déc. 2026 : chaque idée notée dans l'appli (data/idees/main.json) est comparée au Nasdaq 100, frais compris, et le bilan par type
+# de raison est recalculé (scripts/idees.py écrit data/idees/mesures.json par le relais du serveur, jeton OIDC, aucun secret, zéro IA).
+# Lancé par l'horloge du serveur Cloudflare à 22h35 (lundi à vendredi) et à 6h20 (mardi à samedi), heure de Paris.
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: normal ou essai
+        default: normal
+  push:
+    branches: ['claude/**']
+    paths: ['scripts/idees.py', '.github/workflows/idees.yml']
+permissions:
+  contents: read
+  id-token: write
+concurrency:
+  group: idees
+  cancel-in-progress: false
+jobs:
+  idees:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            scripts
+            tests
+      - name: Tests du calcul (un échec bloque la mesure)
+        run: python3 -m unittest tests.test_idees
+      - name: Mesurer les idées
+        run: python3 scripts/idees.py ${{ github.event_name == 'push' && 'essai' || inputs.mode || 'normal' }}
