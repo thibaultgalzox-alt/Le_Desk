@@ -2274,9 +2274,9 @@ async function notifierInities(env) {
 async function donneesMesure(env) {
   if (!env.GH_TOKEN) return { erreur: "pas de jeton GitHub" };
   const lit = async p => { const r = await gh(env, p); if (!r.ok) return null; const j = await r.json(); try { return JSON.parse(b64d(j.content || "")); } catch (e) { return null; } };
-  const [S, J] = await Promise.all([lit("data/meta/suivi.json"), lit("data/journal/main.json")]);
+  const [S, I] = await Promise.all([lit("data/meta/suivi.json"), lit("data/idees/main.json")]);
   const scanner = ((S && S.signaux) || []).map(x => ({ t: x.t, au: x.au, dir: x.dir, rang: x.rang }));
-  const idees = ((J && J.entries) || []).filter(e => e && e.t && e.dir && e.e && e.e.at).map(e => ({ t: e.t, at: e.e.at, dir: e.dir, h: e.h || 5, p: e.e.p || null }));
+  const idees = ((I && I.items) || []).filter(e => e && e.t && e.at).map(e => ({ t: e.y || e.t, at: e.at, dir: e.sens < 0 ? -1 : 1, h: Math.max(1, Math.round((e.jours || 30) * 5 / 7)), p: (e.e && e.e.p) || null }));
   return { scanner, idees };
 }
 async function copierMesure(env) {
@@ -3577,6 +3577,9 @@ const F_CRENEAUX = [   // heure de Paris ; jours : 1 = lundi … 6 = samedi
   { id: "macro-3", wf: "macro.yml", nom: "Macro (clôtures)", hm: "12:05", jours: [1, 2, 3, 4, 5] },
   { id: "macro-4", wf: "macro.yml", nom: "Macro (clôtures)", hm: "18:00", jours: [1, 2, 3, 4, 5] },
   { id: "macro-5", wf: "macro.yml", nom: "Macro (clôtures)", hm: "23:05", jours: [1, 2, 3, 4, 5] },
+  // 23 déc. 2026 : idées de tHIBS comparées à l'indice (scripts/idees.py), après la clôture de New York, puis au matin en rattrapage
+  { id: "idees-soir", wf: "idees.yml", nom: "Mesure des idées", hm: "22:35", jours: [1, 2, 3, 4, 5] },
+  { id: "idees-matin", wf: "idees.yml", nom: "Mesure des idées (matin)", hm: "06:20", jours: [2, 3, 4, 5, 6] },
   { id: "reactions", wf: "reactions.yml", nom: "Réactions (statistiques)", hm: "07:20", jours: [2, 3, 4, 5, 6], inputs: { mode: "stats" } },
   { id: "veilleur", wf: "journal.yml", nom: "Veilleur du journal", hm: "08:00", fin: "22:30", tous: 5, jours: [1, 2, 3, 4, 5], inputs: { mode: "veille" } },
   // 9 déc. 2026 (demande de tHIBS) : la SEC accepte les dépôts jusqu'à 22h à New York (4h à Paris) ; les achats d'initiés
@@ -3665,6 +3668,7 @@ async function fEtapes(env, now, offP, offNY) {
   await ajoute("bilan", "Rappel d'hier du brief", "data/briefs/latest.json", v => v.hier && v.hier.date, fSeance(now, offNY, 150));
   await ajoute("scanner", "Scanner", "data/meta/scanner.json", v => v.date, fJourOuvre(now, offP, 9.5));
   await ajoute("inities", "Initiés groupés", "data/meta/inities.json", v => tsJour(v.maj), fJourOuvre(now, offP, 15));
+  await ajoute("idees", "Mesure des idées", "data/idees/mesures.json", v => tsJour(v.maj), fJourOuvre(now, offP, 23.5));
   const m3 = fJourOuvre(now - 2 * 864e5, offP, 9.5);
   await ajoute("mesure", "Mesure honnête", "data/meta/mesure.json", v => tsJour(v.maj), m3);
   // Veilleur du journal : un passage attendu toutes les 5 min de 8h00 à 22h30 (Paris) en semaine, en retard au-delà de 20 min ;
@@ -3810,8 +3814,8 @@ async function fondations(env, now, chaud) {
 // le-desk-veilleur) que ce serveur vérifie (signature de GitHub, dépôt Le_Desk, workflow journal.yml, branche main ou claude/…)
 // avant de relayer la lecture ou l'écriture d'une courte liste de fichiers du dépôt de données. Le contenu passe tel quel.
 const R_JWKS = { cles: null, a: 0 };
-const R_LIRE = /^data\/(macro\/latest\.json|meta\/(agenda_bilan|libIndex|liens|pistes|pistes_stats|inities|veilleur|veilleur_essai|officiel|officiel_essai|sauts|scanner|suivi|regles)\.json|reactions\/(\d{4}-\d{2}|stats|stats-appli|essai)\.json|agenda\/archive\.json|watchlist\/main\.json|briefs\/latest\.json|journal\/\d{4}-\d{2}-\d{2}\.json)$/;
-const R_ECRIRE = /^data\/(macro\/latest\.json|briefs\/latest\.json|meta\/(agenda_bilan|pistes|pistes_stats|veilleur|veilleur_essai|officiel|officiel_essai|scanner|suivi|regles)\.json|reactions\/(\d{4}-\d{2}|stats|stats-appli|essai)\.json|agenda\/archive\.json|journal\/\d{4}-\d{2}-\d{2}\.json)$/;
+const R_LIRE = /^data\/(macro\/latest\.json|meta\/(agenda_bilan|libIndex|liens|pistes|pistes_stats|inities|veilleur|veilleur_essai|officiel|officiel_essai|sauts|scanner|suivi|regles)\.json|reactions\/(\d{4}-\d{2}|stats|stats-appli|essai)\.json|agenda\/archive\.json|watchlist\/main\.json|briefs\/latest\.json|journal\/\d{4}-\d{2}-\d{2}\.json|idees\/(main|mesures)\.json)$/;
+const R_ECRIRE = /^data\/(macro\/latest\.json|briefs\/latest\.json|meta\/(agenda_bilan|pistes|pistes_stats|veilleur|veilleur_essai|officiel|officiel_essai|scanner|suivi|regles)\.json|reactions\/(\d{4}-\d{2}|stats|stats-appli|essai)\.json|agenda\/archive\.json|journal\/\d{4}-\d{2}-\d{2}\.json|idees\/mesures\.json)$/;
 const rB64 = s => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((s.length + 3) % 4)), c => c.charCodeAt(0));
 async function oidcOk(req, ctx = {}) {
   const m = /^Bearer ([\w-]+)\.([\w-]+)\.([\w-]+)$/.exec(req.headers.get("Authorization") || "");
@@ -3819,7 +3823,7 @@ async function oidcOk(req, ctx = {}) {
   const td = new TextDecoder(), H = JSON.parse(td.decode(rB64(m[1]))), P = JSON.parse(td.decode(rB64(m[2]))), t = Date.now() / 1000;
   if (P.iss !== "https://token.actions.githubusercontent.com" || P.aud !== "le-desk-veilleur") return "émetteur ou audience refusés";
   if (String(P.repository || "").toLowerCase() !== F_REPO_APPLI.toLowerCase()) return "dépôt refusé";
-  if (!/\/\.github\/workflows\/(journal|officiel|scanner|pistes|reactions|macro|controle-regles)\.yml@refs\/heads\/(main|claude\/[\w.\-]+)$/.test(P.workflow_ref || "")) return "workflow refusé";
+  if (!/\/\.github\/workflows\/(journal|officiel|scanner|pistes|reactions|macro|controle-regles|idees)\.yml@refs\/heads\/(main|claude\/[\w.\-]+)$/.test(P.workflow_ref || "")) return "workflow refusé";
   if (!(P.exp > t && (P.nbf || 0) <= t + 60)) return "jeton expiré";
   if (!R_JWKS.cles || Date.now() - R_JWKS.a > 6 * 3600e3 || !R_JWKS.cles.some(k => k.kid === H.kid)) {
     const r = await fetch("https://token.actions.githubusercontent.com/.well-known/jwks");

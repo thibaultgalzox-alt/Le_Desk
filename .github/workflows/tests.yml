@@ -8,6 +8,7 @@ on:
       - scripts/mesure_commune.py
       - scripts/retro.py
       - scripts/mesure.py
+      - scripts/idees.py
       - scripts/pistes_test.py
       - scripts/inities_test.py
       - scripts/reactions.py
@@ -36,4 +37,4 @@ jobs:
       - name: Fuseaux horaires et heures d'événements
         run: node --test tests/*.test.mjs
       - name: Les scripts de mesure se chargent
-        run: python3 -m py_compile scripts/retro.py scripts/mesure.py scripts/pistes_test.py scripts/inities_test.py scripts/scanner.py
+        run: python3 -m py_compile scripts/retro.py scripts/mesure.py scripts/idees.py scripts/pistes_test.py scripts/inities_test.py scripts/scanner.py
