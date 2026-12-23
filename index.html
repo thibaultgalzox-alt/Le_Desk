@@ -455,6 +455,7 @@ details.tp{position:relative}
   </div>
   <div id="att-box"></div>
   <details class="tp" id="mv-tp" data-k="mv-tp" hidden><summary><span class="tp-i" style="background:#c5493f">📈</span><span class="tp-x"><b id="mv-t">Ce qui a bougé hier</b><small id="mv-sub"></small></span><span class="tp-c" aria-hidden="true"></span></summary><div class="tp-b" id="mv-body"></div></details>
+  <details class="tp" id="id-card" data-k="id-card"><summary><span class="tp-i" style="background:#ffb454">💡</span><span class="tp-x"><b>Mes idées</b><small id="id-acc-s">Note une idée, vois si elle bat l'indice</small></span><span class="tp-c" aria-hidden="true"></span></summary><div class="tp-b" id="id-acc"></div></details>
   <div id="frais"></div>
   <div class="rt-card" id="routine" hidden></div>
   <details class="tp" open id="macro-tp" data-k="macro-tp"><summary><span class="tp-i" style="background:#2f5fb3">🌍</span><span class="tp-x"><b>Macro en un coup d'œil</b><small id="m-meta">Chargement…</small></span><span class="tp-c" aria-hidden="true"></span></summary><div class="tp-b"><div id="m-regime"></div>
@@ -502,7 +503,7 @@ document.querySelectorAll('details.tp').forEach(d=>{const k=d.dataset.k,b=d.quer
 
 <!-- ============ WATCHLIST ============ -->
 <section class="view band" id="v-watchlist">
-  <div class="row sp"><div class="row" id="wl-hd" style="gap:8px;align-items:center"><h2 style="margin:0">Watchlist</h2><input id="wl-q" type="search" enterkeyhint="go" autocomplete="off" autocapitalize="characters" placeholder="Ticker ou nom" aria-label="Chercher un titre de la Watchlist" hidden><button class="ghost" id="wl-s" aria-label="Chercher un titre" title="Chercher un titre"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg></button><button class="ghost" id="wl-plus" aria-label="Ajouter un titre" title="Ajouter un titre" style="font-size:18px;line-height:1;padding:4px 10px">+</button></div><button class="ghost" id="wl-blocs" aria-pressed="false" title="Voir le marché en blocs" aria-label="Marché en blocs" style="width:40px;height:40px;padding:0;display:grid;place-items:center;border-radius:10px"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><rect x="2" y="2" width="11" height="12" rx="1.5" fill="#1fa463"/><rect x="14" y="2" width="8" height="7" rx="1.5" fill="#e5484d"/><rect x="14" y="10" width="8" height="4" rx="1.2" fill="#6fd39b"/><rect x="2" y="15" width="7" height="7" rx="1.5" fill="#f08a8d"/><rect x="10" y="15" width="12" height="7" rx="1.5" fill="#1fa463"/></svg></button></div><a class="btn" href="#portefeuille" id="wl-trade">Trader</a>
+  <div class="row sp"><div class="row" id="wl-hd" style="gap:8px;align-items:center"><h2 style="margin:0">Watchlist</h2><input id="wl-q" type="search" enterkeyhint="go" autocomplete="off" autocapitalize="characters" placeholder="Ticker ou nom" aria-label="Chercher un titre de la Watchlist" hidden><button class="ghost" id="wl-s" aria-label="Chercher un titre" title="Chercher un titre"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg></button><button class="ghost" id="wl-plus" aria-label="Ajouter un titre" title="Ajouter un titre" style="font-size:18px;line-height:1;padding:4px 10px">+</button></div><button class="ghost" id="wl-blocs" aria-pressed="false" title="Voir le marché en blocs" aria-label="Marché en blocs" style="width:40px;height:40px;padding:0;display:grid;place-items:center;border-radius:10px"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><rect x="2" y="2" width="11" height="12" rx="1.5" fill="#1fa463"/><rect x="14" y="2" width="8" height="7" rx="1.5" fill="#e5484d"/><rect x="14" y="10" width="8" height="4" rx="1.2" fill="#6fd39b"/><rect x="2" y="15" width="7" height="7" rx="1.5" fill="#f08a8d"/><rect x="10" y="15" width="12" height="7" rx="1.5" fill="#1fa463"/></svg></button></div><a class="btn" href="#portefeuille" id="wl-trade">💡 Mes idées</a>
   <p class="muted" id="wl-intro">Touche une ligne pour afficher son graphique, appuie longuement pour la déplacer ou la supprimer, + pour ajouter un titre. Actions US en direct pendant la séance (point vert), avec le pre-market (☀) et l'after-market (☾) en orange sous le cours de clôture. Touche un nom de section pour la replier.</p>
   <p class="small warn" id="wl-tvmsg"></p>
   <div class="card" id="wl-heat" hidden><div class="row sp" style="gap:8px;margin-bottom:8px"><div class="seg" role="group" aria-label="Périmètre"><button id="hm-wl" aria-pressed="true">Ma watchlist</button><button id="hm-mk" aria-pressed="false">Marché</button></div><span class="small muted" id="hm-meta"></span></div><div id="hm-box"></div><div class="hm-leg"><span style="background:#f63538">-3 %</span><span style="background:#bf4045">-2 %</span><span style="background:#8b444e">-1 %</span><span style="background:#414554">0 %</span><span style="background:#35764e">+1 %</span><span style="background:#2f9e4f">+2 %</span><span style="background:#30cc5a">+3 %</span></div></div>
@@ -511,6 +512,7 @@ document.querySelectorAll('details.tp').forEach(d=>{const k=d.dataset.k,b=d.quer
     <div class="card tvl" id="wl-native"></div>
     <div id="wl-side"><div class="wl-sideh"><button type="button" id="wl-back" aria-label="Retour à la Watchlist"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><b id="wl-sidet"></b></div><div class="row" style="display:none"><select id="wl-chsel" aria-label="Titre du graphique" style="flex:1;min-width:0"></select><button class="ghost" id="wl-chgo">Analyse Desk</button><button class="ghost" id="wl-albtn" aria-label="Créer une alerte de prix" title="Alerte de prix">🔔</button></div>
       <div class="card" id="wl-chart" style="padding:0;overflow:hidden;height:min(75vh,660px)"></div>
+      <div id="id-wl" style="margin-top:12px"></div>
       <div class="alc" id="al-box">
         <div class="alc-h"><span class="alc-ic" aria-hidden="true">🔔</span><div class="alc-ht"><b>Alertes de prix</b></div><b class="alc-t" id="al-t"></b></div>
         <form id="al-form" autocomplete="off">
@@ -574,6 +576,7 @@ document.querySelectorAll('details.tp').forEach(d=>{const k=d.dataset.k,b=d.quer
   <div class="seg big seg3" role="tablist" style="margin-bottom:14px"><a role="tab" class="segb" href="#titre">Un titre</a><a role="tab" class="segb on" href="#biblio">Bibliothèque</a><a role="tab" class="segb" href="#testeur">Testeur</a></div>
   <div class="row sp"><h2 style="margin:0">Bibliothèque</h2><span class="small" id="lb-meta">Chargement…</span></div>
   <div class="prog" aria-hidden="true"><span id="lb-bar"></span></div>
+  <div id="et-bib" style="margin-top:12px"></div>
   <div id="con-bib" style="margin-top:12px"></div>
   <div class="card" id="fia-card" style="margin-top:12px"><div class="row sp"><h3 style="margin:0">Fiabilité des données</h3><span class="small">Touche une case pour filtrer la liste</span></div>
     <div class="fia-k" id="fia-k"></div><div class="fia-bar" id="fia-bar" aria-hidden="true"></div>
@@ -588,8 +591,8 @@ document.querySelectorAll('details.tp').forEach(d=>{const k=d.dataset.k,b=d.quer
   <p class="muted">Une fiche par société : cours mensuels depuis le début des données, bénéfices par action trimestriels depuis les années 1990 pour les plus anciennes, comptes annuels récents, profil et chronologie. Le radar repère les sociétés qui méritent d'être étudiées selon des critères fixes et expliqués.</p>
   <div class="grid">
     <div>
-      <div class="card"><div class="row sp"><h3 style="margin:0">Toutes les fiches</h3><div class="row"><input id="lb-q" placeholder="Chercher" aria-label="Chercher une société" style="width:140px"><select id="lb-sec" aria-label="Secteur"><option value="">Tous secteurs</option></select><select id="lb-zone" aria-label="Zone"><option value="">Toutes zones</option><option value="us">États-Unis</option><option value="hors">Hors États-Unis</option></select><select id="lb-fia" aria-label="Fiabilité"><option value="">Toute fiabilité</option><option value="0">Sûr</option><option value="1">À éclaircir</option><option value="2">À refaire</option><option value="3">Non vérifié</option></select></div></div><div class="row sp" style="margin-top:6px"><span class="small" id="lb-count"></span><select id="lb-sort" aria-label="Trier par"><option value="score:-1">Tri : radar</option><option value="fia:1">Tri : plus fiables d'abord</option><option value="fia:-1">Tri : moins fiables d'abord</option><option value="t:1">Tri : ticker A à Z</option><option value="capi:-1">Tri : capitalisation</option><option value="per:1">Tri : PER croissant</option><option value="p12:-1">Tri : hausse sur 12 mois</option><option value="dd:1">Tri : plus loin du plus haut</option></select></div>
-        <div class="scroll" style="margin-top:8px"><table class="tbl" id="lb-tbl"><thead><tr><th data-sort="t">Société</th><th data-sort="fia">Fiabilité</th><th class="num" data-sort="per">PER</th><th class="num" data-sort="perPct">PER vs 10 ans</th><th class="num" data-sort="croissCa">Croiss. CA</th><th class="num" data-sort="margeOp">Marge op.</th><th class="num" data-sort="p12">12 mois</th><th class="num" data-sort="dd">Vs plus haut</th><th class="num" data-sort="score">Radar</th></tr></thead><tbody></tbody></table></div>
+      <div class="card"><div class="row sp"><h3 style="margin:0">Toutes les fiches</h3><div class="row"><input id="lb-q" placeholder="Chercher" aria-label="Chercher une société" style="width:140px"><select id="lb-sec" aria-label="Secteur"><option value="">Tous secteurs</option></select><select id="lb-zone" aria-label="Zone"><option value="">Toutes zones</option><option value="us">États-Unis</option><option value="hors">Hors États-Unis</option></select><select id="lb-et" aria-label="Étoiles"><option value="">Toutes les notes</option><option value="5">5 étoiles</option><option value="b5">5 étoiles sans le climat</option><option value="4">4 étoiles</option><option value="3">3 étoiles</option><option value="2">2 étoiles</option><option value="1">1 étoile</option></select><select id="lb-fia" aria-label="Fiabilité"><option value="">Toute fiabilité</option><option value="0">Sûr</option><option value="1">À éclaircir</option><option value="2">À refaire</option><option value="3">Non vérifié</option></select></div></div><div class="row sp" style="margin-top:6px"><span class="small" id="lb-count"></span><select id="lb-sort" aria-label="Trier par"><option value="score:-1">Tri : radar</option><option value="fia:1">Tri : plus fiables d'abord</option><option value="fia:-1">Tri : moins fiables d'abord</option><option value="t:1">Tri : ticker A à Z</option><option value="capi:-1">Tri : capitalisation</option><option value="per:1">Tri : PER croissant</option><option value="p12:-1">Tri : hausse sur 12 mois</option><option value="dd:1">Tri : plus loin du plus haut</option></select></div>
+        <div class="scroll" style="margin-top:8px"><table class="tbl" id="lb-tbl"><thead><tr><th data-sort="t">Société</th><th data-sort="et">Étoiles</th><th data-sort="fia">Fiabilité</th><th class="num" data-sort="per">PER</th><th class="num" data-sort="perPct">PER vs 10 ans</th><th class="num" data-sort="croissCa">Croiss. CA</th><th class="num" data-sort="margeOp">Marge op.</th><th class="num" data-sort="p12">12 mois</th><th class="num" data-sort="dd">Vs plus haut</th><th class="num" data-sort="score">Radar</th></tr></thead><tbody></tbody></table></div>
         <p class="small">Touche un en-tête pour trier. Touche une ligne pour ouvrir l'historique complet.</p>
       </div>
       <div class="card"><h3>Radar : à étudier</h3><div id="lb-radar"><div class="empty">Le radar se remplit au fur et à mesure des fiches.</div></div></div>
@@ -619,8 +622,11 @@ document.querySelectorAll('details.tp').forEach(d=>{const k=d.dataset.k,b=d.quer
 <!-- ============ PORTEFEUILLE ============ -->
 <section class="view band" id="v-portefeuille">
   <a class="small" href="#watchlist">← Watchlist</a>
-  <h2>Trader : portefeuille et journal</h2>
-  <p class="muted">TRADY ne cherche pas à battre le marché par la vitesse : il t'aide à décider avec des règles écrites à l'avance, une perte maximale connue avant d'acheter, et un bilan honnête comparé à QQQ.</p>
+  <h2>Mes idées</h2>
+  <div class="seg big seg3 id-seg" role="tablist"><button type="button" role="tab" data-idto="idees" class="on">Idées</button><button type="button" role="tab" data-idto="bilan">Bilan</button><button type="button" role="tab" data-idto="pf">Portefeuille</button></div>
+  <div id="id-idees"></div>
+  <div id="id-bilan" hidden></div>
+  <div id="id-pf" hidden>
   <div id="pl-alerts"></div>
   <div class="grid">
     <div>
@@ -666,20 +672,9 @@ document.querySelectorAll('details.tp').forEach(d=>{const k=d.dataset.k,b=d.quer
     </div>
     <aside>
       <div class="card"><h3>Bilan de mes décisions</h3><div id="pl-bilan"></div></div>
-      <div class="card"><h3>Journal de décisions</h3>
-        <p class="small">Écris pourquoi tu agis et ce qui te ferait changer d'avis, avant d'agir. Relire ces notes plus tard est le moyen le plus rapide d'améliorer ton jugement.</p>
-        <form id="j-form" style="display:grid;gap:8px">
-          <div class="row"><input id="j-t" placeholder="Ticker" aria-label="Ticker" style="width:110px" autocapitalize="characters"><select id="j-a" aria-label="Type"><option>Idée</option><option>Observation</option><option>Achat</option><option>Renforcement</option><option>Allègement</option><option>Vente</option></select><input id="j-p" type="number" step="any" placeholder="Prix" aria-label="Prix" style="width:100px"></div>
-          <div class="row" style="align-items:flex-end"><label class="f">Mon pari<select id="j-s"><option value="1">Hausse</option><option value="-1">Baisse</option><option value="0">Sans pari (simple note)</option></select></label><label class="f">Horizon<select id="j-h"><option value="1">1 séance</option><option value="5" selected>1 semaine (5 séances)</option><option value="10">2 semaines (10 séances)</option></select></label></div>
-          <p class="small muted" style="margin:0">Avec un pari, TRADY relève le cours et QQQ à l'enregistrement, puis mesure le résultat à J+1, J+5 et J+10 (jusqu'à ton horizon) contre QQQ.</p>
-          <textarea id="j-r" placeholder="Ma raison (ce que je crois et pourquoi)" aria-label="Raison"></textarea>
-          <textarea id="j-i" placeholder="Ce qui invaliderait mon idée (un fait mesurable)" aria-label="Invalidation" style="min-height:54px"></textarea>
-          <div class="row"><label class="f">À relire le<input id="j-d" type="date"></label><button>Enregistrer</button><button type="button" class="ghost" id="j-chal">Faire challenger par Claude</button></div>
-        </form>
-        <div class="md" id="j-out"></div>
-        <div id="j-stats" style="margin-top:12px"></div><div id="j-list" style="margin-top:12px"></div>
-      </div>
+      <div class="card" id="j-card" hidden><h3>Journal des opérations</h3><div id="j-list"></div></div>
     </aside>
+  </div>
   </div>
 </section>
 
@@ -871,7 +866,7 @@ window.SwipeCarte={brancher:brancher,enCours:bloque};
 })();
 
 </script>
-<script src="apprendre/lib-1.js"></script><script src="apprendre/lib-2.js"></script><script src="apprendre/lib-3.js"></script><script src="apprendre/lib-4.js"></script><script src="apprendre/lib-5.js"></script><script src="apprendre/app.js"></script><script src="testeur/app.js"></script><script src="concurrents.js"></script>
+<script src="apprendre/lib-1.js"></script><script src="apprendre/lib-2.js"></script><script src="apprendre/lib-3.js"></script><script src="apprendre/lib-4.js"></script><script src="apprendre/lib-5.js"></script><script src="apprendre/app.js"></script><script src="testeur/app.js"></script><script src="concurrents.js"></script><script src="etoiles.js"></script><script src="idees.js"></script>
 <script>
 {
 const $=s=>document.querySelector(s);
@@ -1587,7 +1582,7 @@ function jCarte(E,b,sec,ctx){const ty=etqLab(E)||['Non classé (brief)','#8a8f93
    +`<div class="jtl"><span class="jty" style="--c:${ty[1]}">${esc(ty[0])}</span>${st}${jWl(jTk(E))?'<span class="jst">watchlist</span>':''}${etqChips(etqK(E))}</div><h3>${esc(E.titre)}</h3>${jLimL(E,sorti,sec)}`
    +(manque?'<div class="small warn" style="margin:2px 0 4px">⚠ '+esc(manque)+'</div>':'')
    +(att||sorti?`<dl class="j3">${att?`<div><dt>${E.type==='evenement_societe'||E.type==='conference'||E.type==='depot_reglementaire'||(E.type==='?'&&!(b&&b.consensus))?'Sujet':'Attendu'}${jFlAtt(E)}</dt><dd>${att}</dd></div>`:''}${sorti?'<div class="jso"><dt><span class="jpw">'+(E.type==='depot_reglementaire'||sec?'Déposé':J_AG.slice(0,3).includes(E.type)?'Publié':'Ce qui en sort')+(hasAn||(R(b)&&R(b).analyse&&R(b).analyse.these)?'<span class="jan" title="Analyse IA disponible, ouvre la carte pour la lire" aria-label="Analyse IA disponible">📰</span>':'')+'</span>'+jFlPub(E,b)+'</dt><dd>'+sorti+'</dd></div>':''}</dl>`:'')
-   +(passe?rxLigne(E):'')+`</div><div class="evx" hidden>${jLies(E)}${ex}${rxBloc(E)}${passe?'':noScen}${jTk(E)?'<div class="con-ag" data-cont="'+esc(jTk(E))+'"></div>':''}${orig}${plus}</div></div>`}
+   +(passe?rxLigne(E):'')+`</div><div class="evx" hidden>${jLies(E)}${ex}${rxBloc(E)}${passe?'':noScen}${jTk(E)?'<div class="con-ag" data-cont="'+esc(jTk(E))+'"></div><div class="id-ag" data-idt="'+esc(jTk(E))+'" data-ide="'+esc(E.id)+'" data-idy="'+esc(E.type)+'" data-idn-titre="'+esc(E.titre)+'"></div>':''}${orig}${plus}</div></div>`}
 /* Recherche de l'Agenda : tous les mots tapés (sans accents) doivent se trouver dans la carte (titre, type, société, attendu, publié, analyse) */
 const jSans=x=>String(x||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'');
 const jTxtC=new WeakMap();
@@ -1979,7 +1974,9 @@ function renderTitre(t,it,C,F){whyFor='';
   const att=[...autoAttention(A,F),...((F&&F.these&&F.these.attention)||[])];
   $('#t-body').innerHTML=`
   ${titreHead(t,it,nm,A)}
+  <div id="et-box"></div>
   <div id="con-st"></div>
+  <div id="id-st"></div>
   <div id="why-box"></div>
   <div id="veille-box"></div>
   <div id="rx-box"></div>
@@ -1997,7 +1994,7 @@ function renderTitre(t,it,C,F){whyFor='';
   if(sub==='tv')renderTV(t);
   ficheLive(t);
   $('#dec-go').onclick=e=>decision(t,e.target);
-  rxTitre(t);renderGraph(t,C,A,isMkt);renderFondTab(t,F,A,isMkt);renderThese(t,F,A);renderHist(t);renderCons(t,isMkt,it);if(window.conRendre)conRendre(t);
+  rxTitre(t);renderGraph(t,C,A,isMkt);renderFondTab(t,F,A,isMkt);renderThese(t,F,A);renderHist(t);renderCons(t,isMkt,it);if(window.conRendre)conRendre(t);if(window.etRendre)etRendre(t);if(window.idBande)idBande($('#id-st'),t);
 }
 function renderGraph(t,C,A,isMkt){
   const box=$('#sub-graph');
@@ -2185,7 +2182,7 @@ function fiaBadge(r){const L=FIA[r.fia];return'<span class="pill '+L[0]+'" title
 function renderFia(all){const n=[0,0,0,0];all.forEach(r=>n[r.fia]++);const T=all.length||1,f=$('#lb-fia').value;
   $('#fia-k').innerHTML=[0,1,2,3].filter(i=>i<3||n[i]).map(i=>'<button class="fia-t'+(f===String(i)?' on':'')+'" data-fia="'+i+'"><b class="'+FIA[i][0]+'">'+n[i].toLocaleString('fr-FR')+'</b><span>'+FIA[i][1]+'</span><small>'+Math.round(n[i]/T*100)+' %</small></button>').join('');
   $('#fia-bar').innerHTML=[0,1,2,3].map(i=>n[i]?'<i class="'+FIA[i][0]+'" style="width:'+(n[i]/T*100)+'%"></i>':'').join('')}
-function renderLib(){try{renderSuivi()}catch(e){}if(window.conBib)conBib();
+function renderLib(){try{renderSuivi()}catch(e){}if(window.conBib)conBib();if(window.etBib)etBib();
   const items=(libIdxAll&&libIdxAll.items)||{};const U=(libMeta&&libMeta.univers)||[];const done=Object.keys(items);
   const nV=done.filter(t=>((items[t].verif||{}).statut)==='vert').length;
   $('#lb-meta').textContent=done.length.toLocaleString('fr-FR')+' fiche'+(done.length>1?'s':'')+' · '+nV.toLocaleString('fr-FR')+' vérifiée'+(nV>1?'s':'')+' sans écart, seules ouvertes'+(done.length>nV?' (les '+(done.length-nV).toLocaleString('fr-FR')+' autres s\'ouvrent dès leur passage au vert)':'');
@@ -2193,15 +2190,15 @@ function renderLib(){try{renderSuivi()}catch(e){}if(window.conBib)conBib();
   const secs=[...new Set(done.map(t=>items[t].secteur).filter(Boolean))].sort();const sel=$('#lb-sec');const cur=sel.value;
   sel.innerHTML='<option value="">Tous secteurs</option>'+secs.map(s=>`<option ${s===cur?'selected':''}>${esc(s)}</option>`).join('');
   const q=$('#lb-q').value.trim().toUpperCase();
-  const all=done.map(t=>({t,...items[t],fia:fiaOf(items[t].verif),err:fiaErr(items[t].verif)}));
+  const all=done.map(t=>({t,...items[t],et:window.etNote?etNote(t):null,fia:fiaOf(items[t].verif),err:fiaErr(items[t].verif)}));
   renderFia(all);
   const zone=$('#lb-zone').value,fiaF=$('#lb-fia').value;
-  let rows=all.filter(r=>libFiable(r)&&(!cur||r.secteur===cur)&&(!zone||(zone==='us')===!/\.[A-Z]{1,2}$/.test(r.t))&&(fiaF===''||r.fia===+fiaF)&&(!q||r.t.includes(q)||String(r.nom||'').toUpperCase().includes(q)));
+  let rows=all.filter(r=>libFiable(r)&&(!cur||r.secteur===cur)&&(!zone||(zone==='us')===!/\.[A-Z]{1,2}$/.test(r.t))&&(fiaF===''||r.fia===+fiaF)&&(!window.etFiltre||etFiltre(r.t,$('#lb-et').value))&&(!q||r.t.includes(q)||String(r.nom||'').toUpperCase().includes(q)));
   rows.sort((a,b)=>{const k=lbSort.k;const x=a[k],y=b[k];if(k==='t')return String(x).localeCompare(String(y))*lbSort.d;if(k==='fia')return((a.fia-b.fia)||(a.err-b.err))*lbSort.d;return((x??-1e9)-(y??-1e9))*lbSort.d});
   {const so=$('#lb-sort'),v=lbSort.k+':'+lbSort.d;so.value=[...so.options].some(o=>o.value===v)?v:'';}
   const nTot=rows.length;rows=rows.slice(0,lbMax);
   $('#lb-count').innerHTML=nTot.toLocaleString('fr-FR')+' fiche'+(nTot>1?'s':'')+(nTot>rows.length?' · '+rows.length+' affichées <button class="ghost" id="lb-more" style="min-height:30px;padding:2px 10px">Afficher 100 de plus</button>':'');
-  $('#lb-tbl tbody').innerHTML=rows.map(r=>`<tr data-t="${esc(r.t)}" data-hist="1"><td><span class="tk">${esc(r.t)}</span><span class="nm">${esc(r.nom||'')}</span></td><td style="white-space:nowrap">${fiaBadge(r)}</td><td class="num">${r.per!=null?fmt(r.per,1):'n.d.'}</td><td class="num">${r.perPct!=null?`<span class="pill ${r.perPct<=25?'up':r.perPct>=90?'warn':''}">${r.perPct} %</span>`:'n.d.'}</td><td class="num ${cls(r.croissCa)}">${pct(r.croissCa,0)}</td><td class="num">${r.margeOp!=null?fmt(r.margeOp,0)+' %':'n.d.'}</td><td class="num ${cls(r.p12)}">${pct(r.p12,0)}</td><td class="num ${cls(r.dd)}">${pct(r.dd,0)}</td><td class="num">${r.score?'<span class="pill up">'+r.score+'</span>':''}${r.alertes&&r.alertes.length?' <span class="pill warn">!</span>':''}</td></tr>`).join('')||'<tr><td colspan="9"><div class="empty">Aucune fiche pour l\'instant. La première série arrive avec la tâche du week-end.</div></td></tr>';
+  $('#lb-tbl tbody').innerHTML=rows.map(r=>`<tr data-t="${esc(r.t)}" data-hist="1"><td><span class="tk">${esc(r.t)}</span><span class="nm">${esc(r.nom||'')}</span></td><td>${window.etPill?etPill(r.t):''}</td><td style="white-space:nowrap">${fiaBadge(r)}</td><td class="num">${r.per!=null?fmt(r.per,1):'n.d.'}</td><td class="num">${r.perPct!=null?`<span class="pill ${r.perPct<=25?'up':r.perPct>=90?'warn':''}">${r.perPct} %</span>`:'n.d.'}</td><td class="num ${cls(r.croissCa)}">${pct(r.croissCa,0)}</td><td class="num">${r.margeOp!=null?fmt(r.margeOp,0)+' %':'n.d.'}</td><td class="num ${cls(r.p12)}">${pct(r.p12,0)}</td><td class="num ${cls(r.dd)}">${pct(r.dd,0)}</td><td class="num">${r.score?'<span class="pill up">'+r.score+'</span>':''}${r.alertes&&r.alertes.length?' <span class="pill warn">!</span>':''}</td></tr>`).join('')||'<tr><td colspan="10"><div class="empty">Aucune fiche pour l\'instant. La première série arrive avec la tâche du week-end.</div></td></tr>';
   const R=done.map(t=>({t,...items[t]})).filter(r=>r.score>0&&!libLocked(r.t)).sort((a,b)=>b.score-a.score);
   $('#lb-radar').innerHTML=R.length?R.map(r=>`<div class="note"><button class="chip" data-t="${esc(r.t)}" data-hist="1">${esc(r.t)}</button> <b>${esc(r.nom||'')}</b> · ${r.score} signal${r.score>1?'s':''}<br>${(r.signaux||[]).map(s=>'<span class="small">'+esc(s.titre)+'</span>').join('<br>')}${r.alertes&&r.alertes.length?'<br><span class="small warn">Alerte : '+r.alertes.map(a=>esc(a.titre)).join(', ')+'</span>':''}</div>`).join(''):'<div class="empty">'+(done.length?'Aucune fiche ne coche de signal pour l\'instant.':'Le radar se remplit au fur et à mesure des fiches.')+'</div>';
   const wait=(libMeta&&libMeta.ordre||[]).filter(t=>!items[t]);
@@ -2312,11 +2309,12 @@ async function renderPF(){
   $('#pf-meta').textContent=pf.majA?'Modifié le '+shortD(pf.majA):'';
 }
 async function savePF(){pf.majA=new Date().toISOString();if(db)try{await db.doc('portfolio/main').set(pf)}catch(e){}renderPF()}
-function jHtml(e){return`<div class="note"><b>${esc(e.date)} · ${esc(e.action)}${e.t?' · '+esc(e.t):''}${e.prix?' à '+esc(e.prix):''}</b><br>${esc(e.raison||'')}${e.invalidation?'<br><span class="small">Invalidation : '+esc(e.invalidation)+'</span>':''}${ideeHtml(e)}${e.relire?'<br><span class="small'+(e.relire<=TODAY?' warn':'')+'">À relire le '+esc(e.relire)+(e.relire<=TODAY?' : c\'est le moment':'')+'</span>':''}</div>`}
-function renderJournal(){try{const js=$('#j-stats');if(js)js.innerHTML=jStatsHtml()+mesureHtml(['idees'])}catch(x){}const E=(journal&&journal.entries)||[];$('#j-list').innerHTML=E.length?E.slice().reverse().map(jHtml).join(''):'<div class="empty">Ton journal est vide. Première entrée conseillée : une observation sur un titre de ta watchlist, avec ce qui te ferait changer d\'avis.</div>'}
+function jHtml(e){return`<div class="note"><b>${esc(e.date)} · ${esc(e.action)}${e.t?' · '+esc(e.t):''}${e.prix?' à '+esc(e.prix):''}</b><br>${esc(e.raison||'')}${e.invalidation?'<br><span class="small">Invalidation : '+esc(e.invalidation)+'</span>':''}</div>`}
+/* opérations écrites par les plans (achat, stop relevé, sortie) ; les idées sont dans idees.js */
+function renderJournal(){const E=(journal&&journal.entries)||[];$('#j-card').hidden=!E.length;$('#j-list').innerHTML=E.slice().reverse().map(jHtml).join('')}
 
 /* ---------- PLAN DE TRADE, BILAN, FICHE DE DÉCISION ---------- */
-let plans=null;
+let plans=null,planIdee=null;
 const PL_DEF={capital:10000,risque:1,maxPos:20};
 const reg=()=>Object.assign({},PL_DEF,(plans&&plans.reglages)||{});
 function fxRate(){const e=macro&&macro.items&&macro.items.find(i=>i.id==='EURUSD');return e&&typeof e.valeur==='number'?e.valeur:null}
@@ -2382,6 +2380,8 @@ async function prefillPlan(t){
   else $('#pl-sug').textContent='Pas de graphique stocké pour '+t+' : saisis les niveaux toi-même.';
   renderPlanCalc();try{$('#pl-card').scrollIntoView({behavior:'smooth'})}catch(e){}
 }
+/* plan préparé depuis une idée : la raison et la preuve d'erreur sont reprises telles qu'elles ont été écrites */
+async function planDepuisIdee(x,raison,tort){planIdee={id:x.id,t:x.t};const p=prefillPlan(x.t);$('#pl-r').value=raison;$('#pl-i').value=tort;$('#pl-h').value=x.jours<=30?'Court terme':x.jours<=100?'Moyen terme':'Long terme';await p;const q=await ficheQuote(x.t);if(!planIdee||planIdee.id!==x.id)return;if(q&&(q.cur==='EUR'||q.cur==='USD'))$('#pl-c').value=q.cur;if(q&&!$('#pl-e').value)$('#pl-e').value=q.p.toFixed(2);renderPlanCalc()}
 async function savePlans(){plans.majA=new Date().toISOString();try{(plans.plans||[]).forEach(p=>{const it=allItems().find(x=>x.t===p.t);p.y=it?ySym(it):p.t})}catch(e){}if(db)try{await db.doc('plans/main').set(plans)}catch(e){}renderPlans()}
 async function saveJournal(){if(db)try{await db.doc('journal/main').set(journal)}catch(e){}renderJournal()}
 async function qqqNow(){try{if(mcp){const r=await fetchLive('NDQ');if(r&&r.p)return r.p}}catch(e){}const L=live.NDQ;return L&&L.p&&Date.now()-new Date(L.fetched||L.at).getTime()<864e5?L.p:null}
@@ -2553,7 +2553,7 @@ function renderTV(t){const box=$('#sub-tv');if(!box||tvFor===t&&box.firstChild)r
 let tvwlSig='',tvChartT=null;
 function tvWidget(el,name,conf){el.innerHTML='';const c=document.createElement('div');c.className='tradingview-widget-container';c.style.height='100%';const w=document.createElement('div');w.className='tradingview-widget-container__widget';w.style.height='100%';c.appendChild(w);const sc=document.createElement('script');sc.src='https://s3.tradingview.com/external-embedding/embed-widget-'+name+'.js';sc.async=true;sc.textContent=JSON.stringify(conf);c.appendChild(sc);el.appendChild(c)}
 function tvTheme(){return matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'}
-function tvChart(t){tvChartT=t;const el=$('#wl-chart');if(!el)return;tvWidget(el,'advanced-chart',{autosize:true,symbol:tvSym(t),interval:'D',timezone:'Europe/Paris',theme:tvTheme(),style:'1',locale:'fr',allow_symbol_change:true,withdateranges:false,studies:['STD;RSI'],support_host:'https://www.tradingview.com'})}
+function tvChart(t){tvChartT=t;if(window.idBande)idBande($('#id-wl'),t);const el=$('#wl-chart');if(!el)return;tvWidget(el,'advanced-chart',{autosize:true,symbol:tvSym(t),interval:'D',timezone:'Europe/Paris',theme:tvTheme(),style:'1',locale:'fr',allow_symbol_change:true,withdateranges:false,studies:['STD;RSI'],support_host:'https://www.tradingview.com'})}
 function renderTVWL(){try{renderTVWL0()}catch(e){const m=$('#wl-tvmsg');if(m)m.textContent='Affichage TradingView en erreur : '+(e&&e.message||e)}}
 function renderTVWL0(){
   if(location.hash!=='#watchlist')return;
@@ -3030,7 +3030,7 @@ $('#cfg-show')&&($('#cfg-show').onclick=e=>{const f=[...document.querySelectorAl
     let k=0;M.forEach((m,i)=>{const c=document.querySelector(m[2]);if(c&&c.getBoundingClientRect().top<=140)k=i});bs.forEach((b,i)=>b.classList.toggle('act',i===k))}
   bs.forEach((b,i)=>b.onclick=()=>{const c=document.querySelector(M[i][2]);if(c&&c.tagName==='DETAILS')c.open=true;if(c)c.scrollIntoView({behavior:'smooth',block:'start'})});
   addEventListener('scroll',()=>setTimeout(maj,0),{passive:true});addEventListener('hashchange',()=>setTimeout(maj,50));setInterval(maj,1000);setTimeout(maj,300)})();
-const DESK_VER='2026-12-23 a';
+const DESK_VER='2026-12-23 c';
 if('serviceWorker' in navigator&&location.protocol==='https:'){
   const hadCtl=!!navigator.serviceWorker.controller;let reloaded=false;
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadCtl&&!reloaded){reloaded=true;location.reload()}});
@@ -3220,7 +3220,7 @@ function titreHead(t,it,nm,A){
   if(!px)px='<div class="tprice"></div>';
   return'<div class="thead"><div class="tlogo">'+logo+'</div><div style="min-width:0"><h2>'+esc(name)+'</h2><div class="tsub"><b>'+esc(t)+'</b>'+(L&&L.secteur?'<span>'+esc(L.secteur)+'</span>':'')+(it?'<span>dans ta watchlist</span>':'')+'</div></div></div>'+px}
 $('#cal-refresh').onclick=()=>loadCal(true);
-$('#lb-q').oninput=()=>{lbMax=100;renderLib()};$('#lb-zone').onchange=$('#lb-fia').onchange=()=>{lbMax=100;renderLib()};$('#lb-sort').onchange=e=>{const [k,d]=e.target.value.split(':');lbSort={k,d:+d};lbMax=100;renderLib()};
+$('#lb-q').oninput=()=>{lbMax=100;renderLib()};$('#lb-zone').onchange=$('#lb-et').onchange=$('#lb-fia').onchange=()=>{lbMax=100;renderLib()};$('#lb-sort').onchange=e=>{const [k,d]=e.target.value.split(':');lbSort={k,d:+d};lbMax=100;renderLib()};
 document.addEventListener('click',e=>{const od=e.target.closest('[data-ocd]');if(od){ocDim=od.dataset.ocd;ocSel=null;renderOC();return}const ov=e.target.closest('[data-ocv]');if(ov){ocSel=ocSel===ov.dataset.ocv?null:ov.dataset.ocv;renderOC();if(ocSel){const d=$('#oc-det');if(d)d.scrollIntoView({behavior:'smooth',block:'nearest'})}return}});
 document.addEventListener('click',e=>{const b=e.target.closest('[data-fia]');if(b){const s=$('#lb-fia');s.value=s.value===b.dataset.fia?'':b.dataset.fia;lbMax=100;renderLib();$('#lb-tbl').scrollIntoView({behavior:'smooth',block:'start'});return}
   if(e.target.closest('#lb-more')){lbMax+=100;renderLib()}});
@@ -3240,19 +3240,9 @@ $('#pl-form').onsubmit=e=>{e.preventDefault();const p=formPlan();const Z=sizing(
   if(!p.t||!Z||Z.err){msg.textContent=Z&&Z.err||'Ticker, entrée et stop sont nécessaires.';return}
   if(!p.raison.trim()||!p.invalidation.trim()){msg.textContent='Écris ta raison et ce qui invaliderait l\'idée : c\'est la partie la plus utile du plan.';return}
   plans=plans||{plans:[]};plans.plans=plans.plans||[];
-  plans.plans.push({id:Date.now().toString(36),t:p.t,devise:p.devise,entree:num(p.entree),stop:num(p.stop),objectif:num(p.objectif),horizon:p.horizon,raison:p.raison.trim(),invalidation:p.invalidation.trim(),qte:Z.qInt>=1?Z.qInt:+Z.qFrac.toFixed(3),risqueEur:Z.riskEur,rr:Z.rr,statut:'prevu',cree:TODAY});
+  plans.plans.push({id:Date.now().toString(36),t:p.t,devise:p.devise,entree:num(p.entree),stop:num(p.stop),objectif:num(p.objectif),horizon:p.horizon,raison:p.raison.trim(),invalidation:p.invalidation.trim(),qte:Z.qInt>=1?Z.qInt:+Z.qFrac.toFixed(3),risqueEur:Z.riskEur,rr:Z.rr,statut:'prevu',cree:TODAY,...(planIdee&&planIdee.t===p.t?{ideeId:planIdee.id}:{})});planIdee=null;
   e.target.reset();$('#pl-sug').textContent='';msg.textContent='Plan enregistré dans « Mes plans ».';savePlans();renderPlanCalc()};
 setInterval(()=>{if(plans){renderPlans()}},60000);
-$('#j-form').onsubmit=async e=>{e.preventDefault();const r=$('#j-r').value.trim();if(!r)return;const t=$('#j-t').value.trim().toUpperCase(),dir=+$('#j-s').value,h=+$('#j-h').value;
-  if(dir&&!t){$('#j-out').innerHTML='<p class="warn">Indique le ticker pour que le pari soit mesuré.</p>';return}
-  const btn=e.submitter||e.target.querySelector('button');if(btn)btn.disabled=true;
-  const E={date:TODAY,t,action:$('#j-a').value,prix:$('#j-p').value,raison:r,invalidation:$('#j-i').value.trim(),relire:$('#j-d').value||''};
-  if(dir){E.dir=dir;E.h=h;try{const[q,b]=await Promise.all([ficheQuote(t),ficheQuote('QQQ')]);if(q&&q.p&&b&&b.p){E.e={p:q.p,b:b.p,at:new Date().toISOString()};if(!E.prix)E.prix=String(q.p)}}catch(x){}
-    if(!E.relire)E.relire=dPlus(h<=1?1:h<=5?7:14)}
-  journal=journal||{entries:[]};journal.entries=journal.entries||[];journal.entries.push(E);if(db)try{await db.doc('journal/main').set(journal)}catch(x){}
-  if(btn)btn.disabled=false;e.target.reset();$('#j-out').innerHTML=dir&&!E.e?'<p class="warn">Cours introuvable pour '+esc(t)+' : l\'idée est notée mais ne pourra pas être mesurée.</p>':'';renderJournal();feedSoon()};
-$('#j-chal').onclick=e=>{const r=$('#j-r').value.trim();if(!r)return;const t=$('#j-t').value.trim().toUpperCase();ask(`Je m'apprête à noter dans mon journal : action « ${$('#j-a').value} » sur ${t||'un titre'}, raison : « ${r} », invalidation : « ${$('#j-i').value.trim()||'non précisée'} ». Données stockées : ${JSON.stringify({fond:fonds[t]&&fonds[t].ov||null,technique:cIdx&&cIdx[t]||null,macro:macro&&macro.regime||null})}.
-En 5 à 8 lignes : est-ce que ma raison est vérifiable, mon invalidation est-elle un fait mesurable, et quelle question devrais-je me poser avant d'agir ? Ne dis pas quoi faire.`,$('#j-out'),e.target)};
 renderWL();renderCal();renderJournal();
 
 /* ================= ROUTINE QUOTIDIENNE : fil « Aujourd'hui », pourquoi ça bouge, notion du jour, suivi des idées et du scanner ================= */
@@ -3290,7 +3280,14 @@ let learn=lsGet('desk-learn',{cartes:{},jours:{}});learn.cartes=learn.cartes||{}
 const LEIT=[0,1,3,7,14,30,60]; // jours avant la prochaine révision selon la boîte (1 à 6)
 let qzAns={},lnSaveT=null;
 apInit({learn,learnSave,LEIT,addDays,TODAY,esc,$,rtMark,seedRand,isWeekday,srvUrl,md}); // moteur d'Apprendre (apprendre/app.js)
+if(window.etInit)etInit({$,esc,shortD,libKey,db:()=>db,current:()=>current,libIdxAll:()=>libIdxAll,renderLib}); // notes en étoiles (etoiles.js)
 if(window.conInit)conInit({$,esc,fmt,big,shortD,libKey,FHP,openTicker,db:()=>db,current:()=>current,sub:()=>sub,setSub:v=>{sub=v},wl:()=>wl,libIdxAll:()=>libIdxAll}); // comparateur de concurrents (concurrents.js)
+if(window.idInit)idInit({$,esc,fmt,pct,shortD,FHP,libKey,tLocal,srvUrl,yParse,findItem,ySym,mesureHtml,db:()=>db,cal:()=>cal,jours:()=>jDocs,plans:()=>plans,dansWl:t=>!!findItem(t),
+  nomDe:t=>{const i=findItem(t);return i?fullName(i):((libIdxAll&&libIdxAll.items||{})[t]||{}).nom||''},yfix:t=>YFIX[t],recents:()=>[current,location.hash==='#watchlist'?tvChartT:null,...allItems().filter(i=>i.k==='stock').map(i=>i.t)].filter(Boolean),
+  quote:(t,neuf)=>{if(neuf)delete FQ[t];return ficheQuote(t)},plan:planDepuisIdee,
+  alertePossible:y=>{const S=new Set(((alerts&&alerts.items)||[]).filter(a=>!a.hit&&!a.pause&&!(a.exp&&Date.parse(a.exp)<=Date.now())).map(a=>a.y||a.t));return S.has(y)||S.size<12}, // le serveur surveille 15 titres au plus
+  alerte:a=>alOp(v=>v.items.push(a)),alerteFin:id=>alOp(v=>{v.items=v.items.filter(a=>a.id!==id)}),
+  agenda:t=>{location.hash='agenda';setTimeout(()=>{const q=$('#agj-q');if(q.hidden)$('#agj-s').click();q.value=t;q.dispatchEvent(new Event('input'));q.blur()},80)}}); // idées et leur bilan (idees.js)
 if(window.tsInit)tsInit({$,esc,srvUrl,ySym,getWl:()=>wl,getLib:()=>libIdx}); // testeur de règles (testeur/app.js)
 setTimeout(()=>{try{renderNotions()}catch(e){}},0);
 function learnSave(){lsSet('desk-learn',learn);clearTimeout(lnSaveT);lnSaveT=setTimeout(()=>{const lim=addDays(TODAY,-60);for(const d of Object.keys(learn.jours))if(d<lim)delete learn.jours[d];if(db)db.doc('learn/main').set(learn).catch(()=>{})},3000)}
@@ -3459,7 +3456,7 @@ let whyFor='';
 let whyT='';
 function ficheWhy(t,q){const box=$('#why-box');if(!box||!q||!q.pc)return;const ch=(q.p/q.pc-1)*100;const mv=mvtOf(t);if(!MVJ.at)mvLoad();
   if(Math.abs(ch)<3&&!(mv&&mv.donnees.verdict==='propre')){box.innerHTML='';whyFor='';return}const k=t+Math.round(ch)+(mv?mv.donnees.a:'');if(whyFor===k)return;whyFor=k;whyT=t;
-  box.innerHTML='<div class="card" style="margin:10px 0">'+bougeHtml(t,ch,true)+'<div class="row" style="margin-top:8px"><button class="ghost" data-idea="'+esc(t)+'">Noter une idée sur '+esc(t)+'</button></div></div>';fillNews(box);trFill(box)}
+  box.innerHTML='<div class="card" style="margin:10px 0">'+bougeHtml(t,ch,true)+'<div class="row" style="margin-top:8px"><button class="ghost" data-idn="'+esc(t)+'">Noter une idée sur '+esc(t)+'</button></div></div>';fillNews(box);trFill(box)}
 
 /* ---------- « Ça bouge » sur le journal (refonte, étape 4, 7 déc. 2026) ----------
    Le veilleur (scripts/mouvements.py) écrit toutes les 5 min un événement « mouvement » par titre qui bouge :
@@ -3540,31 +3537,7 @@ function bougeHtml(t,ch,head){const e=mvtOf(t);if(!MVJ.at)mvLoad();
   const P=pqOf(e);return hd+pqHtml(P,e)+(P?'<details class="fc-more"><summary class="small">Le calcul en détail (marché, groupe, heure du décrochage)</summary>'+mvtHtml(e,ch,true)+'</details>':mvtHtml(e,ch,false))+old}
 document.addEventListener('toggle',ev=>{const x=ev.target;if(!x.matches||!x.matches('details[data-mvold]')||!x.open)return;const b=x.querySelector('.mvold');if(b&&!b.dataset.f){b.dataset.f=1;b.innerHTML=whyHtml(x.dataset.mvold,+x.dataset.ch||0,false);fillNews(b)}},true);
 setInterval(()=>{if(document.visibilityState==='visible')mvLoad()},180000);
-/* ---------- suivi des idées du journal : mesure à J+1, J+5, J+10 contre QQQ ---------- */
-const HZ_IDEE=[1,5,10];
-function nyParts(iso){const d=new Date(iso);const f=new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York'}).format(d);const h=+new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',hour:'numeric',hour12:false}).format(d)%24;return{d:f,late:h>=16}}
-const TSC={};
-async function tdCloses(t){const k='desk-ts:'+t;const c=TSC[t]||lsGet(k,null);if(c&&c.d===TODAY)return c.v;const key=DESK_CFG.get().tdKey;if(!key)return[];let v=[];
-  try{const j=await (await fetch('https://api.twelvedata.com/time_series?symbol='+encodeURIComponent(TDSYM[t]||t)+'&interval=1day&outputsize=40&apikey='+encodeURIComponent(key))).json();v=(j.values||[]).map(x=>[String(x.datetime).slice(0,10),+x.close]).filter(x=>isFinite(x[1])).reverse();tdCount(1)}catch(e){}
-  TSC[t]={d:TODAY,v};lsSet(k,TSC[t]);return v}
-async function closesOf(t){const C=await getChart(t);let a=C&&C.d?C.d.filter(r=>r&&r[4]!=null).map(r=>[r[0],+r[4]]):[];if(!a.length||a[a.length-1][0]<nyLastSession()){const v=await tdCloses(t);if(v.length)a=v}
-  const ss=nySession();return a.filter(r=>r[0]<nyToday()||ss==='post'||ss==='closed'&&r[0]<=nyLastSession())}
-let evalBusy=false;
-async function evalIdees(){if(evalBusy||!journal||!journal.entries)return;evalBusy=true;let chg=false;
-  try{for(const e of journal.entries){if(!e.dir||!e.e||!e.e.p||!e.e.b||!e.t)continue;const H=HZ_IDEE.filter(h=>h<=(e.h||5));if(H.every(h=>e.m&&e.m[h]))continue;
-    const n0=nyParts(e.e.at);const[A,B]=await Promise.all([closesOf(e.t),closesOf('QQQ')]);const bm=Object.fromEntries(B);const S=A.filter(r=>r[0]>n0.d||(r[0]===n0.d&&!n0.late));
-    for(const h of H){if(e.m&&e.m[h])continue;const f=S[h-1];if(!f||bm[f[0]]==null)continue;const r=(f[1]/e.e.p-1)*100,b=(bm[f[0]]/e.e.b-1)*100;(e.m=e.m||{})[h]={d:f[0],r:+r.toFixed(2),b:+b.toFixed(2),x:+(r-b).toFixed(2)};chg=true}}}
-  catch(x){}finally{evalBusy=false}
-  if(chg){await saveJournal();feedSoon()}}
-function ideeStats(){const E=((journal&&journal.entries)||[]).filter(e=>e.dir&&e.m);const out={};for(const h of HZ_IDEE){const L=E.filter(e=>e.m[h]);if(!L.length)continue;const ex=L.map(e=>e.m[h].x*e.dir);out[h]={n:L.length,ecart:ex.reduce((a,b)=>a+b,0)/L.length,justes:Math.round(100*ex.filter(v=>v>0).length/L.length)}}return out}
-const jSens=d=>d>0?'hausse':d<0?'baisse':'';
-function ideeHtml(e){if(!e.dir)return'';const H=HZ_IDEE.filter(h=>h<=(e.h||5));
-  return'<br><span class="small"><b>Pari : '+jSens(e.dir)+'</b> sur '+(e.h||5)+' séance'+((e.h||5)>1?'s':'')+(e.e&&e.e.p?' · relevé '+fmt(e.e.p,e.e.p<10?3:2)+(e.e.b?' (QQQ '+fmt(e.e.b)+')':''):' · cours non relevé, mesure impossible')+'</span>'
-    +(e.e&&e.e.p?'<span class="mz">'+H.map(h=>{const m=e.m&&e.m[h];if(!m)return'<span class="tag">J+'+h+' : à venir</span>';const ok=m.x*e.dir>0;return'<span class="tag '+(ok?'up':'down')+'" title="Titre '+pct(m.r,1)+', QQQ '+pct(m.b,1)+' (clôture du '+esc(shortD(m.d))+')">J+'+h+' : '+pct(m.r,1)+' · écart '+pct(m.x,1)+' '+(ok?'✓':'✗')+'</span>'}).join('')+'</span>':'')}
-function jStatsHtml(){const I=ideeStats(),S=suiviDoc&&suiviDoc.stats||{};const hs=HZ_IDEE.filter(h=>I[h]||(S[h]&&S[h].tous));if(!hs.length)return'';
-  const cell=x=>x?'<b class="'+cls(x.ecart)+'">'+pct(x.ecart,1)+'</b> · '+(x.justes!=null?x.justes+' % justes':'')+' <span class="small muted">('+x.n+')</span>':'<span class="small muted">pas encore</span>';
-  return'<div class="scroll"><table class="tbl"><thead><tr><th>Horizon</th><th>Tes idées</th><th>Scanner</th></tr></thead><tbody>'+hs.map(h=>'<tr><td>J+'+h+'</td><td>'+cell(I[h])+'</td><td>'+cell(S[h]&&S[h].tous)+'</td></tr>').join('')+'</tbody></table></div><p class="small muted">Écart moyen contre QQQ, dans le sens du pari (positif = mieux que le marché). Entre parenthèses : nombre de mesures. Le but : un écart positif et stable sur beaucoup de mesures.</p>'}
-
+const HZ_IDEE=[1,5,10]; // horizons de mesure du scanner, en séances
 /* ---------- suivi des signaux du scanner (data/meta/suivi.json, calculé chaque soir par scripts/scanner.py) ---------- */
 let suiviDoc=null;
 /* ---------- bilan rétrospectif (data/meta/retro.json, calculé par scripts/retro.py sur GitHub Actions) ---------- */
@@ -3856,20 +3829,16 @@ function renderFeed(){const box=$('#feed');if(!box||!feedPret)return;
       +(P?'<div class="recap pq"><p class="rc-k">Pourquoi</p><p class="rc-r" style="font-weight:600">'+esc(P.cause.texte)+'</p>'+pqSrc(P.cause.source,true)+'</div>':'<p class="small muted">Pas de nouvelle propre à ces titres : la cause est commune à leur secteur, sa source précise n\'est pas encore établie.</p>')
       +'<div class="row" style="flex-wrap:wrap;gap:6px;margin-top:6px">'+chips(S.L)+'</div>'))}
   const sc=x=>x.e?Math.max(Math.abs(x.e.donnees.anormal)*1.5,Math.abs(x.c)):Math.abs(x.c);
-  propres.sort((a,b)=>sc(b)-sc(a)).slice(0,5).forEach(x=>C.push(fc('mv'+x.i.t,'Pourquoi ça bouge · pour sa propre raison','<div class="row sp" style="gap:8px"><h3 style="margin:0"><button class="chip" data-t="'+esc(x.i.t)+'">'+esc(x.i.t)+'</button> <span class="small muted">'+esc(fullName(x.i)||'')+'</span></h3><span class="fc-big '+cls(x.c)+'">'+pct(x.c,1)+'</span></div>'+bougeHtml(x.i.t,x.c,false)+'<div class="row" style="margin-top:6px"><button class="ghost" data-idea="'+esc(x.i.t)+'">Noter une idée</button></div>')));
+  propres.sort((a,b)=>sc(b)-sc(a)).slice(0,5).forEach(x=>C.push(fc('mv'+x.i.t,'Pourquoi ça bouge · pour sa propre raison','<div class="row sp" style="gap:8px"><h3 style="margin:0"><button class="chip" data-t="'+esc(x.i.t)+'">'+esc(x.i.t)+'</button> <span class="small muted">'+esc(fullName(x.i)||'')+'</span></h3><span class="fc-big '+cls(x.c)+'">'+pct(x.c,1)+'</span></div>'+bougeHtml(x.i.t,x.c,false)+'<div class="row" style="margin-top:6px"><button class="ghost" data-idn="'+esc(x.i.t)+'">Noter une idée</button></div>')));
   if(!big.length&&mv.length){const top=[...mv].sort((a,b)=>Math.abs(b.c)-Math.abs(a.c))[0];C.push(fc('mv0','Ça bouge · ta watchlist','<h3>Rien ne bouge de plus de 3 %</h3><p class="small">Plus forte variation : <button class="chip" data-t="'+esc(top.i.t)+'">'+esc(top.i.t)+'</button> <b class="'+cls(top.c)+'">'+pct(top.c,1)+'</b>. Un marché calme, c\'est le moment d\'étudier une fiche plutôt que d\'agir.</p>'))}
   /* 3. résultats de la watchlist aujourd'hui ou demain */
   const wlT=new Set(allItems().map(i=>i.t));const rs=((cal&&cal.rows)||[]).filter(r=>wlT.has(r.s)&&r.d&&days(r.d)>=0&&days(r.d)<=1);
   if(rs.length)C.push(fc('res','Résultats · ta watchlist','<h3>'+rs.length+' publication'+(rs.length>1?'s':'')+' '+(rs.every(r=>days(r.d)===0)?'aujourd\'hui':'aujourd\'hui ou demain')+'</h3>'+rs.slice(0,4).map(r=>{const b=((brief&&brief.resultats)||[]).find(x=>x.ticker===r.s);return'<p><button class="chip" data-t="'+esc(r.s)+'">'+esc(r.s)+'</button> <span class="small">'+(days(r.d)===0?'aujourd\'hui':'demain')+', '+esc(tmLabel(r.tm||'').toLowerCase())+(r.est?', BPA attendu '+esc(r.est)+' $':'')+'</span>'+(b&&b.aSurveiller?'<br><span class="small">'+esc(b.aSurveiller)+'</span>':'')+'</p>'}).join('')+'<p class="small muted" style="margin:4px 0 0">Le marché réagit à l\'écart avec l\'attendu et à la prévision (guidance), pas au chiffre seul.</p>'));
   /* 4. scanner */
-  if(scanDoc&&scanDoc.retenus&&scanDoc.retenus.length){const x=scanDoc.retenus[0];C.push(fc('sc'+x.t,'Scanner · '+esc(shortD(scanDoc.date)),'<h3><button class="chip" data-t="'+esc(x.t)+'">'+esc(x.t)+'</button> <span class="small muted">'+esc(x.nom||'')+'</span></h3><p>'+esc(x.raison)+'</p>'+(scanDoc.retenus.length>1?'<p class="small">Aussi : '+scanDoc.retenus.slice(1).map(y=>'<button class="chip" data-t="'+esc(y.t)+'">'+esc(y.t)+'</button>').join(' ')+'</p>':'')+suiviScanHtml()+'<div class="row" style="margin-top:6px"><button class="ghost" data-idea="'+esc(x.t)+'">Noter une idée</button></div>'))}
+  if(scanDoc&&scanDoc.retenus&&scanDoc.retenus.length){const x=scanDoc.retenus[0];C.push(fc('sc'+x.t,'Scanner · '+esc(shortD(scanDoc.date)),'<h3><button class="chip" data-t="'+esc(x.t)+'">'+esc(x.t)+'</button> <span class="small muted">'+esc(x.nom||'')+'</span></h3><p>'+esc(x.raison)+'</p>'+(scanDoc.retenus.length>1?'<p class="small">Aussi : '+scanDoc.retenus.slice(1).map(y=>'<button class="chip" data-t="'+esc(y.t)+'">'+esc(y.t)+'</button>').join(' ')+'</p>':'')+suiviScanHtml()+'<div class="row" style="margin-top:6px"><button class="ghost" data-idty="scanner" data-idn="'+esc(x.t)+'">Noter une idée</button></div>'))}
   /* 4 bis. veille événements : réaction aux résultats, initiés, dépêches */
   try{initFeed(C)}catch(e){}
   try{veFeed(C)}catch(e){}
-  /* 5. tes idées en cours */
-  const ID=((journal&&journal.entries)||[]).filter(e=>e.dir&&e.e&&e.e.p);const enCours=ID.filter(e=>!HZ_IDEE.filter(h=>h<=(e.h||5)).every(h=>e.m&&e.m[h]));
-  const rec=ID.filter(e=>e.m&&Object.values(e.m).some(m=>days(m.d)>=-4)).slice(-3);
-  if(rec.length||enCours.length)C.push(fc('id','Tes idées · mesurées contre QQQ','<h3>'+enCours.length+' idée'+(enCours.length>1?'s':'')+' en cours</h3>'+rec.map(e=>'<p style="margin:6px 0"><button class="chip" data-t="'+esc(e.t)+'">'+esc(e.t)+'</button> '+ideeHtml(e)+'</p>').join('')+'<p class="small" style="margin:6px 0 0"><a href="#portefeuille" data-goj>Journal et bilan</a></p>'));
   /* 6. notion du jour */
   C.push(fcPile('notion','<article class="fc sc-carte" data-fc="notion" id="fc-notion"></article>'));
   /* 7. à retenir de la dernière séance */
@@ -3886,7 +3855,6 @@ setInterval(()=>{if(location.hash===''||location.hash==='#jour')renderFeed()},60
 /* ---------- interactions ---------- */
 document.addEventListener('click',e=>{
   const qa=e.target.closest('[data-qa]');if(qa){const[i,k,m]=qa.dataset.qa.split(':').map(Number);qzAnswer(i,k,m);return}
-  const id=e.target.closest('[data-idea]');if(id){const t=id.dataset.idea;location.hash='portefeuille';setTimeout(()=>{$('#j-t').value=t;$('#j-a').value='Idée';$('#j-s').value='1';const f=$('#j-form');f.scrollIntoView({behavior:'smooth',block:'center'});$('#j-r').focus()},80);return}
   const rt=e.target.closest('[data-rt]');if(rt){const k=rt.dataset.rt;if(k==='notion'){e.preventDefault();const el=$('#fc-notion');const dd=el&&el.closest('details');if(dd)dd.open=true;if(el)el.scrollIntoView({behavior:'smooth',block:'start'})}return}
 },true);
 document.addEventListener('toggle',e=>{if(e.target.matches&&e.target.matches('[data-agd]')&&e.target.open)rtMark('agenda')},true);
@@ -3971,12 +3939,12 @@ document.addEventListener('click',e=>{const d=$('#sante-dot'),p=$('#sante-pop');
   db.doc('meta/pistes').onSnapshot(s=>{pistesDoc=s.exists?s.data():null;renderBonjour()},()=>{renderBonjour()});
   db.doc('meta/inities').onSnapshot(s=>{initDoc=s.exists?s.data():null;renderInit();try{renderBonjour()}catch(x){}feedSoon();if(current&&location.hash==='#titre')try{ficheInit(current)}catch(x){}},()=>{});
   db.doc('meta/retro').get().then(s=>{retroDoc=s.exists?JSON.parse(JSON.stringify(s.data())):null;renderScan()}).catch(()=>{});
-  db.doc('meta/suivi').onSnapshot(s=>{suiviDoc=s.exists?s.data():null;renderScan();renderJournal();feedSoon()},()=>{});
+  db.doc('meta/suivi').onSnapshot(s=>{suiviDoc=s.exists?s.data():null;renderScan();feedSoon()},()=>{});
   db.doc('meta/meteo').onSnapshot(s=>{meteoDoc=s.exists?s.data():null;try{renderMeteo(meteoDoc);renderBonjour()}catch(x){}},()=>{});
   db.doc('meta/compteurs').onSnapshot(s=>{cptDoc=s.exists?s.data():null;try{renderFrais()}catch(x){}},()=>{});
   db.doc('meta/sante').onSnapshot(s=>{santeDoc=s.exists?s.data():null;try{renderFrais()}catch(x){}},()=>{});
-  db.doc('meta/mesure').onSnapshot(s=>{mesureDoc=s.exists?s.data():null;renderScan();renderJournal()},()=>{});
-  routineLoad();learnLoad();
+  db.doc('meta/mesure').onSnapshot(s=>{mesureDoc=s.exists?s.data():null;renderScan();if(window.idRendre)idRendre()},()=>{});
+  routineLoad();learnLoad();if(window.idBrancher)idBrancher();
   setTimeout(()=>{try{renderFrais()}catch(e){}},5000);
   db.doc('meta/chartsIndex').onSnapshot(s=>{cIdx=s.exists?JSON.parse(JSON.stringify(s.data().items||{})):{};cSans=s.exists&&Array.isArray(s.data().sansHisto)?s.data().sansHisto.slice():[];renderWL();renderMovers()},()=>{});
   const loadWL=async()=>{try{const w=await db.doc('watchlist/main').get();wl=w.exists?JSON.parse(JSON.stringify(w.data())):{sections:[{name:'Ma liste',items:[]}]};wlErr=null}catch(e){wlErr=(window.DESK_LASTERR||e.message||String(e));if(!wl)wl=null;setTimeout(()=>loadWL().then(()=>{renderWL()}),30000)}};
@@ -3993,7 +3961,7 @@ document.addEventListener('click',e=>{const d=$('#sante-dot'),p=$('#sante-pop');
   plans.plans=plans.plans||[];
   try{const a=await db.doc('alerts/main').get();alerts=a.exists?JSON.parse(JSON.stringify(a.data())):{items:[]}}catch(e){alerts={items:[]}}alerts.items=alerts.items||[];renderAlerts();
   await Promise.all([...new Set(plans.plans.map(p=>p.t))].map(t=>getChart(t)));
-  renderCal();renderPF();renderJournal();renderPlans();renderPlanCalc();feedPret=true;feedSoon();setTimeout(evalIdees,3000);setInterval(evalIdees,30*60000);
+  renderCal();renderPF();renderJournal();renderPlans();renderPlanCalc();feedPret=true;feedSoon();
   // précharge les fondamentaux des pairs pour les comparaisons
   try{const fi=await db.doc('meta/fondIndex').get();if(fi.exists)for(const t of fi.data().tickers||[])getFond(t)}catch(e){}
   if(mcp)loadCal(false);else $('#cal-meta').textContent='Connecteurs indisponibles dans cette vue.';

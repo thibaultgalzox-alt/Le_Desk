@@ -4,7 +4,7 @@
 Trois portefeuilles fictifs, reconstruits séance par séance avec les cours Yahoo :
   - scanner : chaque signal du scanner (data/meta/suivi.json) pris dans le sens de sa lecture, gardé 5 séances ;
   - retenus : les 5 retenus du jour seulement ;
-  - idees   : les idées notées dans le journal (data/journal/main.json), gardées le nombre de séances du pari ;
+  - idees   : les idées notées dans « Mes idées » (data/idees/main.json), gardées jusqu'à leur échéance ;
   - inities : les grappes d'achats d'initiés (data/meta/inities.json, branche donnees-inities), gardées 10 séances.
 Poids égal entre les positions ouvertes, 0 % les jours sans position, frais du moteur commun (mesure_commune.py).
 
@@ -44,12 +44,12 @@ KF = "https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/ftp/"
 ETF = ["QQQ", "SPY", "IWM", "IWD", "IWF", "MTUM"]
 ERREURS, SOURCES = [], {}
 YAHOO_DIRECT = True
-NOMS = {"scanner": "Scanner, tous les signaux", "retenus": "Scanner, les 5 retenus", "idees": "Tes idées du journal",
+NOMS = {"scanner": "Scanner, tous les signaux", "retenus": "Scanner, les 5 retenus", "idees": "Tes idées",
         "inities": "Achats d'initiés groupés"}
 FACT = {"mkt": "Marché", "smb": "Petites capitalisations", "hml": "Valeur (titres bon marché)", "mom": "Momentum (gagnants récents)",
         "rev": "Retournement à court terme"}
 
-METHODE = ("Portefeuilles fictifs : chaque signal est pris à l'ouverture de la séance qui suit (le cours noté pour une idée du journal), "
+METHODE = ("Portefeuilles fictifs : chaque signal est pris à l'ouverture de la séance qui suit (le cours noté pour une de tes idées), "
            "dans le sens de sa lecture (une lecture baissière compte comme une vente à découvert), gardé 5 séances (10 pour les initiés, "
            "la durée du pari pour une idée), poids égal entre les positions ouvertes, 0 % les jours sans position, " + mc.texte_frais() + ". "
            "Écarts jugés avec le t de Newey-West (positions qui se chevauchent) et un bootstrap par blocs. " + mc.BIAIS_SURVIVANCE + " "
@@ -340,7 +340,7 @@ def main():
     if donnees.get("erreur"):
         ERREURS.append("mesure-donnees : " + str(donnees["erreur"]))
     SOURCES["Signaux du scanner"] = len(donnees.get("scanner") or [])
-    SOURCES["Idées du journal"] = len(donnees.get("idees") or [])
+    SOURCES["Tes idées"] = len(donnees.get("idees") or [])
     ini = []
     bi = get(f"https://raw.githubusercontent.com/{REPO}/donnees-inities/data/meta/inities.json")
     try:
