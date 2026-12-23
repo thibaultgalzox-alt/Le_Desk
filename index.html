@@ -576,6 +576,7 @@ document.querySelectorAll('details.tp').forEach(d=>{const k=d.dataset.k,b=d.quer
   <div class="seg big seg3" role="tablist" style="margin-bottom:14px"><a role="tab" class="segb" href="#titre">Un titre</a><a role="tab" class="segb on" href="#biblio">Bibliothèque</a><a role="tab" class="segb" href="#testeur">Testeur</a></div>
   <div class="row sp"><h2 style="margin:0">Bibliothèque</h2><span class="small" id="lb-meta">Chargement…</span></div>
   <div class="prog" aria-hidden="true"><span id="lb-bar"></span></div>
+  <div id="et-bib" style="margin-top:12px"></div>
   <div id="con-bib" style="margin-top:12px"></div>
   <div class="card" id="fia-card" style="margin-top:12px"><div class="row sp"><h3 style="margin:0">Fiabilité des données</h3><span class="small">Touche une case pour filtrer la liste</span></div>
     <div class="fia-k" id="fia-k"></div><div class="fia-bar" id="fia-bar" aria-hidden="true"></div>
@@ -590,8 +591,8 @@ document.querySelectorAll('details.tp').forEach(d=>{const k=d.dataset.k,b=d.quer
   <p class="muted">Une fiche par société : cours mensuels depuis le début des données, bénéfices par action trimestriels depuis les années 1990 pour les plus anciennes, comptes annuels récents, profil et chronologie. Le radar repère les sociétés qui méritent d'être étudiées selon des critères fixes et expliqués.</p>
   <div class="grid">
     <div>
-      <div class="card"><div class="row sp"><h3 style="margin:0">Toutes les fiches</h3><div class="row"><input id="lb-q" placeholder="Chercher" aria-label="Chercher une société" style="width:140px"><select id="lb-sec" aria-label="Secteur"><option value="">Tous secteurs</option></select><select id="lb-zone" aria-label="Zone"><option value="">Toutes zones</option><option value="us">États-Unis</option><option value="hors">Hors États-Unis</option></select><select id="lb-fia" aria-label="Fiabilité"><option value="">Toute fiabilité</option><option value="0">Sûr</option><option value="1">À éclaircir</option><option value="2">À refaire</option><option value="3">Non vérifié</option></select></div></div><div class="row sp" style="margin-top:6px"><span class="small" id="lb-count"></span><select id="lb-sort" aria-label="Trier par"><option value="score:-1">Tri : radar</option><option value="fia:1">Tri : plus fiables d'abord</option><option value="fia:-1">Tri : moins fiables d'abord</option><option value="t:1">Tri : ticker A à Z</option><option value="capi:-1">Tri : capitalisation</option><option value="per:1">Tri : PER croissant</option><option value="p12:-1">Tri : hausse sur 12 mois</option><option value="dd:1">Tri : plus loin du plus haut</option></select></div>
-        <div class="scroll" style="margin-top:8px"><table class="tbl" id="lb-tbl"><thead><tr><th data-sort="t">Société</th><th data-sort="fia">Fiabilité</th><th class="num" data-sort="per">PER</th><th class="num" data-sort="perPct">PER vs 10 ans</th><th class="num" data-sort="croissCa">Croiss. CA</th><th class="num" data-sort="margeOp">Marge op.</th><th class="num" data-sort="p12">12 mois</th><th class="num" data-sort="dd">Vs plus haut</th><th class="num" data-sort="score">Radar</th></tr></thead><tbody></tbody></table></div>
+      <div class="card"><div class="row sp"><h3 style="margin:0">Toutes les fiches</h3><div class="row"><input id="lb-q" placeholder="Chercher" aria-label="Chercher une société" style="width:140px"><select id="lb-sec" aria-label="Secteur"><option value="">Tous secteurs</option></select><select id="lb-zone" aria-label="Zone"><option value="">Toutes zones</option><option value="us">États-Unis</option><option value="hors">Hors États-Unis</option></select><select id="lb-et" aria-label="Étoiles"><option value="">Toutes les notes</option><option value="5">5 étoiles</option><option value="b5">5 étoiles sans le climat</option><option value="4">4 étoiles</option><option value="3">3 étoiles</option><option value="2">2 étoiles</option><option value="1">1 étoile</option></select><select id="lb-fia" aria-label="Fiabilité"><option value="">Toute fiabilité</option><option value="0">Sûr</option><option value="1">À éclaircir</option><option value="2">À refaire</option><option value="3">Non vérifié</option></select></div></div><div class="row sp" style="margin-top:6px"><span class="small" id="lb-count"></span><select id="lb-sort" aria-label="Trier par"><option value="score:-1">Tri : radar</option><option value="fia:1">Tri : plus fiables d'abord</option><option value="fia:-1">Tri : moins fiables d'abord</option><option value="t:1">Tri : ticker A à Z</option><option value="capi:-1">Tri : capitalisation</option><option value="per:1">Tri : PER croissant</option><option value="p12:-1">Tri : hausse sur 12 mois</option><option value="dd:1">Tri : plus loin du plus haut</option></select></div>
+        <div class="scroll" style="margin-top:8px"><table class="tbl" id="lb-tbl"><thead><tr><th data-sort="t">Société</th><th data-sort="et">Étoiles</th><th data-sort="fia">Fiabilité</th><th class="num" data-sort="per">PER</th><th class="num" data-sort="perPct">PER vs 10 ans</th><th class="num" data-sort="croissCa">Croiss. CA</th><th class="num" data-sort="margeOp">Marge op.</th><th class="num" data-sort="p12">12 mois</th><th class="num" data-sort="dd">Vs plus haut</th><th class="num" data-sort="score">Radar</th></tr></thead><tbody></tbody></table></div>
         <p class="small">Touche un en-tête pour trier. Touche une ligne pour ouvrir l'historique complet.</p>
       </div>
       <div class="card"><h3>Radar : à étudier</h3><div id="lb-radar"><div class="empty">Le radar se remplit au fur et à mesure des fiches.</div></div></div>
@@ -865,7 +866,7 @@ window.SwipeCarte={brancher:brancher,enCours:bloque};
 })();
 
 </script>
-<script src="apprendre/lib-1.js"></script><script src="apprendre/lib-2.js"></script><script src="apprendre/lib-3.js"></script><script src="apprendre/lib-4.js"></script><script src="apprendre/lib-5.js"></script><script src="apprendre/app.js"></script><script src="testeur/app.js"></script><script src="concurrents.js"></script><script src="idees.js"></script>
+<script src="apprendre/lib-1.js"></script><script src="apprendre/lib-2.js"></script><script src="apprendre/lib-3.js"></script><script src="apprendre/lib-4.js"></script><script src="apprendre/lib-5.js"></script><script src="apprendre/app.js"></script><script src="testeur/app.js"></script><script src="concurrents.js"></script><script src="etoiles.js"></script><script src="idees.js"></script>
 <script>
 {
 const $=s=>document.querySelector(s);
@@ -1973,6 +1974,7 @@ function renderTitre(t,it,C,F){whyFor='';
   const att=[...autoAttention(A,F),...((F&&F.these&&F.these.attention)||[])];
   $('#t-body').innerHTML=`
   ${titreHead(t,it,nm,A)}
+  <div id="et-box"></div>
   <div id="con-st"></div>
   <div id="id-st"></div>
   <div id="why-box"></div>
@@ -1992,7 +1994,7 @@ function renderTitre(t,it,C,F){whyFor='';
   if(sub==='tv')renderTV(t);
   ficheLive(t);
   $('#dec-go').onclick=e=>decision(t,e.target);
-  rxTitre(t);renderGraph(t,C,A,isMkt);renderFondTab(t,F,A,isMkt);renderThese(t,F,A);renderHist(t);renderCons(t,isMkt,it);if(window.conRendre)conRendre(t);if(window.idBande)idBande($('#id-st'),t);
+  rxTitre(t);renderGraph(t,C,A,isMkt);renderFondTab(t,F,A,isMkt);renderThese(t,F,A);renderHist(t);renderCons(t,isMkt,it);if(window.conRendre)conRendre(t);if(window.etRendre)etRendre(t);if(window.idBande)idBande($('#id-st'),t);
 }
 function renderGraph(t,C,A,isMkt){
   const box=$('#sub-graph');
@@ -2180,7 +2182,7 @@ function fiaBadge(r){const L=FIA[r.fia];return'<span class="pill '+L[0]+'" title
 function renderFia(all){const n=[0,0,0,0];all.forEach(r=>n[r.fia]++);const T=all.length||1,f=$('#lb-fia').value;
   $('#fia-k').innerHTML=[0,1,2,3].filter(i=>i<3||n[i]).map(i=>'<button class="fia-t'+(f===String(i)?' on':'')+'" data-fia="'+i+'"><b class="'+FIA[i][0]+'">'+n[i].toLocaleString('fr-FR')+'</b><span>'+FIA[i][1]+'</span><small>'+Math.round(n[i]/T*100)+' %</small></button>').join('');
   $('#fia-bar').innerHTML=[0,1,2,3].map(i=>n[i]?'<i class="'+FIA[i][0]+'" style="width:'+(n[i]/T*100)+'%"></i>':'').join('')}
-function renderLib(){try{renderSuivi()}catch(e){}if(window.conBib)conBib();
+function renderLib(){try{renderSuivi()}catch(e){}if(window.conBib)conBib();if(window.etBib)etBib();
   const items=(libIdxAll&&libIdxAll.items)||{};const U=(libMeta&&libMeta.univers)||[];const done=Object.keys(items);
   const nV=done.filter(t=>((items[t].verif||{}).statut)==='vert').length;
   $('#lb-meta').textContent=done.length.toLocaleString('fr-FR')+' fiche'+(done.length>1?'s':'')+' · '+nV.toLocaleString('fr-FR')+' vérifiée'+(nV>1?'s':'')+' sans écart, seules ouvertes'+(done.length>nV?' (les '+(done.length-nV).toLocaleString('fr-FR')+' autres s\'ouvrent dès leur passage au vert)':'');
@@ -2188,15 +2190,15 @@ function renderLib(){try{renderSuivi()}catch(e){}if(window.conBib)conBib();
   const secs=[...new Set(done.map(t=>items[t].secteur).filter(Boolean))].sort();const sel=$('#lb-sec');const cur=sel.value;
   sel.innerHTML='<option value="">Tous secteurs</option>'+secs.map(s=>`<option ${s===cur?'selected':''}>${esc(s)}</option>`).join('');
   const q=$('#lb-q').value.trim().toUpperCase();
-  const all=done.map(t=>({t,...items[t],fia:fiaOf(items[t].verif),err:fiaErr(items[t].verif)}));
+  const all=done.map(t=>({t,...items[t],et:window.etNote?etNote(t):null,fia:fiaOf(items[t].verif),err:fiaErr(items[t].verif)}));
   renderFia(all);
   const zone=$('#lb-zone').value,fiaF=$('#lb-fia').value;
-  let rows=all.filter(r=>libFiable(r)&&(!cur||r.secteur===cur)&&(!zone||(zone==='us')===!/\.[A-Z]{1,2}$/.test(r.t))&&(fiaF===''||r.fia===+fiaF)&&(!q||r.t.includes(q)||String(r.nom||'').toUpperCase().includes(q)));
+  let rows=all.filter(r=>libFiable(r)&&(!cur||r.secteur===cur)&&(!zone||(zone==='us')===!/\.[A-Z]{1,2}$/.test(r.t))&&(fiaF===''||r.fia===+fiaF)&&(!window.etFiltre||etFiltre(r.t,$('#lb-et').value))&&(!q||r.t.includes(q)||String(r.nom||'').toUpperCase().includes(q)));
   rows.sort((a,b)=>{const k=lbSort.k;const x=a[k],y=b[k];if(k==='t')return String(x).localeCompare(String(y))*lbSort.d;if(k==='fia')return((a.fia-b.fia)||(a.err-b.err))*lbSort.d;return((x??-1e9)-(y??-1e9))*lbSort.d});
   {const so=$('#lb-sort'),v=lbSort.k+':'+lbSort.d;so.value=[...so.options].some(o=>o.value===v)?v:'';}
   const nTot=rows.length;rows=rows.slice(0,lbMax);
   $('#lb-count').innerHTML=nTot.toLocaleString('fr-FR')+' fiche'+(nTot>1?'s':'')+(nTot>rows.length?' · '+rows.length+' affichées <button class="ghost" id="lb-more" style="min-height:30px;padding:2px 10px">Afficher 100 de plus</button>':'');
-  $('#lb-tbl tbody').innerHTML=rows.map(r=>`<tr data-t="${esc(r.t)}" data-hist="1"><td><span class="tk">${esc(r.t)}</span><span class="nm">${esc(r.nom||'')}</span></td><td style="white-space:nowrap">${fiaBadge(r)}</td><td class="num">${r.per!=null?fmt(r.per,1):'n.d.'}</td><td class="num">${r.perPct!=null?`<span class="pill ${r.perPct<=25?'up':r.perPct>=90?'warn':''}">${r.perPct} %</span>`:'n.d.'}</td><td class="num ${cls(r.croissCa)}">${pct(r.croissCa,0)}</td><td class="num">${r.margeOp!=null?fmt(r.margeOp,0)+' %':'n.d.'}</td><td class="num ${cls(r.p12)}">${pct(r.p12,0)}</td><td class="num ${cls(r.dd)}">${pct(r.dd,0)}</td><td class="num">${r.score?'<span class="pill up">'+r.score+'</span>':''}${r.alertes&&r.alertes.length?' <span class="pill warn">!</span>':''}</td></tr>`).join('')||'<tr><td colspan="9"><div class="empty">Aucune fiche pour l\'instant. La première série arrive avec la tâche du week-end.</div></td></tr>';
+  $('#lb-tbl tbody').innerHTML=rows.map(r=>`<tr data-t="${esc(r.t)}" data-hist="1"><td><span class="tk">${esc(r.t)}</span><span class="nm">${esc(r.nom||'')}</span></td><td>${window.etPill?etPill(r.t):''}</td><td style="white-space:nowrap">${fiaBadge(r)}</td><td class="num">${r.per!=null?fmt(r.per,1):'n.d.'}</td><td class="num">${r.perPct!=null?`<span class="pill ${r.perPct<=25?'up':r.perPct>=90?'warn':''}">${r.perPct} %</span>`:'n.d.'}</td><td class="num ${cls(r.croissCa)}">${pct(r.croissCa,0)}</td><td class="num">${r.margeOp!=null?fmt(r.margeOp,0)+' %':'n.d.'}</td><td class="num ${cls(r.p12)}">${pct(r.p12,0)}</td><td class="num ${cls(r.dd)}">${pct(r.dd,0)}</td><td class="num">${r.score?'<span class="pill up">'+r.score+'</span>':''}${r.alertes&&r.alertes.length?' <span class="pill warn">!</span>':''}</td></tr>`).join('')||'<tr><td colspan="10"><div class="empty">Aucune fiche pour l\'instant. La première série arrive avec la tâche du week-end.</div></td></tr>';
   const R=done.map(t=>({t,...items[t]})).filter(r=>r.score>0&&!libLocked(r.t)).sort((a,b)=>b.score-a.score);
   $('#lb-radar').innerHTML=R.length?R.map(r=>`<div class="note"><button class="chip" data-t="${esc(r.t)}" data-hist="1">${esc(r.t)}</button> <b>${esc(r.nom||'')}</b> · ${r.score} signal${r.score>1?'s':''}<br>${(r.signaux||[]).map(s=>'<span class="small">'+esc(s.titre)+'</span>').join('<br>')}${r.alertes&&r.alertes.length?'<br><span class="small warn">Alerte : '+r.alertes.map(a=>esc(a.titre)).join(', ')+'</span>':''}</div>`).join(''):'<div class="empty">'+(done.length?'Aucune fiche ne coche de signal pour l\'instant.':'Le radar se remplit au fur et à mesure des fiches.')+'</div>';
   const wait=(libMeta&&libMeta.ordre||[]).filter(t=>!items[t]);
@@ -3028,7 +3030,7 @@ $('#cfg-show')&&($('#cfg-show').onclick=e=>{const f=[...document.querySelectorAl
     let k=0;M.forEach((m,i)=>{const c=document.querySelector(m[2]);if(c&&c.getBoundingClientRect().top<=140)k=i});bs.forEach((b,i)=>b.classList.toggle('act',i===k))}
   bs.forEach((b,i)=>b.onclick=()=>{const c=document.querySelector(M[i][2]);if(c&&c.tagName==='DETAILS')c.open=true;if(c)c.scrollIntoView({behavior:'smooth',block:'start'})});
   addEventListener('scroll',()=>setTimeout(maj,0),{passive:true});addEventListener('hashchange',()=>setTimeout(maj,50));setInterval(maj,1000);setTimeout(maj,300)})();
-const DESK_VER='2026-12-23 b';
+const DESK_VER='2026-12-23 c';
 if('serviceWorker' in navigator&&location.protocol==='https:'){
   const hadCtl=!!navigator.serviceWorker.controller;let reloaded=false;
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadCtl&&!reloaded){reloaded=true;location.reload()}});
@@ -3218,7 +3220,7 @@ function titreHead(t,it,nm,A){
   if(!px)px='<div class="tprice"></div>';
   return'<div class="thead"><div class="tlogo">'+logo+'</div><div style="min-width:0"><h2>'+esc(name)+'</h2><div class="tsub"><b>'+esc(t)+'</b>'+(L&&L.secteur?'<span>'+esc(L.secteur)+'</span>':'')+(it?'<span>dans ta watchlist</span>':'')+'</div></div></div>'+px}
 $('#cal-refresh').onclick=()=>loadCal(true);
-$('#lb-q').oninput=()=>{lbMax=100;renderLib()};$('#lb-zone').onchange=$('#lb-fia').onchange=()=>{lbMax=100;renderLib()};$('#lb-sort').onchange=e=>{const [k,d]=e.target.value.split(':');lbSort={k,d:+d};lbMax=100;renderLib()};
+$('#lb-q').oninput=()=>{lbMax=100;renderLib()};$('#lb-zone').onchange=$('#lb-et').onchange=$('#lb-fia').onchange=()=>{lbMax=100;renderLib()};$('#lb-sort').onchange=e=>{const [k,d]=e.target.value.split(':');lbSort={k,d:+d};lbMax=100;renderLib()};
 document.addEventListener('click',e=>{const od=e.target.closest('[data-ocd]');if(od){ocDim=od.dataset.ocd;ocSel=null;renderOC();return}const ov=e.target.closest('[data-ocv]');if(ov){ocSel=ocSel===ov.dataset.ocv?null:ov.dataset.ocv;renderOC();if(ocSel){const d=$('#oc-det');if(d)d.scrollIntoView({behavior:'smooth',block:'nearest'})}return}});
 document.addEventListener('click',e=>{const b=e.target.closest('[data-fia]');if(b){const s=$('#lb-fia');s.value=s.value===b.dataset.fia?'':b.dataset.fia;lbMax=100;renderLib();$('#lb-tbl').scrollIntoView({behavior:'smooth',block:'start'});return}
   if(e.target.closest('#lb-more')){lbMax+=100;renderLib()}});
@@ -3278,6 +3280,7 @@ let learn=lsGet('desk-learn',{cartes:{},jours:{}});learn.cartes=learn.cartes||{}
 const LEIT=[0,1,3,7,14,30,60]; // jours avant la prochaine révision selon la boîte (1 à 6)
 let qzAns={},lnSaveT=null;
 apInit({learn,learnSave,LEIT,addDays,TODAY,esc,$,rtMark,seedRand,isWeekday,srvUrl,md}); // moteur d'Apprendre (apprendre/app.js)
+if(window.etInit)etInit({$,esc,shortD,libKey,db:()=>db,current:()=>current,libIdxAll:()=>libIdxAll,renderLib}); // notes en étoiles (etoiles.js)
 if(window.conInit)conInit({$,esc,fmt,big,shortD,libKey,FHP,openTicker,db:()=>db,current:()=>current,sub:()=>sub,setSub:v=>{sub=v},wl:()=>wl,libIdxAll:()=>libIdxAll}); // comparateur de concurrents (concurrents.js)
 if(window.idInit)idInit({$,esc,fmt,pct,shortD,FHP,libKey,tLocal,srvUrl,yParse,findItem,ySym,mesureHtml,db:()=>db,cal:()=>cal,jours:()=>jDocs,plans:()=>plans,dansWl:t=>!!findItem(t),
   nomDe:t=>{const i=findItem(t);return i?fullName(i):((libIdxAll&&libIdxAll.items||{})[t]||{}).nom||''},yfix:t=>YFIX[t],recents:()=>[current,location.hash==='#watchlist'?tvChartT:null,...allItems().filter(i=>i.k==='stock').map(i=>i.t)].filter(Boolean),
