@@ -769,7 +769,7 @@ def lire_europe(lib):
         ds = (web(f"{FX}/api/filings?filter[entity.identifier]={l}&page[size]=50", 2) or {}).get("data", [])
         ds = sorted([d["attributes"] for d in ds if d["attributes"].get("json_url")], key=lambda a: (a.get("period_end") or "", a.get("date_added") or ""), reverse=True)
         p = PREC.get(t)
-        if p and ds and p.get("json") == ds[0]["json_url"]:
+        if p and ds and p.get("json") == ds[0]["json_url"] and "annuel" in p:
             return t, p, "lu"          # même rapport qu'hier : pas de nouveau téléchargement
         for a in ds[:2]:
             j = web(FX + a["json_url"], 2)
