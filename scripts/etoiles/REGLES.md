@@ -29,6 +29,13 @@ P1 : les 5 étoiles battent l'univers à poids égaux ET SPY. P2 : les 1 étoile
 Un mois sans aucune 5 étoiles, l'argent de la cohorte reste en SPY.
 Même critère de réussite que plus bas. Benjamini-Hochberg sur 8 essais (P1, P2 et les 6 du second rang).
 
+### Essai de risque R, ajouté le 23 déc. 2026 après le développement mais AVANT l'ouverture de la période finale
+Le développement montre déjà que les étoiles ne trient pas les gains. Question distincte : trient-elles le DANGER ?
+Mesure : part des titres de chaque étoile qui perdent au moins 30 % dans les 6 mois (disparitions brutales comprises), contre l'univers du même mois.
+Réussite : en période finale, 1 étoile au-dessus de l'univers et 5 étoiles au-dessous, t de Newey-West (6 retards) >= 2 dans les deux cas,
+même signe sur le développement. Si c'est réussi, l'appli peut dire que la note trie le risque de forte chute, rien de plus.
+Précision : première cohorte en juin 2012 (il faut un an de comptes pour les critères de progrès).
+
 ## Test A : 60 ans, sans biais de survivance (Ken French, base CRSP, sociétés disparues comprises)
 - Portefeuilles 5x5 taille x critère : valorisation (BM), rentabilité (OP), investissement (INV), émissions d'actions (NI),
   accruals (AC), risque (VAR), dynamique 12-2. Seulement les deux plus grandes tranches de taille (4 et 5), pondération par capitalisation.
