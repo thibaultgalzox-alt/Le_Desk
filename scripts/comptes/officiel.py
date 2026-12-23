@@ -632,10 +632,12 @@ def eu_compte(faits):
     for f_, X in sorted(dur.items())[-3:]:
         gg = lambda ks: next((X[k] for k in ks if k in X), None)
         r_ = {"ca": gg(REVS), "mb": gg(["ifrs-full:GrossProfit"]), "ro": gg(["ifrs-full:ProfitLossFromOperatingActivities"]),
-              "rn": gg(["ifrs-full:ProfitLossAttributableToOwnersOfParent"]), "bpa": gg(["ifrs-full:DilutedEarningsLossPerShare", "ifrs-full:BasicEarningsLossPerShare"]),
+              "rn": gg(["ifrs-full:ProfitLossAttributableToOwnersOfParent", "ifrs-full:ProfitLoss"]), "bpa": gg(["ifrs-full:DilutedEarningsLossPerShare", "ifrs-full:BasicEarningsLossPerShare"]),
               "cfo": gg(["ifrs-full:CashFlowsFromUsedInOperatingActivities"]),
               "capex": gg(["ifrs-full:PurchaseOfPropertyPlantAndEquipmentClassifiedAsInvestingActivities", "ifrs-full:PurchaseOfPropertyPlantAndEquipment"])}
         r_ = {k: v for k, v in r_.items() if v is not None}
+        if "rn" in r_ and "ifrs-full:ProfitLossAttributableToOwnersOfParent" not in X:
+            r_["rnF"] = "ProfitLoss (ensemble, intérêts minoritaires inclus)"
         if r_:
             annuel[f_] = r_
     return {"fin": fin, "devise": dev, "ca": ca, "ligneCa": lca, "rn": rn, "bpa": bpa, "bpad": bpad, "capitaux": cap, "actions": nsh, "actionsMoy": wsh, "annuel": annuel}
