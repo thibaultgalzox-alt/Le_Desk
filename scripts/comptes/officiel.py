@@ -569,12 +569,17 @@ def web(url, essais=3, delai=45):
     return None
 
 
+SOC2 = re.compile(r"^(societe|europeenne|aktiengesellschaft|aktiebolag|aktiebolaget|publ|spa|sas|nv|bv|oyj|asa|plc|ag|kgaa|se|sa|ab|as|a|s)$")
+
+
 def norm(s):
-    s = re.sub(r"[^a-z0-9 ]", " ", (s or "").lower().replace("&", " "))
-    return " ".join(w for w in s.split() if not SOC.fullmatch(w))
+    import unicodedata
+    s = unicodedata.normalize("NFKD", (s or "").lower().replace("&", " ")).encode("ascii", "ignore").decode()   # Moët -> moet, L'Oréal -> l'oreal
+    s = re.sub(r"[^a-z0-9 ]", " ", s)
+    return " ".join(w for w in s.split() if not SOC.fullmatch(w) and not SOC2.fullmatch(w))
 
 
-RX_EU = re.compile(r"Revenue|Sales|Turnover|ProfitLoss|EarningsLossPerShare|Equity|NumberOfShares|WeightedAverage|Income$")
+RX_EU = re.compile(r"Revenue|Sales|Turnover|ProfitLoss|EarningsLossPerShare|Equity|NumberOfShares|WeightedAverage|Income$|GrossProfit|CashFlowsFromUsedInOperatingActivities|PurchaseOfPropertyPlantAndEquipment")
 REVS = ["ifrs-full:Revenue", "ifrs-full:RevenueFromContractsWithCustomers", "ifrs-full:RevenueFromSaleOfGoods"]
 
 def eu_compte(faits):
@@ -621,7 +626,21 @@ def eu_compte(faits):
         m = re.search(r"([A-Z]{3})$", u)
         if m:
             dev = m.group(1); break
-    return {"fin": fin, "devise": dev, "ca": ca, "ligneCa": lca, "rn": rn, "bpa": bpa, "bpad": bpad, "capitaux": cap, "actions": nsh, "actionsMoy": wsh}
+    # exercices du rapport (en général 2 : l'actuel et le précédent) pour remplir les comptes annuels de la fiche :
+    # seulement les lignes standard (pas la ligne « revenus » choisie pour une banque), jamais d'estimation
+    annuel = {}
+    for f_, X in sorted(dur.items())[-3:]:
+        gg = lambda ks: next((X[k] for k in ks if k in X), None)
+        r_ = {"ca": gg(REVS), "mb": gg(["ifrs-full:GrossProfit"]), "ro": gg(["ifrs-full:ProfitLossFromOperatingActivities"]),
+              "rn": gg(["ifrs-full:ProfitLossAttributableToOwnersOfParent", "ifrs-full:ProfitLoss"]), "bpa": gg(["ifrs-full:DilutedEarningsLossPerShare", "ifrs-full:BasicEarningsLossPerShare"]),
+              "cfo": gg(["ifrs-full:CashFlowsFromUsedInOperatingActivities"]),
+              "capex": gg(["ifrs-full:PurchaseOfPropertyPlantAndEquipmentClassifiedAsInvestingActivities", "ifrs-full:PurchaseOfPropertyPlantAndEquipment"])}
+        r_ = {k: v for k, v in r_.items() if v is not None}
+        if "rn" in r_ and "ifrs-full:ProfitLossAttributableToOwnersOfParent" not in X:
+            r_["rnF"] = "ProfitLoss (ensemble, intérêts minoritaires inclus)"
+        if r_:
+            annuel[f_] = r_
+    return {"fin": fin, "devise": dev, "ca": ca, "ligneCa": lca, "rn": rn, "bpa": bpa, "bpad": bpad, "capitaux": cap, "actions": nsh, "actionsMoy": wsh, "annuel": annuel}
 
 
 PREC = {}
@@ -757,7 +776,7 @@ def lire_europe(lib):
         ds = (web(f"{FX}/api/filings?filter[entity.identifier]={l}&page[size]=50", 2) or {}).get("data", [])
         ds = sorted([d["attributes"] for d in ds if d["attributes"].get("json_url")], key=lambda a: (a.get("period_end") or "", a.get("date_added") or ""), reverse=True)
         p = PREC.get(t)
-        if p and ds and p.get("json") == ds[0]["json_url"]:
+        if p and ds and p.get("json") == ds[0]["json_url"] and "annuel" in p:
             return t, p, "lu"          # même rapport qu'hier : pas de nouveau téléchargement
         for a in ds[:2]:
             j = web(FX + a["json_url"], 2)
