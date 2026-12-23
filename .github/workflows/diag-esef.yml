@@ -1,0 +1,22 @@
+name: Diagnostic lecture ESEF
+on:
+  workflow_dispatch:
+    inputs:
+      noms: { description: 'noms exacts séparés par |', default: 'SAP SE|Allianz SE|Siemens Aktiengesellschaft|Deutsche Telekom AG' }
+  push:
+    branches: ['claude/**']
+    paths: ['scripts/comptes/diag_esef.py', '.github/workflows/diag-esef.yml']
+permissions:
+  contents: read
+jobs:
+  diag:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: scripts
+      - name: Diagnostic
+        env:
+          NOMS: ${{ github.event.inputs.noms || 'SAP SE|Allianz SE|Siemens Aktiengesellschaft|Deutsche Telekom AG' }}
+        run: python3 scripts/comptes/diag_esef.py
