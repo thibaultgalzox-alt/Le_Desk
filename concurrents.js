@@ -110,7 +110,40 @@ function rendreBib(){const b=$('#con-bib');if(!b||!idx)return;
 /* ---------- Agenda : les concurrents de la société d'une carte, remplis à l'ouverture de la carte ---------- */
 async function rendreAg(ev){const b=ev.querySelector('.con-ag');if(!b||b.firstChild)return;await chargeIdx();if(!idx||b.firstChild)return;const t=b.dataset.cont,L=groupes(t);if(!L.length)return;
   const g=idx.g[L[0]];if(g.auto)return;const k=cle(t),A=g.m.filter(x=>x!==k&&nomIdx(x)!==nomIdx(k)).slice(0,8);if(!A.length)return;
-  b.innerHTML='<b>Ses concurrents ('+esc(min1(g.titre))+')</b><div class="con-ch">'+puces(A)+'<button class="chip" data-con="'+esc(t)+'">Comparer</button></div>'}
+  b.innerHTML='<b>Ses concurrents ('+esc(min1(g.titre))+')</b><div class="con-ch">'+puces(A)+'<button class="chip" data-con="'+esc(t)+'">Comparer</button></div>'+(b.dataset.conq?'<div class="con-rx"></div>':'');
+  if(b.dataset.conq)reactionConc(b.querySelector('.con-rx'),t,A.slice(0,6),b.dataset.conq)}
+
+/* ---------- Agenda : comment les concurrents ont bougé le jour des résultats de la société (nouvelles propres à une société seulement) ----------
+   Mesure brute des cours de clôture, sans IA. On compare chaque titre au Nasdaq 100 (ou à ses pairs hors États-Unis) pour ne pas prendre
+   la hausse de tout le marché pour une réaction. Jamais de cause affirmée : même séance ne veut pas dire même raison. */
+const usT=t=>!/[.=^]/.test(t);
+function jourReac(quand,t){const d=new Date(quand);if(isNaN(d))return null;
+  const us=usT(t),tz=us?'America/New_York':'Europe/Paris',lim=us?'16:00':'17:35';
+  const dj=d.toLocaleDateString('en-CA',{timeZone:tz}),hm=new Intl.DateTimeFormat('en-GB',{timeZone:tz,hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(d);
+  if(hm<lim)return dj;const n=new Date(dj+'T12:00:00Z');n.setUTCDate(n.getUTCDate()+1);return n.toISOString().slice(0,10)}
+const rapide=C=>{const m=new Map();(C&&C.d||[]).forEach(x=>m.set(x[0],x[4]));return m};
+/* rendement du jour j (clôture contre clôture précédente) et rendement ordinaire (médiane des écarts absolus sur les 60 séances d'avant) */
+function mesureJ(C,j,B){const d=(C&&C.d)||[];if(d.length<30)return null;let i=d.findIndex(x=>x[0]>=j);if(i<1)return null;
+  if(d[i][0]>j){const dd=(new Date(d[i][0])-new Date(j))/864e5;if(dd>4)return null}
+  const r=(k)=>d[k][4]/d[k-1][4]-1,bm=B&&rapide(B);
+  const ex=k=>{const v=r(k);if(!bm)return v;const a=bm.get(d[k][0]),b=bm.get(d[k-1][0]);return a&&b?v-(a/b-1):null};
+  const x=ex(i),rv=r(i);if(x==null)return null;const h=[];for(let k=Math.max(1,i-60);k<i;k++){const e=ex(k);if(e!=null)h.push(Math.abs(e))}
+  if(h.length<30)return null;h.sort((a,b)=>a-b);const typ=h[Math.floor(h.length/2)];return{j:d[i][0],ret:rv*100,ex:x*100,typ:typ*100}}
+async function reactionConc(box,t,A,quand){if(!box||!A0.chart)return;
+  const j=jourReac(quand,t);if(!j||j>new Date().toISOString().slice(0,10))return;
+  const us=usT(t),L=[t,...A];let B=null;
+  try{if(us)B=await A0.chart('QQQ');const Cs=await Promise.all(L.map(x=>A0.chart(x).catch(()=>null)));
+  const R=L.map((x,i)=>{const m=Cs[i]?mesureJ(Cs[i],j,B):null;return m&&m.j===j?{t:x,m}:null}).filter(Boolean);
+  if(!R.length||R[0].t!==t||R.length<3)return;   /* trop peu de données pour dire quoi que ce soit */
+  const peers=R.slice(1).sort((a,b)=>(a.m.ret)-(b.m.ret)),med=a=>{const v=a.map(x=>x.m.ret).sort((p,q)=>p-q),n=v.length;return n%2?v[(n-1)/2]:(v[n/2-1]+v[n/2])/2};
+  const mx=Math.max(...R.map(x=>Math.abs(x.m.ret)),.5),f=v=>(v>0?'+':v<0?'−':'')+fmt(Math.abs(v),2)+' %';
+  const hors=x=>x.m.typ>0&&Math.abs(x.m.ex)>=3*x.m.typ&&Math.abs(x.m.ex)>=1;
+  const bar=v=>'<span class="con-t"><i class="'+(v>=0?'n2':'n0')+'" style="width:'+Math.max(2,Math.round(Math.abs(v)/mx*100))+'%"></i></span>';
+  const row=(x,moi)=>'<button type="button" class="con-l'+(moi?' moi':'')+'" data-con="'+esc(x.t)+'"><span class="n">'+esc(nomIdx(x.t))+'</span>'+bar(x.m.ret)+'<span class="x">'+f(x.m.ret)+(hors(x)?' ⚠':'')+'</span></button>';
+  const nh=peers.filter(hors),jf=new Date(j+'T12:00:00Z').toLocaleDateString('fr-FR',{day:'numeric',month:'long',timeZone:'UTC'});
+  const mp=med(peers);
+  const verdict=nh.length?'Chez les concurrents, <b>'+esc(liste(nh.map(x=>nomIdx(x.t))))+'</b> '+(nh.length>1?'ont':'a')+' bougé de façon inhabituelle ce jour-là (au moins 3 fois l\'écart ordinaire avec '+(us?'le Nasdaq 100':'ses pairs')+').':'<b>Rien d\'inhabituel chez les concurrents</b> : ils ont bougé comme un jour ordinaire'+(us?', une fois enlevé le mouvement du Nasdaq 100.':'.');
+  box.innerHTML='<b>Le même jour chez ses concurrents</b> <span class="muted small">(séance du '+esc(jf)+', clôture contre clôture)</span><div style="margin-top:6px">'+row(R[0],1)+peers.map(x=>row(x)).join('')+'<div class="con-l"><span class="n muted">Concurrents (médiane)</span>'+bar(mp)+'<span class="x">'+f(mp)+'</span></div>'+(B&&B.d?(()=>{const m=mesureJ(B,j,null);return m&&m.j===j?'<div class="con-l"><span class="n muted">Nasdaq 100 (QQQ)</span>'+bar(m.ret)+'<span class="x">'+f(m.ret)+'</span></div>':''})():'')+'</div><p class="small" style="margin:8px 0 2px">'+verdict+'</p><p class="small muted" style="margin:0">Même séance ne veut pas dire même cause : une autre nouvelle ou le marché entier peut l\'expliquer. ⚠ = écart inhabituel. Mesure sans IA, pas un conseil.</p>'}catch(e){}}
 
 /* ---------- gestes ---------- */
 async function ouvrir(t,g){if(g)gid=g;A0.setSub('conc');await openTicker(t);const voir=()=>{const s=document.querySelector('#t-body .sub');if(s&&cur()===t.toUpperCase())s.scrollIntoView({block:'start'})};
