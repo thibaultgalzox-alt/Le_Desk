@@ -569,9 +569,14 @@ def web(url, essais=3, delai=45):
     return None
 
 
+SOC2 = re.compile(r"^(societe|europeenne|aktiengesellschaft|aktiebolag|aktiebolaget|publ|spa|sas|nv|bv|oyj|asa|plc|ag|kgaa|se|sa|ab|as|a|s)$")
+
+
 def norm(s):
-    s = re.sub(r"[^a-z0-9 ]", " ", (s or "").lower().replace("&", " "))
-    return " ".join(w for w in s.split() if not SOC.fullmatch(w))
+    import unicodedata
+    s = unicodedata.normalize("NFKD", (s or "").lower().replace("&", " ")).encode("ascii", "ignore").decode()   # Moët -> moet, L'Oréal -> l'oreal
+    s = re.sub(r"[^a-z0-9 ]", " ", s)
+    return " ".join(w for w in s.split() if not SOC.fullmatch(w) and not SOC2.fullmatch(w))
 
 
 RX_EU = re.compile(r"Revenue|Sales|Turnover|ProfitLoss|EarningsLossPerShare|Equity|NumberOfShares|WeightedAverage|Income$|GrossProfit|CashFlowsFromUsedInOperatingActivities|PurchaseOfPropertyPlantAndEquipment")
