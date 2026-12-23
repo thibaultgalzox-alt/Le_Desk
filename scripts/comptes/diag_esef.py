@@ -16,7 +16,7 @@ for nm in NOMS:
         continue
     ds = (o.web(f"{o.FX}/api/filings?filter[entity.identifier]={l}&page[size]=50", 2) or {}).get("data", [])
     ds = sorted([d["attributes"] for d in ds], key=lambda a: (a.get("period_end") or "", a.get("date_added") or ""), reverse=True)
-    print(len(ds), "dépôts :", [(a.get("period_end"), bool(a.get("json_url"))) for a in ds[:5]])
+    print(len(ds), "dépôts :", [(a.get("period_end"), (a.get("date_added") or "")[:10]) for a in ds[:8]])
     for a in [a for a in ds if a.get("json_url")][:2]:
         j = o.web(o.FX + a["json_url"], 2)
         if not j:
