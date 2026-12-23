@@ -773,7 +773,12 @@ def lire_europe(lib):
         l = lei.get(t) or ent.get(norm(it.get("nom")))
         if not l:
             return t, None, "sans_lei"
-        ds = (web(f"{FX}/api/filings?filter[entity.identifier]={l}&page[size]=50", 2) or {}).get("data", [])
+        ds = []
+        for _ in range(3):     # le registre répond parfois une liste vide pour une société qui a des dépôts (Hermès, 23 déc.) : redemander
+            ds = (web(f"{FX}/api/filings?filter[entity.identifier]={l}&page[size]=50", 2) or {}).get("data", [])
+            if ds:
+                break
+            time.sleep(4)
         ds = sorted([d["attributes"] for d in ds if d["attributes"].get("json_url")], key=lambda a: (a.get("period_end") or "", a.get("date_added") or ""), reverse=True)
         p = PREC.get(t)
         if p and ds and p.get("json") == ds[0]["json_url"] and "annuel" in p:
