@@ -1,0 +1,48 @@
+name: Note en étoiles (collecte)
+# Données du test à l'aveugle de la note en étoiles (scripts/etoiles/REGLES.md), déposées dans la branche du fil.
+on:
+  push:
+    branches: ['claude/project-thread-69geki']
+    paths: ['scripts/etoiles/collecte.py', '.github/workflows/etoiles.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: etoiles
+  cancel-in-progress: false
+jobs:
+  collecte:
+    if: github.ref_name != 'main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install polars
+      - uses: actions/cache/restore@v4
+        with:
+          path: et-cache
+          key: et-${{ github.run_id }}
+          restore-keys: et-
+      - name: Collecte
+        id: col
+        env:
+          SEC_CONTACT: ${{ secrets.SEC_CONTACT || vars.SEC_CONTACT }}
+        run: |
+          set -o pipefail
+          python3 -u scripts/etoiles/collecte.py et-cache et-sortie | tee journal.txt
+          grep -q COLLECTE_COMPLETE journal.txt && echo "ok=1" >> $GITHUB_OUTPUT || true
+      - uses: actions/cache/save@v4
+        if: always()
+        with:
+          path: et-cache
+          key: et-${{ github.run_id }}
+      - name: Dépôt dans la branche du fil
+        if: steps.col.outputs.ok == '1'
+        run: |
+          mkdir -p etoiles-donnees && cp et-sortie/* etoiles-donnees/
+          git config user.name "github-actions"; git config user.email "github-actions@users.noreply.github.com"
+          git add etoiles-donnees; git commit -qm "Données du test de la note en étoiles $(date -u +%F)"
+          git pull -q --rebase origin "${{ github.ref_name }}" && git push origin "HEAD:${{ github.ref_name }}"
