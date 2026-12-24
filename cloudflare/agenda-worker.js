@@ -3440,6 +3440,16 @@ async function gHistorique(t) {
   if (y && y.timestamp) { const c = (((y.indicators || {}).quote || [{}])[0].close) || []; for (let i = 0; i < y.timestamp.length; i++) if (c[i] != null) { const w = gLundi(gJour(y.timestamp[i], (y.meta || {}).gmtoffset || 0)); if (W.length && W[W.length - 1][0] === w) W[W.length - 1][1] = k(c[i]); else W.push([w, k(c[i])]); } }
   return { D, W, dev: (x.meta || {}).currency || "USD" };
 }
+// 24 déc. 2026 : Yahoo a omis la séance du 22 déc. pour 132 titres, la « variation du jour » du 23 était donc celle de deux séances.
+// Une séance de semaine absente entre les deux dernières clôtures (hors jours fériés américains) rend la variation du jour inconnue.
+const G_FERIES_US = new Set(["2026-01-01", "2026-01-19", "2026-02-16", "2026-04-03", "2026-05-25", "2026-06-19", "2026-07-03", "2026-09-07", "2026-11-26", "2026-12-25", "2027-01-01", "2027-01-18", "2027-02-15", "2027-03-26", "2027-05-31", "2027-06-18", "2027-07-05", "2027-09-06", "2027-11-25", "2027-12-24"]);
+function gSeanceManquante(a, b) {
+  for (let d = new Date(a + "T12:00:00Z"), f = new Date(b + "T12:00:00Z"), i = 0; i < 10; i++) {
+    d = new Date(d.getTime() + 864e5); if (d >= f) return false;
+    const w = d.getUTCDay(), j = d.toISOString().slice(0, 10); if (w !== 0 && w !== 6 && !G_FERIES_US.has(j)) return true;
+  }
+  return false;
+}
 function gCalcul(t, D, W0, dev, provisoire) {
   const c = D.map(l => l[4]), n = c.length, last = c[n - 1], dl = D[n - 1][0];
   const moy = (a) => a.length ? a.reduce((s, v) => s + v, 0) / a.length : null;
@@ -3448,7 +3458,8 @@ function gCalcul(t, D, W0, dev, provisoire) {
   const W = (W0 || []).filter(w => w[0] <= gLundi(dl));
   { const lw = gLundi(dl); if (W.length && W[W.length - 1][0] === lw) W[W.length - 1] = [lw, last]; else W.push([lw, last]); }
   const mm40w = W.length >= 40 ? moy(W.slice(-40).map(w => w[1])) : null;
-  const ch = n >= 2 ? (last / c[n - 2] - 1) * 100 : null, p1m = n >= 22 ? (last / c[n - 22] - 1) * 100 : null;
+  const trou = n >= 2 && !/\./.test(t) && gSeanceManquante(D[n - 2][0], dl);
+  const ch = n >= 2 && !trou ? (last / c[n - 2] - 1) * 100 : null, p1m = n >= 22 ? (last / c[n - 22] - 1) * 100 : null;
   const rsi = rsi14(c.slice(-120));
   const v = D.map(l => l[5]), vRel = n >= 21 && moy(v.slice(-21, -1)) ? v[n - 1] / moy(v.slice(-21, -1)) : null;
   const an = D.slice(-252); let hi = an[0], lo = an[0]; for (const l of an) { if (l[2] > hi[2]) hi = l; if (l[3] < lo[3]) lo = l; }
@@ -3477,6 +3488,7 @@ function gCalcul(t, D, W0, dev, provisoire) {
   if (provisoire) doc.volProvisoire = true;
   const idx = { c: r2(last), ch: r2(ch), p1m: r2(p1m), rsi: rsi == null ? null : Math.round(rsi * 10) / 10, tr, trc, d: dl };
   if (provisoire) idx.vp = 1;
+  if (trou) idx.trou = 1;
   if (n < 50) idx.court = n;
   return { doc, idx };
 }
@@ -4493,6 +4505,8 @@ async function meteo(env, now, opts = {}) {
 // pas dans le dépôt, le serveur écrit data/briefs/latest.json et soir.json avec les IA gratuites. Chiffres = cours Yahoo lus ici, jamais inventés
 // (contrôle : tout nombre du texte doit venir des données). Marqué secours:true. Un brief Claude arrivé plus tard le remplace.
 let BS_A = 0, BS_DER = null;
+// 24 déc. 2026 : constante manquante depuis la création du brief de secours (ReferenceError avalée en silence, rien n'était jamais écrit)
+const BS_FICHIER = "data/meta/brief-secours.json";
 const BS_SYM = [["^GSPC", "S&P 500"], ["^NDX", "Nasdaq 100"], ["^FCHI", "CAC 40"], ["^GDAXI", "DAX"], ["^N225", "Nikkei 225"], ["^VIX", "VIX"], ["^TNX", "taux américain à 10 ans, en pourcents"], ["EURUSD=X", "euro en dollars"], ["CL=F", "pétrole WTI, en dollars"], ["GC=F", "or, en dollars"]];
 function bsFenetre(now) {
   const offP = fDecal(now, "Europe/Paris"), loc = new Date(now + offP), j = fYmd(loc), m = loc.getUTCHours() * 60 + loc.getUTCMinutes();
