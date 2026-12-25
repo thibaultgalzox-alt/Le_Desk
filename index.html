@@ -3030,7 +3030,7 @@ $('#cfg-show')&&($('#cfg-show').onclick=e=>{const f=[...document.querySelectorAl
     let k=0;M.forEach((m,i)=>{const c=document.querySelector(m[2]);if(c&&c.getBoundingClientRect().top<=140)k=i});bs.forEach((b,i)=>b.classList.toggle('act',i===k))}
   bs.forEach((b,i)=>b.onclick=()=>{const c=document.querySelector(M[i][2]);if(c&&c.tagName==='DETAILS')c.open=true;if(c)c.scrollIntoView({behavior:'smooth',block:'start'})});
   addEventListener('scroll',()=>setTimeout(maj,0),{passive:true});addEventListener('hashchange',()=>setTimeout(maj,50));setInterval(maj,1000);setTimeout(maj,300)})();
-const DESK_VER='2026-12-23 f';
+const DESK_VER='2026-12-25 a';
 if('serviceWorker' in navigator&&location.protocol==='https:'){
   const hadCtl=!!navigator.serviceWorker.controller;let reloaded=false;
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadCtl&&!reloaded){reloaded=true;location.reload()}});
@@ -3876,7 +3876,7 @@ function renderFrais(){const box=$('#frais');if(!box||!db)return;const L=[];
   const chk=(nom,d,attendu,quoi,plus)=>{if(d==null)return;d=String(d).slice(0,10);if(d<attendu)L.push('<b>'+nom+'</b> : '+(quoi||'dernière mise à jour')+' le '+esc(shortD(d))+', attendue le '+esc(shortD(attendu))+(plus||''))};
   if(brief)chk('Brief du matin',brief.date,jourOuvre(9.5),'',FORCER);else L.push('<b>Brief du matin</b> : pas de brief du jour'+FORCER);
   if(brief&&brief.date===TODAY)((brief.semaine)||[]).forEach(e=>{if(!evIsToday(e)||(e.importance||1)<2)return;const w=evManque(e);if(w)L.push('<b>Agenda</b> : '+esc(e.nom)+(e.heure?' ('+esc(e.heure)+')':'')+'. '+esc(w))});
-  if(macro)chk('Macro en un coup d\'oeil',macro.generatedAt?ymd(new Date(macro.generatedAt)):macro.asOf,jourOuvre(9.5));
+  if(macro)chk('Macro en un coup d\'oeil',[macro.generatedAt,macro.majServeur].filter(Boolean).map(x=>ymd(new Date(x))).concat(macro.asOf?[String(macro.asOf).slice(0,10)]:[]).sort().pop(),jourOuvre(9.5));
   if(cIdx&&Object.keys(cIdx).length){const att=seanceUS(90),its=allItems().filter(i=>(i.k==='stock'||i.k==='etf')&&!i.eu),ts=its.map(i=>i.t);
     /* 10 déc. 2026 : pas d'alerte pour un titre pas encore coté chez Yahoo (cSans, noté par le serveur) ni pour un titre ajouté
        depuis moins d'une heure (le serveur le rattrape seul dans les 15 min) ; un titre récent a son graphique depuis sa première séance */
