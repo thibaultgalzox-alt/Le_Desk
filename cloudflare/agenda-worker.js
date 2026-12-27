@@ -2607,8 +2607,14 @@ function iaFlux(resp, extraire) {
     }
   }));
 }
+// Un modèle « réflexion » peut rester muet plus de 30 s : au-delà de 7 s sans premier octet on passe au suivant (sinon le « ? » du QCM paraît mort).
+const IA_ATTENTE_MS = 7000;
+async function iaFetchRapide(url, opt) {
+  const ac = new AbortController(), tm = setTimeout(() => ac.abort(), IA_ATTENTE_MS);
+  try { return await fetch(url, { ...opt, signal: ac.signal }); } finally { clearTimeout(tm); }
+}
 async function iaGemini(env, modele, msgs) {
-  const r = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(modele) + ":streamGenerateContent?alt=sse", {
+  const r = await iaFetchRapide("https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(modele) + ":streamGenerateContent?alt=sse", {
     method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": env.GEMINI_KEY },
     body: JSON.stringify({ systemInstruction: { parts: [{ text: IA_SYS }] },
       contents: msgs.map(m => ({ role: m.r === "a" ? "model" : "user", parts: [{ text: m.t }] })),
@@ -2617,7 +2623,7 @@ async function iaGemini(env, modele, msgs) {
   return { r, flux: () => iaFlux(r, j => ((((j.candidates || [])[0] || {}).content || {}).parts || []).filter(p => !p.thought).map(p => p.text || "").join("")) };
 }
 async function iaGroq(env, modele, msgs) {
-  const r = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+  const r = await iaFetchRapide("https://api.groq.com/openai/v1/chat/completions", {
     method: "POST", headers: { "Content-Type": "application/json", "Authorization": "Bearer " + env.GROQ_KEY },
     body: JSON.stringify({ model: modele, stream: true, temperature: 0.4, max_completion_tokens: 1500,
       ...(modele.includes("gpt-oss") ? { reasoning_effort: "low" } : {}),
@@ -2645,8 +2651,9 @@ async function assistantIA(req, env, ctx) {
   IA_MIN.push(t0);
   const msgs = iaMessages(body), essais = [];
   const file = [];
-  if (env.GEMINI_KEY) for (const m of iaListe(env.GEMINI_MODELES, IA_GEMINI)) file.push(["gemini", m]);
+  // Groq d'abord : premier mot en moins d'une seconde ; Gemini (réflexion) en secours
   if (env.GROQ_KEY) for (const m of iaListe(env.GROQ_MODELES, IA_GROQ)) file.push(["groq", m]);
+  if (env.GEMINI_KEY) for (const m of iaListe(env.GEMINI_MODELES, IA_GEMINI)) file.push(["gemini", m]);
   for (const [fourn, m] of file) {
     if ((IA_PAUSE.get(m) || 0) > Date.now()) { essais.push(m + " en pause"); continue; }
     let res;
