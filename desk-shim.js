@@ -17,7 +17,7 @@ const b64e=s=>{const b=new TextEncoder().encode(s);let x='';for(let i=0;i<b.leng
 function ghUrl(path){const c=cfg();return'https://api.github.com/repos/'+c.ghRepo+'/contents/data/'+path.split('/').map(encodeURIComponent).join('/')+'.json'}
 function ghHead(raw){const c=cfg();return{'Authorization':'Bearer '+c.ghToken,'Accept':raw?'application/vnd.github.raw+json':'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'}}
 function cacheGet(p){try{const v=localStorage.getItem('desk-doc:'+p);return v?JSON.parse(v):undefined}catch(e){return undefined}}
-function cachePut(p,v){try{const s=JSON.stringify(v);if(s.length<300000)localStorage.setItem('desk-doc:'+p,s)}catch(e){}}
+function cachePut(p,v){try{const s=JSON.stringify(v);if(s.length<300000)localStorage.setItem('desk-doc:'+p,s);else localStorage.removeItem('desk-doc:'+p)}catch(e){}}
 async function ghGet(path){
   if(LOCAL.test(path)){const v=cacheGet(path);return v===undefined?null:v}
   const c=cfg();if(!c.ghToken)throw ERR('no_token','Jeton GitHub manquant (Réglages)');

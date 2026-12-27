@@ -3883,7 +3883,7 @@ function renderFrais(){const box=$('#frais');if(!box||!db)return;const L=[];
     const neuf={};its.forEach(i=>{if(i.a&&Date.now()-i.a<36e5)neuf[i.t]=1});
     const vieux=ts.filter(t=>!cSans.includes(t)&&!neuf[t]&&(!cIdx[t]||String(cIdx[t].d||'')<att));
     if(vieux.length){const ds=vieux.map(t=>cIdx[t]&&cIdx[t].d).filter(Boolean).sort();L.push('<b>Graphiques et indicateurs</b> : '+vieux.length+' titre'+(vieux.length>1?'s':'')+' de la watchlist sur '+ts.length+' sans la séance du '+esc(shortD(att))+(ds.length?' (le plus ancien au '+esc(shortD(ds[0]))+')':'')+' : '+esc(vieux.slice(0,8).join(', '))+(vieux.length>8?'…':''))}}
-  if(veilleDoc&&veilleDoc.etat)chk('Veille événements',veilleDoc.etat.etape==='fini'?veilleDoc.etat.jour:jPrec(veilleDoc.etat.jour||'2000-01-02'),seanceUS(120),'dernière séance relevée');
+  if(veilleDoc&&veilleDoc.etat&&(window.DESK_READAT||{})['meta/veille'])chk('Veille événements',veilleDoc.etat.etape==='fini'?veilleDoc.etat.jour:jPrec(veilleDoc.etat.jour||'2000-01-02'),seanceUS(120),'dernière séance relevée');
   if(scanDoc)chk('Scanner',scanDoc.date,jourOuvre(9.5),'dernier calcul');
   if(initDoc&&initDoc.maj)chk('Initiés groupés',ymd(new Date(initDoc.maj)),jourOuvre(15),'dernier relevé SEC');
   if(santeDoc&&santeDoc.maj){const age=Math.round((Date.now()-Date.parse(santeDoc.maj))/60000);if(age>45)L.push('<b>Serveur</b> : dernier contrôle de santé il y a '+(age>=120?Math.round(age/60)+' h':age+' min')+' (attendu toutes les 15 min) : le serveur Cloudflare ne tourne peut-être plus');
