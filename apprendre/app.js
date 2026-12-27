@@ -831,9 +831,13 @@ async function qcWhy(btn){if(!QC||!QC.it||btn.disabled)return;const it=QC.it,x=b
   let base='';try{base=await srvUrl()}catch(e){}if(!base)return fin('Le serveur de TRADY n\'est pas joignable pour le moment.');
   let r;try{r=await fetch(base+'/ia',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({q,h:[]})})}catch(e){return fin('Pas de connexion au serveur. Réessaie.')}
   if(!r.ok||!r.body){let m='';try{m=(await r.json()).message||''}catch(e){}return fin(m||'Quota atteint pour le moment. Réessaie plus tard.')}
-  box.classList.remove('pre');box.classList.add('wait');const rd=r.body.getReader(),dec=new TextDecoder();let t='';const net=s=>md(s.replace(/\s*[—–]\s*/g,', '));
-  try{for(;;){const{done,value}=await rd.read();if(done)break;t+=dec.decode(value,{stream:true});box.classList.remove('wait');out.innerHTML=net(t)}}catch(e){if(!t)return fin('La réponse a été coupée. Réessaie.')}
-  t=t.trim();if(!t)return fin('Réponse vide. Réessaie.');out.innerHTML=net(t);box.classList.remove('wait')}
+  box.classList.remove('pre');box.classList.add('wait');try{box.scrollIntoView({block:'nearest',behavior:'smooth'})}catch(e){}const rd=r.body.getReader(),dec=new TextDecoder();let t='';const net=s=>md(s.replace(/\s*[—–]\s*/g,', '));
+  const t0=Date.now(),MIN=1500;let ouvert=false;
+  try{for(;;){const{done,value}=await rd.read();if(done)break;t+=dec.decode(value,{stream:true});if(ouvert||Date.now()-t0>=MIN){ouvert=true;box.classList.remove('wait');out.innerHTML=net(t)}}}catch(e){if(!t)return fin('La réponse a été coupée. Réessaie.')}
+  t=t.trim();if(!t)return fin('Réponse vide. Réessaie.');
+  /* les trois points restent au moins 1,5 s : l'IA répond en moins d'une seconde, sinon on ne les verrait pas */
+  if(!ouvert){const r0=MIN-(Date.now()-t0);if(r0>0)await new Promise(ok=>setTimeout(ok,r0))}
+  out.innerHTML=net(t);box.classList.remove('wait')}
 /* étincelles autour de la pastille Série : plus la série est longue, plus il y en a */
 setInterval(()=>{if(!QC||QC.combo<2||document.hidden)return;const box=document.getElementById('ap-qcm'),cb=box&&box.querySelector('.qcm-combo');if(!cb||!cb.offsetParent)return;
   const n=QC.combo,r=box.getBoundingClientRect(),c=cb.getBoundingClientRect(),sp=n>=10?4:n>=5?3:n>=3?2:1,fl=n>=10?4:n>=5?3:n>=3?1:0,hot=n>=5;
