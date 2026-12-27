@@ -405,7 +405,7 @@ body.ap-open{overflow:hidden}
 .qcm-why:disabled{opacity:.45;cursor:default}
 .qcm-ia{margin:8px 0 0;padding:11px 13px;border-radius:12px;background:color-mix(in srgb,#7a4bd1 11%,var(--card));font-size:14px;line-height:1.5}
 .qcm-ia>b{display:block;margin:0 0 4px;color:#7a4bd1;font:800 13px var(--f-b)}.qcm-ia p{margin:0 0 6px}.qcm-ia p:last-child{margin:0}
-.qcm-ia.wait .qcm-iat::after{content:'Je cherche une façon plus simple de le dire…';color:var(--mute)}.qcm-ia .err{color:var(--down);font-weight:600}
+.qcm-ia.pre{display:none}.qcm-ia.wait .qcm-iat::after{content:'';display:inline-block;color:var(--mute);font-weight:800;letter-spacing:2px;animation:qcmdots 1.2s steps(4,end) infinite;width:1.6em;overflow:hidden;vertical-align:bottom;white-space:nowrap}@keyframes qcmdots{0%{content:''}25%{content:'.'}50%{content:'..'}75%,100%{content:'...'}}.qcm-ia .err{color:var(--down);font-weight:600}
 .qcm-next{margin-top:10px;width:100%;min-height:46px;justify-content:center;background:var(--ink);color:var(--bg);border:0;border-radius:14px;font:700 15px var(--f-b)}
 .qcm-ft{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12px;color:var(--mute);margin-top:10px;position:relative}.qcm-sc{all:unset;cursor:pointer;padding:2px 6px;border-radius:6px;color:var(--mute)}.qcm-sc:hover,.qcm-sc[aria-expanded="true"]{background:var(--soft)}.qcm-pop{position:absolute;right:0;bottom:calc(100% + 6px);z-index:5;background:var(--card,#fff);border:1px solid var(--line);border-radius:10px;padding:8px;box-shadow:0 4px 14px rgba(0,0,0,.12);min-width:190px}.qcm-pop button{all:unset;display:block;cursor:pointer;text-align:center;padding:7px 10px;border-radius:8px;font-weight:600;font-size:13px;background:var(--soft);color:var(--ink)}.qcm-pop button.sure{background:#c92a2a;color:#fff}
 @media (prefers-reduced-motion:reduce){.qcm-track,.qcm-vp{transition:none}.qcm-p,.qcm-xp{animation-duration:.01s}}
@@ -820,8 +820,8 @@ function qcAnswer(m,btn){if(qcBusy||!QC||!QC.it)return;const box=document.getEle
 /* bouton ? : la justification réexpliquée plus simplement par l'IA gratuite du serveur (Gemini puis Groq, route /ia), jamais l'API Claude */
 async function qcWhy(btn){if(!QC||!QC.it||btn.disabled)return;const it=QC.it,x=btn.closest('.qcm-x'),body=btn.closest('.qcm-body');if(!x||!body)return;btn.disabled=true;const vieux=x.parentNode.querySelector('.qcm-ia');if(vieux)vieux.remove();
   const pz=x.querySelector('.qcm-pause');if(pz&&!x.classList.contains('pause'))qcPause(pz);
-  const box=document.createElement('div');box.className='qcm-ia wait';box.innerHTML='<b>Autrement dit</b><div class="qcm-iat"></div>';x.after(box);const out=box.querySelector('.qcm-iat');
-  const fin=m=>{box.classList.remove('wait');if(m)out.innerHTML='<span class="err">'+esc(m)+'</span>';btn.disabled=false};
+  const box=document.createElement('div');box.className='qcm-ia pre';box.innerHTML='<b>Autrement dit</b><div class="qcm-iat"></div>';x.after(box);const out=box.querySelector('.qcm-iat');
+  const fin=m=>{box.classList.remove('wait','pre');if(m)out.innerHTML='<span class="err">'+esc(m)+'</span>';btn.disabled=false};
   const bonne=it.inp?String(it.a).replace('.',',')+(it.u&&it.u.trim()?' '+it.u.trim():''):it.ch[it.ok];
   const q='Je révise avec un QCM et je ne comprends pas la justification de la réponse. Réexplique-la plus simplement, sans perdre la profondeur ni la complexité du raisonnement : '+
     'pars de l\'idée centrale, utilise un exemple concret chiffré ou une métaphore de la vie courante, et si ma réponse est fausse, dis en une phrase pourquoi elle piège. '+
@@ -831,7 +831,7 @@ async function qcWhy(btn){if(!QC||!QC.it||btn.disabled)return;const it=QC.it,x=b
   let base='';try{base=await srvUrl()}catch(e){}if(!base)return fin('Le serveur de TRADY n\'est pas joignable pour le moment.');
   let r;try{r=await fetch(base+'/ia',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({q,h:[]})})}catch(e){return fin('Pas de connexion au serveur. Réessaie.')}
   if(!r.ok||!r.body){let m='';try{m=(await r.json()).message||''}catch(e){}return fin(m||'Quota atteint pour le moment. Réessaie plus tard.')}
-  const rd=r.body.getReader(),dec=new TextDecoder();let t='';const net=s=>md(s.replace(/\s*[—–]\s*/g,', '));
+  box.classList.remove('pre');box.classList.add('wait');const rd=r.body.getReader(),dec=new TextDecoder();let t='';const net=s=>md(s.replace(/\s*[—–]\s*/g,', '));
   try{for(;;){const{done,value}=await rd.read();if(done)break;t+=dec.decode(value,{stream:true});box.classList.remove('wait');out.innerHTML=net(t)}}catch(e){if(!t)return fin('La réponse a été coupée. Réessaie.')}
   t=t.trim();if(!t)return fin('Réponse vide. Réessaie.');out.innerHTML=net(t);box.classList.remove('wait')}
 /* étincelles autour de la pastille Série : plus la série est longue, plus il y en a */
