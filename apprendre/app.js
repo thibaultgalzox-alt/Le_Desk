@@ -818,6 +818,7 @@ function qcAnswer(m,btn){if(qcBusy||!QC||!QC.it)return;const box=document.getEle
     try{navigator.vibrate&&navigator.vibrate([40,30,40])}catch(e){}}
   q.cur=QC.combo;learnSave();window.apRefresh()}
 /* bouton ? : la justification réexpliquée plus simplement par l'IA gratuite du serveur (Gemini puis Groq, route /ia), jamais l'API Claude */
+let QWH=null;/* requête « ? » en cours : annulée à la question suivante ou au nouvel appui */
 async function qcWhy(btn){if(!QC||!QC.it||btn.disabled)return;const it=QC.it,x=btn.closest('.qcm-x'),body=btn.closest('.qcm-body');if(!x||!body)return;btn.disabled=true;btn.classList.add('load');const vieux=x.parentNode.querySelector('.qcm-ia');if(vieux)vieux.remove();
   const pz=x.querySelector('.qcm-pause');if(pz&&!x.classList.contains('pause'))qcPause(pz);
   const box=document.createElement('div');box.className='qcm-ia pre';box.innerHTML='<b>Autrement dit</b><div class="qcm-iat"></div>';x.after(box);const out=box.querySelector('.qcm-iat');
@@ -829,7 +830,8 @@ async function qcWhy(btn){if(!QC||!QC.it||btn.disabled)return;const it=QC.it,x=b
     'Question : '+it.q+'\n'+(it.inp?'(réponse à saisir, sans choix)':'Choix : '+it.ch.map((c,k)=>'ABCD'[k]+') '+c).join(' ; '))+'\n'+
     'Bonne réponse : '+bonne+'\nMa réponse : '+(it.rep||'(aucune)')+(it.rep===bonne?' (juste, mais je veux comprendre pourquoi)':'')+'\nJustification donnée : '+(it.x||'(aucune)');
   let base='';try{base=await srvUrl()}catch(e){}if(!base)return fin('Le serveur de TRADY n\'est pas joignable pour le moment.');
-  let r;try{r=await fetch(base+'/ia',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({q,h:[]})})}catch(e){return fin('Pas de connexion au serveur. Réessaie.')}
+  if(QWH)try{QWH.abort()}catch(e){}const ac=new AbortController();QWH=ac;let lent=false;const tm=setTimeout(()=>{lent=true;ac.abort()},20000);
+  let r;try{r=await fetch(base+'/ia',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({q,h:[]}),signal:ac.signal})}catch(e){clearTimeout(tm);return fin(lent?'L\'IA met trop de temps à répondre. Réessaie.':'Pas de connexion au serveur. Réessaie.')}clearTimeout(tm);
   if(!r.ok||!r.body){let m='';try{m=(await r.json()).message||''}catch(e){}return fin(m||'Quota atteint pour le moment. Réessaie plus tard.')}
   box.classList.remove('pre');box.classList.add('wait');try{box.scrollIntoView(false)}catch(e){}await new Promise(ok=>setTimeout(ok,1500));const rd=r.body.getReader(),dec=new TextDecoder();let t='';const net=s=>md(s.replace(/\s*[—–]\s*/g,', '));
   try{for(;;){const{done,value}=await rd.read();if(done)break;t+=dec.decode(value,{stream:true});box.classList.remove('wait');out.innerHTML=net(t)}}catch(e){if(!t)return fin('La réponse a été coupée. Réessaie.')}
@@ -843,7 +845,7 @@ setInterval(()=>{if(!QC||QC.combo<2||document.hidden)return;const box=document.g
   for(let k=0;k<fl;k++)put('qcm-flame',fc[k%4],Math.round((Math.random()-.5)*20),Math.round(-18-Math.random()*(14+n*1.5)));
 },300);
 /* la nouvelle question arrive par la gauche et pousse l'ancienne vers la droite */
-function qcNext(same){clearTimeout(qcT);const box=document.getElementById('ap-qcm'),vp=box&&box.querySelector('.qcm-vp'),old=vp&&vp.querySelector('.qcm-body');
+function qcNext(same){clearTimeout(qcT);if(QWH){try{QWH.abort()}catch(e){}QWH=null}const box=document.getElementById('ap-qcm'),vp=box&&box.querySelector('.qcm-vp'),old=vp&&vp.querySelector('.qcm-body');
   const prev=QC.it;QC.it=(same&&prev&&prev.kind==='x'&&exoItem(Math.random,prev.gi))||qcPick();if(QC.it&&!QC.it.t0)QC.it.t0=Date.now();if(!old){qcDraw();qcBusy=false;return}qcBusy=true;
   const h0=vp.offsetHeight,tr=document.createElement('div');tr.className='qcm-track';tr.innerHTML=qcBody(QC.it);const nw=tr.firstChild;
   old.replaceWith(tr);tr.appendChild(old);tr.style.transition='none';tr.style.transform='translateX(-100%)';vp.style.height=h0+'px';qcHead();
