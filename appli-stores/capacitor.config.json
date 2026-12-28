@@ -1,0 +1,8 @@
+{
+  "appId": "io.github.thibaultgalzox.trady",
+  "appName": "TRADY",
+  "webDir": "www",
+  "server": { "androidScheme": "https" },
+  "backgroundColor": "#06222e",
+  "ios": { "contentInset": "never" }
+}

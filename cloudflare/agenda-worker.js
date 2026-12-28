@@ -101,6 +101,7 @@ export default {
     CPJ.req++; if (Date.now() - CPT_A > CPT_PAS) ctx.waitUntil(compteursFlush(env));
     const url = new URL(req.url);
     if (url.pathname === "/ia") return assistantIA(req, env, ctx);
+    if (url.pathname.startsWith("/pub/")) return editionPublique(req, env, ctx, url);
     if (req.method !== "OPTIONS") { const refus = await accesRefuse(req, env, url); if (refus) return refus; }
     if (url.pathname === "/brief-secours-test" || url.pathname === "/brief-secours-go") { try { NREQ = 0; return Response.json(await briefSecours(env, Date.now(), { force: true, ecrire: url.pathname === "/brief-secours-go" }) || BS_DER, { headers: CORS }); } catch (e) { return Response.json({ erreur: String(e) }, { status: 500, headers: CORS }); } }
     if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
@@ -2628,7 +2629,7 @@ async function iaGroq(env, modele, msgs) {
     method: "POST", headers: { "Content-Type": "application/json", "Authorization": "Bearer " + env.GROQ_KEY },
     body: JSON.stringify({ model: modele, stream: true, temperature: 0.4, max_completion_tokens: 1500,
       ...(modele.includes("gpt-oss") ? { reasoning_effort: "low" } : {}),
-      messages: [{ role: "system", content: IA_SYS }].concat(msgs.map(m => ({ role: m.r === "a" ? "assistant" : "user", content: m.t }))) })
+      messages: [{ role: "system", content: IA_SYS + (env.IA_PUBLIC || "") }].concat(msgs.map(m => ({ role: m.r === "a" ? "assistant" : "user", content: m.t }))) })
   });
   return { r, flux: () => iaFlux(r, j => (((j.choices || [])[0] || {}).delta || {}).content || "") };
 }
@@ -3891,6 +3892,81 @@ async function relaisGh(req, env, url) {
     method: req.method, body: req.method === "PUT" ? await req.text() : undefined,
     headers: { Authorization: "Bearer " + env.GH_TOKEN, Accept: brut ? "application/vnd.github.raw+json" : "application/vnd.github+json", "User-Agent": "le-desk-relais", "Content-Type": "application/json" } });
   return new Response(r.body, { status: r.status, headers: { "Content-Type": r.headers.get("Content-Type") || "application/json", "Cache-Control": "no-store" } });
+}
+
+// ---------- Édition publique (stores, 28 déc. 2026) ----------
+// L'appli des stores (dossier appli-stores) lit ici les données communes, sans jeton GitHub ni compte. Chaque appareil envoie son
+// identifiant d'achat anonyme (X-Trady-Id, créé par RevenueCat) ; le serveur demande à RevenueCat son abonnement et ne livre que ce
+// qui va avec. Sans clé RC_KEY (secret du Worker), tout le monde est en gratuit : jamais d'accès payant par défaut.
+// Les données personnelles (watchlist, idées, progression) ne passent jamais ici : elles restent sur le téléphone de chacun.
+//   /pub/d?p=briefs/latest   une donnée     /pub/moi   niveau de l'appareil     /pub/ia   assistant (Pro)
+const PUB_T = "[A-Za-z0-9._\\-]{1,24}", PUB_J = "\\d{4}-\\d{2}-\\d{2}";
+const PUB_REGLES = [
+  [0, new RegExp(`^(briefs/latest|macro/(latest|lecture)|agenda/archive|cache/cal2|meta/(liens|library|libIndex|bourses|meteo|chartsIndex|etfIndex|fondIndex|veille|audit|coince|agenda_bilan)|journal/${PUB_J}|charts/${PUB_T}|lib/${PUB_T}|fond/${PUB_T})$`)],
+  [1, new RegExp(`^(briefs/soir|scenarios/semaine|theses/${PUB_T}|meta/(etoiles|etoiles_ev)|reactions/(\\d{4}-\\d{2}|stats|stats-appli)|pourquoi/${PUB_J})$`)],
+  [2, new RegExp(`^(meta/(inities|scanner|suivi|retro|concurrents)|concurrents/${PUB_T})$`)]];
+const PUB_NIV = ["gratuit", "plus", "pro"], PUB_ID = /^\$RCAnonymousID:[0-9a-f]{32}$/;
+const PUB_ABO = new Map(), PUB_IA = new Map(), PUB_IA_JOUR = 20;
+// Textes réservés aux abonnés, retirés à toute profondeur du brief, de l'Agenda et du journal en gratuit
+const PUB_PAYANT = new Set(["analyse", "lecture", "siPlusHaut", "siPlusBas", "pourquoi"]);
+function pubSans(v) {
+  if (Array.isArray(v)) return v.map(pubSans);
+  if (!v || typeof v !== "object") return v;
+  const o = {}; for (const k in v) if (!PUB_PAYANT.has(k)) o[k] = pubSans(v[k]); return o;
+}
+function pubFiltre(p, v, niv) {
+  if (p === "meta/veille" && v && v.etat) v.etat.wl = [];            // la liste personnelle du propriétaire ne sort jamais
+  if (niv > 0) return v;
+  if (p.startsWith("lib/") || p.startsWith("fond/")) { delete v.these; delete v.theses; return v; }
+  if (p === "briefs/latest") {
+    v = pubSans(v); v.contexte = (v.contexte || []).slice(0, 1); v.dossiers = []; v.secteurs = [];
+    if (v.hier) { v.hier.bilan = (v.hier.bilan || []).slice(0, 1); delete v.hier.mouvements; delete v.hier.retenir; }
+    return v;
+  }
+  return p.startsWith("journal/") || p === "agenda/archive" ? pubSans(v) : v;
+}
+// Les textes écrits pour le propriétaire (« ta watchlist », son nom) deviennent neutres
+const pubTexte = t => t.replace(/ depuis le PC de tHIBS/g, "").replace(/([Dd])ans (?:ta|la) watchlist/g, (m, d) => (d === "D" ? "P" : "p") + "armi les titres suivis").replace(/ (sur|de) (ta|la) watchlist/g, " $1 les titres suivis").replace(/de les titres/g, "des titres").replace(/sur les titres/g, "parmi les titres").replace(/tHIBS|Thibault/g, "TRADY");
+async function pubNiveau(env, id) {
+  if (!env.RC_KEY || !PUB_ID.test(id || "")) return 0;
+  const vu = PUB_ABO.get(id), now = Date.now(); if (vu && now - vu.a < (vu.n ? 10 : 1) * 60e3) return vu.n;
+  const r = await fetch("https://api.revenuecat.com/v1/subscribers/" + encodeURIComponent(id), { headers: { Authorization: "Bearer " + env.RC_KEY, Accept: "application/json" } });
+  if (!r.ok) { if (vu && now - vu.a < 24 * 3600e3) return vu.n; throw new Error("abonnement illisible (" + r.status + ")"); }   // panne : le dernier niveau connu tient 24 h
+  const E = ((await r.json()).subscriber || {}).entitlements || {};
+  const actif = k => { const e = E[k]; return !!e && (e.expires_date === null || Math.max(Date.parse(e.expires_date) || 0, Date.parse(e.grace_period_expires_date || 0) || 0) > now); };
+  const n = actif("pro") ? 2 : actif("plus") ? 1 : 0;
+  if (PUB_ABO.size > 5000) PUB_ABO.clear(); PUB_ABO.set(id, { n, a: now }); return n;
+}
+async function editionPublique(req, env, ctx, url) {
+  const h = Object.assign({}, iaCors(req, env).h, { "Access-Control-Allow-Headers": "Content-Type, X-Trady-Id", "Cache-Control": "no-store" });
+  const json = (o, s) => Response.json(o, { status: s || 200, headers: h });
+  if (req.method === "OPTIONS") return new Response(null, { headers: h });
+  const id = req.headers.get("X-Trady-Id") || ""; let niv = 0;
+  try { niv = await pubNiveau(env, id); } catch (e) { return json({ erreur: "abonnement", message: "L'abonnement n'a pas pu être vérifié. Réessaie dans un instant." }, 503); }
+  if (url.pathname === "/pub/moi" && req.method === "GET") return json({ niveau: PUB_NIV[niv] });
+  if (url.pathname === "/pub/ia" && req.method === "POST") {
+    if (niv < 2) return json({ erreur: "niveau", requis: "pro", message: "L'assistant fait partie de TRADY Pro." }, 402);
+    const cle = iaJour() + id, n = PUB_IA.get(cle) || 0;
+    if (n >= PUB_IA_JOUR) return json({ erreur: "jour", message: "Tes " + PUB_IA_JOUR + " questions du jour sont utilisées. Elles reviennent à minuit, heure de Paris." }, 429);
+    if (PUB_IA.size > 5000) PUB_IA.clear(); PUB_IA.set(cle, n + 1);
+    // Gemini gratuit est interdit pour des utilisateurs européens (conditions de l'API) : jamais pour l'édition publique
+    const a = await assistantIA(req, Object.assign({}, env, { GEMINI_KEY: "", IA_PUBLIC: " Si la question porte sur la situation, l'argent ou le portefeuille de la personne, réponds que tu ne peux pas la conseiller, puis explique le mécanisme général." }), ctx), ah = new Headers(a.headers);
+    if (!a.ok) { PUB_IA.set(cle, n); return json({ erreur: "ia", message: "L'assistant est très demandé en ce moment. Réessaie dans quelques minutes." }, a.status === 429 ? 429 : 502); }
+    ah.set("X-Restant", String(PUB_IA_JOUR - n - 1)); return new Response(a.body, { headers: ah });
+  }
+  if (url.pathname !== "/pub/d" || req.method !== "GET") return json({ erreur: "adresse inconnue" }, 404);
+  const p = url.searchParams.get("p") || "", R = PUB_REGLES.find(([, re]) => re.test(p));
+  if (!R || p.includes("..")) return json({ erreur: "donnée inconnue" }, 404);
+  if (niv < R[0]) return json({ erreur: "niveau", requis: PUB_NIV[R[0]] }, 402);
+  const C = caches.default, cle = new Request("https://cache.trady/pub/" + p); let r = await C.match(cle);
+  if (!r) {
+    const g = await ghBrut(env, "data/" + p + ".json");
+    if (g.status !== 200 && g.status !== 404) return json({ erreur: "données indisponibles" }, 502);
+    const ttl = /^(journal|briefs|scenarios)\//.test(p) || /^meta\/meteo$/.test(p) ? 60 : 600;
+    r = new Response(g.status === 404 ? "null" : pubTexte(await g.text()), { headers: { "Content-Type": "application/json", "Cache-Control": "public, max-age=" + ttl } });
+    ctx.waitUntil(C.put(cle, r.clone()));
+  }
+  const v = await r.json(); return v === null ? json({ erreur: "absent" }, 404) : json(pubFiltre(p, v, niv));
 }
 
 // ---------- Scénarios de l'Agenda (« si plus haut / si plus bas que prévu »), écrits par IA gratuite ----------

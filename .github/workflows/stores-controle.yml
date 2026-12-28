@@ -1,0 +1,16 @@
+name: Contrôle de l'édition des stores
+# L'édition des stores reprend l'appli de la racine avec quelques retouches exactes : ce contrôle prévient si une modification les empêche.
+on:
+  push:
+    branches: [main]
+    paths: ['index.html', 'apprendre/**', 'testeur/**', 'idees.js', 'etoiles.js', 'concurrents.js']
+jobs:
+  construire:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '22' }
+      - working-directory: appli-stores
+        run: npm ci && node construire.mjs
