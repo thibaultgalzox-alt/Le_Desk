@@ -7,7 +7,7 @@ import { join } from "node:path";
 
 const src = readFileSync(new URL("../cloudflare/agenda-worker.js", import.meta.url), "utf8");
 const f = join(mkdtempSync(join(tmpdir(), "worker-")), "w.mjs");
-writeFileSync(f, src + "\nexport { editionPublique };\n");
+writeFileSync(f, src + "\nexport { editionPublique, essaiStores };\n");
 const W = await import(f);
 
 const id = c => "$RCAnonymousID:" + c.repeat(32), PLUS = id("a"), PRO = id("b"), FINI = id("c"), PANNE = id("d");
@@ -68,4 +68,9 @@ test("l'abonnement est relu au plus une fois par tranche de 10 minutes", async (
 });
 test("l'assistant est réservé à Pro", async () => {
   assert.equal((await appel("/pub/ia", PLUS, { RC_KEY: "x", GROQ_KEY: "g" }, { method: "POST", body: "{}" })).s, 402);
+});
+test("version d'essai : seuls les fichiers de l'appli sont servis", async () => {
+  const e = async p => (await W.essaiStores(new URL("https://x.dev" + p), { waitUntil() {} })).status;
+  assert.equal(await e("/essai"), 302);
+  for (const p of ["/essai/a.json", "/essai/x", "/essai/%2e%2e/a.js", "/essai/a..js"]) assert.equal(await e(p), 404, p);
 });

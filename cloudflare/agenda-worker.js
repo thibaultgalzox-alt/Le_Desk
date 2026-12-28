@@ -102,6 +102,7 @@ export default {
     const url = new URL(req.url);
     if (url.pathname === "/ia") return assistantIA(req, env, ctx);
     if (url.pathname.startsWith("/pub/")) return editionPublique(req, env, ctx, url);
+    if (url.pathname === "/essai" || url.pathname.startsWith("/essai/")) return essaiStores(url, ctx);
     if (req.method !== "OPTIONS") { const refus = await accesRefuse(req, env, url); if (refus) return refus; }
     if (url.pathname === "/brief-secours-test" || url.pathname === "/brief-secours-go") { try { NREQ = 0; return Response.json(await briefSecours(env, Date.now(), { force: true, ecrire: url.pathname === "/brief-secours-go" }) || BS_DER, { headers: CORS }); } catch (e) { return Response.json({ erreur: String(e) }, { status: 500, headers: CORS }); } }
     if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
@@ -3936,6 +3937,22 @@ async function pubNiveau(env, id) {
   const actif = k => { const e = E[k]; return !!e && (e.expires_date === null || Math.max(Date.parse(e.expires_date) || 0, Date.parse(e.grace_period_expires_date || 0) || 0) > now); };
   const n = actif("pro") ? 2 : actif("plus") ? 1 : 0;
   if (PUB_ABO.size > 5000) PUB_ABO.clear(); PUB_ABO.set(id, { n, a: now }); return n;
+}
+// Version d'essai de l'édition des stores dans un navigateur (iPhone sans compte Apple) : fichiers du dossier essai-stores du dépôt public.
+// Servie d'ici, et non de GitHub Pages, pour ne pas partager la mémoire du navigateur avec l'appli personnelle.
+const ESSAI_T = { html: "text/html; charset=utf-8", js: "text/javascript; charset=utf-8", css: "text/css; charset=utf-8", png: "image/png", woff2: "font/woff2", webmanifest: "application/manifest+json", mp3: "audio/mpeg", wav: "audio/wav" };
+async function essaiStores(url, ctx) {
+  if (url.pathname === "/essai") return Response.redirect(url.origin + "/essai/", 302);
+  const f = url.pathname.slice(7) || "index.html", type = ESSAI_T[f.split(".").pop()];
+  if (!type || !/^[\w\-./]+$/.test(f) || f.includes("..")) return new Response("Introuvable", { status: 404 });
+  const C = caches.default, cle = new Request("https://cache.trady/essai/" + f); let r = await C.match(cle);
+  if (!r) {
+    const g = await fetch("https://raw.githubusercontent.com/thibaultgalzox-alt/Le_Desk/main/essai-stores/" + f);
+    if (!g.ok) return new Response("Introuvable", { status: g.status === 404 ? 404 : 502 });
+    r = new Response(await g.arrayBuffer(), { headers: { "Content-Type": type, "Cache-Control": "public, max-age=120", "X-Robots-Tag": "noindex" } });
+    ctx.waitUntil(C.put(cle, r.clone()));
+  }
+  return r;
 }
 async function editionPublique(req, env, ctx, url) {
   const h = Object.assign({}, iaCors(req, env).h, { "Access-Control-Allow-Headers": "Content-Type, X-Trady-Id", "Cache-Control": "no-store" });
