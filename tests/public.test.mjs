@@ -70,7 +70,7 @@ test("l'assistant est réservé à Pro", async () => {
   assert.equal((await appel("/pub/ia", PLUS, { RC_KEY: "x", GROQ_KEY: "g" }, { method: "POST", body: "{}" })).s, 402);
 });
 test("version d'essai : seuls les fichiers de l'appli sont servis", async () => {
-  const e = async p => (await W.essaiStores(new URL("https://x.dev" + p), { waitUntil() {} })).status;
+  const e = async p => (await W.essaiStores(new URL("https://x.dev" + p), { waitUntil() {} }, {})).status;
   assert.equal(await e("/essai"), 302);
   for (const p of ["/essai/a.json", "/essai/x", "/essai/a..js"]) assert.equal(await e(p), 404, p);
 });

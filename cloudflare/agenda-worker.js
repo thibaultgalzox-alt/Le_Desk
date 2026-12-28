@@ -102,7 +102,7 @@ export default {
     const url = new URL(req.url);
     if (url.pathname === "/ia") return assistantIA(req, env, ctx);
     if (url.pathname.startsWith("/pub/")) return editionPublique(req, env, ctx, url);
-    if (url.pathname === "/essai" || url.pathname.startsWith("/essai/")) return essaiStores(url, ctx);
+    if (url.pathname === "/essai" || url.pathname.startsWith("/essai/")) return essaiStores(url, ctx, env);
     if (req.method !== "OPTIONS") { const refus = await accesRefuse(req, env, url); if (refus) return refus; }
     if (url.pathname === "/brief-secours-test" || url.pathname === "/brief-secours-go") { try { NREQ = 0; return Response.json(await briefSecours(env, Date.now(), { force: true, ecrire: url.pathname === "/brief-secours-go" }) || BS_DER, { headers: CORS }); } catch (e) { return Response.json({ erreur: String(e) }, { status: 500, headers: CORS }); } }
     if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
@@ -3940,19 +3940,23 @@ async function pubNiveau(env, id) {
 }
 // Version d'essai de l'édition des stores dans un navigateur (iPhone sans compte Apple) : fichiers du dossier essai-stores du dépôt public.
 // Servie d'ici, et non de GitHub Pages, pour ne pas partager la mémoire du navigateur avec l'appli personnelle.
-const ESSAI_T = { html: "text/html; charset=utf-8", js: "text/javascript; charset=utf-8", css: "text/css; charset=utf-8", png: "image/png", woff2: "font/woff2", webmanifest: "application/manifest+json", mp3: "audio/mpeg", wav: "audio/wav" };
-async function essaiStores(url, ctx) {
+const ESSAI_T = { html: "text/html; charset=utf-8", js: "text/javascript; charset=utf-8", css: "text/css; charset=utf-8", png: "image/png", woff2: "font/woff2", webmanifest: "application/manifest+json", mp3: "audio/mpeg", wav: "audio/wav", txt: "text/plain; charset=utf-8" };
+async function essaiStores(url, ctx, env) {
   if (url.pathname === "/essai") return Response.redirect(url.origin + "/essai/", 302);
-  const f = url.pathname.slice(7) || "index.html", type = ESSAI_T[f.split(".").pop()];
+  const f = url.pathname.slice(7) || "index.html", type = ESSAI_T[f.split(".").pop()], v = /^[0-9a-f]{12}$/.test(url.searchParams.get("v") || "") ? url.searchParams.get("v") : "";
   if (!type || !/^[\w\-./]+$/.test(f) || f.includes("..")) return new Response("Introuvable", { status: 404 });
-  const C = caches.default, cle = new Request("https://cache.trady/essai/" + f); let r = await C.match(cle);
+  // la page et le numéro de version ne sont jamais gardés par le navigateur ; les fichiers portent la version dans leur adresse
+  const vif = /^(index\.html|version-essai\.txt)$/.test(f), C = caches.default, cle = new Request("https://cache.trady/essai2/" + f + "?v=" + v); let r = await C.match(cle);
   if (!r) {
-    const g = await fetch("https://raw.githubusercontent.com/thibaultgalzox-alt/Le_Desk/main/essai-stores/" + f);
+    // l'API GitHub d'abord : raw.githubusercontent.com garde l'ancien fichier jusqu'à 5 minutes
+    let g = await fetch("https://api.github.com/repos/thibaultgalzox-alt/Le_Desk/contents/essai-stores/" + f + "?ref=main", { headers: { Authorization: "Bearer " + env.GH_TOKEN, Accept: "application/vnd.github.raw+json", "User-Agent": "le-desk-agenda" } });
+    if (!g.ok) g = await fetch("https://raw.githubusercontent.com/thibaultgalzox-alt/Le_Desk/main/essai-stores/" + f);
     if (!g.ok) return new Response("Introuvable", { status: g.status === 404 ? 404 : 502 });
-    r = new Response(await g.arrayBuffer(), { headers: { "Content-Type": type, "Cache-Control": "public, max-age=120", "X-Robots-Tag": "noindex" } });
+    r = new Response(await g.arrayBuffer(), { headers: { "Content-Type": type, "Cache-Control": "public, max-age=" + (vif ? 20 : v ? 86400 : 300), "X-Robots-Tag": "noindex" } });
     ctx.waitUntil(C.put(cle, r.clone()));
   }
-  return r;
+  if (!vif) return r;
+  const h = new Headers(r.headers); h.set("Cache-Control", "no-store"); return new Response(r.body, { headers: h });
 }
 async function editionPublique(req, env, ctx, url) {
   const h = Object.assign({}, iaCors(req, env).h, { "Access-Control-Allow-Headers": "Content-Type, X-Trady-Id", "Cache-Control": "no-store" });

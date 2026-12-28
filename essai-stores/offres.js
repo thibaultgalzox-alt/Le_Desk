@@ -4,6 +4,7 @@ const C=window.TRADY_CFG,N=window.NATIF_API||{natif:false},P=N.Purchases;
 const NOMS=['Gratuit','Plus','Pro'],CLES=['gratuit','plus','pro'],LIBRES=['bases','resultat','bilan'];
 const LIM={fiches:3,qcm:10,titres:[5,50,Infinity]};
 const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const REEL=!!(N.natif&&C.revenuecat[N.plateforme]);   // sans clé d'achat : aperçu avec les prix prévus
 let R=0;try{R=Math.max(0,CLES.indexOf(localStorage.getItem('trady-niv')))}catch(e){}
 let achats=false,infos=null,offre=null,annuel=true,choix='plus',occupe=false;
 const poser=n=>{const change=n!==R;R=n;try{localStorage.setItem('trady-niv',CLES[n])}catch(e){}classe();return change};
@@ -58,9 +59,9 @@ const OFF={
  pro:['Va plus loin que les gros titres,<br>avec tous les outils.',[['plus','Tout ce que contient Plus','Fiches, brief, scénarios, parcours et étoiles.'],['scanner','Le scanner du soir','Les titres américains qui sortent du lot après la clôture.'],['inities','Les initiés groupés','Quand plusieurs dirigeants déclarent des opérations proches.'],['compare','Le comparateur de concurrents','Une société face à ses rivales, critère par critère.'],['assistant','L\'assistant','20 questions par jour sur ce que tu lis à l\'écran.'],['liste','Liste de suivi illimitée','Autant de titres que tu veux.']]]};
 const DEMO={plus_mensuel:'4,99 €',plus_annuel:'39,99 €',pro_mensuel:'9,99 €',pro_annuel:'79,99 €'};   // aperçu dans un navigateur, sans achat possible
 const paquet=(o,a)=>offre&&offre.availablePackages.find(p=>p.identifier===o+'_'+(a?'annuel':'mensuel'));
-const prix=(o,a)=>{const p=paquet(o,a);return p?p.product.priceString:N.natif?'':DEMO[o+'_'+(a?'annuel':'mensuel')]};
-function reduction(o){const m=paquet(o,false),a=paquet(o,true);const pm=m?m.product.price:N.natif?0:{plus:4.99,pro:9.99}[o],pa=a?a.product.price:N.natif?0:{plus:39.99,pro:79.99}[o];return pm&&pa?Math.floor(100-100*pa/(12*pm)):0}
-function parJour(o){const p=paquet(o,true),v=p?(p.product.currencyCode==='EUR'?p.product.price:0):N.natif?0:{plus:39.99,pro:79.99}[o];return v?'soit '+Math.round(v/365*100)+' centimes par jour':'le prix le plus bas'}
+const prix=(o,a)=>{const p=paquet(o,a);return p?p.product.priceString:REEL?'':DEMO[o+'_'+(a?'annuel':'mensuel')]};
+function reduction(o){const m=paquet(o,false),a=paquet(o,true);const pm=m?m.product.price:REEL?0:{plus:4.99,pro:9.99}[o],pa=a?a.product.price:REEL?0:{plus:39.99,pro:79.99}[o];return pm&&pa?Math.floor(100-100*pa/(12*pm)):0}
+function parJour(o){const p=paquet(o,true),v=p?(p.product.currencyCode==='EUR'?p.product.price:0):REEL?0:{plus:39.99,pro:79.99}[o];return v?'soit '+Math.round(v/365*100)+' centimes par jour':'le prix le plus bas'}
 async function charger(){if(offre||!achats)return;try{offre=(await P.getOfferings()).current||null;}catch(e){}}
 let raison='',msg='';
 const etat=t=>{msg=t;const m=document.getElementById('of-msg');if(m)m.textContent=t};
@@ -80,7 +81,7 @@ function dessiner(){let b=document.getElementById('of');const neuf=!b;if(neuf){b
    +'<p class="of-m" id="of-msg" aria-live="polite">'+esc(msg||(!pr&&R!==n?'Les offres ne sont pas disponibles pour le moment.':''))+'</p>'
    +'<p class="of-l">TRADY informe et explique. Ce n\'est pas un conseil en investissement, et aucun gain n\'est promis.</p>'
    +'<p class="of-k"><button type="button" data-ofrest>Restaurer mes achats</button><a href="'+C.pages+'/conditions.html" target="_blank" rel="noopener">Conditions</a><a href="'+C.pages+'/confidentialite.html" target="_blank" rel="noopener">Confidentialité</a></p></div>';b.scrollTop=y}
-async function acheter(){if(!achats){msg='Aperçu : les achats s\'ouvriront avec la mise en ligne dans les stores.';return dessiner()}const p=paquet(choix,annuel);if(!p||occupe)return;occupe=true;msg='';dessiner();
+async function acheter(){if(!achats){msg=REEL?'Les achats ne sont pas disponibles pour le moment.':'Aperçu : les achats s\'ouvriront avec la mise en ligne dans les stores.';return dessiner()}const p=paquet(choix,annuel);if(!p||occupe)return;occupe=true;msg='';dessiner();
   try{const o={aPackage:p},anc=infos&&infos.activeSubscriptions&&infos.activeSubscriptions[0];
     if(N.plateforme==='android'&&R>0&&anc)o.storeProductChangeInfo={oldProductIdentifier:anc.split(':')[0]};   // passage de Plus à Pro : Google remplace l'ancien abonnement
     const r=await P.purchasePackage(o);if(!await activer(r.customerInfo))msg='Le paiement est en attente. Ton offre s\'ouvrira dès qu\'il sera validé.'}
@@ -120,6 +121,9 @@ document.addEventListener('DOMContentLoaded',()=>{reglages();
   if(R<1){const v=document.getElementById('agj-h');const h=document.getElementById('a-journal');if(h){const c=document.createElement('button');c.type='button';c.className='of-carte';c.dataset.offres='plus';c.innerHTML='<b>Scénarios et analyses</b><span>Ce que chaque chiffre peut changer, puis sa lecture après la publication.</span><i>TRADY Plus</i>';h.before(c)}
     const b=document.getElementById('brief-box');if(b){const c=document.createElement('button');c.type='button';c.className='of-carte';c.dataset.offres='plus';c.innerHTML='<b>La suite du brief</b><span>Tout le contexte du matin, les sujets à la une, les secteurs et le bilan du soir.</span><i>TRADY Plus</i>';b.after(c)}}
 });
+/* version d'essai en ligne : une page restée ouverte se remet à jour toute seule */
+if(C.build){const voir=async()=>{if(document.hidden)return;try{const v=(await(await fetch('version-essai.txt',{cache:'no-store'})).text()).trim();if(v&&v.length<20&&v!==C.build){if(document.getElementById('of'))history.replaceState(null,'','#offres');location.reload()}}catch(e){}};
+  document.addEventListener('visibilitychange',voir);setInterval(voir,60000);setTimeout(voir,3000);addEventListener('hashchange',()=>{if(location.hash==='#offres'){history.replaceState(null,'','#jour');ouvrir('plus')}})}
 if(location.hash==='#offres'){history.replaceState(null,'','#jour');addEventListener('load',()=>ouvrir('plus'))}
 window.OFFRE={rang:()=>R,fiche,ouvrir,fermer,accordIA,niveaux:NOMS};
 brancher();

@@ -63,6 +63,9 @@ jobs:
         env: { GH_TOKEN: '${{ github.token }}' }
         run: |
           gh release view stores-essai >/dev/null 2>&1 || gh release create stores-essai --prerelease --title "TRADY, édition des stores (essai)" --notes "Version d'essai, remplacée à chaque compilation. Les achats n'y sont pas branchés."
+          # l'APK d'essai ouvre la version en ligne : elle reste à jour sans réinstaller
+          cd appli-stores && node -e "const f=require('fs'),c=JSON.parse(f.readFileSync('capacitor.config.json'));c.server.url=JSON.parse(f.readFileSync('reglages.json')).serveur+'/essai/';f.writeFileSync('capacitor.config.json',JSON.stringify(c))"
+          npx cap sync android && (cd android && ./gradlew --no-daemon assembleDebug) && cd ..
           cp appli-stores/android/app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/trady-essai.apk"
           gh release upload stores-essai "$RUNNER_TEMP/trady-essai.apk" /tmp/android.png --clobber
   iphone:

@@ -53,8 +53,8 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="TRADY">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<script src="reglages.js"></script><script src="natif.js"></script><script src="socle.js"></script><script src="offres.js"></script><link rel="stylesheet" href="polices.css"><link rel="stylesheet" href="offres.css">
-<script defer src="graphiques.js"></script>
+<script src="reglages.js?v=1175acb56a70"></script><script src="natif.js?v=1175acb56a70"></script><script src="socle.js?v=1175acb56a70"></script><script src="offres.js?v=1175acb56a70"></script><link rel="stylesheet" href="polices.css?v=1175acb56a70"><link rel="stylesheet" href="offres.css?v=1175acb56a70">
+<script defer src="graphiques.js?v=1175acb56a70"></script>
 <style>
 /* LAYOUT: un terminal de desk calme. Bandeau macro en tuiles, puis une vue à la fois (onglets), colonnes qui se replient sous 900px. */
 :root{
@@ -72,6 +72,7 @@ a{color:inherit}
 .band{padding-block:clamp(16px,2.5vw,32px);padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));max-width:1320px;margin:0 auto}
 header{background:var(--hdr);color:var(--hdrtx)}
 header .band{padding-block:14px}
+#cfg-btn{align-self:center;display:grid;place-items:center;width:41px;height:31px;min-height:0;margin:0 -14px 0 auto;padding:0;border:0;border-radius:10px;background:rgba(255,255,255,.16);color:var(--hdrtx);cursor:pointer;position:relative;z-index:6}#cfg-btn svg{width:22px;height:22px}#cfg-btn[hidden]{display:none}#cfg-btn:not([hidden])+#mt-btn{margin-left:0}
 #mt-btn{display:inline-block;align-self:center;min-height:0;margin:0 0 0 auto;padding:2px 7px;border:0;border-radius:10px;background:rgba(255,255,255,.16);font-size:22px;line-height:1.2;cursor:pointer;position:relative;z-index:6}
 #mt-pop{position:absolute;left:16px;right:16px;top:100%;z-index:50;max-width:520px;margin-top:4px;padding:0;background:var(--card,#fff);color:var(--ink,#222);border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,.18);font-size:14px;overflow:hidden}
 #mt-pop .mt-hd{display:flex;align-items:center;gap:10px;padding:12px 14px;color:#fff;font-weight:700;font-size:17px}
@@ -433,7 +434,7 @@ details.tp{position:relative}
 </style>
 
 <header style="position:relative"><button type="button" id="cfg-tap" aria-hidden="true" tabindex="-1" style="position:absolute;top:0;right:0;width:72px;height:72px;opacity:0;border:0;background:transparent;padding:0;min-height:0;z-index:5"></button><div class="band">
-  <div class="htop"><h1 style="display:flex;align-items:center;line-height:1">TRADY<button type="button" id="sante-dot" aria-label="État des données" aria-expanded="false" style="display:inline-block;vertical-align:middle;width:14px;height:14px;min-height:0;margin:0 0 0 12px;padding:0;border:2px;flex:none solid rgba(255,255,255,.7);border-radius:50%;background:#9aa0a6;cursor:pointer;position:relative;z-index:6"></button></h1><button type="button" id="mt-btn" hidden aria-label="Météo du marché" aria-expanded="false"></button></div>
+  <div class="htop"><h1 style="display:flex;align-items:center;line-height:1">TRADY<button type="button" id="sante-dot" aria-label="État des données" aria-expanded="false" style="display:inline-block;vertical-align:middle;width:14px;height:14px;min-height:0;margin:0 0 0 12px;padding:0;border:2px;flex:none solid rgba(255,255,255,.7);border-radius:50%;background:#9aa0a6;cursor:pointer;position:relative;z-index:6"></button></h1><button type="button" id="cfg-btn" aria-label="Paramètres"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.9 1.2V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-2.9-1.2l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0-1.2-2.9H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.2-2.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 2.9-1.2V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 2.9 1.2l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0 1.2 2.9H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button><button type="button" id="mt-btn" hidden aria-label="Météo du marché" aria-expanded="false"></button></div>
   <div id="mt-pop" hidden></div>
   <div id="sante-pop" hidden style="position:absolute;left:16px;right:16px;top:100%;z-index:50;max-width:560px;margin-top:4px;padding:12px 14px;background:var(--card,#fff);color:var(--ink,#222);border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,.18);font-size:14px"></div>
   <nav aria-label="Vues">
@@ -877,7 +878,7 @@ window.SwipeCarte={brancher:brancher,enCours:bloque};
 })();
 
 </script>
-<script src="apprendre/lib-1.js"></script><script src="apprendre/lib-2.js"></script><script src="apprendre/lib-3.js"></script><script src="apprendre/lib-4.js"></script><script src="apprendre/lib-5.js"></script><script src="apprendre/lib-6.js"></script><script src="apprendre/lib-7.js"></script><script src="apprendre/app.js"></script><script src="testeur/app.js"></script><script src="concurrents.js"></script><script src="etoiles.js"></script><script src="idees.js"></script>
+<script src="apprendre/lib-1.js?v=1175acb56a70"></script><script src="apprendre/lib-2.js?v=1175acb56a70"></script><script src="apprendre/lib-3.js?v=1175acb56a70"></script><script src="apprendre/lib-4.js?v=1175acb56a70"></script><script src="apprendre/lib-5.js?v=1175acb56a70"></script><script src="apprendre/lib-6.js?v=1175acb56a70"></script><script src="apprendre/lib-7.js?v=1175acb56a70"></script><script src="apprendre/app.js?v=1175acb56a70"></script><script src="testeur/app.js?v=1175acb56a70"></script><script src="concurrents.js?v=1175acb56a70"></script><script src="etoiles.js?v=1175acb56a70"></script><script src="idees.js?v=1175acb56a70"></script>
 <script>
 {
 const $=s=>document.querySelector(s);
@@ -3046,7 +3047,7 @@ $('#cfg-show')&&($('#cfg-show').onclick=e=>{const f=[...document.querySelectorAl
     let k=0;M.forEach((m,i)=>{const c=document.querySelector(m[2]);if(c&&c.getBoundingClientRect().top<=140)k=i});bs.forEach((b,i)=>b.classList.toggle('act',i===k))}
   bs.forEach((b,i)=>b.onclick=()=>{const c=document.querySelector(M[i][2]);if(c&&c.tagName==='DETAILS')c.open=true;if(c)c.scrollIntoView({behavior:'smooth',block:'start'})});
   addEventListener('scroll',()=>setTimeout(maj,0),{passive:true});addEventListener('hashchange',()=>setTimeout(maj,50));setInterval(maj,1000);setTimeout(maj,300)})();
-const DESK_VER='2026-12-28 a';
+const DESK_VER='2026-12-28 b';
 if(false){
   const hadCtl=!!navigator.serviceWorker.controller;let reloaded=false;
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadCtl&&!reloaded){reloaded=true;location.reload()}});
@@ -3178,7 +3179,7 @@ function heatRender(){if(!hmOn)return;heatDraw();if(hmScope==='mk')hmFetch().the
   let rt;addEventListener('resize',()=>{clearTimeout(rt);rt=setTimeout(()=>{if(hmOn&&location.hash==='#watchlist')heatDraw()},150)});
   setInterval(()=>{if(hmOn&&location.hash==='#watchlist'&&document.visibilityState==='visible')heatRender()},15000)})();
 
-function route(){let v=location.hash.slice(1);if(v==='aujourdhui')v='jour';if(!VIEWS.includes(v))v='jour';for(const x of VIEWS)$('#v-'+x).classList.toggle('on',x===v);const navV={portefeuille:'watchlist',biblio:'titre',testeur:'titre'}[v]||v;if(v==='testeur'&&window.tsShow)tsShow();document.querySelectorAll('nav a').forEach(a=>a.toggleAttribute('aria-current',a.getAttribute('href')==='#'+navV));if(v==='reglages')fillCfg();navShow();if(v==='watchlist'&&hmOn)setTimeout(heatRender,30);if(v==='watchlist'){renderTVWL();try{renderNative()}catch(e){}}if(v==='titre'&&current&&chartObj)setTimeout(()=>chartObj&&chartObj.timeScale().fitContent(),50)}
+function route(){let v=location.hash.slice(1);if(v==='aujourdhui')v='jour';if(!VIEWS.includes(v))v='jour';for(const x of VIEWS)$('#v-'+x).classList.toggle('on',x===v);$('#cfg-btn').hidden=v!=='jour';const navV={portefeuille:'watchlist',biblio:'titre',testeur:'titre'}[v]||v;if(v==='testeur'&&window.tsShow)tsShow();document.querySelectorAll('nav a').forEach(a=>a.toggleAttribute('aria-current',a.getAttribute('href')==='#'+navV));if(v==='reglages')fillCfg();navShow();if(v==='watchlist'&&hmOn)setTimeout(heatRender,30);if(v==='watchlist'){renderTVWL();try{renderNative()}catch(e){}}if(v==='titre'&&current&&chartObj)setTimeout(()=>chartObj&&chartObj.timeScale().fitContent(),50)}
 /* bouton retour : l'Accueil sert de fond de pile, ouvrir l'appli sur un autre onglet n'empêche pas de revenir à l'Accueil */
 (()=>{try{const h=location.hash;if(h&&h!=='#jour'&&h!=='#aujourdhui'&&!history.state){history.replaceState({base:1},'',location.pathname+location.search+'#jour');history.pushState({top:1},'',location.pathname+location.search+h)}}catch(e){}})();
 window.addEventListener('hashchange',route);route();showQuota();
@@ -3224,7 +3225,7 @@ document.addEventListener('pointerdown',e=>{if(!e.target.closest('#t-form')){con
 $('#t-form').onsubmit=e=>{e.preventDefault();const v=$('#t-in').value.trim().toUpperCase();if(!v)return;const m=tSugg.find(x=>x.symbol===v)||tSugg[0];tSugg=[];tSuggQ='';clearTimeout(tSuggT);tShow();$('#t-in').blur();openTicker(m?m.symbol:v)};
 /* Réglages cachés : 5 touches rapides en haut à droite de l'écran */
 (()=>{let n=0,tm=null;$('#cfg-tap').onclick=()=>{n++;clearTimeout(tm);tm=setTimeout(()=>{n=0},2500);if(n>=5){n=0;location.hash='reglages'}};
-  $('#nav-cfg').hidden=false})();
+  $('#cfg-btn').onclick=()=>{location.hash='reglages'}})();   /* 28 déc. 2026 (tHIBS) : paramètres en haut de l'Accueil, jamais dans le menu du bas */
 function titreHead(t,it,nm,A){
   const L=libIdx&&libIdx.items&&libIdx.items[t];const P=FHP[t]||{};const name=P.n||(L&&L.nom)||nm||t;
   const ini=esc(t.replace(/[^A-Z0-9]/gi,'').slice(0,2));const logo=P.logo?'<img src="'+esc(P.logo)+'" alt="" onerror="this.replaceWith(document.createTextNode(\''+ini+'\'))">':ini;

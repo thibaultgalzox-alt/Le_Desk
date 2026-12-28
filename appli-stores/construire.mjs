@@ -4,6 +4,7 @@ import { readFileSync, writeFileSync, rmSync, mkdirSync, cpSync } from 'node:fs'
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
 import { Script } from 'node:vm';
+import { createHash } from 'node:crypto';
 import { build } from 'esbuild';
 
 const ici = fileURLToPath(new URL('.', import.meta.url)), racine = join(ici, '..'), www = join(ici, 'www'), src = join(ici, 'source');
@@ -49,7 +50,6 @@ h = change(h, "(nsc==null?'–':nsc)+' · '+(nin==null?'–':nin),'titres · sig
 h = change(h, 'Claude réfléchit…', "L’assistant réfléchit…");
 h = change(h, 'Analyse par Claude', "Analyse par l’assistant"); h = change(h, 'Claude croise', "L’assistant croise"); h = change(h, 'Claude cherche les failles', "L’assistant cherche les failles"); h = change(h, 'Assemblée par Claude', "Assemblée par l’assistant");
 h = change(h, 'async function openTicker(t){', 'async function openTicker(t){if(!OFFRE.fiche(t))return;');
-h = change(h, "if(!DESK_CFG.get().ghToken)$('#nav-cfg').hidden=false", "$('#nav-cfg').hidden=false");
 // Réglages : la version des abonnés devant ; l'ancienne reste dans la page, cachée, parce que le code de l'appli y branche ses boutons
 const a = h.indexOf('<section class="view band rg" id="v-reglages">'), z = h.indexOf('</section>', a) + 10; if (a < 0) throw new Error('Réglages introuvables');
 const ancienne = h.slice(a, z).replace('<section class="view band rg" id="v-reglages">', '<div hidden>').replace(/<\/section>$/, '</div>').replace(/<details class="card">|<p class="rg-h">Aide<\/p>[\s\S]*$/, m => m.startsWith('<p') ? '</div>' : m);
@@ -73,4 +73,16 @@ for (const f of ['index.html', 'apprendre/app.js', 'idees.js', 'etoiles.js', 'co
 // Une retouche ne doit jamais casser le code : chaque script est relu avant d'être livré
 const scripts = [...h.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m, i) => ['index.html, script ' + (i + 1), m[1]]).concat(['socle.js', 'offres.js', 'idees.js', 'apprendre/app.js'].map(f => [f, lis(join(www, f))]));
 for (const [nom, code] of scripts) try { new Script(code); } catch (e) { throw new Error(nom + ' : ' + e.message); }
+// --essai : copie pour le navigateur (dossier essai-stores, servi par le Worker sur /essai/). Chaque fichier porte la version dans son adresse,
+// pour qu'aucun cache ne montre l'ancien écran.
+if (process.argv.includes('--essai')) {
+  const cible = join(racine, 'essai-stores'), H = createHash('sha256');
+  for (const f of ['index.html', 'reglages.js', 'natif.js', 'socle.js', 'offres.js', 'offres.css', 'polices.css', 'idees.js', 'etoiles.js', 'concurrents.js', 'testeur/app.js', 'apprendre/app.js', ...[1, 2, 3, 4, 5, 6, 7].map(i => `apprendre/lib-${i}.js`)]) H.update(lis(join(www, f)));
+  const build = H.digest('hex').slice(0, 12);
+  rmSync(cible, { recursive: true, force: true }); cpSync(www, cible, { recursive: true });
+  writeFileSync(join(cible, 'reglages.js'), 'window.TRADY_CFG=' + JSON.stringify({ ...public_, build }) + ';\n');
+  writeFileSync(join(cible, 'version-essai.txt'), build + '\n');
+  writeFileSync(join(cible, 'index.html'), h.replace(/(<script[^>]* src="|<link rel="stylesheet" href=")([\w\-./]+)"/g, (m, a, f) => `${a}${f}?v=${build}"`));
+  console.log('Version d\'essai : ' + build);
+}
 console.log('Édition des stores prête dans www/' + (publier ? '' : ' (essai : ' + (cfg.revenuecat.android ? 'achats branchés' : 'achats non branchés') + ')'));
