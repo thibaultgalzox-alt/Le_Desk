@@ -9,7 +9,7 @@ on:
     branches: [main]
     paths: ['appli-stores/**', '.github/workflows/appli-stores.yml']
 permissions:
-  contents: read
+  contents: write
 concurrency: { group: appli-stores, cancel-in-progress: true }
 env:
   TRADY_BUILD: ${{ github.run_number }}
@@ -41,7 +41,32 @@ jobs:
           path: |
             appli-stores/android/app/build/outputs/bundle/release/*.aab
             appli-stores/android/app/build/outputs/apk/debug/*.apk
+      - name: Accélération de l'émulateur
+        if: ${{ !inputs.envoyer }}
+        run: echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules && sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: Ouvrir l'appli dans l'émulateur
+        if: ${{ !inputs.envoyer }}
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 36
+          arch: x86_64
+          target: google_apis
+          profile: pixel_7
+          script: |
+            adb install -r appli-stores/android/app/build/outputs/apk/debug/app-debug.apk
+            adb shell am start -W -n io.github.thibaultgalzox.trady/.MainActivity
+            sleep 35
+            adb exec-out screencap -p > /tmp/android.png
+            adb logcat -d | grep -iE "Capacitor|chromium.*(error|uncaught)|FATAL" | tail -40
+      - name: Version d'essai (hors stores)
+        if: ${{ !inputs.envoyer }}
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          gh release view stores-essai >/dev/null 2>&1 || gh release create stores-essai --prerelease --title "TRADY, édition des stores (essai)" --notes "Version d'essai, remplacée à chaque compilation. Les achats n'y sont pas branchés."
+          cp appli-stores/android/app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/trady-essai.apk"
+          gh release upload stores-essai "$RUNNER_TEMP/trady-essai.apk" /tmp/android.png --clobber
   iphone:
+    needs: android
     runs-on: macos-26
     timeout-minutes: 40
     steps:
@@ -68,6 +93,9 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: ${{ !inputs.envoyer }}
         with: { name: trady-iphone-ecran, path: '${{ runner.temp }}/iphone.png' }
+      - if: ${{ !inputs.envoyer }}
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: gh release upload stores-essai "$RUNNER_TEMP/iphone.png" --clobber
       - name: Signer et envoyer à App Store Connect
         if: inputs.envoyer
         working-directory: appli-stores/ios/App
