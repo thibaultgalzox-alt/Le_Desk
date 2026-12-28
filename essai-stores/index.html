@@ -723,6 +723,11 @@ document.querySelectorAll('details.tp').forEach(d=>{const k=d.dataset.k,b=d.quer
     <div class="rg-row" id="maj-row"><span class="rg-alerte" aria-hidden="true"><svg viewBox="0 0 24 24" width="26" height="26"><path d="M12 2.5L23 21.5H1z" fill="#e0103f" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/><path d="M12 9.5v5.5" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/><circle cx="12" cy="18.2" r="1.4" fill="#fff"/></svg></span><div class="rg-tx"><b class="rg-t">Version</b><span class="rg-s" id="maj-ver"></span></div><button class="ghost rg-btn" id="maj-force" type="button">Forcer la mise à jour</button></div>
     <div class="rg-row"><div class="rg-tx"><b class="rg-t">Quota Alpha Vantage</b><span class="rg-s" id="t-quota">Aucune requête aujourd'hui depuis cet appareil</span></div></div>
   </div>
+  <p class="rg-h">Édition des stores (aperçu)</p>
+  <div class="rg-card">
+    <button type="button" class="rg-row" data-essai="offres" style="width:100%;border:0;border-radius:0;background:transparent;color:inherit;text-align:left;white-space:normal;font:inherit"><div class="rg-tx"><b class="rg-t">Écran des abonnements</b><span class="rg-s">Plus et Pro, tels que les verront les utilisateurs.</span></div><span class="rg-chev" aria-hidden="true">›</span></button>
+    <button type="button" class="rg-row" data-essai="jour" style="width:100%;border:0;border-radius:0;background:transparent;color:inherit;text-align:left;white-space:normal;font:inherit"><div class="rg-tx"><b class="rg-t">Essayer la version gratuite</b><span class="rg-s">À part : ton TRADY et tes données ne changent pas.</span></div><span class="rg-chev" aria-hidden="true">›</span></button>
+  </div>
   <p class="rg-h">Notifications</p>
   <div class="rg-card">
     <label class="rg-row" for="push-sw"><div class="rg-tx"><b class="rg-t">Notifications de l'Agenda</b><span class="rg-s">Dès qu'un chiffre tombe, puis quand son analyse est écrite. Sur Android, installe d'abord TRADY sur l'écran d'accueil.</span><span class="rg-s rg-st" id="push-out"></span></div><input type="checkbox" class="rg-sw" id="push-sw" role="switch"></label>
@@ -3026,6 +3031,11 @@ $('#cfg-test').onclick=async e=>{
   await run('Claude',async()=>{if(!c.anKey)return'mode abonnement : les demandes s\'ouvrent dans l\'appli Claude';const r=await sample('Réponds seulement : OK',{});return'répond ('+c.model+') : '+r.text.slice(0,40)});
   b.disabled=false;
 };
+/* Édition des stores : ouverte par-dessus, depuis le serveur (autre origine, donc mémoire séparée) */
+document.addEventListener('click',async e=>{const b=e.target.closest('[data-essai]');if(!b||document.getElementById('essai-ov'))return;const u=await srvUrl();if(!u)return;
+  const o=document.createElement('div');o.id='essai-ov';o.setAttribute('data-noswipe','');o.style.cssText='position:fixed;inset:0;z-index:9998;display:flex;flex-direction:column;background:#06222e;padding-top:env(safe-area-inset-top,0px)';
+  o.innerHTML='<button type="button" style="border:0;border-radius:0;background:#ffb454;color:#06222e;font-weight:800;min-height:46px;justify-content:center">Fermer l\'aperçu</button><iframe title="Édition des stores" style="flex:1;border:0;width:100%" src="'+esc(u)+'/essai/#'+b.dataset.essai+'"></iframe>';
+  const fin=()=>{o.remove();document.body.style.overflow=''};o.firstChild.onclick=fin;document.body.style.overflow='hidden';document.body.appendChild(o)});
 $('#cfg-show')&&($('#cfg-show').onclick=e=>{const f=[...document.querySelectorAll('#cfg-form input[id^="cfg-"]')].filter(i=>i.id!=='cfg-ghRepo');const vis=f.some(i=>i.type==='text');f.forEach(i=>{i.type=vis?'password':'text';i._eye&&i._eye()});e.target.textContent=vis?'Afficher les clés':'Masquer les clés'});
 /* ---------- Version de l'appli et mise à jour (même site pour le web, l'iPhone et l'APK Android) ---------- */
 /* Menu bas de l'Accueil : visible seulement quand la barre du bas est cachée (défilement vers le bas), un appui va au module. */
@@ -3036,7 +3046,7 @@ $('#cfg-show')&&($('#cfg-show').onclick=e=>{const f=[...document.querySelectorAl
     let k=0;M.forEach((m,i)=>{const c=document.querySelector(m[2]);if(c&&c.getBoundingClientRect().top<=140)k=i});bs.forEach((b,i)=>b.classList.toggle('act',i===k))}
   bs.forEach((b,i)=>b.onclick=()=>{const c=document.querySelector(M[i][2]);if(c&&c.tagName==='DETAILS')c.open=true;if(c)c.scrollIntoView({behavior:'smooth',block:'start'})});
   addEventListener('scroll',()=>setTimeout(maj,0),{passive:true});addEventListener('hashchange',()=>setTimeout(maj,50));setInterval(maj,1000);setTimeout(maj,300)})();
-const DESK_VER='2026-12-27 f';
+const DESK_VER='2026-12-28 a';
 if(false){
   const hadCtl=!!navigator.serviceWorker.controller;let reloaded=false;
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadCtl&&!reloaded){reloaded=true;location.reload()}});

@@ -53,8 +53,8 @@ TRADY is an educational and informational app about stock markets. It does not e
 | Produit | Prix | Droit RevenueCat | Forfait RevenueCat |
 | --- | --- | --- | --- |
 | trady_plus_mensuel | 4,99 € par mois | plus | plus_mensuel |
-| trady_plus_annuel | 39,99 € par an, essai 7 jours | plus | plus_annuel |
+| trady_plus_annuel | 39,99 € par an | plus | plus_annuel |
 | trady_pro_mensuel | 9,99 € par mois | pro | pro_mensuel |
-| trady_pro_annuel | 79,99 € par an, essai 7 jours | pro | pro_annuel |
+| trady_pro_annuel | 79,99 € par an | pro | pro_annuel |
 
 Déclarations de confidentialité : historique d'achats et questions à l'assistant, non liés à l'identité, sans suivi publicitaire.

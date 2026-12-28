@@ -50,38 +50,37 @@ document.addEventListener('click',e=>{const T=e.target;if(!T.closest)return;let 
 },true);
 
 /* ---------- écran des offres ---------- */
-const PLUS=['Toutes les fiches, avec leur thèse','Le brief complet, matin et soir','Les scénarios et les analyses de l\'Agenda','Les 23 parcours d\'Apprendre, questions illimitées','Les étoiles et « Pourquoi ça bouge »','50 titres suivis'],
- PRO=['Tout ce que contient Plus','Le scanner du soir','Les initiés groupés','Le comparateur de concurrents','L\'assistant, 20 questions par jour','Liste de suivi illimitée'];
+const ico=d=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+d+'</svg>';
+const I={fiche:ico('<path d="M6 3h9l4 4v14H6z"/><path d="M9.5 12h6M9.5 16h6"/>'),brief:ico('<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.4 1.4M18.4 5.6 17 7M7 17l-1.4 1.4"/>'),agenda:ico('<rect x="4" y="5" width="16" height="16" rx="2"/><path d="M4 10h16M8 3v4M16 3v4"/>'),apprendre:ico('<path d="M2 9l10-5 10 5-10 5z"/><path d="M6 11.5V16c0 1.5 3 3 6 3s6-1.5 6-3v-4.5"/>'),etoile:ico('<path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9-5.2-2.8-5.2 2.8 1-5.9L3.5 9.7l5.9-.8z"/>'),liste:ico('<path d="M4 17l5-6 4 3 7-8"/><path d="M15 6h5v5"/>'),
+ plus:ico('<path d="M5 12.5l4.5 4.5L19 7.5"/>'),scanner:ico('<path d="M12 12l6-6"/><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/>'),inities:ico('<circle cx="9" cy="8" r="3.5"/><path d="M3 20c0-3.5 2.7-6 6-6s6 2.5 6 6"/><path d="M16 5a3.5 3.5 0 010 6.5M18 14.5c1.900 1 3 3 3 5.5"/>'),compare:ico('<path d="M6 20V10M12 20V4M18 20v-7"/>'),assistant:ico('<path d="M4 5h16v11H9l-5 4z"/><path d="M9 10.5h6"/>')};
+const OFF={
+ plus:['Comprends ce qui bouge,<br>et pourquoi.',[['fiche','Toutes les fiches, avec leur thèse','Ce qui porte une société, et ce qui la fragilise.'],['brief','Le brief complet','Le matin et le soir, avec les secteurs et les sujets à la une.'],['agenda','Les scénarios de l\'Agenda','Ce que chaque chiffre peut changer, puis sa lecture.'],['apprendre','Les 23 parcours d\'Apprendre','249 leçons et des questions sans limite.'],['etoile','Les étoiles et « Pourquoi ça bouge »','Une note détaillée, et la cause des grands mouvements.'],['liste','50 titres suivis','Au lieu de 5 dans la version gratuite.']]],
+ pro:['Va plus loin que les gros titres,<br>avec tous les outils.',[['plus','Tout ce que contient Plus','Fiches, brief, scénarios, parcours et étoiles.'],['scanner','Le scanner du soir','Les titres américains qui sortent du lot après la clôture.'],['inities','Les initiés groupés','Quand plusieurs dirigeants déclarent des opérations proches.'],['compare','Le comparateur de concurrents','Une société face à ses rivales, critère par critère.'],['assistant','L\'assistant','20 questions par jour sur ce que tu lis à l\'écran.'],['liste','Liste de suivi illimitée','Autant de titres que tu veux.']]]};
 const DEMO={plus_mensuel:'4,99 €',plus_annuel:'39,99 €',pro_mensuel:'9,99 €',pro_annuel:'79,99 €'};   // aperçu dans un navigateur, sans achat possible
 const paquet=(o,a)=>offre&&offre.availablePackages.find(p=>p.identifier===o+'_'+(a?'annuel':'mensuel'));
 const prix=(o,a)=>{const p=paquet(o,a);return p?p.product.priceString:N.natif?'':DEMO[o+'_'+(a?'annuel':'mensuel')]};
 function reduction(o){const m=paquet(o,false),a=paquet(o,true);const pm=m?m.product.price:N.natif?0:{plus:4.99,pro:9.99}[o],pa=a?a.product.price:N.natif?0:{plus:39.99,pro:79.99}[o];return pm&&pa?Math.floor(100-100*pa/(12*pm)):0}
-let essais={};
-function essai(o,a){const p=paquet(o,a),i=p&&p.product.introPrice;return i&&i.price===0&&essais[p.product.identifier]?(i.periodUnit==='WEEK'?i.periodNumberOfUnits*7:i.periodNumberOfUnits)+(/MONTH/.test(i.periodUnit)?' mois':' jours'):''}
-async function charger(){if(offre||!achats)return;try{offre=(await P.getOfferings()).current||null;
-  const ids=offre?offre.availablePackages.map(p=>p.product.identifier):[];
-  if(N.plateforme==='ios'){const r=await P.checkTrialOrIntroductoryPriceEligibility({productIdentifiers:ids});ids.forEach(i=>essais[i]=r[i]&&r[i].status===2)}else ids.forEach(i=>essais[i]=true)   // Google ne propose l'essai qu'à qui y a droit
-  }catch(e){}}
+function parJour(o){const p=paquet(o,true),v=p?(p.product.currencyCode==='EUR'?p.product.price:0):N.natif?0:{plus:39.99,pro:79.99}[o];return v?'soit '+Math.round(v/365*100)+' centimes par jour':'le prix le plus bas'}
+async function charger(){if(offre||!achats)return;try{offre=(await P.getOfferings()).current||null;}catch(e){}}
 let raison='',msg='';
 const etat=t=>{msg=t;const m=document.getElementById('of-msg');if(m)m.textContent=t};
 function ouvrir(o,r){choix=o==='pro'||R===1?'pro':'plus';raison=r||'';msg='';dessiner();charger().then(()=>{if(document.getElementById('of'))dessiner()})}
 function fermer(){const b=document.getElementById('of');if(!b)return false;if(occupe)return true;b.remove();document.body.style.overflow='';return true}
-function carte(o,n,L){const a=annuel,pr=prix(o,a),e=essai(o,a),act=R===n;
-  return'<button type="button" class="of-c'+(choix===o?' on':'')+'" data-ofc="'+o+'" aria-pressed="'+(choix===o)+'"><span class="of-n">TRADY '+NOMS[n]+(act?' <i>ton offre</i>':'')+'</span>'
-   +(pr?'<span class="of-p"><b>'+esc(pr)+'</b> par '+(a?'an':'mois')+'</span>':'')+(e?'<span class="of-e">'+esc(e)+' gratuits pour essayer</span>':'')
-   +'<ul>'+L.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul></button>'}
-function dessiner(){let b=document.getElementById('of');if(!b){b=document.createElement('div');b.id='of';b.setAttribute('role','dialog');b.setAttribute('aria-modal','true');b.setAttribute('aria-label','Offres TRADY');document.body.appendChild(b);document.body.style.overflow='hidden'}
-  const red=reduction(choix),pr=prix(choix,annuel),e=essai(choix,annuel),n=choix==='pro'?2:1,y=b.scrollTop;
-  b.innerHTML='<div class="of-b"><button type="button" class="of-x" data-offerme aria-label="Fermer">×</button><h2>Choisis ton offre</h2>'
+const BOUGIES='<svg class="of-lg" viewBox="0 0 96 84" aria-hidden="true"><g fill="#4fd69a"><rect x="15" y="42" width="4" height="42"/><rect x="4" y="53" width="26" height="25" rx="4"/><rect x="77" y="0" width="4" height="48"/><rect x="66" y="8" width="26" height="32" rx="4"/></g><g fill="#ff2e7e"><rect x="46" y="18" width="4" height="50"/><rect x="35" y="26" width="26" height="33" rx="4"/></g></svg>';
+function tuile(a,pr,red){return'<button type="button" class="of-t" data-ofa="'+(a?1:0)+'" aria-pressed="'+(annuel===a)+'">'+(a&&red>0?'<i>-'+red+' %</i>':'')+'<span class="of-d">'+(a?'Annuel':'Mensuel')+'</span><span class="of-p"><b>'+esc(pr)+'</b>/'+(a?'an':'mois')+'</span><span class="of-n">'+(a?parJour(choix):'sans engagement')+'</span></button>'}
+function dessiner(){let b=document.getElementById('of');const neuf=!b;if(neuf){b=document.createElement('div');b.id='of';b.setAttribute('role','dialog');b.setAttribute('aria-modal','true');b.setAttribute('aria-label','Abonnement');document.body.appendChild(b);document.body.style.overflow='hidden'}
+  const n=choix==='pro'?2:1,pr=prix(choix,annuel),pa=prix(choix,true),pm=prix(choix,false),y=neuf?0:b.scrollTop,sel=x=>' aria-pressed="'+(choix===x)+'"';
+  b.innerHTML='<div class="of-b"><div class="of-h"><button type="button" class="of-x" data-offerme aria-label="Retour">'+ico('<path d="M19 12H5M11 6l-6 6 6 6"/>')+'</button><h2>Abonnement</h2></div>'
    +(raison?'<p class="of-r">'+esc(raison)+'</p>':'')
-   +'<div class="of-s" role="group" aria-label="Durée"><button type="button" data-ofa="1" aria-pressed="'+annuel+'">Annuel'+(red>0?' <i>-'+red+' %</i>':'')+'</button><button type="button" data-ofa="0" aria-pressed="'+!annuel+'">Mensuel</button></div>'
-   +carte('plus',1,PLUS)+carte('pro',2,PRO)
-   +(pr&&R!==n?'<button type="button" class="of-go" data-ofgo'+(achats&&!occupe?'':' disabled')+'>'+(e?'Essayer gratuitement':'Prendre '+NOMS[n])+'</button>':'')
-   +'<p class="of-m" id="of-msg" aria-live="polite">'+esc(msg||(!pr||!achats?'Les achats ne sont pas disponibles pour le moment.':''))+'</p>'
-   +(pr?'<p class="of-l">'+(e?'Après l\'essai de '+esc(e)+', ':'')+esc(pr)+' par '+(annuel?'an':'mois')+', renouvelé automatiquement. Tu peux arrêter à tout moment dans les abonnements '+(N.plateforme==='ios'?'de ton compte Apple':'de Google Play')+', au moins 24 heures avant la date de renouvellement.</p>':'')
+   +'<div class="of-v">'+BOUGIES+'<p class="of-nom">TRADY <em>'+NOMS[n]+'</em></p><p class="of-ph">'+OFF[choix][0]+'</p><div class="of-s" role="group" aria-label="Offre"><button type="button" data-ofc="plus"'+sel('plus')+'>Plus</button><button type="button" data-ofc="pro"'+sel('pro')+'>Pro</button></div></div>'
+   +'<ul class="of-li">'+OFF[choix][1].map(x=>'<li><span class="of-i">'+I[x[0]]+'</span><div><b>'+esc(x[1])+'</b><span>'+esc(x[2])+'</span></div></li>').join('')+'</ul>'
+   +(R===n?'<p class="of-r">C\'est ton offre actuelle. Tu peux la gérer dans Réglages.</p>'
+    :pa&&pm?'<div class="of-ts" role="group" aria-label="Durée">'+tuile(true,pa,reduction(choix))+tuile(false,pm,0)+'</div><button type="button" class="of-go" data-ofgo'+(occupe?' disabled':'')+'>'+'Choisir TRADY '+NOMS[n]+'</button>'
+     +'<p class="of-l">'+esc(pr)+' par '+(annuel?'an':'mois')+', renouvelé automatiquement. Annulable à tout moment dans les abonnements '+(N.plateforme==='ios'?'de ton compte Apple':'de Google Play')+', au moins 24 heures avant le renouvellement.</p>':'')
+   +'<p class="of-m" id="of-msg" aria-live="polite">'+esc(msg||(!pr&&R!==n?'Les offres ne sont pas disponibles pour le moment.':''))+'</p>'
    +'<p class="of-l">TRADY informe et explique. Ce n\'est pas un conseil en investissement, et aucun gain n\'est promis.</p>'
    +'<p class="of-k"><button type="button" data-ofrest>Restaurer mes achats</button><a href="'+C.pages+'/conditions.html" target="_blank" rel="noopener">Conditions</a><a href="'+C.pages+'/confidentialite.html" target="_blank" rel="noopener">Confidentialité</a></p></div>';b.scrollTop=y}
-async function acheter(){const p=paquet(choix,annuel);if(!p||occupe)return;occupe=true;msg='';dessiner();
+async function acheter(){if(!achats){msg='Aperçu : les achats s\'ouvriront avec la mise en ligne dans les stores.';return dessiner()}const p=paquet(choix,annuel);if(!p||occupe)return;occupe=true;msg='';dessiner();
   try{const o={aPackage:p},anc=infos&&infos.activeSubscriptions&&infos.activeSubscriptions[0];
     if(N.plateforme==='android'&&R>0&&anc)o.storeProductChangeInfo={oldProductIdentifier:anc.split(':')[0]};   // passage de Plus à Pro : Google remplace l'ancien abonnement
     const r=await P.purchasePackage(o);if(!await activer(r.customerInfo))msg='Le paiement est en attente. Ton offre s\'ouvrira dès qu\'il sera validé.'}
@@ -121,6 +120,7 @@ document.addEventListener('DOMContentLoaded',()=>{reglages();
   if(R<1){const v=document.getElementById('agj-h');const h=document.getElementById('a-journal');if(h){const c=document.createElement('button');c.type='button';c.className='of-carte';c.dataset.offres='plus';c.innerHTML='<b>Scénarios et analyses</b><span>Ce que chaque chiffre peut changer, puis sa lecture après la publication.</span><i>TRADY Plus</i>';h.before(c)}
     const b=document.getElementById('brief-box');if(b){const c=document.createElement('button');c.type='button';c.className='of-carte';c.dataset.offres='plus';c.innerHTML='<b>La suite du brief</b><span>Tout le contexte du matin, les sujets à la une, les secteurs et le bilan du soir.</span><i>TRADY Plus</i>';b.after(c)}}
 });
+if(location.hash==='#offres'){history.replaceState(null,'','#jour');addEventListener('load',()=>ouvrir('plus'))}
 window.OFFRE={rang:()=>R,fiche,ouvrir,fermer,accordIA,niveaux:NOMS};
 brancher();
 })();
