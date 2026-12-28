@@ -23,6 +23,7 @@ Usage : python3 scripts/inities.py              (GITHUB_TOKEN de l'Action et sec
 import base64, bisect, csv, datetime, io, json, os, re, sys, threading, time, urllib.error, urllib.parse, urllib.request, zipfile
 import xml.etree.ElementTree as ET
 from concurrent.futures import ThreadPoolExecutor
+import jeton_serveur
 
 ICI = os.path.dirname(os.path.abspath(__file__))
 TOK = os.environ.get("GITHUB_TOKEN", "")
@@ -587,7 +588,7 @@ def main():
             raise
     if os.environ.get("DESK_NOTIFIER", "1") == "1":
         try:
-            with urllib.request.urlopen(urllib.request.Request(SERVEUR + "/inities-notifier", headers=UA_WEB), timeout=60) as r:
+            with urllib.request.urlopen(urllib.request.Request(SERVEUR + "/inities-notifier", headers=jeton_serveur.entetes(UA_WEB)), timeout=60) as r:
                 print("Notification :", r.read().decode()[:300], flush=True)
         except Exception as e:
             print("Notification impossible :", e, flush=True)

@@ -101,6 +101,7 @@ export default {
     CPJ.req++; if (Date.now() - CPT_A > CPT_PAS) ctx.waitUntil(compteursFlush(env));
     const url = new URL(req.url);
     if (url.pathname === "/ia") return assistantIA(req, env, ctx);
+    if (req.method !== "OPTIONS") { const refus = await accesRefuse(req, env, url); if (refus) return refus; }
     if (url.pathname === "/brief-secours-test" || url.pathname === "/brief-secours-go") { try { NREQ = 0; return Response.json(await briefSecours(env, Date.now(), { force: true, ecrire: url.pathname === "/brief-secours-go" }) || BS_DER, { headers: CORS }); } catch (e) { return Response.json({ erreur: String(e) }, { status: 500, headers: CORS }); } }
     if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
     if (url.pathname === "/fh") return chiffresFinnhub(url, env);
@@ -3836,13 +3837,28 @@ const R_JWKS = { cles: null, a: 0 };
 const R_LIRE = /^data\/(macro\/latest\.json|meta\/(agenda_bilan|libIndex|liens|pistes|pistes_stats|inities|veilleur|veilleur_essai|officiel|officiel_essai|sauts|scanner|suivi|regles)\.json|reactions\/(\d{4}-\d{2}|stats|stats-appli|essai)\.json|agenda\/archive\.json|watchlist\/main\.json|briefs\/latest\.json|journal\/\d{4}-\d{2}-\d{2}\.json|idees\/(main|mesures)\.json)$/;
 const R_ECRIRE = /^data\/(macro\/latest\.json|briefs\/latest\.json|meta\/(agenda_bilan|pistes|pistes_stats|veilleur|veilleur_essai|officiel|officiel_essai|scanner|suivi|regles)\.json|reactions\/(\d{4}-\d{2}|stats|stats-appli|essai)\.json|agenda\/archive\.json|journal\/\d{4}-\d{2}-\d{2}\.json|idees\/mesures\.json)$/;
 const rB64 = s => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((s.length + 3) % 4)), c => c.charCodeAt(0));
-async function oidcOk(req, ctx = {}) {
+const R_WF = ["journal", "officiel", "scanner", "pistes", "reactions", "macro", "controle-regles", "idees"];
+// Adresses protégées (28 déc. 2026) : essais et relances (« -go », « -test »...) dépensent des appels d'IA ou écrivent des données.
+// Les trois routes de GitHub Actions demandent le jeton OIDC de leur workflow ; les autres, la clé facultative ADMIN_KEY du Worker
+// (en-tête Authorization: Bearer ...). Sans ADMIN_KEY, elles sont fermées. L'horloge n'y passe pas : elle appelle les fonctions directement.
+// Restent ouvertes : /push-test (bouton de l'appli, limité à l'appareil qui le demande) et ?test=1 (diagnostic sans IA).
+const ACCES_WF = { "/mesure-donnees": "mesure", "/mesure-copier": "mesure", "/inities-notifier": "inities" };
+async function accesRefuse(req, env, url) {
+  const p = url.pathname, wf = ACCES_WF[p];
+  if (!wf && !(p !== "/push-test" && /-(go|test|annuler|modeles)$/.test(p)) && !(url.searchParams.get("test") === "2")) return null;
+  if (env.ADMIN_KEY && req.headers.get("Authorization") === "Bearer " + env.ADMIN_KEY) return null;
+  let pourquoi = "adresse réservée";
+  if (wf) { try { pourquoi = await oidcOk(req, {}, [wf]); } catch (e) { pourquoi = "jeton illisible"; } if (pourquoi === true) return null; }
+  return Response.json({ erreur: pourquoi }, { status: 401, headers: CORS });
+}
+async function oidcOk(req, ctx = {}, permis = R_WF) {
   const m = /^Bearer ([\w-]+)\.([\w-]+)\.([\w-]+)$/.exec(req.headers.get("Authorization") || "");
   if (!m) return "jeton absent ou illisible";
   const td = new TextDecoder(), H = JSON.parse(td.decode(rB64(m[1]))), P = JSON.parse(td.decode(rB64(m[2]))), t = Date.now() / 1000;
   if (P.iss !== "https://token.actions.githubusercontent.com" || P.aud !== "le-desk-veilleur") return "émetteur ou audience refusés";
   if (String(P.repository || "").toLowerCase() !== F_REPO_APPLI.toLowerCase()) return "dépôt refusé";
-  if (!/\/\.github\/workflows\/(journal|officiel|scanner|pistes|reactions|macro|controle-regles|idees)\.yml@refs\/heads\/(main|claude\/[\w.\-]+)$/.test(P.workflow_ref || "")) return "workflow refusé";
+  const wf = /\/\.github\/workflows\/([\w-]+)\.yml@refs\/heads\/(main|claude\/[\w.\-]+)$/.exec(P.workflow_ref || "");
+  if (!wf || !permis.includes(wf[1])) return "workflow refusé";
   if (!(P.exp > t && (P.nbf || 0) <= t + 60)) return "jeton expiré";
   if (!R_JWKS.cles || Date.now() - R_JWKS.a > 6 * 3600e3 || !R_JWKS.cles.some(k => k.kid === H.kid)) {
     const r = await fetch("https://token.actions.githubusercontent.com/.well-known/jwks");

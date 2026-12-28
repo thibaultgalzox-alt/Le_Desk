@@ -9,9 +9,10 @@ on:
   workflow_dispatch:
   push:
     branches: ['claude/**']
-    paths: ['scripts/mesure.py', '.github/workflows/mesure.yml']
+    paths: ['scripts/mesure.py', 'scripts/jeton_serveur.py', '.github/workflows/mesure.yml']
 permissions:
   contents: write      # résultat gardé dans la branche donnees-mesure de ce dépôt
+  id-token: write     # jeton OIDC : le serveur Cloudflare vérifie que l'appel vient bien de ce workflow
 concurrency:
   group: mesure
   cancel-in-progress: false

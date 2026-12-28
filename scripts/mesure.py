@@ -30,6 +30,7 @@ import zipfile
 from zoneinfo import ZoneInfo
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import mesure_commune as mc
+import jeton_serveur
 
 SERVEUR = os.environ.get("DESK_SERVEUR", "https://desk-agenda.thibault-galzox-f8f.workers.dev")
 TOK = os.environ.get("GITHUB_TOKEN", "")
@@ -60,11 +61,11 @@ METHODE = ("Portefeuilles fictifs : chaque signal est pris à l'ouverture de la 
 
 
 # ---------------------------------------------------------------- réseau
-def get(url, essais=3, delai=3, timeout=40, brut=False):
+def get(url, essais=3, delai=3, timeout=40, brut=False, entetes=None):
     err = None
     for k in range(essais):
         try:
-            with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=timeout) as r:
+            with urllib.request.urlopen(urllib.request.Request(url, headers=entetes or UA), timeout=timeout) as r:
                 b = r.read()
                 return b if brut else b.decode("utf-8", "replace")
         except Exception as e:
@@ -331,7 +332,7 @@ def verdict(jours, ind):
 def main():
     import pandas as pd
     sans_ecrire = "--sans-ecrire" in sys.argv
-    b = get(SERVEUR + "/mesure-donnees")
+    b = get(SERVEUR + "/mesure-donnees", entetes=jeton_serveur.entetes(UA))
     donnees = {}
     try:
         donnees = json.loads(b) if b else {}
@@ -405,7 +406,7 @@ def main():
         return
     ecrire(E)
     try:
-        with urllib.request.urlopen(urllib.request.Request(SERVEUR + "/mesure-copier", headers=UA), timeout=60) as r:
+        with urllib.request.urlopen(urllib.request.Request(SERVEUR + "/mesure-copier", headers=jeton_serveur.entetes(UA)), timeout=60) as r:
             print("Recopie :", r.read().decode()[:300], flush=True)
     except Exception as e:
         print("Recopie impossible :", e, flush=True)
