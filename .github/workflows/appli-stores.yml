@@ -66,7 +66,6 @@ jobs:
           cp appli-stores/android/app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/trady-essai.apk"
           gh release upload stores-essai "$RUNNER_TEMP/trady-essai.apk" /tmp/android.png --clobber
   iphone:
-    needs: android
     runs-on: macos-26
     timeout-minutes: 40
     steps:
@@ -95,7 +94,7 @@ jobs:
         with: { name: trady-iphone-ecran, path: '${{ runner.temp }}/iphone.png' }
       - if: ${{ !inputs.envoyer }}
         env: { GH_TOKEN: '${{ github.token }}' }
-        run: gh release upload stores-essai "$RUNNER_TEMP/iphone.png" --clobber
+        run: gh release upload stores-essai "$RUNNER_TEMP/iphone.png" --repo "$GITHUB_REPOSITORY" --clobber
       - name: Signer et envoyer à App Store Connect
         if: inputs.envoyer
         working-directory: appli-stores/ios/App

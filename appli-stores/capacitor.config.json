@@ -2,7 +2,16 @@
   "appId": "io.github.thibaultgalzox.trady",
   "appName": "TRADY",
   "webDir": "www",
-  "server": { "androidScheme": "https" },
+  "server": {
+    "androidScheme": "https"
+  },
   "backgroundColor": "#06222e",
-  "ios": { "contentInset": "never" }
+  "ios": {
+    "contentInset": "never"
+  },
+  "plugins": {
+    "SystemBars": {
+      "style": "DARK"
+    }
+  }
 }
