@@ -5,13 +5,13 @@ import concurrent.futures as cf, collections, gzip, html, json, os, re, sys, thr
 import xml.etree.ElementTree as ET
 UA = {"User-Agent": ("LeDesk personal research " + os.environ.get("SEC_CONTACT", "")).strip()}
 ICI = os.path.dirname(os.path.abspath(__file__)); V = threading.Lock(); der = [0.0]
-DEPUIS = "2026-06-01"
+DEPUIS = "2026-09-01"; AVEC_RAPPORT = False
 
 
 def lire(url, n=4):
     for k in range(n):
         with V:
-            a = der[0] + 0.14 - time.time()
+            a = der[0] + 0.2 - time.time()
             if a > 0: time.sleep(a)
             der[0] = time.time()
         try:
@@ -36,12 +36,12 @@ def yahoo(s, rg="5y", iv="1d"):
 
 
 def texte(b):
-    s = b.decode("utf-8", "replace")
+    s = b[:6000000].decode("utf-8", "replace")
     s = re.sub(r"(?is)<(script|style|ix:header)\b.*?</\1>", " ", s)
     s = re.sub(r"(?i)</t[dh]>", " | ", s); s = re.sub(r"(?i)</(p|div|tr|li|h\d)>|<br\s*/?>", "\n", s)
     s = html.unescape(re.sub(r"<[^>]+>", "", s)).replace("\xa0", " ")
     s = re.sub(r"[ \t]+", " ", s); s = re.sub(r"(\s*\|\s*)+\|", " |", s)
-    return re.sub(r"\n[\s|$%)(]*\n", "\n", s).strip()
+    return "\n".join(l for l in s.split("\n") if l.strip(" |$%()\t\r"))
 
 
 def docs(c, acc):
@@ -115,7 +115,7 @@ def titre(l):
             if pq: r["nport"] = nport(c, pq[0][2]); r["nport_acc"] = pq[0][2]
             k = 0
             for f, d, acc, it, prim, rep in L:
-                if f in ("N-CSR", "N-CSRS") and k < 2 and d >= "2025-10-01":
+                if f in ("N-CSR", "N-CSRS") and k < 1 and AVEC_RAPPORT and d >= "2025-10-01":
                     k += 1; x = lire(u0 + acc.replace("-", "") + "/" + prim)
                     if x:
                         s = texte(x); s = s if len(s) < 330000 or k == 1 else s[:120000]
@@ -160,7 +160,13 @@ for l in (lire("https://www.sec.gov/include/ticker.txt") or b"").decode().split(
     if len(q) == 2: CIK.setdefault(q[0].upper(), int(q[1]))
 T = [l for l in open(os.path.join(ICI, "titres.txt")).read().split("\n") if l]
 os.makedirs("cachees/txt", exist_ok=True)
-with cf.ThreadPoolExecutor(8) as ex: R = list(ex.map(titre, T))
-with gzip.open("cachees/index.jsonl.gz", "wt") as g:
-    for r in R: g.write(json.dumps(r, ensure_ascii=False) + "\n")
-print(len(R), "titres", sum(1 for r in R if r.get("fonds")), "fonds", sum(1 for r in R if r.get("nport")), "nport", sum(1 for r in R if r.get("vl")), "vl", sum(1 for r in R if r.get("y")), "cours", sum(1 for r in R if r.get("vide")), "vides", sum(1 for r in R if r.get("err")), "erreurs")
+R = []; DEBUT = time.time()
+def ranger():
+    with gzip.open("cachees/index.jsonl.gz", "wt") as g:
+        for r in R: g.write(json.dumps(r, ensure_ascii=False) + "\n")
+    os.system('git add cachees && git commit -qm "Dépôts des fiches cachées, lot partiel" && git pull -q --rebase origin "$GITHUB_REF_NAME" && git push -q origin "HEAD:$GITHUB_REF_NAME"')
+for a in range(0, len(T), 60):
+    if time.time() - DEBUT > 3000: print("arret au titre", a); break
+    with cf.ThreadPoolExecutor(4) as ex: R += list(ex.map(titre, T[a:a + 60]))
+    ranger(); print(len(R), "titres", int(time.time() - DEBUT), "s", flush=True)
+print(sum(1 for r in R if r.get("fonds")), "fonds", sum(1 for r in R if r.get("nport")), "nport", sum(1 for r in R if r.get("vl")), "vl", sum(1 for r in R if r.get("y")), "cours", sum(1 for r in R if r.get("vide")), "vides", sum(1 for r in R if r.get("err")), "erreurs")
