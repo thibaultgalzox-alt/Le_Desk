@@ -71,7 +71,7 @@ mais perdait avant, et l'essentiel vient du rebond de 2020 (sans 2020 : t 0,9).
 - les initiés routiniers font +3,4 pts (t 1,2) : la différence entre les deux groupes n'est pas établie ;
 - net de frais : 16,7 % par an, contre 21,4 % pour QQQ et 16,4 % pour SPY.
 
-**Biais de survivance, mesuré ici** : 68 % des sociétés ayant eu des acquisitions d'initiés en 2010 ne sont plus dans la liste
+**Biais de survivance, mesuré ici** (comptes par trimestre, sociétés hors grandes bourses comprises) : 68 % des sociétés ayant eu des acquisitions d'initiés en 2010 ne sont plus dans la liste
 des sociétés cotées aujourd'hui (46 % pour 2018, 20 % pour 2025). Les vrais résultats seraient sans doute plus faibles, surtout avant 2019.
 
 **Suite** : scripts/inities_suivi.py fige chaque mois le panier S3 à partir de janvier 2027 et le compare à QQQ. Ne rien conclure avant 24 mois.

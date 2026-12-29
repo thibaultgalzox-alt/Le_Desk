@@ -11,6 +11,8 @@ on:
       - scripts/idees.py
       - scripts/pistes_test.py
       - scripts/inities_test.py
+      - scripts/inities.py
+      - scripts/inities_suivi.py
       - scripts/reactions.py
       - scripts/macro.py
       - scripts/danger.py
