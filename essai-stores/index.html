@@ -53,8 +53,8 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="TRADY">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<script src="reglages.js?v=6a307b98a16a"></script><script src="natif.js?v=6a307b98a16a"></script><script src="compte.js?v=6a307b98a16a"></script><script src="socle.js?v=6a307b98a16a"></script><script src="offres.js?v=6a307b98a16a"></script><link rel="stylesheet" href="polices.css?v=6a307b98a16a"><link rel="stylesheet" href="offres.css?v=6a307b98a16a"><link rel="stylesheet" href="compte.css?v=6a307b98a16a">
-<script defer src="graphiques.js?v=6a307b98a16a"></script>
+<script src="reglages.js?v=327299a403b2"></script><script src="natif.js?v=327299a403b2"></script><script src="compte.js?v=327299a403b2"></script><script src="socle.js?v=327299a403b2"></script><script src="offres.js?v=327299a403b2"></script><link rel="stylesheet" href="polices.css?v=327299a403b2"><link rel="stylesheet" href="offres.css?v=327299a403b2"><link rel="stylesheet" href="compte.css?v=327299a403b2">
+<script defer src="graphiques.js?v=327299a403b2"></script>
 <style>
 /* LAYOUT: un terminal de desk calme. Bandeau macro en tuiles, puis une vue à la fois (onglets), colonnes qui se replient sous 900px. */
 :root{
@@ -901,7 +901,7 @@ window.SwipeCarte={brancher:brancher,enCours:bloque};
 })();
 
 </script>
-<script src="apprendre/lib-1.js?v=6a307b98a16a"></script><script src="apprendre/lib-2.js?v=6a307b98a16a"></script><script src="apprendre/lib-3.js?v=6a307b98a16a"></script><script src="apprendre/lib-4.js?v=6a307b98a16a"></script><script src="apprendre/lib-5.js?v=6a307b98a16a"></script><script src="apprendre/lib-6.js?v=6a307b98a16a"></script><script src="apprendre/lib-7.js?v=6a307b98a16a"></script><script src="apprendre/app.js?v=6a307b98a16a"></script><script src="testeur/app.js?v=6a307b98a16a"></script><script src="concurrents.js?v=6a307b98a16a"></script><script src="etoiles.js?v=6a307b98a16a"></script><script src="idees.js?v=6a307b98a16a"></script><script src="discussions.js?v=6a307b98a16a"></script>
+<script src="apprendre/lib-1.js?v=327299a403b2"></script><script src="apprendre/lib-2.js?v=327299a403b2"></script><script src="apprendre/lib-3.js?v=327299a403b2"></script><script src="apprendre/lib-4.js?v=327299a403b2"></script><script src="apprendre/lib-5.js?v=327299a403b2"></script><script src="apprendre/lib-6.js?v=327299a403b2"></script><script src="apprendre/lib-7.js?v=327299a403b2"></script><script src="apprendre/app.js?v=327299a403b2"></script><script src="testeur/app.js?v=327299a403b2"></script><script src="concurrents.js?v=327299a403b2"></script><script src="etoiles.js?v=327299a403b2"></script><script src="idees.js?v=327299a403b2"></script><script src="discussions.js?v=327299a403b2"></script>
 <script>
 {
 const $=s=>document.querySelector(s);
@@ -3088,7 +3088,7 @@ $('#cfg-show')&&($('#cfg-show').onclick=e=>{const f=[...document.querySelectorAl
     let k=0;M.forEach((m,i)=>{const c=document.querySelector(m[2]);if(c&&c.getBoundingClientRect().top<=140)k=i});bs.forEach((b,i)=>b.classList.toggle('act',i===k))}
   bs.forEach((b,i)=>b.onclick=()=>{const c=document.querySelector(M[i][2]);if(c&&c.tagName==='DETAILS')c.open=true;if(c)c.scrollIntoView({behavior:'smooth',block:'start'})});
   addEventListener('scroll',()=>setTimeout(maj,0),{passive:true});addEventListener('hashchange',()=>setTimeout(maj,50));setInterval(maj,1000);setTimeout(maj,300)})();
-const DESK_VER='2026-12-29 zt';
+const DESK_VER='2026-12-29 zw';
 if(false){
   const hadCtl=!!navigator.serviceWorker.controller;let reloaded=false;
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadCtl&&!reloaded){reloaded=true;location.reload()}});
@@ -3099,7 +3099,7 @@ if(false){
   }).catch(()=>{});
 }
 async function majInfo(){const el=$('#maj-ver');if(!el)return;el.textContent=DESK_VER+' · recherche de la dernière en ligne…';
-  try{const r=await fetch('version.txt?'+Date.now(),{cache:'no-store'});const v=r.ok?(await r.text()).trim():'';
+  try{const r=await fetch('version.txt?'+Date.now(),{cache:'no-store'});let v=r.ok?(await r.text()).trim():'';if(!/^[\w .\-]{1,30}$/.test(v))v=''; // une réponse qui n'a pas la forme d'un numéro de version (page d'accueil rendue à la place, par exemple) est ignorée
     const row=$('#maj-row');if(row)row.classList.toggle('rg-old',!!v&&v!==DESK_VER);el.innerHTML='<b>'+esc(DESK_VER)+'</b>'+(v?(v===DESK_VER?' · à jour':' · <span class="warn">dernière en ligne : '+esc(v)+', touche « Forcer la mise à jour »</span>'):'')}
   catch(e){el.textContent=DESK_VER+' (hors ligne)'}}
 $('#maj-force')&&($('#maj-force').onclick=async e=>{e.target.disabled=true;e.target.textContent='Mise à jour…';
