@@ -901,7 +901,7 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const ymd=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
 const TODAY=ymd(new Date());
 const num=v=>{if(v==null||v==='')return null;const n=parseFloat(String(v).replace(',','.'));return isFinite(n)?n:null};
-const fmt=(v,d=2)=>v==null||!isFinite(v)?'n.d.':v.toLocaleString('fr-FR',{minimumFractionDigits:d,maximumFractionDigits:d});
+const NFM={};const fmt=(v,d=2)=>v==null||!isFinite(v)?'n.d.':(NFM[d]||(NFM[d]=new Intl.NumberFormat('fr-FR',{minimumFractionDigits:d,maximumFractionDigits:d}))).format(v); // un seul formateur par nombre de décimales (le recréer à chaque appel pesait 400 ms au démarrage)
 const big=v=>v==null?'n.d.':Math.abs(v)>=1e12?fmt(v/1e12,2)+' T':Math.abs(v)>=1e9?fmt(v/1e9,1)+' Md':Math.abs(v)>=1e6?fmt(v/1e6,0)+' M':fmt(v,0);
 const pct=(v,d=1)=>v==null||!isFinite(v)?'n.d.':(v>0?'+':'')+fmt(v,d)+' %';
 const cls=v=>v==null?'':v>0?'up':v<0?'down':'';
@@ -3080,7 +3080,7 @@ $('#cfg-show')&&($('#cfg-show').onclick=e=>{const f=[...document.querySelectorAl
     let k=0;M.forEach((m,i)=>{const c=document.querySelector(m[2]);if(c&&c.getBoundingClientRect().top<=140)k=i});bs.forEach((b,i)=>b.classList.toggle('act',i===k))}
   bs.forEach((b,i)=>b.onclick=()=>{const c=document.querySelector(M[i][2]);if(c&&c.tagName==='DETAILS')c.open=true;if(c)c.scrollIntoView({behavior:'smooth',block:'start'})});
   addEventListener('scroll',()=>setTimeout(maj,0),{passive:true});addEventListener('hashchange',()=>setTimeout(maj,50));setInterval(maj,1000);setTimeout(maj,300)})();
-const DESK_VER='2026-12-29 z';
+const DESK_VER='2026-12-29 z2';
 if('serviceWorker' in navigator&&location.protocol==='https:'){
   const hadCtl=!!navigator.serviceWorker.controller;let reloaded=false;
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadCtl&&!reloaded){reloaded=true;location.reload()}});
