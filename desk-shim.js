@@ -25,7 +25,7 @@ async function ghGet(path){
   if(r.status===404){delete shas[path];return null}
   if(!r.ok){window.DESK_LASTERR='GitHub a répondu '+r.status+(r.status===401?' (jeton refusé : recolle le jeton dans Réglages)':r.status===404||r.status===403?' (le jeton n\'a pas accès à '+cfg().ghRepo+')':'')+' en lisant '+path;const v=cacheGet(path);if(v!==undefined)return v;throw ERR('gh_'+r.status,'GitHub '+r.status)}
   const j=await r.json();shas[path]=j.sha;let txt;
-  if(j.content&&j.encoding==='base64'){const bin=atob(j.content.replace(/\n/g,''));txt=new TextDecoder().decode(Uint8Array.from(bin,ch=>ch.charCodeAt(0)))}
+  if(j.content&&j.encoding==='base64'){const bin=atob(j.content.replace(/\n/g,'')),n=bin.length,u8=new Uint8Array(n);for(let i=0;i<n;i++)u8[i]=bin.charCodeAt(i);txt=new TextDecoder().decode(u8)}
   else{const r2=await fetch(ghUrl(path),{headers:ghHead(true),cache:'no-store'});txt=await r2.text()} // fichiers de plus de 1 Mo
   const v=JSON.parse(txt);cachePut(path,v);return v;
 }

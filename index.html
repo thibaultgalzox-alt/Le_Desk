@@ -1398,7 +1398,8 @@ function jFocus(){const q=jFocQ||new URLSearchParams(location.search).get('carte
   setTimeout(()=>el.scrollIntoView({block:'center',behavior:'smooth'}),60)}
 let jScnD=null,jScnA=0;
 function jScn(E){const S=jScnD;if(!S||!S.ev||!S.sc)return null;for(const x of [E].concat(E.groupe||[])){const g=S.ev[x.id];if(g&&S.sc[g])return S.sc[g]}return null}
-const jParis=q=>{const d=new Date(q);return{d:d.toLocaleDateString('fr-CA',{timeZone:'Europe/Paris'}),h:d.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit',timeZone:'Europe/Paris'})}};
+const jParisD=new Intl.DateTimeFormat('fr-CA',{timeZone:'Europe/Paris'}),jParisH=new Intl.DateTimeFormat('fr-FR',{hour:'2-digit',minute:'2-digit',timeZone:'Europe/Paris'}); // formateurs créés une seule fois (en recréer un à chaque appel coûtait plus d'une demi-seconde sur Android)
+const jParis=q=>{const d=new Date(q);return{d:jParisD.format(d),h:jParisH.format(d)}};
 const jTk=e=>(e.tickers||[])[0]||'';
 const jWl=t=>{try{return!!(t&&findItem(t))}catch(x){return false}};
 const jNum=(v,u,ech)=>v==null||v===''?'':(typeof v==='number'?fmt(v,Math.abs(v)<10?2:1):esc(v))+(ech&&ech!=='K'?' '+esc(ech):ech==='K'?' k':'')+(u?' '+esc(u):'');
@@ -3078,7 +3079,7 @@ $('#cfg-show')&&($('#cfg-show').onclick=e=>{const f=[...document.querySelectorAl
     let k=0;M.forEach((m,i)=>{const c=document.querySelector(m[2]);if(c&&c.getBoundingClientRect().top<=140)k=i});bs.forEach((b,i)=>b.classList.toggle('act',i===k))}
   bs.forEach((b,i)=>b.onclick=()=>{const c=document.querySelector(M[i][2]);if(c&&c.tagName==='DETAILS')c.open=true;if(c)c.scrollIntoView({behavior:'smooth',block:'start'})});
   addEventListener('scroll',()=>setTimeout(maj,0),{passive:true});addEventListener('hashchange',()=>setTimeout(maj,50));setInterval(maj,1000);setTimeout(maj,300)})();
-const DESK_VER='2026-12-29 x';
+const DESK_VER='2026-12-29 y';
 if('serviceWorker' in navigator&&location.protocol==='https:'){
   const hadCtl=!!navigator.serviceWorker.controller;let reloaded=false;
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadCtl&&!reloaded){reloaded=true;location.reload()}});
