@@ -3,7 +3,7 @@ name: Contrôle de l'édition des stores
 on:
   push:
     branches: [main]
-    paths: ['index.html', 'apprendre/**', 'testeur/**', 'idees.js', 'etoiles.js', 'concurrents.js', 'appli-stores/source/**', 'appli-stores/construire.mjs']
+    paths: ['index.html', 'apprendre/**', 'testeur/**', 'idees.js', 'etoiles.js', 'concurrents.js', 'discussions.js', 'compte.js', 'compte.css', 'supabase.js', 'appli-stores/source/**', 'appli-stores/construire.mjs']
 jobs:
   construire:
     runs-on: ubuntu-latest

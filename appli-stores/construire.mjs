@@ -22,7 +22,7 @@ function change(t, avant, apres, n = 1) {
 }
 
 rmSync(www, { recursive: true, force: true }); mkdirSync(join(www, 'polices'), { recursive: true });
-for (const f of ['apprendre', 'testeur', 'icons', 'sons', 'concurrents.js', 'etoiles.js', 'idees.js', 'tradingview.html', 'manifest.webmanifest']) cpSync(join(racine, f), join(www, f), { recursive: true });
+for (const f of ['apprendre', 'testeur', 'icons', 'sons', 'concurrents.js', 'etoiles.js', 'idees.js', 'discussions.js', 'compte.js', 'compte.css', 'supabase.js', 'tradingview.html', 'manifest.webmanifest']) cpSync(join(racine, f), join(www, f), { recursive: true });
 for (const f of ['socle.js', 'offres.js']) cpSync(join(src, f), join(www, f));
 writeFileSync(join(www, 'offres.css'), lis(join(src, 'offres.css')) + lis(join(src, 'stores.css')));
 cpSync(join(ici, 'node_modules/lightweight-charts/dist/lightweight-charts.standalone.production.js'), join(www, 'graphiques.js'));
@@ -40,7 +40,7 @@ const { contact, ...public_ } = cfg;
 writeFileSync(join(www, 'reglages.js'), 'window.TRADY_CFG=' + JSON.stringify(public_) + ';\n');
 
 let h = lis(join(racine, 'index.html'));
-h = change(h, '<script src="desk-shim.js"></script><script src="appli-stores/source/offres.js"></script><link rel="stylesheet" href="appli-stores/source/offres.css">', '<script src="reglages.js"></script><script src="natif.js"></script><script src="socle.js"></script><script src="offres.js"></script><link rel="stylesheet" href="polices.css"><link rel="stylesheet" href="offres.css">');
+h = change(h, '<script src="desk-shim.js"></script><script src="compte.js"></script><script src="appli-stores/source/offres.js"></script><link rel="stylesheet" href="appli-stores/source/offres.css"><link rel="stylesheet" href="compte.css">', '<script src="reglages.js"></script><script src="natif.js"></script><script src="compte.js"></script><script src="socle.js"></script><script src="offres.js"></script><link rel="stylesheet" href="polices.css"><link rel="stylesheet" href="offres.css"><link rel="stylesheet" href="compte.css">');
 h = change(h, '<link rel="preconnect" href="https://fonts.googleapis.com">\n', '');
 h = h.replace(/<link href="https:\/\/fonts\.googleapis\.com[^>]*>\n/, () => ''); if (h.includes('fonts.googleapis.com')) throw new Error('Polices Google encore présentes');
 h = change(h, 'https://cdn.jsdelivr.net/npm/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js', 'graphiques.js');
@@ -67,18 +67,18 @@ id = change(id, "'<a class=\"btn ghost\" target=\"_blank\" rel=\"noopener\" href
 writeFileSync(join(www, 'idees.js'), id);
 
 // Garde-fou : rien de personnel, ni de lien vers les outils du propriétaire, dans ce qui est affiché
-for (const f of ['index.html', 'apprendre/app.js', 'idees.js', 'etoiles.js', 'concurrents.js', 'testeur/app.js']) {
+for (const f of ['index.html', 'apprendre/app.js', 'idees.js', 'etoiles.js', 'concurrents.js', 'discussions.js', 'compte.js', 'testeur/app.js']) {
   const t = lis(join(www, f)).replace(/\/\*[\s\S]*?\*\//g, '').replace(/<!--[\s\S]*?-->/g, '').replace(/^\s*\/\/.*$/gm, '');
   for (const m of t.matchAll(/thibault(?!galzox)|tHIBS|ghp_|github_pat_|sk-ant-/gi)) throw new Error(`${f} contient encore « ${t.slice(m.index - 30, m.index + 30)} »`);
 }
 // Une retouche ne doit jamais casser le code : chaque script est relu avant d'être livré
-const scripts = [...h.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m, i) => ['index.html, script ' + (i + 1), m[1]]).concat(['socle.js', 'offres.js', 'idees.js', 'apprendre/app.js'].map(f => [f, lis(join(www, f))]));
+const scripts = [...h.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m, i) => ['index.html, script ' + (i + 1), m[1]]).concat(['socle.js', 'offres.js', 'compte.js', 'discussions.js', 'idees.js', 'apprendre/app.js'].map(f => [f, lis(join(www, f))]));
 for (const [nom, code] of scripts) try { new Script(code); } catch (e) { throw new Error(nom + ' : ' + e.message); }
 // --essai : copie pour le navigateur (dossier essai-stores, servi par le Worker sur /essai/). Chaque fichier porte la version dans son adresse,
 // pour qu'aucun cache ne montre l'ancien écran.
 if (process.argv.includes('--essai')) {
   const cible = join(racine, 'essai-stores'), H = createHash('sha256');
-  for (const f of ['index.html', 'reglages.js', 'natif.js', 'socle.js', 'offres.js', 'offres.css', 'polices.css', 'idees.js', 'etoiles.js', 'concurrents.js', 'testeur/app.js', 'apprendre/app.js', ...[1, 2, 3, 4, 5, 6, 7].map(i => `apprendre/lib-${i}.js`)]) H.update(lis(join(www, f)));
+  for (const f of ['index.html', 'reglages.js', 'natif.js', 'socle.js', 'offres.js', 'offres.css', 'polices.css', 'idees.js', 'etoiles.js', 'concurrents.js', 'discussions.js', 'compte.js', 'compte.css', 'supabase.js', 'testeur/app.js', 'apprendre/app.js', ...[1, 2, 3, 4, 5, 6, 7].map(i => `apprendre/lib-${i}.js`)]) H.update(lis(join(www, f)));
   const build = H.digest('hex').slice(0, 12);
   rmSync(cible, { recursive: true, force: true }); cpSync(www, cible, { recursive: true });
   writeFileSync(join(cible, 'reglages.js'), 'window.TRADY_CFG=' + JSON.stringify({ ...public_, build }) + ';\n');

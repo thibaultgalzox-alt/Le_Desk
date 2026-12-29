@@ -53,7 +53,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="TRADY">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<script src="desk-shim.js"></script><script src="appli-stores/source/offres.js"></script><link rel="stylesheet" href="appli-stores/source/offres.css">
+<script src="desk-shim.js"></script><script src="compte.js"></script><script src="appli-stores/source/offres.js"></script><link rel="stylesheet" href="appli-stores/source/offres.css"><link rel="stylesheet" href="compte.css">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;600&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
 <script defer src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"></script>
@@ -700,6 +700,7 @@ document.querySelectorAll('details.tp').forEach(d=>{const k=d.dataset.k,b=d.quer
   <h2>Réglages</h2>
   <p class="rg-h">Abonnement</p>
   <div class="rg-card"><div class="rg-row"><div class="rg-tx"><b class="rg-t">TRADY Pro</b><span class="rg-s">Accès complet, sans limite.</span></div><button type="button" data-offres="">Voir les offres</button></div></div>
+  <div data-compte></div>
   <p class="rg-h">Application</p>
   <div class="rg-card rg-vis">
     <div class="rg-row" id="maj-row"><span class="rg-alerte" aria-hidden="true"><svg viewBox="0 0 24 24" width="26" height="26"><path d="M12 2.5L23 21.5H1z" fill="#e0103f" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/><path d="M12 9.5v5.5" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/><circle cx="12" cy="18.2" r="1.4" fill="#fff"/></svg></span><div class="rg-tx"><b class="rg-t">Version</b><span class="rg-s" id="maj-ver"></span></div><button class="ghost rg-btn" id="maj-force" type="button">Forcer la mise à jour</button></div>
@@ -3055,7 +3056,7 @@ $('#cfg-show')&&($('#cfg-show').onclick=e=>{const f=[...document.querySelectorAl
     let k=0;M.forEach((m,i)=>{const c=document.querySelector(m[2]);if(c&&c.getBoundingClientRect().top<=140)k=i});bs.forEach((b,i)=>b.classList.toggle('act',i===k))}
   bs.forEach((b,i)=>b.onclick=()=>{const c=document.querySelector(M[i][2]);if(c&&c.tagName==='DETAILS')c.open=true;if(c)c.scrollIntoView({behavior:'smooth',block:'start'})});
   addEventListener('scroll',()=>setTimeout(maj,0),{passive:true});addEventListener('hashchange',()=>setTimeout(maj,50));setInterval(maj,1000);setTimeout(maj,300)})();
-const DESK_VER='2026-12-29 g';
+const DESK_VER='2026-12-29 h';
 if('serviceWorker' in navigator&&location.protocol==='https:'){
   const hadCtl=!!navigator.serviceWorker.controller;let reloaded=false;
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadCtl&&!reloaded){reloaded=true;location.reload()}});

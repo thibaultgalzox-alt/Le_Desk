@@ -16,7 +16,11 @@ function ecrire(k,v){const s=JSON.stringify(v);try{localStorage.setItem(k,s)}cat
 let ID=lire('trady-id')||'';
 let pretID;const PRET=ID?Promise.resolve():Promise.race([new Promise(ok=>pretID=ok),new Promise(ok=>setTimeout(ok,N.natif?4000:0))]);
 window.TRADY_ID={get:()=>ID,set:v=>{if(v&&v!==ID){ID=v;ecrire('trady-id',v)}pretID&&pretID()}};
-async function serveur(chemin,o){await PRET;o=o||{};return fetch0(SRV+chemin,Object.assign({},o,{headers:Object.assign({'X-Trady-Id':ID},o.headers||{})}))}
+/* compte connecté : son jeton dit au serveur qui il est ; sinon, l'identifiant d'achat anonyme de l'appareil */
+async function serveur(chemin,o){await PRET;o=o||{};const K=window.COMPTE;
+  const va=j=>fetch0(SRV+chemin,Object.assign({},o,{headers:Object.assign({'X-Trady-Id':ID},j?{Authorization:'Bearer '+j}:{},o.headers||{})}));
+  const j=K&&K.idLocal()?await K.jeton():'';let r=await va(j);
+  if(r.status===401&&j){const n=await K.renouveler();r=await va(n)}return r}
 
 /* ---------- documents ---------- */
 const mem={},subs={},LOADERS={},cours={};
@@ -34,6 +38,7 @@ async function publicLire(p){
   return cours[p]=(async()=>{
     const k='pub-doc:'+p;let r;
     try{r=await serveur('/pub/d?p='+encodeURIComponent(p))}catch(e){window.DESK_LASTERR='Pas de connexion au serveur';const v=lire(k);if(v!==undefined)return v;throw ERR('offline','Hors ligne')}
+    if(r.status===402&&p.startsWith('lib/')){const j=await r.json().catch(()=>({}));if(j.erreur==='jour')OFFRE.ouvrir('plus',j.message);return null}
     if(r.status===404||r.status===402)return null;
     if(!r.ok){window.DESK_LASTERR='Le serveur a répondu '+r.status;const v=lire(k);if(v!==undefined)return v;throw ERR('srv_'+r.status,'Serveur '+r.status)}
     const t=await r.text(),v=JSON.parse(t);if(t.length<250000)ecrire(k,v);return v;
@@ -59,7 +64,7 @@ function doc(path){
 window.TRADY_DONNEES={
   titres:()=>{const w=mem['watchlist/main'];return w&&w.sections?w.sections.reduce((n,s)=>n+s.items.length,0):0},
   oublierCopies:vider,
-  toutEffacer:async()=>{try{Object.keys(localStorage).filter(k=>!/^trady-(id|niv)$/.test(k)).forEach(k=>localStorage.removeItem(k))}catch(e){}if(N.natif)await N.Preferences.clear()},
+  toutEffacer:async()=>{try{Object.keys(localStorage).filter(k=>!/^trady-(id|niv|compte|profil)$/.test(k)).forEach(k=>localStorage.removeItem(k))}catch(e){}if(N.natif)await N.Preferences.clear()},
   copie:async()=>{const o={};for(const p of ['watchlist/main','idees/main','plans/main','portfolio/main','journal/main','learn/main','routine/main','etiquettes/agenda'])o[p]=await persoLire(p);return JSON.stringify(o,null,1)}
 };
 

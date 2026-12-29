@@ -32,7 +32,7 @@ APPRENDRE
 TES IDÉES
 Note une idée et sa raison. TRADY la compare ensuite à l'indice, sans argent en jeu.
 
-SANS COMPTE
+UN COMPTE SEULEMENT SI TU VEUX
 Ta liste de suivi, tes idées et ta progression restent sur ton téléphone.
 
 LES OFFRES

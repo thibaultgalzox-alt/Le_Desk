@@ -17,14 +17,22 @@ async function brancher(){
   const cle=N.natif?C.revenuecat[N.plateforme]:'';
   if(!cle){TRADY_ID.set('');if(!N.natif)niveauServeur().then(n=>{if(n!=null&&poser(n))recharger()});return}
   try{
-    await P.configure({apiKey:cle});achats=true;
+    const u=K()?K().idLocal():'';await P.configure(u?{apiKey:cle,appUserID:u}:{apiKey:cle});achats=true;
     TRADY_ID.set((await P.getAppUserID()).appUserID);
     infos=(await P.getCustomerInfo()).customerInfo;
-    if(poser(rangDe(infos)))return recharger();
-    P.addCustomerInfoUpdateListener(i=>{infos=i;const n=rangDe(i);if(n!==R&&!occupe){poser(n);recharger()}});
+    if(poser(await relire(infos)))return recharger();
+    P.addCustomerInfoUpdateListener(async i=>{infos=i;if(rangDe(i)===R||occupe)return;const n=await relire(i);if(n!==R&&!occupe){poser(n);recharger()}});
   }catch(e){TRADY_ID.set('')}
 }
-async function niveauServeur(){try{const r=await TRADY_SERVEUR('/pub/moi');return r.ok?Math.max(0,CLES.indexOf((await r.json()).niveau)):null}catch(e){return null}}
+/* le niveau d'un compte vient du serveur (achats du compte et accès offerts) ; sans réseau ou sans jeton, on garde le niveau connu */
+const K=()=>window.COMPTE&&window.COMPTE.actif?window.COMPTE:null;
+async function relire(i){const n=K()&&K().idLocal()?await niveauServeur():null;return n==null?(K()&&K().idLocal()?Math.max(R,rangDe(i)):rangDe(i)):Math.max(n,rangDe(i))}
+/* connexion ou déconnexion : l'abonnement suit le compte */
+async function lier(m){if(achats)try{if(m)infos=(await P.logIn({appUserID:m.id})).customerInfo;else infos=(await P.logOut()).customerInfo;TRADY_ID.set((await P.getAppUserID()).appUserID)}catch(e){}
+  const n=achats?await relire(infos):await niveauServeur();return n==null?R:n}
+let lie=window.COMPTE?window.COMPTE.idLocal():'';
+if(!PERSO&&window.COMPTE)window.COMPTE.surChange(m=>{const qui=m?m.id:'';if(occupe||qui===lie)return;lie=qui;lier(m).then(n=>{if(poser(n))recharger()})});
+async function niveauServeur(){try{if(K()&&K().idLocal()&&!await K().jeton())return null;const r=await TRADY_SERVEUR('/pub/moi');return r.ok?Math.max(0,CLES.indexOf((await r.json()).niveau)):null}catch(e){return null}}
 function recharger(){TRADY_DONNEES.oublierCopies();location.reload()}
 /* le serveur relit l'abonnement chez RevenueCat : on attend qu'il l'ait vu avant de recharger */
 async function activer(i){infos=i;const n=rangDe(i);if(!n)return false;etat('Ton abonnement s\'active…');
@@ -83,7 +91,11 @@ function dessiner(){let b=document.getElementById('of');const neuf=!b;if(neuf){b
    +'<p class="of-m" id="of-msg" aria-live="polite">'+esc(msg||(!pr&&R!==n?'Les offres ne sont pas disponibles pour le moment.':''))+'</p>'
    +'<p class="of-l">TRADY informe et explique. Ce n\'est pas un conseil en investissement, et aucun gain n\'est promis.</p>'
    +'<p class="of-k">'+(PERSO?'':'<button type="button" data-ofrest>Restaurer mes achats</button>')+'<a href="'+C.pages+'/conditions.html" target="_blank" rel="noopener">Conditions</a><a href="'+C.pages+'/confidentialite.html" target="_blank" rel="noopener">Confidentialité</a></p></div>';b.scrollTop=y}
-async function acheter(){if(!achats){msg=PERSO?'Les paiements ne sont pas encore ouverts. Tu gardes ton accès complet.':REEL?'Les achats ne sont pas disponibles pour le moment.':'Aperçu : les achats s\'ouvriront avec la mise en ligne dans les stores.';return dessiner()}const p=paquet(choix,annuel);if(!p||occupe)return;occupe=true;msg='';dessiner();
+async function acheter(){if(!achats){msg=PERSO?'Les paiements ne sont pas encore ouverts. Tu gardes ton accès complet.':REEL?'Les achats ne sont pas disponibles pour le moment.':'Aperçu : les achats s\'ouvriront avec la mise en ligne dans les stores.';return dessiner()}if(occupe)return;
+  /* l'achat est rattaché au compte ; Apple refuse d'imposer un compte pour acheter, d'où la sortie « sans compte » sur iPhone */
+  if(K()&&!K().moi()){occupe=true;const m=await K().exiger('Crée ton compte : ton abonnement te suivra sur tous tes appareils.',{sans:N.plateforme==='ios'});
+    if(!m){occupe=false;return dessiner()}if(m!=='sans'){lie=m.id;const n=await lier(m);if(n>0&&n!==R){poser(n);return recharger()}}occupe=false}
+  const p=paquet(choix,annuel);if(!p)return;occupe=true;msg='';dessiner();
   try{const o={aPackage:p},anc=infos&&infos.activeSubscriptions&&infos.activeSubscriptions[0];
     if(N.plateforme==='android'&&R>0&&anc)o.storeProductChangeInfo={oldProductIdentifier:anc.split(':')[0]};   // passage de Plus à Pro : Google remplace l'ancien abonnement
     const r=await P.purchasePackage(o);if(!await activer(r.customerInfo))msg='Le paiement est en attente. Ton offre s\'ouvrira dès qu\'il sera validé.'}

@@ -5,6 +5,7 @@
   "description": "TRADY pour Android : coquille Capacitor qui charge l'appli en ligne et reçoit les notifications Firebase",
   "dependencies": {
     "@capacitor/android": "6.2.1",
+    "@capacitor/app": "6.0.3",
     "@capacitor/core": "6.2.1",
     "@capacitor/push-notifications": "6.0.4"
   },
