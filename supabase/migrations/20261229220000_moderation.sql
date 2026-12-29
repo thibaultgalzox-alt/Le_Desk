@@ -66,7 +66,7 @@ begin
   else raise exception 'Action inconnue'; end if;
 end $$;
 
--- Un membre exclu ne peut plus écrire ni créer de sujet.
+-- Un membre exclu ne peut plus écrire ni créer de sujet (dsc_poster repart de la version de l'audit : 8 par minute, 120 par heure).
 create or replace function public.dsc_poster(p_cle text, p_titre text, p_url text, p_corps text, p_parent uuid default null)
 returns uuid language plpgsql security definer set search_path = public as $$
 declare uid uuid := auth.uid(); nid uuid; n int;
@@ -76,6 +76,8 @@ begin
   if not exists(select 1 from public.profils where id = uid) then raise exception 'Choisis un pseudo avant d''écrire'; end if;
   select count(*) into n from public.messages where user_id = uid and cree_le > now() - interval '1 minute';
   if n >= 8 then raise exception 'Trop de messages d''un coup, patiente une minute'; end if;
+  select count(*) into n from public.messages where user_id = uid and cree_le > now() - interval '1 hour';
+  if n >= 120 then raise exception 'Trop de messages cette heure-ci, reviens plus tard'; end if;
   if p_parent is not null and not exists(select 1 from public.messages where id = p_parent and fil = p_cle and not masque) then
     raise exception 'Message introuvable';
   end if;
