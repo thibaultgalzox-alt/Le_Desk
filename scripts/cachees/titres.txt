@@ -1,0 +1,483 @@
+PDI|1510599|PIMCO Dynamic Income Fund
+PSUS|2002660|Pershing Square USA, Ltd.
+NEA|1195737|Nuveen AMT-Free Municipal Income Fund
+UTF|1275617|Cohen & Steers Infrastructure Fund, Inc
+PTY|1190935|PIMCO Corporate & Income Opportunity Fund
+NAD||Nuveen Municipal Income Fund
+NVG||Nuveen AMT-Free Municipal Credit Income Fund
+ETY|1340736|Eaton Vance Tax-Managed Diversified Equity Income Fund
+EVT|1253327|Eaton Vance Tax-Advantaged Dividend Income Fund
+NZF|1137887|Nuveen Municipal Credit Income Fund
+GOF|1380936|Guggenheim Strategic Opportunities Fund
+NMZ|1266585|Nuveen Municipal High Income Opportunity Fund
+MHD||BlackRock MuniHoldings Fund, Inc.
+RQI|1157842|Cohen & Steers Quality Income Realty Fund, Inc.
+USA|799195|Liberty All-Star Equity Fund
+NUV||Nuveen Municipal Value Fund, Inc.
+ETG|1270523|Eaton Vance Tax-Advantaged Global Dividend Income Fund
+BSTZ||BlackRock Science and Technology Term Trust
+PDO|1798618|Pimco Dynamic Income Opportunities Fund
+ETV|1322436|Eaton Vance Tax-Managed Buy-Write Opportunities Fund
+BPRE|1551047|Bluerock Private Real Estate Fund
+TY|99614|Tri-Continental Corporation
+HYT|1222401|BlackRock Corporate High Yield Fund, Inc.
+NAC|1074952|Nuveen California Quality Municipal Income Fund
+BST|1616678|BlackRock Science and Technology Trust
+MQY|890196|BlackRock MuniYield Quality Fund, Inc.
+BTT|1528437|Blackrock Municipal 2030 Target Term Trust
+BDJ||BlackRock Enhanced Equity Dividend Trust
+BCAT|1809541|BlackRock Capital Allocation Term Trust
+GAM||General American Investors Company, Inc.
+QQQX||Nuveen Nasdaq 100 Dynamic Overwrite Fund
+DXYZ|1843974|Destiny Tech100 Inc.
+HQH||Abrdn Healthcare Investors
+ECAT|1864843|BlackRock ESG Capital Allocation Term Trust
+MUC|1051004|BlackRock MuniHoldings California Quality Fund, Inc.
+JFR|1276533|Nuveen Floating Rate Income Fund
+NBXG|1843181|Neuberger Berman Income Funds - Neuberger Next Generation Connectivity Fund Inc.
+MYI|883412|BlackRock MuniYield Quality Fund III, Inc.
+DSL|1566388|DoubleLine Income Solutions Fund
+EMO||ClearBridge Energy Midstream Opportunity Fund Inc
+FSCO|1568194|FS Credit Opportunities Corp.
+BMEZ|1785971|BlackRock Health Sciences Term Trust
+EOS|1308335|Eaton Vance Enhanced Equity Income Fund II
+AOD|1379400|Abrdn Total Dynamic Dividend Fund
+ETW|1322435|Eaton Vance Tax-Managed Global Buy-Write Opportunities Fund
+NFJ|1260563|Virtus Dividend, Interest & Premium Strategy Fund
+CHY|1222719|Calamos Convertible and High Income Fund
+BBN|1493683|BlackRock Taxable Municipal Bond Trust
+BTZ||BlackRock Credit Allocation Income Trust
+BTX||BlackRock Innovation and Growth Term Trust
+FSSL|2065812|FS Specialty Lending Fund
+STK|1471420|Columbia Seligman Premium Technology Growth Fund
+TYG|1268533|Tortoise Energy Infrastructure Corporation
+PDX|1756908|PIMCO Dynamic Income Strategy Fund
+CII|1278895|BlackRock Enhanced Large Cap Core Fund, Inc.
+BCX||Blackrock Resources & Commodities Strategy Trust
+PCN|1160990|PIMCO Corporate & Income Strategy Fund
+THQ||Abrdn Healthcare Opportunities Fund
+CHI|1171471|Calamos Convertible Opportunities and Income Fund
+AIO||Virtus Artificial Intelligence & Technology Opportunities Fund
+PML|1170299|PIMCO Municipal Income Fund II
+ASA|1230869|ASA Gold and Precious Metals Limited
+MYN||BlackRock MuniYield New York Quality Fund, Inc.
+AWF||AllianceBernstein Global High Income Fund
+NXP|883618|Nuveen Select Tax-Free Income Portfolio
+HTD||John Hancock Tax-Advantaged Dividend Income Fund
+PEO||Adams Natural Resources Fund, Inc.
+EOI|1300391|Eaton Vance Enhanced Equity Income Fund
+BTO|925683|John Hancock Financial Opportunities Fund
+NRK|1195739|Nuveen New York AMT-Free Quality Municipal Income Fund
+MEGI|1855066|NYLI CBRE Global Infrastructure Megatrends Term Fund
+PHK|1219360|PIMCO High Income Fund
+JQC|1227476|Nuveen Credit Strategies Income Fund
+MUA|901243|BlackRock MuniAssets Fund, Inc.
+DLY|1788399|DoubleLine Yield Opportunities Fund
+BIT|1562818|BlackRock Multi-Sector Income Trust
+ASGI|1793855|Abrdn Global Infrastructure Income Fund
+PAXS|1886878|PIMCO Access Income Fund
+NIE||Virtus Equity & Convertible Income Fund
+PDT|855886|John Hancock Premium Dividend Fund
+CCD|1602584|Calamos Dynamic Convertible and Income Fund
+BHK||BlackRock Core Bond Trust
+TBLD|1820378|Thornburg Income Builder Opportunities Trust
+NKX|1195738|Nuveen California AMT-Free Quality Municipal Income Fund
+BUI|1528988|BlackRock Utilities, Infrastructure & Power Opportunities Trust
+PFN|1296250|PIMCO Income Strategy Fund II
+BOE||BlackRock Enhanced Global Dividend Trust
+WDI||Western Asset Diversified Income Fund
+BME|1314966|BlackRock Health Sciences Trust
+VCX|1867090|Fundrise Growth Tech Fund, LLC
+RMT||Royce Micro-Cap Trust, Inc.
+RA|1655099|Brookfield Real Assets Income Fund Inc.
+BCSS|2064355|Bain Capital GSS Investment Cor
+MUJ|1053988|BlackRock MuniHoldings New Jersey Quality Fund, Inc.
+NDMO|1793129|Nuveen Dynamic Municipal Opportunities Fund
+DSU|1051003|BlackRock Debt Strategies Fund, Inc.
+IGR|1268884|CBRE Global Real Estate Income Fund
+EMD|1227862|Western Asset Emerging Markets Debt Fund Inc.
+GUT|1080720|The Gabelli Utility Trust
+IIM|885601|Invesco Value Municipal Income Trust
+BGB|1546429|Blackstone Strategic Credit 2027 Term Fund
+OXLC|1495222|Oxford Lane Capital Corp.
+BGY||BlackRock Enhanced International Dividend Trust
+THW|1635977|Abrdn World Healthcare Fund
+FTHY|1810523|First Trust High Yield Opportunities 2027 Term Fund
+NMCO|1774342|Nuveen Municipal Credit Opportunities Fund
+IFN|917100|Aberdeen India Fund, Inc.
+DPG|1515671|Duff & Phelps Utility and Infrastructure Fund Inc.
+MMU|886043|Western Asset Managed Municipals Fund Inc.
+WIW||Western Asset Inflation-Linked Opportunities & Income Fund
+ETO|1281926|Eaton Vance Tax-Advantaged Global Dividend Opportunities Fund
+VMO|884152|Invesco Municipal Opportunity Trust
+IGD||Voya Global Equity Dividend and Premium Opportunity Fund
+ETJ|1395325|Eaton Vance Risk-Managed Diversified Equity Income Fund
+HQL||Abrdn Life Sciences Investors
+VGM|880892|Invesco Trust for Investment Grade Municipals
+RVI|2085091|Robinhood Ventures Fund I
+ACP|1503290|Abrdn Income Credit Strategies Fund
+EVN|1074540|Eaton Vance Municipal Income Trust
+SDHY||PGIM Short Duration High Yield Opportunities Fund
+NMAI||Nuveen Multi-Asset Income Fund
+VVR|1059386|Invesco Senior Income Trust
+GLAD|1143513|Gladstone Capital Corporation
+PCQ|1140411|PIMCO California Municipal Income Fund
+KIO|1515940|KKR Income Opportunities Fund
+SOR|91847|Source Capital
+FRA|1259708|BlackRock Floating Rate Income Strategies Fund, Inc.
+FINS|1745059|Angel Oak Financial Strategies Income Term Trust
+GHY||PGIM Global High Yield Fund, Inc
+ETB||Eaton Vance Tax-Managed Buy-Write Income Fund
+AVK|1219120|Advent Convertible and Income Fund
+VCV|895531|Invesco California Value Municipal Income Trust
+NBB|1478888|Nuveen Taxable Municipal Income Fund
+FFA|1291334|First Trust Enhanced Equity Income Fund
+BGR||BlackRock Energy and Resources Trust
+IQI|885125|Invesco Quality Municipal Income Trust
+CHW|1396277|Calamos Global Dynamic Income Fund
+VKQ|877463|Invesco Municipal Trust
+BLW|1233681|BlackRock Limited Duration Income Trust
+GUG|1864208|Guggenheim Active Allocation Fund
+ISD||PGIM High Yield Bond Fund, Inc.
+TWN|804123|The Taiwan Fund, Inc.
+NWAX|2074878|New America Acquisition I Corp.
+JRI||Nuveen Real Asset Income and Growth Fund
+MIN||Aberdeen Intermediate Income Fund
+TSI|809559|TCW Strategic Income Fund, Inc.
+NAN|1074769|Nuveen New York Quality Municipal Income Fund
+SBXE|2081909|SilverBox Corp V
+MMD||NYLI MacKay DefinedTerm Muni Opportunities Fund
+SPXX|1338561|Nuveen S&P 500 Dynamic Overwrite Fund
+EOD||Wells Fargo Advantage Funds - Allspring Global Dividend Opportunity Fund
+CPZ|1717457|Calamos Long/Short Equity & Dynamic Income Term Trust
+JCE|1385763|Nuveen Core Equity Alpha Fund
+NCA|818851|Nuveen California Municipal Income Fund
+PFL|1244183|PIMCO Income Strategy Fund
+BRW|826020|Saba Capital Income & Opportunities Fund
+SCD||LMP Capital and Income Fund Inc.
+JGH||Nuveen Global Credit Income Fund
+ECC|1604174|Eagle Point Credit Company
+AWP|1390195|abrdn Global Premier Properties Fund
+GBAB|1495825|Guggenheim Taxable Municipal Bond & Investment Grade Debt Trust
+DBL|1525201|DoubleLine Opportunistic Credit Fund
+PMO|900422|Franklin Municipal Opportunities Trust
+AGMB|2020932|AgomAb Therapeutics NV
+ASG|786035|Liberty All-Star Growth Fund, Inc.
+EMF||Templeton Emerging Markets Fund
+AGD|1362481|abrdn Global Dynamic Dividend
+RIV|1501072|RiverNorth Opportunities Fund, Inc.
+DSM||BNY Mellon Strategic Municipal Bond Fund, Inc.
+HIO|910068|Western Asset High Income Opportunity Fund Inc.
+FTW|2083125|Presidio Production Company
+FUND||Sprott Focus Trust, Inc.
+MXF|65433|The Mexico Fund, Inc.
+HFRO|1710680|Highland Funds I - Highland Opportunities and Income Fund
+ASYS|720500|Amtech Systems, Inc.
+BKT|832327|BlackRock Income Trust, Inc.
+EIKN|1861123|Eikon Therapeutics, Inc.
+NXG|1506488|NXG NextGen Infrastructure Income Fund
+IVAI|2077345|Ives Ultra AI Opportunities Inc.
+LZM|1958217|Lifezone Metals Limited
+ARDC|1515324|Ares Dynamic Credit Allocation Fund, Inc.
+MCI||Barings Corporate Investors
+LSAK|1041514|Lesaka Technologies, Inc.
+ARL|1102238|American Realty Investors, Inc.
+RFI||Cohen & Steers Total Return Realty Fund, Inc.
+TEI||Templeton Emerging Markets Income Fund
+ZTR|836412|Virtus Global Dividend & Income Fund Inc.
+BGT|1287480|BlackRock Floating Rate Income Trust
+NCV||Virtus Convertible & Income Fund
+FOF||Cohen & Steers Closed-End Opportunity Fund, Inc.
+HPF||John Hancock Preferred Income Fund II
+PPT||Franklin Premier Income Trust
+EDD||Morgan Stanley Emerging Markets Domestic Debt Fund, Inc.
+EFR|1258623|Eaton Vance Senior Floating-Rate Trust
+RFMZ|1817159|RiverNorth Flexible Municipal Income Fund II, Inc.
+JACS|2039058|Jackson Acquisition Company II
+AFB||AllianceBernstein National Municipal Income Fund, Inc.
+LEO||BNY Mellon Strategic Municipals, Inc.
+EFT|1288992|Eaton Vance Floating-Rate Income Trust
+HIX|1058239|Western Asset High Income Fund II Inc.
+MIY|890393|BlackRock MuniYield Michigan Quality Fund, Inc.
+MTNE|2044817|CH4 Natural Solutions Corporation
+NCZ||Virtus Convertible & Income Fund II
+IGA||Voya Global Advantage and Premium Opportunity Fund
+BGH|1521404|Barings Global Short Duration High Yield Fund
+EOT|1454741|Eaton Vance National Municipal Opportunities Trust
+PMM|844790|Franklin Managed Municipal Income Trust
+ETSS|2085932|Energy Transition Special Opportunities
+SABA|828803|Saba Capital Income & Opportunities Fund II
+XFLT|1703079|XAI Floating Rate & Alternative Income Trust
+AIV|922864|Apartment Investment and Management Company
+TDF||Templeton Dragon Fund, Inc.
+NPCT||Nuveen Credit and Impact Bond Fund
+VBF|5094|Invesco Bond Fund
+JOF|859796|Japan Smaller Capitalization Fund, Inc.
+OIA|835333|Invesco Municipal Income Opportunities Trust
+CUVL|1290877|Clinuvel Pharmaceuticals Limited
+EHI|1228509|Western Asset Global High Income Fund Inc.
+FEAM|1888654|5E Advanced Materials, Inc.
+XNET|1510593|Xunlei Limited
+AVNW|1377789|Aviat Networks, Inc.
+ANIK|898437|Anika Therapeutics, Inc.
+ACV||Virtus Diversified Income & Convertible Fund
+RMM|1771226|Rivernorth Managed Duration Municipal Income Fund Inc.
+MFM||Aberdeen Municipal Income Fund
+ETX|1563696|Eaton Vance Municipal Income 2028 Term Trust
+KF||The Korea Fund, Inc.
+SCM|1551901|Stellus Capital Investment Corporation
+MPV||Barings Participation Investors
+DHF|1057861|BNY Mellon High Yield Strategies Fund
+NUW|1450445|Nuveen AMT-Free Municipal Value Fund
+CAF||Morgan Stanley China A Share Fund, Inc.
+BSET|10329|Bassett Furniture Industries, Incorporated
+RNA|2093101|Atrium Therapeutics, Inc.
+RAIL|1320854|FreightCar America, Inc.
+BANX|1578987|ArrowMark Financial Corp.
+GEMI|2055592|Gemini Space Station, Inc.
+RBBN|1708055|Ribbon Communications Inc.
+SANG|1753368|Sangoma Technologies Corporation
+WIA||Western Asset Inflation-Linked Income Fund
+KPET|2095297|KPET Ultra Paceline Corporation
+RLTY|1866874|Cohen & Steers Real Estate Opportunities & Income Fund
+EPRX|1581178|Eupraxia Pharmaceuticals Inc.
+BEBE|2079933|TGE Value Creative Solutions Corp
+IIF||Morgan Stanley India Investment Fund, Inc.
+SRV|1400897|NXG Cushing Midstream Energy Fund
+MMT||Aberdeen Multi-Market Income Fund
+WENC|2104260|West Enclave Merger Corp.
+NPV|897421|Nuveen Virginia Quality Municipal Income Fund
+GOTU|1768259|Gaotu Techedu Inc.
+HMH|2021880|HMH Holding Inc.
+DMB||BNY Mellon Municipal Bond Infrastructure Fund, Inc.
+MSB|65172|Mesabi Trust
+CCOI|1158324|Cogent Communications Holdings, Inc.
+RCS|916183|PIMCO Strategic Income Fund, Inc.
+FT||Franklin Universal Trust
+UXIN|1729173|Uxin Limited
+LFCR|1005286|Lifecore Biomedical, Inc.
+LGI||Lazard Global Total Return and Income Fund, Inc.
+CIA|24090|Citizens, Inc.
+AUDC|1086434|AudioCodes Ltd.
+BRT|14846|BRT Apartments Corp.
+OPP|1678130|RiverNorth/DoubleLine Strategic Opportunity Fund, Inc.
+EIC|1754836|Eagle Point Income Company
+LEE|58361|Lee Enterprises, Incorporated
+BSL|1486298|Blackstone Senior Floating Rate 2027 Term Fund
+IMSR|2019804|Terrestrial Energy Inc.
+GGT|921671|The Gabelli Multimedia Trust Inc.
+BZUN|1625414|Baozun Inc.
+VPV|895528|Invesco Pennsylvania Value Municipal Income Trust
+IDE||Voya Infrastructure, Industrials and Materials Fund
+BOOM|34067|DMC Global Inc.
+GF||The New Germany Fund, Inc.
+NPWR|1845437|NET Power Inc.
+FLC|1245648|Flaherty & Crumrine Total Return Fund Inc.
+IFRX|1708688|InflaRx N.V.
+DDD|910638|3D Systems Corporation
+JRS||Nuveen Real Estate Income Fund
+GDL|1378701|The GDL Fund
+IGI|1462586|Western Asset Investment Grade Opportunity Trust Inc.
+MOLN|1745114|Molecular Partners AG
+GDO|1472341|Western Asset Global Corporate Defined Opportunity Fund Inc.
+EVG|1287498|Eaton Vance Short Duration Diversified Income Fund
+ANVS|1477845|Annovis Bio, Inc.
+GNT|1438893|GAMCO Natural Resources, Gold & Income Trust
+VTN|883265|Invesco Trust for Investment Grade New York Municipals
+PGP|1318025|PIMCO Global StocksPLUS & Income Fund
+HYI|1497186|Western Asset High Yield Opportunity Fund Inc.
+BIII|2087087|Black Spade Acquisition III Co
+MPAA|918251|Motorcar Parts of America, Inc.
+HGLB|1622148|Highland Global Allocation Fund
+BYND|1655210|Beyond Meat, Inc.
+RMI|1746967|RiverNorth Opportunistic Municipal Income Fund, Inc.
+MGF||Aberdeen Government Markets Income Fund
+NRT|72633|North European Oil Royalty Trust
+RRGB|1171759|Red Robin Gourmet Burgers, Inc.
+GCV|845611|The Gabelli Convertible and Income Securities Fund Inc.
+SWZ||Total Return Securities, Inc.
+HURC|315374|Hurco Companies, Inc.
+VLT|846671|Invesco High Income Trust II
+RPT|1614806|Rithm Property Trust Inc.
+FOA|1828937|Finance of America Companies Inc.
+TRAD|2085485|Apex Tech Acquisition Inc.
+NSLR|1509470|Neostellar Capital Corp.
+ASPS|1462418|Altisource Portfolio Solutions S.A.
+LITB|1523836|LightInTheBox Holding Co., Ltd.
+IPHA|1598599|Innate Pharma S.A.
+PGZ||Principal Real Estate Income Fund
+RVII|2131040|Robinhood Ventures Fund II
+NFE|1749723|New Fortress Energy Inc.
+HEQ||John Hancock Diversified Income Fund
+AVXL|1314052|Anavex Life Sciences Corp.
+OWLT|1816708|Owlet, Inc.
+AP|6176|Ampco-Pittsburgh Corporation
+BGX|1504234|Blackstone Long-Short Credit Income Fund
+EEA||The European Equity Fund, Inc.
+DTF|879535|DTF Tax-Free Income 2028 Term Fund Inc.
+SRFM|1936224|Surf Air Mobility Inc.
+BMN|1832871|Blackrock 2037 Municipal Target Term Trust
+SOC|1831481|Sable Offshore Corp.
+NMT|897419|Nuveen Massachusetts Quality Municipal Income Fund
+MCN|1289868|XAI Madison Equity Premium Income Fund
+AMPY|1533924|Amplify Energy Corp.
+PAI||Western Asset Investment Grade Income Fund Inc.
+HKD|1809691|AMTD Digital Inc.
+GCTS|1851961|GCT Semiconductor Holding, Inc.
+PCM|908187|PCM Fund Inc.
+FC|886206|Franklin Covey Co.
+DMO|1478102|Western Asset Mortgage Opportunity Fund Inc.
+RGT||Royce Global Trust, Inc.
+CPIX|1087294|Cumberland Pharmaceuticals Inc.
+GOSS|1728117|Gossamer Bio, Inc.
+DMRC|2119322|Digimarc Corporation
+CGO|1285650|Calamos Global Total Return Fund
+JHS||John Hancock Income Securities Trust
+DOYU|1762417|DouYu International Holdings Limited
+JMM||Nuveen Multi-Market Income Fund
+GLAS|1848731|Glass House Brands Inc.
+BCIC|1372807|BCP Investment Corp.
+CEE|860489|The Central and Eastern Europe Fund, Inc.
+GHG|1724755|GreenTree Hospitality Group Ltd.
+TLYS|1524025|Tilly's, Inc.
+IH|1814423|iHuman Inc.
+PIM||Franklin Master Intermediate Income Trust
+VLN|1863006|Valens Semiconductor Ltd.
+OXSQ|1259429|Oxford Square Capital Corp.
+SPE|897802|Special Opportunities Fund, Inc.
+EDF|1501103|Virtus Stone Harbor Emerging Markets Income Fund
+NNY||Nuveen New York Municipal Income Fund
+TPVG|1580345|TriplePoint Venture Growth BDC Corp.
+OPTU|1702780|Optimum Communications, Inc.
+DMA|1523289|Destra Multi-Alternative Fund
+BWG||Legg Mason BW Global Income Opportunities Fund Inc.
+PCF|810943|High Income Securities Fund
+SEER|1726445|Seer, Inc.
+SPMC|1930147|Sound Point Meridian Capital, Inc.
+RFM|1790177|RiverNorth Flexible Municipal Income Fund, Inc.
+EVTL|1867102|Vertical Aerospace Ltd.
+CANG|1725123|Cango Inc.
+TGE||The Generation Essentials Group
+JHI|759828|John Hancock Investors Trust
+TISI|318833|Team, Inc.
+VIOT|1742770|Viomi Technology Co., Ltd
+GEG|1831096|Great Elm Group, Inc.
+FMN||Federated Hermes Premier Municipal Income Fund
+CVGI|1290900|Commercial Vehicle Group, Inc.
+MSD||Morgan Stanley Emerging Markets Debt Fund, Inc.
+SBI||Western Asset Intermediate Muni Fund Inc.
+EARN|1560672|Ellington Credit Company
+GRX|1391437|The Gabelli Healthcare & Wellness Trust
+RMMZ|1870833|RiverNorth Managed Duration Municipal Income Fund II, Inc.
+NIM||Nuveen Select Maturities Municipal Fund
+VGI||Virtus Global Multi-Sector Income Fund
+SRL|16859|Scully Royalty Ltd.
+PAL|1998768|Proficient Auto Logistics, Inc.
+GGZ|1585855|The Gabelli Global Small and Mid Cap Value Trust
+JLS|1472215|Nuveen Mortgage and Income Fund
+HTT|1692705|High Templar Tech Limited
+WEA||Western Asset Premier Bond Fund
+XFLH|2088103|XFLH Capital Corporation
+MED|910329|Medifast, Inc.
+FLX|1858724|BingEx Limited
+LANV|1922097|Lanvin Group Holdings Limited
+ATRA|1604464|Atara Biotherapeutics, Inc.
+TZOO|1133311|Travelzoo
+BKKT|1820302|Bakkt, Inc.
+NMI|830271|Nuveen Municipal High Income Fund, Inc.
+SAGU|2083452|Shreya Acquisition Group
+MHF||Western Asset Municipal High Income Fund Inc.
+EVF|1070732|Eaton Vance Senior Income Trust
+TRAK|50471|ReposiTrak, Inc.
+NAZ|892992|Nuveen Arizona Quality Municipal Income Fund
+MPA|891038|BlackRock MuniYield Pennsylvania Quality Fund
+MGNX|1125345|MacroGenics, Inc.
+PNI|1170311|PIMCO New York Municipal Income Fund II
+NMS|1607997|Nuveen Minnesota Quality Municipal Income Fund
+FMY|1319183|First Trust Mortgage Income Fund
+BMEA|1840439|Biomea Fusion, Inc.
+SEAT|1856031|Vivid Seats Inc.
+PETS|1040130|PetMed Express, Inc.
+YRD|1631761|Yiren Digital Ltd.
+LOCL|1840780|Local Bounti Corporation
+DWSN|799165|Dawson Geophysical Company
+GJP||STRATS Trust For Dominion Resources Inc. Securities, Series 2005-6
+FTRA|2131853|FutureCorp Space Acquisition 1
+VIP|1844971|Vulcan Infrastructure and Power Inc.
+SOS|1346610|SOS Limited
+AETR|1370416|Aetherion Technologies Inc.
+DAVA|1656081|Endava plc
+STRR|1210708|Star Equity Holdings, Inc.
+TVC|1376986|Tennessee Valley Authority
+GJT||Strats(SM) Trust For Allstate Corp Securities, Series 2006-3 06-3 ASSET BKD
+NTH|2102713|Nth Cycle Holdings, Inc.
+EBON|1799290|Ebang International Holdings Inc.
+MCRB|1609809|Seres Therapeutics, Inc.
+STG|1723935|Sunlands Technology Group
+GJR||Strats Trust For Procter &amp; Gambel Security CTF 2006-1
+BHV|1169034|BlackRock Virginia Municipal Bond Trust
+TNXP|1430306|Tonix Pharmaceuticals Holding Corp.
+CCZ|1166691|Comcast Holdings Corp.
+UTSI|1030471|UTStarcom Holdings Corp.
+AMTD|1769731|AMTD IDEA Group
+MXE|863900|Mexico Equity & Income Fund Inc.
+PYT||PPLUS Trust Series GSC-2 GSC 2 CT FL RT
+CFND|2044327|C1 Fund Inc.
+VATE|1006837|INNOVATE Corp.
+CSTE|1504379|Caesarstone Ltd.
+CMTL|23197|Comtech Telecommunications Corp.
+SQNS|1383395|Sequans Communications S.A.
+YQ|1821468|17 Education & Technology Group Inc.
+CCIF|1517767|Carlyle Credit Income Fund
+MTR||Mesa Royalty Trust
+TXMD|25743|TherapeuticsMD, Inc.
+OM|1484612|Outset Medical, Inc.
+CCM|1472072|Concord Medical Services Holdings Limited
+GJO||Strats Trust Wal Mart Stores Inc. STRT CTF 05-4
+EMPD|1829794|Empery Digital Inc.
+SVA|1084201|Sinovac Biotech, Ltd.
+STKE|1846839|Sol Strategies Inc.
+ZEPP|1720446|Zepp Health Corporation
+KNDI|1720250|Kandi Technologies Group, Inc.
+EQS|878932|Equus Total Return, Inc.
+WBX|1866501|Wallbox N.V.
+PDCC|1998043|Pearl Diver Credit Company Inc.
+CNF|1733868|CNFinance Holdings Limited
+MOGU|1743971|MOGU Inc.
+RSF|1644771|RiverNorth Capital and Income Fund, Inc.
+BIRD|1653909|Smartbird, Inc
+FENG|1509646|Phoenix New Media Limited
+BRAG|1867834|Bragg Gaming Group Inc.
+GJS||STRATS Trust for Goldman Sachs Group Securities, Series 2006-2
+BCS||Barclays PLC
+MTLS|1091223|Materialise NV
+BBVA||Banco Bilbao Vizcaya Argentaria, S.A.
+HSBC|1089113|HSBC Holdings plc
+LEN.B|920760|Lennar Corporation
+VOD|839923|Vodafone Group Public Limited Company
+GEF.B|43920|Greif, Inc.
+HEI.A|46619|HEICO Corporation
+LYG|1160106|Lloyds Banking Group plc
+ULVR.L|217410|Unilever PLC
+UL|217410|Unilever PLC
+BUD||Anheuser-Busch InBev SA/NV
+EQNR|1140625|Equinor ASA
+IBCP|39311|Independent Bank Corporation
+AGX|100591|Argan, Inc.
+WAFDP|936528|WaFd, Inc.
+MKC.V|63754|McCormick & Company, Incorporated
+SNY||Sanofi
+WSO.B|105016|Watsco, Inc.
+STM|932787|STMicroelectronics N.V.
+AEG|769218|Aegon Ltd.
+DB|1159508|Deutsche Bank Aktiengesellschaft
+SAN|891478|Banco Santander, S.A.
+GMAB|1434265|Genmab A/S
+BIO.B|12208|Bio-Rad Laboratories, Inc.
+RIO|863064|Rio Tinto Group
+NGG|1004315|National Grid plc
+ALC||Alcon Inc.
+WPP|806968|WPP plc
+STLA|1605484|Stellantis N.V.
+QGEN|1015820|Qiagen N.V.
+SHEL|1306965|Shell plc
