@@ -3081,7 +3081,7 @@ $('#cfg-show')&&($('#cfg-show').onclick=e=>{const f=[...document.querySelectorAl
     let k=0;M.forEach((m,i)=>{const c=document.querySelector(m[2]);if(c&&c.getBoundingClientRect().top<=140)k=i});bs.forEach((b,i)=>b.classList.toggle('act',i===k))}
   bs.forEach((b,i)=>b.onclick=()=>{const c=document.querySelector(M[i][2]);if(c&&c.tagName==='DETAILS')c.open=true;if(c)c.scrollIntoView({behavior:'smooth',block:'start'})});
   addEventListener('scroll',()=>setTimeout(maj,0),{passive:true});addEventListener('hashchange',()=>setTimeout(maj,50));setInterval(maj,1000);setTimeout(maj,300)})();
-const DESK_VER='2026-12-29 zt';
+const DESK_VER='2026-12-29 zv';
 if('serviceWorker' in navigator&&location.protocol==='https:'){
   const hadCtl=!!navigator.serviceWorker.controller;let reloaded=false;
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadCtl&&!reloaded){reloaded=true;location.reload()}});
@@ -3092,7 +3092,7 @@ if('serviceWorker' in navigator&&location.protocol==='https:'){
   }).catch(()=>{});
 }
 async function majInfo(){const el=$('#maj-ver');if(!el)return;el.textContent=DESK_VER+' · recherche de la dernière en ligne…';
-  try{const r=await fetch('version.txt?'+Date.now(),{cache:'no-store'});const v=r.ok?(await r.text()).trim():'';
+  try{const r=await fetch('version.txt?'+Date.now(),{cache:'no-store'});let v=r.ok?(await r.text()).trim():'';if(!/^[\w .\-]{1,30}$/.test(v))v=''; // une réponse qui n'a pas la forme d'un numéro de version (page d'accueil rendue à la place, par exemple) est ignorée
     const row=$('#maj-row');if(row)row.classList.toggle('rg-old',!!v&&v!==DESK_VER);el.innerHTML='<b>'+esc(DESK_VER)+'</b>'+(v?(v===DESK_VER?' · à jour':' · <span class="warn">dernière en ligne : '+esc(v)+', touche « Forcer la mise à jour »</span>'):'')}
   catch(e){el.textContent=DESK_VER+' (hors ligne)'}}
 $('#maj-force')&&($('#maj-force').onclick=async e=>{e.target.disabled=true;e.target.textContent='Mise à jour…';

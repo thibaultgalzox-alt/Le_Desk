@@ -109,6 +109,7 @@ const CSS=`
 .dsm-c{border-bottom:1px solid var(--line);padding:10px 0}.dsm-b{display:flex;gap:8px;flex-wrap:wrap}.dsm-b button{min-height:40px;padding:0 14px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink);font:600 14px var(--f-b)}.dsm-b button:disabled{opacity:.4}
 .dsf-n{position:absolute;right:16px;bottom:calc(env(safe-area-inset-bottom,0px) + 18px);min-height:54px;padding:0 22px;border:0;border-radius:27px;background:#ffb454;color:#06222e;font:700 16px var(--f-d);box-shadow:0 6px 18px rgba(0,0,0,.28)}
 .dsf-fo input,.dsf-fo textarea{display:block;width:100%;box-sizing:border-box;margin:0 0 10px;border-radius:14px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:12px 14px;font:16px/1.35 var(--f-b)}.dsf-fo textarea{min-height:110px;resize:vertical}
+.dsc-cn{display:block;width:100%;min-height:50px;border:0;border-radius:16px;background:#ffb454;color:#06222e;font:700 16px var(--f-d)}
 .dsc-rep[hidden],.dsc-n[hidden]{display:none}
 body.dsc-ouvert{overflow:hidden}`;
 function style(){if(document.getElementById('dsc-css'))return;const s=document.createElement('style');s.id='dsc-css';s.textContent=CSS;document.head.appendChild(s)}
@@ -129,13 +130,19 @@ function ouvrir(k,titre,url){style();fermer(true);
   history.pushState({dsc:1},'',location.href);
   if(window.visualViewport){const vv=window.visualViewport,aj=()=>{if(el){el.style.height=vv.height+'px';el.style.top=vv.offsetTop+'px';el.style.bottom='auto'}};vv.addEventListener('resize',aj);vv.addEventListener('scroll',aj);etat.vvOff=()=>{vv.removeEventListener('resize',aj);vv.removeEventListener('scroll',aj)}}
   el.addEventListener('click',clic);gestes(el.querySelector('#dsc-l'));el.addEventListener('input',saisie);
-  el.querySelector('#dsc-t').addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();envoyer()}});
-  S().compte().then(c=>{etat.compte=c;majAp()});
+  el.addEventListener('keydown',e=>{if(e.target.id==='dsc-t'&&e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();envoyer()}});
+  surCompte();S().compte().then(c=>{if(!etat)return;etat.compte=c;majAp();majComposer();etat.html='';dessiner(true)});
   actualiser(true);const e0=etat;
   if(S()===Supa)Supa.canal('dsc:'+k,()=>{if(etat===e0)actualiser(false)}).then(ch=>{if(etat===e0)e0.ch=ch;else quitter(ch)}).catch(()=>{});
   minuteur=setInterval(()=>{if(document.visibilityState==='visible'&&!etat.occ)actualiser(false)},etat.ch?30000:8000)}
 function fermer(sansHist){if(etat&&etat.vvOff)etat.vvOff();if(minuteur){clearInterval(minuteur);minuteur=null}if(etat&&etat.ch){quitter(etat.ch);etat.ch=null}if(el){el.remove();el=null;if(!fo)document.body.classList.remove('dsc-ouvert')}etat=null;if(fo)forumListe()}
 window.addEventListener('popstate',()=>{if(el)fermer(true);else if(fo)forumFermer()});
+const COMPO='<div class="dsc-rep" id="dsc-rep" hidden></div><div class="dsc-f"><textarea id="dsc-t" rows="1" maxlength="'+MAX+'" placeholder="Écris un message…" aria-label="Message"></textarea><button type="button" id="dsc-s" data-d="env" aria-label="Envoyer" disabled>➤</button></div>';
+function majComposer(){const c=el&&el.querySelector('.dsc-c');if(!c)return;const dehors=S()===Supa&&etat.compte&&!etat.compte.connecte;
+  if(dehors&&!c.dataset.cnx){c.dataset.cnx='1';c.innerHTML='<button type="button" class="dsc-cn" data-d="cnx">Se connecter pour participer</button>'}
+  else if(!dehors&&c.dataset.cnx){delete c.dataset.cnx;c.innerHTML=COMPO;majRep()}}
+async function compteChange(){if(!etat&&!fo)return;try{const c=await S().compte();if(etat){etat.compte=c;majAp();majComposer();etat.html='';dessiner(true);actualiser(false)}}catch(e){}}
+let surOk=false;function surCompte(){if(surOk||!window.COMPTE||!COMPTE.surChange)return;surOk=true;COMPTE.surChange(compteChange)}
 function majAp(){const a=el&&el.querySelector('#dsc-ap');if(!a)return;
   if(S()===Local){a.hidden=false;a.textContent="Aperçu : les messages restent sur cet appareil. Ils seront partagés avec tous les membres à l'ouverture des comptes."}
   else if(etat.compte&&!etat.compte.connecte){a.hidden=false;a.textContent='Tu peux lire. Connecte-toi pour écrire, répondre et aimer.'}else a.hidden=true}
@@ -145,7 +152,7 @@ function arbre(){const M=etat.msgs,par={},racines=[];M.forEach(m=>par[m.id]=m);
   const reps={};M.forEach(m=>{if(m.parent&&par[m.parent]){const r=rac(m);(reps[r.id]=reps[r.id]||[]).push(m)}else racines.push(m)});
   Object.values(reps).forEach(l=>l.sort((a,b)=>new Date(a.at)-new Date(b.at)));
   const score=r=>r.likes*3+(reps[r.id]||[]).reduce((s,x)=>s+1+x.likes,0);
-  if(etat.tri==='pert')racines.sort((a,b)=>score(b)-score(a)||new Date(b.at)-new Date(a.at));else racines.sort((a,b)=>new Date(a.at)-new Date(b.at));
+  if(etat.tri==='pert')racines.sort((a,b)=>score(b)-score(a)||new Date(a.at)-new Date(b.at));else racines.sort((a,b)=>new Date(a.at)-new Date(b.at));
   return{racines,reps,par}}
 function bulle(m,par,deb,fin){const moi=etat.compte&&etat.compte.uid===m.uid;const pm=m.parent&&par[m.parent];
   const q=pm?'<button type="button" class="dsc-q" data-d="go" data-id="'+esc(pm.id)+'"><b>'+esc(pm.pseudo)+'</b><span class="dsc-qt">'+esc(pm.corps.slice(0,120))+'</span></button>':'';
@@ -198,7 +205,7 @@ async function clic(e){const b=e.target.closest('[data-d],[data-tri]');if(!b||!e
   const d=b.dataset.d,id=b.dataset.id;
   if(d==='x'){history.back();return}
   if(d==='env')return envoyer();
-  if(d==='cnx'){fermer();window.COMPTE.exiger('Participer à la discussion');return}
+  if(d==='cnx'){window.COMPTE.exiger('Participer à la discussion');return}
   if(d==='rep')return repondre(id);
   if(d==='go'){const t=el.querySelector('.dsc-m[data-id="'+CSS_esc(id)+'"]');if(t){t.scrollIntoView({block:'center',behavior:'smooth'});t.classList.add('dsc-fl');setTimeout(()=>t.classList.remove('dsc-fl'),1300)}return}
   if(d==='rep-x'){etat.rep=null;majRep();return}
