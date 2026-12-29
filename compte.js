@@ -90,7 +90,7 @@ document.addEventListener('click',async e=>{const T=e.target;if(!T.closest)retur
   if(a==='renvoyer'){try{const{error}=await(await client()).auth.resend({type:'signup',email:mail});mess(error?enFr(error):'Un nouveau code est parti.')}catch(z){mess(enFr(z))}return}
   if(a==='ouvrir')return ouvrir('creer');if(a==='profil')return ouvrir('pseudo');
   if(a==='sortir')return sortir();
-  if(a==='effacer'){if(!x.dataset.sur){x.dataset.sur=1;x.textContent='Oui, supprimer mon compte';const m=x.closest('[data-compte]').querySelector('.cp-st');m.textContent='Ton profil et tes messages seront effacés pour toujours. Un abonnement en cours s\'arrête à part, dans les abonnements de ton store.';return}
+  if(a==='effacer'){if(!x.dataset.sur){x.dataset.sur=1;x.textContent='Oui, supprimer mon compte';const m=x.closest('[data-compte]').querySelector('.cp-st');m.textContent='Ton profil sera effacé pour toujours. Tes messages resteront, signés « Ancien membre ». Un abonnement en cours s\'arrête à part, dans les abonnements de ton store.';return}
     x.disabled=true;try{const c=await client(),r=await c.rpc('supprimer_mon_compte');if(r.error)throw r.error;await sortir()}catch(z){x.disabled=false;x.closest('[data-compte]').querySelector('.cp-st').textContent=enFr(z)}return}
   if(VUES[a]&&x.closest('#cp')){etape=a;dessiner()}});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&document.getElementById('cp'))clore(moi&&moi.pseudo?moi:null)});

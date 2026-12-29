@@ -1,1 +1,1 @@
-window.TRADY_CFG={"serveur":"https://desk-agenda.thibault-galzox-f8f.workers.dev","editeur":"","pages":"https://thibaultgalzox-alt.github.io/Le_Desk/appli-stores/pages","revenuecat":{"android":"","ios":""},"build":"f2ad69bee956"};
+window.TRADY_CFG={"serveur":"https://desk-agenda.thibault-galzox-f8f.workers.dev","editeur":"","pages":"https://thibaultgalzox-alt.github.io/Le_Desk/appli-stores/pages","revenuecat":{"android":"","ios":""},"build":"f69fe8600ec3"};

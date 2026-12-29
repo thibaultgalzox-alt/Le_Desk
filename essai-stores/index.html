@@ -53,8 +53,8 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="TRADY">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<script src="reglages.js?v=f2ad69bee956"></script><script src="natif.js?v=f2ad69bee956"></script><script src="compte.js?v=f2ad69bee956"></script><script src="socle.js?v=f2ad69bee956"></script><script src="offres.js?v=f2ad69bee956"></script><link rel="stylesheet" href="polices.css?v=f2ad69bee956"><link rel="stylesheet" href="offres.css?v=f2ad69bee956"><link rel="stylesheet" href="compte.css?v=f2ad69bee956">
-<script defer src="graphiques.js?v=f2ad69bee956"></script>
+<script src="reglages.js?v=f69fe8600ec3"></script><script src="natif.js?v=f69fe8600ec3"></script><script src="compte.js?v=f69fe8600ec3"></script><script src="socle.js?v=f69fe8600ec3"></script><script src="offres.js?v=f69fe8600ec3"></script><link rel="stylesheet" href="polices.css?v=f69fe8600ec3"><link rel="stylesheet" href="offres.css?v=f69fe8600ec3"><link rel="stylesheet" href="compte.css?v=f69fe8600ec3">
+<script defer src="graphiques.js?v=f69fe8600ec3"></script>
 <style>
 /* LAYOUT: un terminal de desk calme. Bandeau macro en tuiles, puis une vue à la fois (onglets), colonnes qui se replient sous 900px. */
 :root{
@@ -880,7 +880,7 @@ window.SwipeCarte={brancher:brancher,enCours:bloque};
 })();
 
 </script>
-<script src="apprendre/lib-1.js?v=f2ad69bee956"></script><script src="apprendre/lib-2.js?v=f2ad69bee956"></script><script src="apprendre/lib-3.js?v=f2ad69bee956"></script><script src="apprendre/lib-4.js?v=f2ad69bee956"></script><script src="apprendre/lib-5.js?v=f2ad69bee956"></script><script src="apprendre/lib-6.js?v=f2ad69bee956"></script><script src="apprendre/lib-7.js?v=f2ad69bee956"></script><script src="apprendre/app.js?v=f2ad69bee956"></script><script src="testeur/app.js?v=f2ad69bee956"></script><script src="concurrents.js?v=f2ad69bee956"></script><script src="etoiles.js?v=f2ad69bee956"></script><script src="idees.js?v=f2ad69bee956"></script><script src="discussions.js?v=f2ad69bee956"></script>
+<script src="apprendre/lib-1.js?v=f69fe8600ec3"></script><script src="apprendre/lib-2.js?v=f69fe8600ec3"></script><script src="apprendre/lib-3.js?v=f69fe8600ec3"></script><script src="apprendre/lib-4.js?v=f69fe8600ec3"></script><script src="apprendre/lib-5.js?v=f69fe8600ec3"></script><script src="apprendre/lib-6.js?v=f69fe8600ec3"></script><script src="apprendre/lib-7.js?v=f69fe8600ec3"></script><script src="apprendre/app.js?v=f69fe8600ec3"></script><script src="testeur/app.js?v=f69fe8600ec3"></script><script src="concurrents.js?v=f69fe8600ec3"></script><script src="etoiles.js?v=f69fe8600ec3"></script><script src="idees.js?v=f69fe8600ec3"></script><script src="discussions.js?v=f69fe8600ec3"></script>
 <script>
 {
 const $=s=>document.querySelector(s);
@@ -3064,7 +3064,7 @@ $('#cfg-show')&&($('#cfg-show').onclick=e=>{const f=[...document.querySelectorAl
     let k=0;M.forEach((m,i)=>{const c=document.querySelector(m[2]);if(c&&c.getBoundingClientRect().top<=140)k=i});bs.forEach((b,i)=>b.classList.toggle('act',i===k))}
   bs.forEach((b,i)=>b.onclick=()=>{const c=document.querySelector(M[i][2]);if(c&&c.tagName==='DETAILS')c.open=true;if(c)c.scrollIntoView({behavior:'smooth',block:'start'})});
   addEventListener('scroll',()=>setTimeout(maj,0),{passive:true});addEventListener('hashchange',()=>setTimeout(maj,50));setInterval(maj,1000);setTimeout(maj,300)})();
-const DESK_VER='2026-12-29 n';
+const DESK_VER='2026-12-29 q';
 if(false){
   const hadCtl=!!navigator.serviceWorker.controller;let reloaded=false;
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadCtl&&!reloaded){reloaded=true;location.reload()}});
