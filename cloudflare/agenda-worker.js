@@ -2558,6 +2558,7 @@ const IA_SYS = "Tu es l'assistant intégré à TRADY, une appli d'investissement
   "Les chiffres d'un titre portent leur date et leur source (champ dates) : cite la date d'un chiffre utilisé, ne présente jamais comme " +
   "comparables des chiffres de dates différentes, et ne compare jamais les ratios d'un fonds, d'un ETF ou d'un titre de dette à ceux d'une société.";
 const IA_PAUSE = new Map(); // modèle -> heure de reprise (après un 429)
+const IA_IP = new Map();    // jour + adresse -> questions du jour (hors abonnés)
 let IA_MIN = [];            // heures des dernières questions (limite par minute, par instance)
 
 function iaCors(req, env) {
@@ -2570,17 +2571,17 @@ function iaJour() { return parisJour(Date.now()); }
 // Compteur gardé dans le_desk_data (data/meta/ia.json : jour, questions du jour, du mois, par modèle), relu au plus toutes les 30 s.
 const IA_CPT = "data/meta/ia.json";
 let IA_C = null, IA_LU = 0;
-async function iaCompteur(env, modele) {
+async function iaCompteur(env, modele, pro) {
   const j = iaJour();
   if (!IA_C || Date.now() - IA_LU > 30000 || modele) {
     try { const r = await gh(env, IA_CPT); if (r.ok) { const x = await r.json(); IA_C = { d: JSON.parse(b64d(x.content)), sha: x.sha }; } else if (r.status === 404) IA_C = { d: {}, sha: undefined }; IA_LU = Date.now(); } catch (e) {}
   }
   if (!IA_C) IA_C = { d: {}, sha: undefined };
   const d = IA_C.d;
-  if (d.jour !== j) { d.jour = j; d.n = 0; d.parModele = {}; }
+  if (d.jour !== j) { d.jour = j; d.n = 0; d.nPro = 0; d.parModele = {}; }
   if (d.mois !== j.slice(0, 7)) { d.mois = j.slice(0, 7); d.nMois = 0; }
   if (modele) {
-    d.n = (d.n || 0) + 1; d.nMois = (d.nMois || 0) + 1; d.parModele = d.parModele || {}; d.parModele[modele] = (d.parModele[modele] || 0) + 1; d.maj = new Date().toISOString();
+    d.n = (d.n || 0) + 1; if (pro) d.nPro = (d.nPro || 0) + 1; d.nMois = (d.nMois || 0) + 1; d.parModele = d.parModele || {}; d.parModele[modele] = (d.parModele[modele] || 0) + 1; d.maj = new Date().toISOString();
     try { const w = await gh(env, IA_CPT, { method: "PUT", body: JSON.stringify({ message: "Compteur assistant", content: b64e(JSON.stringify(d, null, 1) + "\n"), sha: IA_C.sha }) });
       if (w.ok) IA_C.sha = (await w.json()).content.sha; else IA_LU = 0; } catch (e) { IA_LU = 0; }
   }
@@ -2650,9 +2651,17 @@ async function assistantIA(req, env, ctx) {
   if (!String(body.q || "").trim()) return json({ erreur: "vide" }, 400);
   const t0 = Date.now(); IA_MIN = IA_MIN.filter(t => t0 - t < 60000);
   if (IA_MIN.length >= maxMin) return json({ erreur: "minute", message: "Trop de questions d'affilée : attends une minute." }, 429);
-  const n = (await iaCompteur(env)).n || 0;
+  const cpt = await iaCompteur(env), n = cpt.n || 0;
+  // 29 déc. 2026 (audit) : l'adresse /ia n'est protégée que par l'en-tête Origin, falsifiable. Les questions hors abonnés (appli du propriétaire
+  // ou tiers) ne peuvent pas dépasser max - IA_RESERVE_PRO (100) par jour et IA_MAX_IP (60) par adresse : les abonnés Pro gardent une réserve.
+  const pro = !!env.IA_PUBLIC, ip = req.headers.get("CF-Connecting-IP") || "?", kIp = iaJour() + ip;
+  if (!pro) {
+    const reserve = Number(env.IA_RESERVE_PRO) || 100, maxIp = Number(env.IA_MAX_IP) || 60;
+    if (n - (cpt.nPro || 0) >= max - reserve) return json({ erreur: "jour", message: "Limite du jour atteinte pour l'assistant gratuit. Elle revient à minuit, heure de Paris. En attendant, le lien « Ouvrir dans Claude » reste possible." }, 429);
+    if ((IA_IP.get(kIp) || 0) >= maxIp) return json({ erreur: "jour", message: "Limite du jour atteinte depuis cette connexion. Elle revient à minuit, heure de Paris." }, 429);
+  }
   if (n >= max) return json({ erreur: "jour", message: "Limite du jour atteinte (" + max + " questions). Elle revient à minuit, heure de Paris. En attendant, le lien « Ouvrir dans Claude » reste possible." }, 429);
-  IA_MIN.push(t0);
+  IA_MIN.push(t0); if (!pro) { if (IA_IP.size > 5000) IA_IP.clear(); IA_IP.set(kIp, (IA_IP.get(kIp) || 0) + 1); }
   const msgs = iaMessages(body), essais = [];
   const file = [];
   // Groq d'abord : premier mot en moins d'une seconde ; Gemini (réflexion) en secours
@@ -2664,7 +2673,7 @@ async function assistantIA(req, env, ctx) {
     try { res = fourn === "gemini" ? await iaGemini(env, m, msgs) : await iaGroq(env, m, msgs); }
     catch (e) { essais.push(m + " injoignable"); continue; }
     if (res.r.ok && res.r.body) {
-      ctx.waitUntil(iaCompteur(env, m));
+      ctx.waitUntil(iaCompteur(env, m, pro));
       return new Response(res.flux(), { headers: { ...h, "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store",
         "X-Modele": fourn === "gemini" ? "Gemini " + m.replace(/^gemini-|-latest$/g, "").replace(/(^|-)([a-z])/g, (x, a, b) => a + b.toUpperCase()) : "Groq " + m.replace(/^openai\//, ""), "X-Restant": String(Math.max(0, max - n - 1)) } });
     }
