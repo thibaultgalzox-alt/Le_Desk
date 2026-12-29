@@ -1,0 +1,5 @@
+/* édition des stores seulement : blocs réservés et éléments retirés de cette première version (alertes et notifications) */
+#al-box,.alc-liste,#wl-albtn,#al-dash,#pl-alerts,#ag-vue,#ag-old,#frais,#suivi,#agb,#maj-row,.ev-etq{display:none!important}
+.of-0 .ap-pc:not([data-app=bases]):not([data-app=resultat]):not([data-app=bilan]) .ap-meta::after{content:"Plus";font-weight:700;color:var(--ink)}
+.of-moins2 #ai-dock{display:none!important}
+.ap-ask{display:none!important}

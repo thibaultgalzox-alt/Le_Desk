@@ -23,7 +23,8 @@ function change(t, avant, apres, n = 1) {
 
 rmSync(www, { recursive: true, force: true }); mkdirSync(join(www, 'polices'), { recursive: true });
 for (const f of ['apprendre', 'testeur', 'icons', 'sons', 'concurrents.js', 'etoiles.js', 'idees.js', 'tradingview.html', 'manifest.webmanifest']) cpSync(join(racine, f), join(www, f), { recursive: true });
-for (const f of ['socle.js', 'offres.js', 'offres.css']) cpSync(join(src, f), join(www, f));
+for (const f of ['socle.js', 'offres.js']) cpSync(join(src, f), join(www, f));
+writeFileSync(join(www, 'offres.css'), lis(join(src, 'offres.css')) + lis(join(src, 'stores.css')));
 cpSync(join(ici, 'node_modules/lightweight-charts/dist/lightweight-charts.standalone.production.js'), join(www, 'graphiques.js'));
 
 // Polices embarquées : l'appli s'ouvre sans réseau et rien n'est demandé à Google
@@ -39,7 +40,7 @@ const { contact, ...public_ } = cfg;
 writeFileSync(join(www, 'reglages.js'), 'window.TRADY_CFG=' + JSON.stringify(public_) + ';\n');
 
 let h = lis(join(racine, 'index.html'));
-h = change(h, '<script src="desk-shim.js"></script>', '<script src="reglages.js"></script><script src="natif.js"></script><script src="socle.js"></script><script src="offres.js"></script><link rel="stylesheet" href="polices.css"><link rel="stylesheet" href="offres.css">');
+h = change(h, '<script src="desk-shim.js"></script><script src="appli-stores/source/offres.js"></script><link rel="stylesheet" href="appli-stores/source/offres.css">', '<script src="reglages.js"></script><script src="natif.js"></script><script src="socle.js"></script><script src="offres.js"></script><link rel="stylesheet" href="polices.css"><link rel="stylesheet" href="offres.css">');
 h = change(h, '<link rel="preconnect" href="https://fonts.googleapis.com">\n', '');
 h = h.replace(/<link href="https:\/\/fonts\.googleapis\.com[^>]*>\n/, () => ''); if (h.includes('fonts.googleapis.com')) throw new Error('Polices Google encore présentes');
 h = change(h, 'https://cdn.jsdelivr.net/npm/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js', 'graphiques.js');

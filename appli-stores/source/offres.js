@@ -1,11 +1,11 @@
-/* TRADY, édition des stores : offres, achats (RevenueCat), limites du gratuit, accord pour l'assistant. */
+/* Écran des abonnements, le même dans le TRADY de tHIBS (accès complet, sans limite ni paiement) et dans l'édition des stores : offres, achats (RevenueCat), limites du gratuit, accord pour l'assistant. */
 (function(){
-const C=window.TRADY_CFG,N=window.NATIF_API||{natif:false},P=N.Purchases;
+const PERSO=!window.TRADY_CFG,C=window.TRADY_CFG||{pages:'appli-stores/pages',revenuecat:{}},N=window.NATIF_API||{natif:false},P=N.Purchases;
 const NOMS=['Gratuit','Plus','Pro'],CLES=['gratuit','plus','pro'],LIBRES=['bases','resultat','bilan'];
 const LIM={fiches:3,qcm:10,titres:[5,50,Infinity]};
 const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const REEL=!!(N.natif&&C.revenuecat[N.plateforme]);   // sans clé d'achat : aperçu avec les prix prévus
-let R=0;try{R=Math.max(0,CLES.indexOf(localStorage.getItem('trady-niv')))}catch(e){}
+let R=PERSO?2:0;if(!PERSO)try{R=Math.max(0,CLES.indexOf(localStorage.getItem('trady-niv')))}catch(e){}
 let achats=false,infos=null,offre=null,annuel=true,choix='plus',occupe=false;
 const poser=n=>{const change=n!==R;R=n;try{localStorage.setItem('trady-niv',CLES[n])}catch(e){}classe();return change};
 const classe=()=>{const c=document.documentElement.classList;c.toggle('of-0',R<1);c.toggle('of-1',R===1);c.toggle('of-moins2',R<2)};classe();
@@ -43,7 +43,7 @@ document.addEventListener('submit',e=>{const f=e.target;if(!f.matches)return;
   if(f.matches('[data-add],#wl-addp')&&nTitres()>=LIM.titres[R]){stop(e);ouvrir(R?'pro':'plus','Ta liste de suivi est pleine : '+LIM.titres[R]+' titres avec l\'offre '+NOMS[R]+'.')}
   else if(f.matches('[data-qcmin]')&&!question())stop(e)},true);
 document.addEventListener('click',e=>{const T=e.target;if(!T.closest)return;let x;
-  if(T.closest('[data-offres]')){stop(e);return ouvrir(T.closest('[data-offres]').dataset.offres||'plus')}
+  if(T.closest('[data-offres]')){stop(e);return ouvrir(T.closest('[data-offres]').dataset.offres||(PERSO?'':'plus'))}
   if(R>0)return;
   if((x=T.closest('[data-app]'))&&!LIBRES.includes(x.dataset.app)){stop(e);return ouvrir('plus','Ce parcours fait partie de TRADY Plus. Les trois premiers parcours sont gratuits.')}
   if((x=T.closest('[data-apf]'))&&!LIBRES.includes(parcoursDe(x.dataset.apf))){stop(e);return ouvrir('plus','Cette leçon fait partie de TRADY Plus. Les trois premiers parcours sont gratuits.')}
@@ -65,23 +65,25 @@ function parJour(o){const p=paquet(o,true),v=p?(p.product.currencyCode==='EUR'?p
 async function charger(){if(offre||!achats)return;try{offre=(await P.getOfferings()).current||null;}catch(e){}}
 let raison='',msg='';
 const etat=t=>{msg=t;const m=document.getElementById('of-msg');if(m)m.textContent=t};
-function ouvrir(o,r){choix=o==='pro'||R===1?'pro':'plus';raison=r||'';msg='';dessiner();charger().then(()=>{if(document.getElementById('of'))dessiner()})}
-function fermer(){const b=document.getElementById('of');if(!b)return false;if(occupe)return true;b.remove();document.body.style.overflow='';return true}
+let retour=false;   // hors appli native, le geste ou bouton Retour du téléphone ferme l'écran
+addEventListener('popstate',()=>{if(retour){retour=false;fermer()}});
+function ouvrir(o,r){if(!N.natif&&!retour){retour=true;history.pushState(null,'',location.href)}choix=o==='pro'||R===1||(PERSO&&!o)?'pro':'plus';raison=r||'';msg='';dessiner();charger().then(()=>{if(document.getElementById('of'))dessiner()})}
+function fermer(){const b=document.getElementById('of');if(!b)return false;if(occupe)return true;b.remove();document.body.style.overflow='';if(retour){retour=false;history.back()}return true}
 const BOUGIES='<svg class="of-lg" viewBox="0 0 96 84" aria-hidden="true"><g fill="#4fd69a"><rect x="15" y="42" width="4" height="42"/><rect x="4" y="53" width="26" height="25" rx="4"/><rect x="77" y="0" width="4" height="48"/><rect x="66" y="8" width="26" height="32" rx="4"/></g><g fill="#ff2e7e"><rect x="46" y="18" width="4" height="50"/><rect x="35" y="26" width="26" height="33" rx="4"/></g></svg>';
 function tuile(a,pr,red){return'<button type="button" class="of-t" data-ofa="'+(a?1:0)+'" aria-pressed="'+(annuel===a)+'">'+(a&&red>0?'<i>-'+red+' %</i>':'')+'<span class="of-d">'+(a?'Annuel':'Mensuel')+'</span><span class="of-p"><b>'+esc(pr)+'</b>/'+(a?'an':'mois')+'</span><span class="of-n">'+(a?parJour(choix):'sans engagement')+'</span></button>'}
-function dessiner(){let b=document.getElementById('of');const neuf=!b;if(neuf){b=document.createElement('div');b.id='of';b.setAttribute('role','dialog');b.setAttribute('aria-modal','true');b.setAttribute('aria-label','Abonnement');document.body.appendChild(b);document.body.style.overflow='hidden'}
+function dessiner(){let b=document.getElementById('of');const neuf=!b;if(neuf){b=document.createElement('div');b.id='of';b.setAttribute('data-noswipe','');b.setAttribute('role','dialog');b.setAttribute('aria-modal','true');b.setAttribute('aria-label','Abonnement');document.body.appendChild(b);document.body.style.overflow='hidden'}
   const n=choix==='pro'?2:1,pr=prix(choix,annuel),pa=prix(choix,true),pm=prix(choix,false),y=neuf?0:b.scrollTop,sel=x=>' aria-pressed="'+(choix===x)+'"';
   b.innerHTML='<div class="of-b"><div class="of-h"><button type="button" class="of-x" data-offerme aria-label="Retour">'+ico('<path d="M19 12H5M11 6l-6 6 6 6"/>')+'</button><h2>Abonnement</h2></div>'
    +(raison?'<p class="of-r">'+esc(raison)+'</p>':'')
    +'<div class="of-v">'+BOUGIES+'<p class="of-nom">TRADY <em>'+NOMS[n]+'</em></p><p class="of-ph">'+OFF[choix][0]+'</p><div class="of-s" role="group" aria-label="Offre"><button type="button" data-ofc="plus"'+sel('plus')+'>Plus</button><button type="button" data-ofc="pro"'+sel('pro')+'>Pro</button></div></div>'
    +'<ul class="of-li">'+OFF[choix][1].map(x=>'<li><span class="of-i">'+I[x[0]]+'</span><div><b>'+esc(x[1])+'</b><span>'+esc(x[2])+'</span></div></li>').join('')+'</ul>'
-   +(R===n?'<p class="of-r">C\'est ton offre actuelle. Tu peux la gérer dans Réglages.</p>'
-    :pa&&pm?'<div class="of-ts" role="group" aria-label="Durée">'+tuile(true,pa,reduction(choix))+tuile(false,pm,0)+'</div><button type="button" class="of-go" data-ofgo'+(occupe?' disabled':'')+'>'+'Choisir TRADY '+NOMS[n]+'</button>'
+   +(R===n&&!PERSO?'<p class="of-r">C\'est ton offre actuelle. Tu peux la gérer dans Réglages.</p>'
+    :pa&&pm?'<div class="of-ts" role="group" aria-label="Durée">'+tuile(true,pa,reduction(choix))+tuile(false,pm,0)+'</div><button type="button" class="of-go" data-ofgo'+(occupe||(PERSO&&R===n)?' disabled':'')+'>'+(PERSO&&R===n?'Ton offre actuelle':'Choisir TRADY '+NOMS[n])+'</button>'
      +'<p class="of-l">'+esc(pr)+' par '+(annuel?'an':'mois')+', renouvelé automatiquement. Annulable à tout moment dans les abonnements '+(N.plateforme==='ios'?'de ton compte Apple':'de Google Play')+', au moins 24 heures avant le renouvellement.</p>':'')
    +'<p class="of-m" id="of-msg" aria-live="polite">'+esc(msg||(!pr&&R!==n?'Les offres ne sont pas disponibles pour le moment.':''))+'</p>'
    +'<p class="of-l">TRADY informe et explique. Ce n\'est pas un conseil en investissement, et aucun gain n\'est promis.</p>'
-   +'<p class="of-k"><button type="button" data-ofrest>Restaurer mes achats</button><a href="'+C.pages+'/conditions.html" target="_blank" rel="noopener">Conditions</a><a href="'+C.pages+'/confidentialite.html" target="_blank" rel="noopener">Confidentialité</a></p></div>';b.scrollTop=y}
-async function acheter(){if(!achats){msg=REEL?'Les achats ne sont pas disponibles pour le moment.':'Aperçu : les achats s\'ouvriront avec la mise en ligne dans les stores.';return dessiner()}const p=paquet(choix,annuel);if(!p||occupe)return;occupe=true;msg='';dessiner();
+   +'<p class="of-k">'+(PERSO?'':'<button type="button" data-ofrest>Restaurer mes achats</button>')+'<a href="'+C.pages+'/conditions.html" target="_blank" rel="noopener">Conditions</a><a href="'+C.pages+'/confidentialite.html" target="_blank" rel="noopener">Confidentialité</a></p></div>';b.scrollTop=y}
+async function acheter(){if(!achats){msg=PERSO?'Les paiements ne sont pas encore ouverts. Tu gardes ton accès complet.':REEL?'Les achats ne sont pas disponibles pour le moment.':'Aperçu : les achats s\'ouvriront avec la mise en ligne dans les stores.';return dessiner()}const p=paquet(choix,annuel);if(!p||occupe)return;occupe=true;msg='';dessiner();
   try{const o={aPackage:p},anc=infos&&infos.activeSubscriptions&&infos.activeSubscriptions[0];
     if(N.plateforme==='android'&&R>0&&anc)o.storeProductChangeInfo={oldProductIdentifier:anc.split(':')[0]};   // passage de Plus à Pro : Google remplace l'ancien abonnement
     const r=await P.purchasePackage(o);if(!await activer(r.customerInfo))msg='Le paiement est en attente. Ton offre s\'ouvrira dès qu\'il sera validé.'}
@@ -111,7 +113,7 @@ function reglages(){const $=s=>document.getElementById(s);if(!$('of-offre'))retu
   $('of-rest').onclick=()=>{ouvrir(R?'pro':'plus');restaurer()};
   $('of-copie').onclick=async()=>{const t=await TRADY_DONNEES.copie();try{await navigator.clipboard.writeText(t);$('of-dm').textContent='Tes données sont copiées. Colle-les dans une note pour les garder.'}catch(e){$('of-dm').textContent='La copie n\'a pas fonctionné.'}};
   let sur=0;$('of-effacer').onclick=async()=>{if(!sur){sur=1;$('of-effacer').textContent='Oui, tout effacer';$('of-dm').textContent='Ta liste, tes idées et ta progression seront perdues. Ton abonnement ne change pas.';return}await TRADY_DONNEES.toutEffacer();location.hash='jour';location.reload()}}
-document.addEventListener('DOMContentLoaded',()=>{reglages();
+if(!PERSO)document.addEventListener('DOMContentLoaded',()=>{reglages();
   /* blocs réservés : une carte qui dit ce qu'on y trouve, au lieu d'un bloc vide */
   const carteR=(sel,n,t,d,ou)=>{if(R>=n)return;document.querySelectorAll(sel).forEach(el=>{const c=document.createElement('button');c.type='button';c.className='of-carte';c.dataset.offres=CLES[n];c.innerHTML='<b>'+esc(t)+'</b><span>'+esc(d)+'</span><i>TRADY '+NOMS[n]+'</i>';if(ou==='dans')el.replaceChildren(c);else{c.id=el.id;el.replaceWith(c)}})};
   carteR('#scan-card',2,'Scanner du soir','Les titres américains qui sortent du lot après la clôture, avec la raison.');
@@ -126,5 +128,5 @@ if(C.build){const voir=async()=>{if(document.hidden)return;try{const v=(await(aw
   document.addEventListener('visibilitychange',voir);setInterval(voir,60000);setTimeout(voir,3000);addEventListener('hashchange',()=>{if(location.hash==='#offres'){history.replaceState(null,'','#jour');ouvrir('plus')}})}
 if(location.hash==='#offres'){history.replaceState(null,'','#jour');addEventListener('load',()=>ouvrir('plus'))}
 window.OFFRE={rang:()=>R,fiche,ouvrir,fermer,accordIA,niveaux:NOMS};
-brancher();
+if(!PERSO)brancher();
 })();
