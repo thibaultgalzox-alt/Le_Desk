@@ -1,0 +1,17 @@
+name: Contrôle de l'envoi
+# 29 déc. 2026 : des marqueurs de conflit sont restés quelques minutes dans index.html sur main. Ce contrôle tourne à chaque envoi
+# et chaque pull request : marqueur de conflit, script inline ou fichier qui ne se charge pas = échec rouge (mail de GitHub).
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+jobs:
+  controle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node scripts/controle_envoi.mjs

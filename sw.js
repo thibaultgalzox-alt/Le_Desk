@@ -7,13 +7,18 @@ self.addEventListener('fetch',e=>{
   const u=new URL(e.request.url);if(e.request.method!=='GET')return;
   const shell=u.origin===location.origin||u.hostname==='cdn.jsdelivr.net'||u.hostname==='fonts.googleapis.com'||u.hostname==='fonts.gstatic.com';
   if(!shell)return; // API (GitHub, cours, Claude) : jamais via le cache du service worker
-  const net=(u.origin===location.origin?fetch(u.href,{cache:'no-cache',credentials:'same-origin'}):fetch(e.request)).then(r=>{if(r.ok){const c=r.clone();caches.open(V).then(x=>x.put(e.request,c))}return r});
+  const net=(u.origin===location.origin?fetch(u.href,{cache:'no-cache',credentials:'same-origin'}):fetch(e.request)).then(async r=>{if(r.ok&&/\.(html|js)$|\/$/.test(u.pathname)){const t=await r.clone().text();if(/^(<{7} |>{7} )/m.test(t))throw new Error('marqueur de conflit : version refusée')} // une page cassée n'entre jamais dans le cache
+    if(r.ok){const c=r.clone();caches.open(V).then(x=>x.put(e.request,c))}return r});
   // Réseau d'abord (mise à jour visible dès le rechargement), mais sur réseau lent ou coupé on rend la copie en cache après 3 s au lieu de laisser l'écran blanc
   const cached=()=>caches.match(e.request,{ignoreSearch:true}).then(r=>r||caches.match('index.html'));
   e.waitUntil(net.catch(()=>{}));
   e.respondWith(caches.match(e.request,{ignoreSearch:true}).then(hit=>{
     if(!hit)return net.catch(cached);
-    return Promise.race([net.catch(()=>hit),new Promise(ok=>setTimeout(()=>ok(hit),3000))]);
+    const copie=hit.clone();let fini=false,tardive=false;net.then(()=>{fini=true},()=>{fini=true});
+    const lent=new Promise(ok=>setTimeout(()=>{tardive=!fini;ok(hit)},3000));
+    // Copie rendue faute de réseau assez vite : quand la vraie page arrive ensuite et qu'elle diffère, on prévient la page de se recharger (jamais bloqué sur l'ancienne version)
+    if(e.request.mode==='navigate'||/(^|\/)(index\.html)?$/.test(u.pathname))e.waitUntil(net.then(async r=>{if(!tardive||!r.ok)return;const [a,b]=await Promise.all([copie.text(),r.clone().text()]);if(a!==b){const cs=await self.clients.matchAll({type:'window'});cs.forEach(c=>{try{c.navigate(c.url)}catch(x){c.postMessage({maj:1})}})}}).catch(()=>{}));
+    return Promise.race([net.catch(()=>hit),lent]);
   }));
 });
 
