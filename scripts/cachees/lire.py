@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Lit à la SEC de quoi écrire les thèses des fiches cachées : fonds fermés (N-CSR, N-PORT) et sociétés (8-K, 6-K, 10-Q...).
-Ajoute l'historique de valeur liquidative et de versements (Yahoo). Sorties dans cachees/. Le journal n'affiche que des nombres."""
+Ajoute l'historique de valeur liquidative et de versements (Yahoo). Sorties dans cachees2/. Le journal n'affiche que des nombres."""
 import concurrent.futures as cf, collections, gzip, html, json, os, re, sys, threading, time, urllib.error, urllib.request
 import xml.etree.ElementTree as ET
 UA = {"User-Agent": ("LeDesk personal research " + os.environ.get("SEC_CONTACT", "")).strip()}
@@ -39,8 +39,8 @@ def texte(b):
     s = b[:6000000].decode("utf-8", "replace")
     s = re.sub(r"(?is)<(script|style|ix:header)\b.*?</\1>", " ", s)
     s = re.sub(r"(?i)</t[dh]>", " | ", s); s = re.sub(r"(?i)</(p|div|tr|li|h\d)>|<br\s*/?>", "\n", s)
-    s = html.unescape(re.sub(r"<[^>]+>", "", s)).replace("\xa0", " ")
-    s = re.sub(r"[ \t]+", " ", s); s = re.sub(r"(\s*\|\s*)+\|", " |", s)
+    s = html.unescape(re.sub(r"<[^<>]{1,3000}>", "", s)).replace("\xa0", " ")
+    s = re.sub(r"[ \t]+", " ", s); s = re.sub(r"\|[ \t|]*\|", "|", s)
     return "\n".join(l for l in s.split("\n") if l.strip(" |$%()\t\r"))
 
 
@@ -121,7 +121,7 @@ def titre(l):
                         s = texte(x); s = s if len(s) < 330000 or k == 1 else s[:120000]
                         M.append(f"\n\n===== {f} du {d} (periode {rep}) : {u0}{acc.replace('-', '')}/{prim}\n{s[:1500000]}")
         n = nr = na = 0
-        for f, d, acc, it, prim, rep in L:
+        for f, d, acc, it, prim, rep in ([] if fonds else L):
             if d < DEPUIS: break
             res = "2.02" in it
             if f.startswith("8-K") and n < 14 and not set(it.split(",")) <= {"5.07", "9.01", "5.03", ""}:
@@ -145,7 +145,7 @@ def titre(l):
                     if x: M.append(f"\n\n===== {f} du {d} : {u0}{acc.replace('-', '')}/{prim}\n{texte(x)[:500000]}")
                     break
         if M:
-            with gzip.GzipFile(f"cachees/txt/{t}.txt.gz", "wb", mtime=0) as g: g.write("".join(M).encode())
+            with gzip.GzipFile(f"cachees2/txt/{t}.txt.gz", "wb", mtime=0) as g: g.write("".join(M).encode())
         r["nt"] = len(M)
         r["y"] = yahoo(t)
         if fonds: r["vl"] = next((v for v in (yahoo(s) for s in ("X" + t + "X",)) if v), None)
@@ -159,12 +159,12 @@ for l in (lire("https://www.sec.gov/include/ticker.txt") or b"").decode().split(
     q = l.split("\t")
     if len(q) == 2: CIK.setdefault(q[0].upper(), int(q[1]))
 T = [l for l in open(os.path.join(ICI, "titres.txt")).read().split("\n") if l]
-os.makedirs("cachees/txt", exist_ok=True)
+os.makedirs("cachees2/txt", exist_ok=True)
 R = []; DEBUT = time.time()
 def ranger():
-    with gzip.open("cachees/index.jsonl.gz", "wt") as g:
+    with gzip.open("cachees2/index.jsonl.gz", "wt") as g:
         for r in R: g.write(json.dumps(r, ensure_ascii=False) + "\n")
-    os.system('git add cachees && git commit -qm "Dépôts des fiches cachées, lot partiel" && git pull -q --rebase origin "$GITHUB_REF_NAME" && git push -q origin "HEAD:$GITHUB_REF_NAME"')
+    os.system('git add cachees2 && git commit -qm "Dépôts des fiches cachées, lot partiel" && git pull -q --rebase origin "$GITHUB_REF_NAME" && git push -q origin "HEAD:$GITHUB_REF_NAME"')
 for a in range(0, len(T), 60):
     if time.time() - DEBUT > 3000: print("arret au titre", a); break
     with cf.ThreadPoolExecutor(4) as ex: R += list(ex.map(titre, T[a:a + 60]))
