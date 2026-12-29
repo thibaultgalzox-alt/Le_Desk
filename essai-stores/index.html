@@ -53,8 +53,8 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="TRADY">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<script src="reglages.js?v=48814b1c6d8b"></script><script src="natif.js?v=48814b1c6d8b"></script><script src="compte.js?v=48814b1c6d8b"></script><script src="socle.js?v=48814b1c6d8b"></script><script src="offres.js?v=48814b1c6d8b"></script><link rel="stylesheet" href="polices.css?v=48814b1c6d8b"><link rel="stylesheet" href="offres.css?v=48814b1c6d8b"><link rel="stylesheet" href="compte.css?v=48814b1c6d8b">
-<script defer src="graphiques.js?v=48814b1c6d8b"></script>
+<script src="reglages.js?v=333b535cea4b"></script><script src="natif.js?v=333b535cea4b"></script><script src="compte.js?v=333b535cea4b"></script><script src="socle.js?v=333b535cea4b"></script><script src="offres.js?v=333b535cea4b"></script><link rel="stylesheet" href="polices.css?v=333b535cea4b"><link rel="stylesheet" href="offres.css?v=333b535cea4b"><link rel="stylesheet" href="compte.css?v=333b535cea4b">
+<script defer src="graphiques.js?v=333b535cea4b"></script>
 <style>
 /* LAYOUT: un terminal de desk calme. Bandeau macro en tuiles, puis une vue à la fois (onglets), colonnes qui se replient sous 900px. */
 :root{
@@ -901,7 +901,7 @@ window.SwipeCarte={brancher:brancher,enCours:bloque};
 })();
 
 </script>
-<script src="apprendre/lib-1.js?v=48814b1c6d8b"></script><script src="apprendre/lib-2.js?v=48814b1c6d8b"></script><script src="apprendre/lib-3.js?v=48814b1c6d8b"></script><script src="apprendre/lib-4.js?v=48814b1c6d8b"></script><script src="apprendre/lib-5.js?v=48814b1c6d8b"></script><script src="apprendre/lib-6.js?v=48814b1c6d8b"></script><script src="apprendre/lib-7.js?v=48814b1c6d8b"></script><script src="apprendre/app.js?v=48814b1c6d8b"></script><script src="testeur/app.js?v=48814b1c6d8b"></script><script src="concurrents.js?v=48814b1c6d8b"></script><script src="etoiles.js?v=48814b1c6d8b"></script><script src="idees.js?v=48814b1c6d8b"></script><script src="discussions.js?v=48814b1c6d8b"></script>
+<script src="apprendre/lib-1.js?v=333b535cea4b"></script><script src="apprendre/lib-2.js?v=333b535cea4b"></script><script src="apprendre/lib-3.js?v=333b535cea4b"></script><script src="apprendre/lib-4.js?v=333b535cea4b"></script><script src="apprendre/lib-5.js?v=333b535cea4b"></script><script src="apprendre/lib-6.js?v=333b535cea4b"></script><script src="apprendre/lib-7.js?v=333b535cea4b"></script><script src="apprendre/app.js?v=333b535cea4b"></script><script src="testeur/app.js?v=333b535cea4b"></script><script src="concurrents.js?v=333b535cea4b"></script><script src="etoiles.js?v=333b535cea4b"></script><script src="idees.js?v=333b535cea4b"></script><script src="discussions.js?v=333b535cea4b"></script>
 <script>
 {
 const $=s=>document.querySelector(s);
@@ -3088,7 +3088,7 @@ $('#cfg-show')&&($('#cfg-show').onclick=e=>{const f=[...document.querySelectorAl
     let k=0;M.forEach((m,i)=>{const c=document.querySelector(m[2]);if(c&&c.getBoundingClientRect().top<=140)k=i});bs.forEach((b,i)=>b.classList.toggle('act',i===k))}
   bs.forEach((b,i)=>b.onclick=()=>{const c=document.querySelector(M[i][2]);if(c&&c.tagName==='DETAILS')c.open=true;if(c)c.scrollIntoView({behavior:'smooth',block:'start'})});
   addEventListener('scroll',()=>setTimeout(maj,0),{passive:true});addEventListener('hashchange',()=>setTimeout(maj,50));setInterval(maj,1000);setTimeout(maj,300)})();
-const DESK_VER='2026-12-29 zy';
+const DESK_VER='2026-12-29 zr40';
 if(false){
   const hadCtl=!!navigator.serviceWorker.controller;let reloaded=false;
   const apresCompte=()=>Promise.race([window.COMPTE?COMPTE.pret().catch(()=>{}):0,new Promise(r=>setTimeout(r,6000))]); // ne jamais recharger pendant que la session du compte se renouvelle (le jeton serait perdu et la connexion avec)
@@ -3939,6 +3939,7 @@ function seanceUS(grace){const n=nyParts();let d=n.d;if(n.m<16*60+grace)d=jPrec(
 /* dernier jour de semaine (heure de l'appareil) passé l'heure h */
 function jourOuvre(h){const e=new Date();if(e.getHours()+e.getMinutes()/60<h)e.setDate(e.getDate()-1);while(e.getDay()===0||e.getDay()===6)e.setDate(e.getDate()-1);return ymd(e)}
 function renderFrais(){const box=$('#frais');if(!box||!db)return;const L=[];
+  if(window.DESK_LASTERR&&Date.now()-(window.DESK_LASTERR_T||0)<6e5)L.push('<b>Lecture des données</b> : '+esc(window.DESK_LASTERR)+'. Les chiffres affichés peuvent être la copie gardée sur ce téléphone, donc dater d\'hier.'); // une copie ancienne ne doit jamais passer pour l'état actuel sans le dire
   const FORCER=' <a href="https://claude.ai/code/project/chan_01DExGbBxPJbghF6aN42iZYV" target="_blank" rel="noopener" title="Ouvrir le projet Claude pour relancer le brief" style="font-size:11px;margin-left:4px;padding:1px 6px;border:1px solid currentColor;border-radius:8px;text-decoration:none;opacity:.8">Forcer</a>';
   const chk=(nom,d,attendu,quoi,plus)=>{if(d==null)return;d=String(d).slice(0,10);if(d<attendu)L.push('<b>'+nom+'</b> : '+(quoi||'dernière mise à jour')+' le '+esc(shortD(d))+', attendue le '+esc(shortD(attendu))+(plus||''))};
   if(brief)chk('Brief du matin',brief.date,jourOuvre(9.5),'',FORCER);else L.push('<b>Brief du matin</b> : pas de brief du jour'+FORCER);

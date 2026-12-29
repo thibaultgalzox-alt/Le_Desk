@@ -44,7 +44,7 @@ let google=false;
 const voirGoogle=async()=>{if(CAP()&&CAP().getPlatform()==='ios')return;try{const r=await fetch(S.url+'/auth/v1/settings',{headers:{apikey:S.cle}}),j=await r.json();google=!!(j.external&&j.external.google)}catch(e){}};
 async function parGoogle(){const c=await client(),A=appPlug(),retourA=A&&window.NATIF_API?(await A.getInfo()).id+'://connexion':location.origin+location.pathname;   // TRADY personnel : Google revient sur la page web, qui rouvre l'appli (ecranRetour)
   const{data,error}=await c.auth.signInWithOAuth({provider:'google',options:{redirectTo:retourA,skipBrowserRedirect:true,queryParams:{prompt:'select_account'}}});if(error)throw error;
-  try{localStorage.setItem('trady-cnx',String(Date.now()))}catch(e){}if(A)window.open(data.url,'_blank');else location.href=data.url}
+  stockage.setItem('trady-cnx',String(Date.now()));if(A)window.open(data.url,'_blank');else location.href=data.url}
 const enAttente=()=>{try{return!!localStorage.getItem(MEM+'-code-verifier')&&Date.now()-localStorage.getItem('trady-cnx')<9e5}catch(e){return false}};
 /* La connexion est partie de l'appli Android et Google revient dans le navigateur. Chrome refuse parfois de rouvrir une appli sans un appui et reste figé sur
    la page de Google (29 déc. 2026) : on arrive donc sur cette page, qui essaie seule et propose un bouton. Le code ne sert qu'à l'appli qui l'a demandé (PKCE). */

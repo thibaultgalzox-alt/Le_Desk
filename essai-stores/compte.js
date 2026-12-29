@@ -13,11 +13,15 @@ let cl=null,moi=null,suite=[],pret=null,quitte=false;
    nettoyage du navigateur), la connexion est remise en place au démarrage. Effacé seulement par « Se déconnecter ». */
 const idb=(m,v)=>new Promise(ok=>{try{const o=indexedDB.open('trady-sauv',1);o.onupgradeneeded=()=>o.result.createObjectStore('kv');o.onerror=()=>ok(null);
   o.onsuccess=()=>{const d=o.result,t=d.transaction('kv',m==='get'?'readonly':'readwrite'),st=t.objectStore('kv'),r=m==='get'?st.get('session'):m==='del'?st.delete('session'):st.put(v,'session');r.onsuccess=()=>{ok(r.result===undefined?null:r.result);d.close()};r.onerror=()=>{ok(null);d.close()}}}catch(e){ok(null)}});
+/* La session passe avant tout le reste : si le stockage est plein on libère les copies de documents, et toute erreur est notée (Réglages > Compte). */
+const stockage={getItem:k=>{try{return localStorage.getItem(k)}catch(e){return null}},
+  setItem:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){window.DESK_STO&&DESK_STO.noter(e);try{window.DESK_STO&&DESK_STO.liberer(String(v).length*2+400000);localStorage.setItem(k,v)}catch(e2){window.DESK_STO&&DESK_STO.noter(e2)}}if(k===MEM)setTimeout(sauver,0)},
+  removeItem:k=>{try{localStorage.removeItem(k)}catch(e){}}};
 const sauver=()=>{try{const sess=localStorage.getItem(MEM);if(sess&&idLocal())idb('put',{session:sess,profil:localStorage.getItem('trady-profil')||''})}catch(e){}};
 /* le module Supabase (environ 60 ko compressés) n'est chargé que pour une personne connectée, ou quand la connexion s'ouvre */
 function client(){if(!ACTIF)return Promise.reject(new Error('comptes non branchés'));
   return cl=cl||new Promise((ok,ko)=>{const s=document.createElement('script');s.src='supabase.js'+(C.build?'?v='+C.build:'');s.onload=()=>{try{
-      const c=supabase.createClient(S.url,S.cle,{auth:{storageKey:MEM,persistSession:true,autoRefreshToken:true,detectSessionInUrl:false,flowType:'pkce'}});
+      const c=supabase.createClient(S.url,S.cle,{auth:{storageKey:MEM,storage:stockage,persistSession:true,autoRefreshToken:true,detectSessionInUrl:false,flowType:'pkce'}});
       c.auth.onAuthStateChange((ev,se)=>{if(se&&ev!=='SIGNED_OUT')setTimeout(sauver,50);if(ev==='SIGNED_OUT'&&moi){moi=null;dire()}});ok(c)}catch(e){ko(e)}};
     s.onerror=()=>{cl=null;ko(new Error('Pas de connexion internet.'))};document.head.appendChild(s)})}
 const dire=()=>{regler();suite.forEach(f=>{try{f(moi)}catch(e){}})};
@@ -40,7 +44,7 @@ let google=false;
 const voirGoogle=async()=>{if(CAP()&&CAP().getPlatform()==='ios')return;try{const r=await fetch(S.url+'/auth/v1/settings',{headers:{apikey:S.cle}}),j=await r.json();google=!!(j.external&&j.external.google)}catch(e){}};
 async function parGoogle(){const c=await client(),A=appPlug(),retourA=A&&window.NATIF_API?(await A.getInfo()).id+'://connexion':location.origin+location.pathname;   // TRADY personnel : Google revient sur la page web, qui rouvre l'appli (ecranRetour)
   const{data,error}=await c.auth.signInWithOAuth({provider:'google',options:{redirectTo:retourA,skipBrowserRedirect:true,queryParams:{prompt:'select_account'}}});if(error)throw error;
-  try{localStorage.setItem('trady-cnx',String(Date.now()))}catch(e){}if(A)window.open(data.url,'_blank');else location.href=data.url}
+  stockage.setItem('trady-cnx',String(Date.now()));if(A)window.open(data.url,'_blank');else location.href=data.url}
 const enAttente=()=>{try{return!!localStorage.getItem(MEM+'-code-verifier')&&Date.now()-localStorage.getItem('trady-cnx')<9e5}catch(e){return false}};
 /* La connexion est partie de l'appli Android et Google revient dans le navigateur. Chrome refuse parfois de rouvrir une appli sans un appui et reste figé sur
    la page de Google (29 déc. 2026) : on arrive donc sur cette page, qui essaie seule et propose un bouton. Le code ne sert qu'à l'appli qui l'a demandé (PKCE). */
@@ -110,10 +114,11 @@ async function sortir(){quitte=true;idb('del');try{await(await client()).auth.si
 async function exiger(r,o){if(!ACTIF)return null;await pret;if(moi&&moi.pseudo)return moi;return ouvrir(moi?'pseudo':'creer',r,o)}
 
 /* ---------- Réglages : remplit chaque <div data-compte> ---------- */
+function etat(){try{const S=window.DESK_STO,e=S&&S.erreur();return'<p class="small muted" style="margin:6px 2px 0">Session '+(idLocal()?'trouvée':'absente')+' · stockage '+(S?(S.taille()/1048576).toFixed(1)+' Mo':'?')+' · '+(e?'dernière erreur : '+esc(e.m)+' à '+new Date(e.t).toTimeString().slice(0,5):'aucune erreur')+'</p>'}catch(x){return''}}
 function regler(){document.querySelectorAll('[data-compte]').forEach(d=>{if(!ACTIF){d.innerHTML='';return}
   d.innerHTML='<p class="rg-h">Compte</p><div class="rg-card">'+(moi
    ?'<div class="rg-row">'+pastille(moi,44)+'<div class="rg-tx"><b class="rg-t">'+esc(moi.pseudo||'Pseudo à choisir')+'</b><span class="rg-s">'+esc(moi.email)+'</span></div><button type="button" class="ghost" data-cp="profil">Modifier</button></div><div class="rg-row" style="gap:8px;flex-wrap:wrap"><button type="button" class="ghost" data-cp="sortir">Me déconnecter</button><button type="button" class="ghost" data-cp="effacer">Supprimer mon compte</button><span class="rg-s cp-st" aria-live="polite"></span></div>'
-   :'<div class="rg-row"><div class="rg-tx"><b class="rg-t">Pas encore connecté</b><span class="rg-s">Ton compte garde ton abonnement et te permet de discuter.</span></div><button type="button" data-cp="ouvrir">Me connecter</button></div>')+'</div>'})}
+   :'<div class="rg-row"><div class="rg-tx"><b class="rg-t">Pas encore connecté</b><span class="rg-s">Ton compte garde ton abonnement et te permet de discuter.</span></div><button type="button" data-cp="ouvrir">Me connecter</button></div>')+'</div>'+etat()})}
 if(idLocal()){try{moi=JSON.parse(localStorage.getItem('trady-profil')||'null')}catch(e){}if(moi&&moi.id!==idLocal())moi=null}
 pret=idLocal()?charger().then(()=>{dire();sauver()},()=>{}):(ACTIF?idb('get').then(b=>{if(!b||!b.session||idLocal())return;
   try{localStorage.setItem(MEM,b.session);if(b.profil)localStorage.setItem('trady-profil',b.profil);moi=b.profil?JSON.parse(b.profil):null}catch(e){return}
@@ -123,5 +128,5 @@ if(ACTIF){const q=new URLSearchParams(location.search);if(q.get('code')||q.get('
   const brancher=()=>{const A=appPlug();if(A)A.addListener('appUrlOpen',e=>{const u=new URL(e.url);if(/connexion/.test(u.host+u.pathname))finirGoogle(u.searchParams)});
     if(A&&!window.NATIF_API)A.addListener('backButton',({canGoBack})=>{canGoBack?history.back():A.exitApp()})};   // appli personnelle : le bouton Retour quitte depuis l'Accueil
 document.readyState==='loading'?document.addEventListener('DOMContentLoaded',brancher):brancher()}
-window.COMPTE={actif:ACTIF,pret:()=>pret||Promise.resolve(),moi:()=>moi,idLocal,exiger,client,jeton,renouveler,sortir,pastille,ouvert:()=>!!document.getElementById('cp'),fermer:()=>document.getElementById('cp')?(clore(moi&&moi.pseudo?moi:null),true):false,surChange:f=>{suite.push(f)}};
+window.COMPTE={actif:ACTIF,_stockage:stockage,pret:()=>pret||Promise.resolve(),moi:()=>moi,idLocal,exiger,client,jeton,renouveler,sortir,pastille,ouvert:()=>!!document.getElementById('cp'),fermer:()=>document.getElementById('cp')?(clore(moi&&moi.pseudo?moi:null),true):false,surChange:f=>{suite.push(f)}};
 })();
