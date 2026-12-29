@@ -453,6 +453,7 @@ details.tp>summary{min-height:44px}
 .tact{display:grid;grid-template-columns:52px 1fr 1fr;gap:8px}.tact #dec-go{grid-column:1/-1;text-align:center;justify-content:center}.tact .btn,.tact button.ghost{min-width:0;padding-left:8px;padding-right:8px}
 .seg[aria-label="Type de graphique"]{display:grid;grid-template-columns:repeat(5,auto);width:100%}.seg[aria-label="Type de graphique"] button{padding:6px 4px;font-size:13px;white-space:nowrap}
 .seg[aria-label="Période"]{display:grid;grid-template-columns:1.7fr 1fr;width:100%}.seg[aria-label="Période"] button{padding:6px 4px;font-size:13px;white-space:nowrap}
+#v-testeur .card h3:not(:first-child){margin-top:22px}
 /* passe design : colonne des cours alignée sur toutes les lignes de la Watchlist */
 .tvl .row{grid-template-columns:46px minmax(0,1fr) 60px 120px;gap:8px}.tvl .spk{width:60px}.tvl .ch{font-size:13.5px}.tvl .ch b{margin-left:6px}.tvl .px{font-size:19px}
 .tp-dot{position:absolute;top:6px;left:6px;width:11px;height:11px;border-radius:50%;background:#ff3b30;border:2px solid var(--card);z-index:2;pointer-events:none}
@@ -3080,7 +3081,11 @@ $('#cfg-show')&&($('#cfg-show').onclick=e=>{const f=[...document.querySelectorAl
     let k=0;M.forEach((m,i)=>{const c=document.querySelector(m[2]);if(c&&c.getBoundingClientRect().top<=140)k=i});bs.forEach((b,i)=>b.classList.toggle('act',i===k))}
   bs.forEach((b,i)=>b.onclick=()=>{const c=document.querySelector(M[i][2]);if(c&&c.tagName==='DETAILS')c.open=true;if(c)c.scrollIntoView({behavior:'smooth',block:'start'})});
   addEventListener('scroll',()=>setTimeout(maj,0),{passive:true});addEventListener('hashchange',()=>setTimeout(maj,50));setInterval(maj,1000);setTimeout(maj,300)})();
-const DESK_VER='2026-12-29 z2';
+<<<<<<< HEAD
+const DESK_VER='2026-12-29 zb';
+=======
+const DESK_VER='2026-12-29 zb';
+>>>>>>> 23764c3 (Testeur : espace avant chaque étape (version 2026-12-29 za))
 if('serviceWorker' in navigator&&location.protocol==='https:'){
   const hadCtl=!!navigator.serviceWorker.controller;let reloaded=false;
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadCtl&&!reloaded){reloaded=true;location.reload()}});
