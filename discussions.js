@@ -193,7 +193,7 @@ async function clic(e){const b=e.target.closest('[data-d],[data-tri]');if(!b||!e
   if(d==='like')return aimer(id);
   if(d==='plus')return menu(id);
 }
-function menu(id){const m=etat.msgs.find(x=>x.id===id);if(!m)return;const f=fiche('<h3>'+esc(m.pseudo)+'</h3><button type="button" class="op" data-d="m-rep">↩ Répondre</button><button type="button" class="op" data-d="m-like">'+(m.aime?'♥ Ne plus aimer':'♡ Aimer')+'</button><button type="button" class="op" data-d="m-copy">📋 Copier le texte</button>'+(etat.compte&&etat.compte.uid===m.uid?'':'<button type="button" class="op" data-d="sig" data-id="'+esc(id)+'">🚩 Signaler ce message</button><button type="button" class="op" data-d="blq" data-id="'+esc(id)+'">🚫 Bloquer '+esc(m.pseudo)+'</button>')+'<button type="button" class="no" data-d="ferme-f">Annuler</button>');
+function menu(id){const m=etat.msgs.find(x=>x.id===id);if(!m)return;const f=fiche('<h3>'+esc(m.pseudo)+'</h3><button type="button" class="op" data-d="m-rep">↩ Répondre</button><button type="button" class="op" data-d="m-like">'+(m.aime?'♥ Ne plus aimer':'♡ Aimer')+'</button><button type="button" class="op" data-d="m-copy">📋 Copier le texte</button>'+(etat.compte&&etat.compte.uid===m.uid?'':'<button type="button" class="op" data-d="sig" data-id="'+esc(id)+'">🚩 Signaler ce message</button>'+(m.uid?'<button type="button" class="op" data-d="blq" data-id="'+esc(id)+'">🚫 Bloquer '+esc(m.pseudo)+'</button>':''))+'<button type="button" class="no" data-d="ferme-f">Annuler</button>');
     f.addEventListener('click',async ev=>{const q=ev.target.closest('[data-d]');if(!q)return;if(q.dataset.d==='ferme-f')return f.remove();
       if(q.dataset.d==='m-rep'){f.remove();return repondre(id)}
       if(q.dataset.d==='m-like'){f.remove();return aimer(id)}
