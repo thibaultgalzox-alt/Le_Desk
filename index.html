@@ -3084,7 +3084,8 @@ $('#cfg-show')&&($('#cfg-show').onclick=e=>{const f=[...document.querySelectorAl
 const DESK_VER='2026-12-29 zw';
 if('serviceWorker' in navigator&&location.protocol==='https:'){
   const hadCtl=!!navigator.serviceWorker.controller;let reloaded=false;
-  navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadCtl&&!reloaded){reloaded=true;location.reload()}});
+  const apresCompte=()=>Promise.race([window.COMPTE?COMPTE.pret().catch(()=>{}):0,new Promise(r=>setTimeout(r,6000))]); // ne jamais recharger pendant que la session du compte se renouvelle (le jeton serait perdu et la connexion avec)
+  navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadCtl&&!reloaded){reloaded=true;apresCompte().then(()=>location.reload())}});
   navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>{
     const chk=()=>r.update().catch(()=>{});chk();
     document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')chk()});
@@ -3098,7 +3099,7 @@ async function majInfo(){const el=$('#maj-ver');if(!el)return;el.textContent=DES
 $('#maj-force')&&($('#maj-force').onclick=async e=>{e.target.disabled=true;e.target.textContent='Mise à jour…';
   try{if('serviceWorker' in navigator){const rs=await navigator.serviceWorker.getRegistrations();await Promise.all(rs.map(r=>r.unregister()))}
     if(window.caches){const ks=await caches.keys();await Promise.all(ks.map(k=>caches.delete(k)))}}catch(x){}
-  location.replace(location.pathname+'?maj='+Date.now()+location.hash)});
+  await Promise.race([window.COMPTE?COMPTE.pret().catch(()=>{}):0,new Promise(r=>setTimeout(r,5000))]);location.replace(location.pathname+'?maj='+Date.now()+location.hash)});
 window.addEventListener('hashchange',()=>{if(location.hash==='#reglages')majInfo()});if(location.hash==='#reglages')setTimeout(majInfo,0);
 
 /* ---------- Notifications de l'Agenda (Web Push envoyé par le serveur Cloudflare) ---------- */
