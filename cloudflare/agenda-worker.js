@@ -4652,6 +4652,8 @@ function bsPermis(pack) {
   const P = new Set();
   const ajoute = v => { if (typeof v !== "number" || !isFinite(v)) return; for (const x of [Math.abs(v)]) for (const d of [0, 1, 2]) P.add(String(Number(x.toFixed(d)))); P.add(String(Math.trunc(Math.abs(v)))); };
   for (const q of pack.cours) { ajoute(q.valeur); ajoute(q.precedent); ajoute(q.variationPct); }
+  // 29 déc. 2026 : les noms des indices portent des nombres (S&P 500, Nasdaq 100, CAC 40, Nikkei 225) que le contrôle refusait toujours
+  for (const q of pack.cours) for (const n of String(q.nom || "").match(/\d+/g) || []) P.add(String(Number(n)));
   for (const n of JSON.stringify(pack.agenda || []).match(/\d+(?:[.,]\d+)?/g) || []) P.add(String(Number(n.replace(",", "."))));
   return P;
 }
