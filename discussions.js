@@ -78,7 +78,7 @@ body.dsc-ouvert{overflow:hidden}`;
 function style(){if(document.getElementById('dsc-css'))return;const s=document.createElement('style');s.id='dsc-css';s.textContent=CSS;document.head.appendChild(s)}
 
 /* bouton à poser sous une dépêche */
-window.dscBouton=(titre,url)=>'<button type="button" class="dsc-bt" data-dsc="'+esc(cle(titre,url))+'" data-dsc-t="'+esc(String(titre||'').slice(0,200))+'" data-dsc-u="'+esc(url||'')+'" aria-label="Ouvrir la discussion sur cette actualité">💬 Discuter</button>';
+window.dscBouton=(titre,url,k)=>'<button type="button" class="dsc-bt" data-dsc="'+esc(k||cle(titre,url))+'" data-dsc-t="'+esc(String(titre||'').slice(0,200))+'" data-dsc-u="'+esc(url||'')+'" aria-label="Ouvrir la discussion sur cette actualité">💬 Discuter</button>';
 
 function ouvrir(k,titre,url){style();fermer(true);
   etat={k,titre,url,tri:'pert',msgs:[],rep:null,occ:false,erreur:'',compte:null,vus:0};
