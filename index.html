@@ -447,6 +447,11 @@ details.tp{position:relative}
 .ag-aide[open] summary::after{transform:rotate(180deg)}
 .ag-aide p{margin:0 0 6px;line-height:1.55}
 details.tp>summary{min-height:44px}
+.seg.big.seg3{grid-template-columns:repeat(3,minmax(0,1fr))}.seg.big.seg3 a.segb{font-size:14.5px}
+.ve-b{margin:12px 0;padding-bottom:12px;border-bottom:1px solid color-mix(in srgb,var(--line) 55%,transparent)}.ve-b:last-of-type{border-bottom:0}.ve-h{display:flex;flex-wrap:wrap;align-items:center;gap:8px}.ve-t{display:block;margin-top:6px;line-height:1.5}.ve-b ul{margin:6px 0 0;padding-left:18px}.ve-b li{margin:3px 0;line-height:1.45}
+.tact{display:grid;grid-template-columns:52px 1fr 1fr;gap:8px}.tact #dec-go{grid-column:1/-1;text-align:center;justify-content:center}.tact .btn,.tact button.ghost{min-width:0;padding-left:8px;padding-right:8px}
+.seg[aria-label="Type de graphique"]{display:grid;grid-template-columns:repeat(5,auto);width:100%}.seg[aria-label="Type de graphique"] button{padding:6px 4px;font-size:13px;white-space:nowrap}
+.seg[aria-label="Période"]{display:grid;grid-template-columns:1.7fr 1fr;width:100%}.seg[aria-label="Période"] button{padding:6px 4px;font-size:13px;white-space:nowrap}
 /* passe design : colonne des cours alignée sur toutes les lignes de la Watchlist */
 .tvl .row{grid-template-columns:46px minmax(0,1fr) 60px 120px;gap:8px}.tvl .spk{width:60px}.tvl .ch{font-size:13.5px}.tvl .ch b{margin-left:6px}.tvl .px{font-size:19px}
 .tp-dot{position:absolute;top:6px;left:6px;width:11px;height:11px;border-radius:50%;background:#ff3b30;border:2px solid var(--card);z-index:2;pointer-events:none}
@@ -3661,15 +3666,15 @@ function veRes(){const V=veilleDoc;if(!V||!V.res)return[];const W=veWl();
     .map(x=>Object.assign(x,{wl:W.has(x.t),force:Math.abs(x.p.reaX||0)+(x.p.sig?10:0)}))
     .sort((a,b)=>(b.wl-a.wl)||(b.force-a.force))}
 function veResLigne(x,court){const r=x.r,p=x.p;const tag=p.sig>0?'<span class="tag up">Confirmé ↑</span>':p.sig<0?'<span class="tag down">Confirmé ↓</span>':p.brouille?'<span class="tag">Brouillé</span>':'';
-  return'<p style="margin:6px 0"><button class="chip" data-t="'+esc(x.t)+'">'+esc(x.t)+'</button> '+tag+' <span class="small">résultats du '+esc(shortD(r.d))
+  return'<div class="ve-b"><div class="ve-h"><button class="chip" data-t="'+esc(x.t)+'">'+esc(x.t)+'</button>'+tag+'</div><span class="small ve-t">résultats du '+esc(shortD(r.d))
     +(r.sp!=null?' · BPA '+pct(r.sp,1)+' vs attendu':'')+(!court&&r.spCa!=null?' · chiffre d\'affaires '+pct(r.spCa,1):'')
-    +' · réaction <b class="'+cls(p.reaX)+'">'+vePts(p.reaX)+'</b> vs QQQ'+(p.seances>0?' · depuis <b class="'+cls(p.deriveX)+'">'+vePts(p.deriveX)+'</b> en '+p.seances+' séance'+(p.seances>1?'s':''):'')+'</span></p>'}
+    +' · réaction <b class="'+cls(p.reaX)+'">'+vePts(p.reaX)+'</b> vs QQQ'+(p.seances>0?' · depuis <b class="'+cls(p.deriveX)+'">'+vePts(p.deriveX)+'</b> en '+p.seances+' séance'+(p.seances>1?'s':''):'')+'</span></div>'}
 function veIns(){const V=veilleDoc;if(!V||!V.ins)return[];const W=veWl();
   return Object.entries(V.ins).map(([t,i])=>({t,i,wl:W.has(t),sig:(i.acheteurs30||0)>=2||(i.vAch30||0)>=250000})).filter(x=>(x.i.acheteurs30||0)>=1)
     .sort((a,b)=>(b.sig-a.sig)||(b.wl-a.wl)||((b.i.vAch30||0)-(a.i.vAch30||0)))}
 function veInsLigne(x,detail){const i=x.i;
-  return'<p style="margin:6px 0"><button class="chip" data-t="'+esc(x.t)+'">'+esc(x.t)+'</button> '+(x.sig?'<span class="tag up">Groupé</span> ':'')+'<span class="small">'+esc(veNom(x.t))+' · '+i.acheteurs30+' initié'+(i.acheteurs30>1?'s':'')+' ont acquis pour <b>'+veMoney(i.vAch30||0)+'</b> en 30 jours, dernier achat le '+esc(shortD(i.dernierAchat))
-    +(i.vCes30?' · cessions '+veMoney(i.vCes30)+' ('+i.cedants30+' personne'+(i.cedants30>1?'s':'')+')':'')+'</span></p>'
+  return'<div class="ve-b"><div class="ve-h"><button class="chip" data-t="'+esc(x.t)+'">'+esc(x.t)+'</button>'+(x.sig?'<span class="tag up">Groupé</span>':'')+'</div><span class="small ve-t">'+esc(veNom(x.t))+' · '+i.acheteurs30+' initié'+(i.acheteurs30>1?'s':'')+' ont acquis pour <b>'+veMoney(i.vAch30||0)+'</b> en 30 jours, dernier achat le '+esc(shortD(i.dernierAchat))
+    +(i.vCes30?' · cessions '+veMoney(i.vCes30)+' ('+i.cedants30+' personne'+(i.cedants30>1?'s':'')+')':'')+'</span></div>'
     +(detail?'<ul class="small" style="margin:0 0 8px">'+(i.achats||[]).map(a=>'<li>'+esc(a.nom)+' : '+fmt(a.n,0)+' actions à '+fmt(a.px,2)+' $ le '+esc(shortD(a.d))+' ('+veMoney(a.v)+')</li>').join('')+'</ul>':'')}
 function veNews(){const V=veilleDoc;if(!V||!V.news)return[];const j=(V.etat||{}).jour;
   return Object.entries(V.news).map(([t,n])=>({t,n,att:n.moy?n.n/n.moy:0})).filter(x=>x.n.maj===j&&x.n.n>0)
@@ -3677,7 +3682,7 @@ function veNews(){const V=veilleDoc;if(!V||!V.news)return[];const j=(V.etat||{})
     .sort((a,b)=>b.score-a.score)}
 const veTon=n=>n.ton==null?'':n.ton>=1?'<span class="tag up">Plutôt favorables</span>':n.ton<=-1?'<span class="tag down">Plutôt défavorables</span>':n.ton>0.3?'<span class="tag">Légèrement favorables</span>':n.ton<-0.3?'<span class="tag">Légèrement défavorables</span>':'<span class="tag">Neutres</span>';
 function veNewsLigne(x,nb){const n=x.n;const tt=(n.titres||[]).filter(a=>a.cite||a.s).slice(0,nb||2);
-  return'<div style="margin:8px 0"><button class="chip" data-t="'+esc(x.t)+'">'+esc(x.t)+'</button> '+veTon(n)+' <span class="small">'+n.n+' dépêche'+(n.n>1?'s':'')+(n.moy?' (d\'habitude '+fmt(n.moy,0)+')':'')+(x.att>=2&&n.n>=5?' · <b>afflux</b>':'')+'</span>'
+  return'<div class="ve-b"><div class="ve-h"><button class="chip" data-t="'+esc(x.t)+'">'+esc(x.t)+'</button>'+veTon(n)+'</div><span class="small ve-t">'+n.n+' dépêche'+(n.n>1?'s':'')+(n.moy?' (d\'habitude '+fmt(n.moy,0)+')':'')+(x.att>=2&&n.n>=5?' · <b>afflux</b>':'')+'</span>'
     +(tt.length?'<ul class="small" style="margin:4px 0 0">'+tt.map(a=>'<li>'+(a.s>0?'▲ ':a.s<0?'▼ ':'')+(safeUrl(a.u)?'<a href="'+esc(a.u)+'" target="_blank" rel="noopener">'+esc(a.fr||a.t)+'</a>':esc(a.fr||a.t))+' <span class="muted">'+esc(a.src||'')+'</span></li>').join('')+'</ul>':'')+'</div>'}
 function veEtat(){const V=veilleDoc;if(!V||!V.etat)return'';const E=V.etat;const err=Object.entries(E.erreurs||{});
   return'<p class="small muted" style="margin:8px 0 0">Séance du '+esc(shortD(E.jour))+(E.etape==='fini'?'':' · relevé en cours ('+esc(E.etape)+')')+(E.ia?' · tonalité : '+esc(/^Gemini/.test(E.ia)?'Gemini':E.ia):'')+'</p>'
