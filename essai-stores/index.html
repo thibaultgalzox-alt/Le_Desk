@@ -53,8 +53,8 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="TRADY">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<script src="reglages.js?v=ade8a2d043de"></script><script src="natif.js?v=ade8a2d043de"></script><script src="compte.js?v=ade8a2d043de"></script><script src="socle.js?v=ade8a2d043de"></script><script src="offres.js?v=ade8a2d043de"></script><link rel="stylesheet" href="polices.css?v=ade8a2d043de"><link rel="stylesheet" href="offres.css?v=ade8a2d043de"><link rel="stylesheet" href="compte.css?v=ade8a2d043de">
-<script defer src="graphiques.js?v=ade8a2d043de"></script>
+<script src="reglages.js?v=b334ca78381d"></script><script src="natif.js?v=b334ca78381d"></script><script src="compte.js?v=b334ca78381d"></script><script src="socle.js?v=b334ca78381d"></script><script src="offres.js?v=b334ca78381d"></script><link rel="stylesheet" href="polices.css?v=b334ca78381d"><link rel="stylesheet" href="offres.css?v=b334ca78381d"><link rel="stylesheet" href="compte.css?v=b334ca78381d">
+<script defer src="graphiques.js?v=b334ca78381d"></script>
 <style>
 /* LAYOUT: un terminal de desk calme. Bandeau macro en tuiles, puis une vue à la fois (onglets), colonnes qui se replient sous 900px. */
 :root{
@@ -879,7 +879,7 @@ window.SwipeCarte={brancher:brancher,enCours:bloque};
 })();
 
 </script>
-<script src="apprendre/lib-1.js?v=ade8a2d043de"></script><script src="apprendre/lib-2.js?v=ade8a2d043de"></script><script src="apprendre/lib-3.js?v=ade8a2d043de"></script><script src="apprendre/lib-4.js?v=ade8a2d043de"></script><script src="apprendre/lib-5.js?v=ade8a2d043de"></script><script src="apprendre/lib-6.js?v=ade8a2d043de"></script><script src="apprendre/lib-7.js?v=ade8a2d043de"></script><script src="apprendre/app.js?v=ade8a2d043de"></script><script src="testeur/app.js?v=ade8a2d043de"></script><script src="concurrents.js?v=ade8a2d043de"></script><script src="etoiles.js?v=ade8a2d043de"></script><script src="idees.js?v=ade8a2d043de"></script><script src="discussions.js?v=ade8a2d043de"></script>
+<script src="apprendre/lib-1.js?v=b334ca78381d"></script><script src="apprendre/lib-2.js?v=b334ca78381d"></script><script src="apprendre/lib-3.js?v=b334ca78381d"></script><script src="apprendre/lib-4.js?v=b334ca78381d"></script><script src="apprendre/lib-5.js?v=b334ca78381d"></script><script src="apprendre/lib-6.js?v=b334ca78381d"></script><script src="apprendre/lib-7.js?v=b334ca78381d"></script><script src="apprendre/app.js?v=b334ca78381d"></script><script src="testeur/app.js?v=b334ca78381d"></script><script src="concurrents.js?v=b334ca78381d"></script><script src="etoiles.js?v=b334ca78381d"></script><script src="idees.js?v=b334ca78381d"></script><script src="discussions.js?v=b334ca78381d"></script>
 <script>
 {
 const $=s=>document.querySelector(s);
@@ -1614,7 +1614,7 @@ function jCarte(E,b,sec,ctx){const ty=etqLab(E)||['Non classé (brief)','#8a8f93
    +`<div class="jtl"><span class="jty" style="--c:${ty[1]}">${esc(ty[0])}</span>${st}${jWl(jTk(E))?'<span class="jst">watchlist</span>':''}${etqChips(etqK(E))}</div><h3>${esc(E.titre)}</h3>${jLimL(E,sorti,sec)}`
    +(manque?'<div class="small warn" style="margin:2px 0 4px">⚠ '+esc(manque)+'</div>':'')
    +(att||sorti?`<dl class="j3">${att?`<div><dt>${E.type==='evenement_societe'||E.type==='conference'||E.type==='depot_reglementaire'||(E.type==='?'&&!(b&&b.consensus))?'Sujet':'Attendu'}${jFlAtt(E)}</dt><dd>${att}</dd></div>`:''}${sorti?'<div class="jso"><dt><span class="jpw">'+(E.type==='depot_reglementaire'||sec?'Déposé':J_AG.slice(0,3).includes(E.type)?'Publié':'Ce qui en sort')+(hasAn||(R(b)&&R(b).analyse&&R(b).analyse.these)?'<span class="jan" title="Analyse IA disponible, ouvre la carte pour la lire" aria-label="Analyse IA disponible">📰</span>':'')+'</span>'+jFlPub(E,b)+'</dt><dd>'+sorti+'</dd></div>':''}</dl>`:'')
-   +(passe?rxLigne(E):'')+`</div><div class="evx" hidden>${jLies(E)}${ex}${rxBloc(E)}${passe?'':noScen}${jTk(E)?'<div class="con-ag" data-cont="'+esc(jTk(E))+'"'+(passe&&E.type==='resultats'?' data-conq="'+esc(E.quand)+'"':'')+'></div><div class="id-ag" data-idt="'+esc(jTk(E))+'" data-ide="'+esc(E.id)+'" data-idy="'+esc(E.type)+'" data-idn-titre="'+esc(E.titre)+'"></div>':''}${orig}${plus}</div></div>`}
+   +(passe?rxLigne(E):'')+(window.dscBouton?dscBouton(E.titre,'','a:'+etqK(E)):'')+`</div><div class="evx" hidden>${jLies(E)}${ex}${rxBloc(E)}${passe?'':noScen}${jTk(E)?'<div class="con-ag" data-cont="'+esc(jTk(E))+'"'+(passe&&E.type==='resultats'?' data-conq="'+esc(E.quand)+'"':'')+'></div><div class="id-ag" data-idt="'+esc(jTk(E))+'" data-ide="'+esc(E.id)+'" data-idy="'+esc(E.type)+'" data-idn-titre="'+esc(E.titre)+'"></div>':''}${orig}${plus}</div></div>`}
 /* Recherche de l'Agenda : tous les mots tapés (sans accents) doivent se trouver dans la carte (titre, type, société, attendu, publié, analyse) */
 const jSans=x=>String(x||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'');
 const jTxtC=new WeakMap();
@@ -3063,7 +3063,7 @@ $('#cfg-show')&&($('#cfg-show').onclick=e=>{const f=[...document.querySelectorAl
     let k=0;M.forEach((m,i)=>{const c=document.querySelector(m[2]);if(c&&c.getBoundingClientRect().top<=140)k=i});bs.forEach((b,i)=>b.classList.toggle('act',i===k))}
   bs.forEach((b,i)=>b.onclick=()=>{const c=document.querySelector(M[i][2]);if(c&&c.tagName==='DETAILS')c.open=true;if(c)c.scrollIntoView({behavior:'smooth',block:'start'})});
   addEventListener('scroll',()=>setTimeout(maj,0),{passive:true});addEventListener('hashchange',()=>setTimeout(maj,50));setInterval(maj,1000);setTimeout(maj,300)})();
-const DESK_VER='2026-12-29 h';
+const DESK_VER='2026-12-29 k';
 if(false){
   const hadCtl=!!navigator.serviceWorker.controller;let reloaded=false;
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadCtl&&!reloaded){reloaded=true;location.reload()}});

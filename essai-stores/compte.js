@@ -2,7 +2,7 @@
    window.COMPTE : actif · moi() · exiger(raison) · client() · jeton() · surChange(fn) · sortir()
    URL et CLE sont publiques par nature (clé sb_publishable_) : les droits sont tenus par les règles de la base (supabase/migrations). */
 (function(){
-const URL_='',CLE='';
+const URL_='https://mhnzhilujuwkfosfahem.supabase.co',CLE='sb_publishable_qmj0nWX6GHd3HNcdFalzzg_lFQbwgKm';
 const S=window.TRADY_COMPTE_ESSAI||{url:URL_,cle:CLE},ACTIF=!!S.url,MEM='trady-compte',C=window.TRADY_CFG||{pages:'appli-stores/pages'};
 const COULEURS=['#2f5fb3','#1f8a3f','#a85f00','#7b4fb5','#b3265c','#0f7c7c','#c23b1e','#4a5a66'];
 const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
