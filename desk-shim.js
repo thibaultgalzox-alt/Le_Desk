@@ -16,8 +16,15 @@ const shas={},mem={},subs={};
 const b64e=s=>{const b=new TextEncoder().encode(s);let x='';for(let i=0;i<b.length;i+=0x8000)x+=String.fromCharCode.apply(null,b.subarray(i,i+0x8000));return btoa(x)};
 function ghUrl(path){const c=cfg();return'https://api.github.com/repos/'+c.ghRepo+'/contents/data/'+path.split('/').map(encodeURIComponent).join('/')+'.json'}
 function ghHead(raw){const c=cfg();return{'Authorization':'Bearer '+c.ghToken,'Accept':raw?'application/vnd.github.raw+json':'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'}}
-function cacheGet(p){try{const v=localStorage.getItem('desk-doc:'+p);return v?JSON.parse(v):undefined}catch(e){return undefined}}
-function cachePut(p,v){try{const s=JSON.stringify(v);if(s.length<300000)localStorage.setItem('desk-doc:'+p,s);else localStorage.removeItem('desk-doc:'+p)}catch(e){}}
+/* Copie locale des documents : écrite en différé, un document à la fois, pour ne pas bloquer l'affichage au démarrage (30 documents à sérialiser pesaient ~250 ms sur Android) ;
+   tout est écrit d'un coup si la page se ferme ou passe en arrière-plan, et une lecture voit tout de suite la valeur en attente. */
+const PEND={};let pendT=0;
+function cacheGet(p){try{if(p in PEND)return JSON.parse(JSON.stringify(PEND[p]));const v=localStorage.getItem('desk-doc:'+p);return v?JSON.parse(v):undefined}catch(e){return undefined}}
+function cacheEcrire(p,v){try{const s=JSON.stringify(v);if(s.length<300000)localStorage.setItem('desk-doc:'+p,s);else localStorage.removeItem('desk-doc:'+p)}catch(e){}}
+function cacheSuite(){pendT=0;const k=Object.keys(PEND)[0];if(k===undefined)return;const v=PEND[k];delete PEND[k];cacheEcrire(k,v);if(Object.keys(PEND).length)pendT=setTimeout(cacheSuite,40)}
+function cacheTout(){clearTimeout(pendT);pendT=0;for(const k of Object.keys(PEND)){const v=PEND[k];delete PEND[k];cacheEcrire(k,v)}}
+function cachePut(p,v){PEND[p]=v;if(!pendT)pendT=setTimeout(cacheSuite,300)}
+addEventListener('pagehide',cacheTout);document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')cacheTout()});
 async function ghGet(path){
   if(LOCAL.test(path)){const v=cacheGet(path);return v===undefined?null:v}
   const c=cfg();if(!c.ghToken)throw ERR('no_token','Jeton GitHub manquant (Réglages)');
