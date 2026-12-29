@@ -3081,7 +3081,7 @@ $('#cfg-show')&&($('#cfg-show').onclick=e=>{const f=[...document.querySelectorAl
     let k=0;M.forEach((m,i)=>{const c=document.querySelector(m[2]);if(c&&c.getBoundingClientRect().top<=140)k=i});bs.forEach((b,i)=>b.classList.toggle('act',i===k))}
   bs.forEach((b,i)=>b.onclick=()=>{const c=document.querySelector(M[i][2]);if(c&&c.tagName==='DETAILS')c.open=true;if(c)c.scrollIntoView({behavior:'smooth',block:'start'})});
   addEventListener('scroll',()=>setTimeout(maj,0),{passive:true});addEventListener('hashchange',()=>setTimeout(maj,50));setInterval(maj,1000);setTimeout(maj,300)})();
-const DESK_VER='2026-12-29 zz';
+const DESK_VER='2026-12-29 zr39';
 if('serviceWorker' in navigator&&location.protocol==='https:'){
   const hadCtl=!!navigator.serviceWorker.controller;let reloaded=false;
   const apresCompte=()=>Promise.race([window.COMPTE?COMPTE.pret().catch(()=>{}):0,new Promise(r=>setTimeout(r,6000))]); // ne jamais recharger pendant que la session du compte se renouvelle (le jeton serait perdu et la connexion avec)
@@ -3932,6 +3932,7 @@ function seanceUS(grace){const n=nyParts();let d=n.d;if(n.m<16*60+grace)d=jPrec(
 /* dernier jour de semaine (heure de l'appareil) passé l'heure h */
 function jourOuvre(h){const e=new Date();if(e.getHours()+e.getMinutes()/60<h)e.setDate(e.getDate()-1);while(e.getDay()===0||e.getDay()===6)e.setDate(e.getDate()-1);return ymd(e)}
 function renderFrais(){const box=$('#frais');if(!box||!db)return;const L=[];
+  if(window.DESK_LASTERR&&Date.now()-(window.DESK_LASTERR_T||0)<6e5)L.push('<b>Lecture des données</b> : '+esc(window.DESK_LASTERR)+'. Les chiffres affichés peuvent être la copie gardée sur ce téléphone, donc dater d\'hier.'); // une copie ancienne ne doit jamais passer pour l'état actuel sans le dire
   const FORCER=' <a href="https://claude.ai/code/project/chan_01DExGbBxPJbghF6aN42iZYV" target="_blank" rel="noopener" title="Ouvrir le projet Claude pour relancer le brief" style="font-size:11px;margin-left:4px;padding:1px 6px;border:1px solid currentColor;border-radius:8px;text-decoration:none;opacity:.8">Forcer</a>';
   const chk=(nom,d,attendu,quoi,plus)=>{if(d==null)return;d=String(d).slice(0,10);if(d<attendu)L.push('<b>'+nom+'</b> : '+(quoi||'dernière mise à jour')+' le '+esc(shortD(d))+', attendue le '+esc(shortD(attendu))+(plus||''))};
   if(brief)chk('Brief du matin',brief.date,jourOuvre(9.5),'',FORCER);else L.push('<b>Brief du matin</b> : pas de brief du jour'+FORCER);

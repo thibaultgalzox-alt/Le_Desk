@@ -50,10 +50,10 @@ async function serveur(chemin,o){const K=window.COMPTE,va=j=>fetch0(SRV+chemin,O
   const j=K&&K.idLocal()?await K.jeton():'';let r=await va(j);if(r.status===401&&j)r=await va(await K.renouveler());return r}
 const fetch0=window.fetch.bind(window),enCours={};
 function pubGet(path){return enCours[path]=enCours[path]||(async()=>{let r;
-  try{r=await serveur('/pub/d?p='+encodeURIComponent(path))}catch(e){window.DESK_LASTERR='Pas de connexion au serveur';throw ERR('offline','Hors ligne')}
+  try{r=await serveur('/pub/d?p='+encodeURIComponent(path))}catch(e){window.DESK_LASTERR_T=Date.now();window.DESK_LASTERR='Pas de connexion au serveur';throw ERR('offline','Hors ligne')}
   if(r.status===402){const j=await r.json().catch(()=>({}));if(j.erreur==='jour')OFFRE.ouvrir('plus',j.message);return null}
   if(r.status===404)return null;
-  if(!r.ok){window.DESK_LASTERR='Le serveur a répondu '+r.status;throw ERR('srv_'+r.status,'Serveur '+r.status)}
+  if(!r.ok){window.DESK_LASTERR_T=Date.now();window.DESK_LASTERR='Le serveur a répondu '+r.status;throw ERR('srv_'+r.status,'Serveur '+r.status)}
   return r.json()})().finally(()=>{delete enCours[path]})}
 if(ESSAI)window.fetch=(u,o)=>{if(typeof u!=='string'||u!==SRV+'/ia')return fetch0(u,o);
   if(OFFRE.rang()<2){OFFRE.ouvrir('pro','L\'assistant fait partie de TRADY Pro.');return Promise.resolve(new Response(JSON.stringify({message:'L\'assistant fait partie de TRADY Pro.'}),{status:402,headers:{'Content-Type':'application/json'}}))}
@@ -63,9 +63,9 @@ async function ghGet(path){
   if(parServeur(path))return pubGet(path);
   if(LOCAL.test(path)){const v=cacheGet(path);return v===undefined?null:v}
   const c=cfg();if(!c.ghToken)throw ERR('no_token','Jeton GitHub manquant (Réglages)');
-  let r;try{r=await fetch(ghUrl(path),{headers:ghHead(false),cache:'no-store'})}catch(e){window.DESK_LASTERR='GitHub injoignable (réseau) en lisant '+path;const v=cacheGet(path);if(v!==undefined)return v;throw ERR('offline','Hors ligne')}
+  let r;try{r=await fetch(ghUrl(path),{headers:ghHead(false),cache:'no-store'})}catch(e){window.DESK_LASTERR_T=Date.now();window.DESK_LASTERR='GitHub injoignable (réseau) en lisant '+path;const v=cacheGet(path);if(v!==undefined)return v;throw ERR('offline','Hors ligne')}
   if(r.status===404){delete shas[path];return null}
-  if(!r.ok){window.DESK_LASTERR='GitHub a répondu '+r.status+(r.status===401?' (jeton refusé : recolle le jeton dans Réglages)':r.status===404||r.status===403?' (le jeton n\'a pas accès à '+cfg().ghRepo+')':'')+' en lisant '+path;const v=cacheGet(path);if(v!==undefined)return v;throw ERR('gh_'+r.status,'GitHub '+r.status)}
+  if(!r.ok){window.DESK_LASTERR_T=Date.now();window.DESK_LASTERR='GitHub a répondu '+r.status+(r.status===401?' (jeton refusé : recolle le jeton dans Réglages)':r.status===404||r.status===403?' (le jeton n\'a pas accès à '+cfg().ghRepo+')':'')+' en lisant '+path;const v=cacheGet(path);if(v!==undefined)return v;throw ERR('gh_'+r.status,'GitHub '+r.status)}
   const j=await r.json();shas[path]=j.sha;let txt;
   if(j.content&&j.encoding==='base64'){const bin=atob(j.content.replace(/\n/g,'')),n=bin.length,u8=new Uint8Array(n);for(let i=0;i<n;i++)u8[i]=bin.charCodeAt(i);txt=new TextDecoder().decode(u8)}
   else{const r2=await fetch(ghUrl(path),{headers:ghHead(true),cache:'no-store'});txt=await r2.text()} // fichiers de plus de 1 Mo
