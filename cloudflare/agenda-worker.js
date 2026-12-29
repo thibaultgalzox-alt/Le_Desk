@@ -3967,6 +3967,8 @@ async function pubQui(req, env) {
 }
 // Limite du jour : par compte dans Supabase, sinon par adresse, en mémoire (garde-fou contre l'aspiration, l'appli compte elle-même sur le téléphone)
 async function pubLimite(req, env, q, genre, cle, max) {
+  // Des comptes jetables (confirmation par e-mail pas encore exigée) ne doivent pas multiplier les fiches gratuites : plafond par adresse en plus du compte
+  if (q.jeton && genre === "fiche") { const ki = iaJour() + "ficheIP" + (req.headers.get("CF-Connecting-IP") || "?"); let Si = PUB_VU.get(ki); if (!Si) { if (PUB_VU.size > 5000) PUB_VU.clear(); PUB_VU.set(ki, Si = new Set()); } if (!Si.has(cle) && Si.size >= PUB_FICHES_IP) return -1; Si.add(cle); }
   if (q.jeton) { const r = await supaRpc(env, q.jeton, "compter", { p_genre: genre, p_cle: cle, p_max: max }); if (!r.ok) throw new Error("compteur illisible (" + r.status + ")"); return Number(await r.json()); }
   const k = iaJour() + genre + (genre === "ia" ? q.id : req.headers.get("CF-Connecting-IP") || "?"), m = genre === "ia" ? max : PUB_FICHES_IP;
   let S = PUB_VU.get(k); if (!S) { if (PUB_VU.size > 5000) PUB_VU.clear(); PUB_VU.set(k, S = new Set()); }
