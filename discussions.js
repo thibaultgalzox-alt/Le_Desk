@@ -127,13 +127,14 @@ function ouvrir(k,titre,url){style();fermer(true);
   document.body.appendChild(el);document.body.classList.add('dsc-ouvert');
   requestAnimationFrame(()=>el.classList.add('ouvert'));
   history.pushState({dsc:1},'',location.href);
+  if(window.visualViewport){const vv=window.visualViewport,aj=()=>{if(el){el.style.height=vv.height+'px';el.style.top=vv.offsetTop+'px';el.style.bottom='auto'}};vv.addEventListener('resize',aj);vv.addEventListener('scroll',aj);etat.vvOff=()=>{vv.removeEventListener('resize',aj);vv.removeEventListener('scroll',aj)}}
   el.addEventListener('click',clic);gestes(el.querySelector('#dsc-l'));el.addEventListener('input',saisie);
   el.querySelector('#dsc-t').addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();envoyer()}});
   S().compte().then(c=>{etat.compte=c;majAp()});
   actualiser(true);const e0=etat;
   if(S()===Supa)Supa.canal('dsc:'+k,()=>{if(etat===e0)actualiser(false)}).then(ch=>{if(etat===e0)e0.ch=ch;else quitter(ch)}).catch(()=>{});
   minuteur=setInterval(()=>{if(document.visibilityState==='visible'&&!etat.occ)actualiser(false)},etat.ch?30000:8000)}
-function fermer(sansHist){if(minuteur){clearInterval(minuteur);minuteur=null}if(etat&&etat.ch){quitter(etat.ch);etat.ch=null}if(el){el.remove();el=null;if(!fo)document.body.classList.remove('dsc-ouvert')}etat=null;if(fo)forumListe()}
+function fermer(sansHist){if(etat&&etat.vvOff)etat.vvOff();if(minuteur){clearInterval(minuteur);minuteur=null}if(etat&&etat.ch){quitter(etat.ch);etat.ch=null}if(el){el.remove();el=null;if(!fo)document.body.classList.remove('dsc-ouvert')}etat=null;if(fo)forumListe()}
 window.addEventListener('popstate',()=>{if(el)fermer(true);else if(fo)forumFermer()});
 function majAp(){const a=el&&el.querySelector('#dsc-ap');if(!a)return;
   if(S()===Local){a.hidden=false;a.textContent="Aperçu : les messages restent sur cet appareil. Ils seront partagés avec tous les membres à l'ouverture des comptes."}
