@@ -2785,6 +2785,7 @@ function svData(){
 function renderSuivi(){const B=$('#sv-body');if(!B)return;const{done,redo,todo}=svData();
   const nA=done.filter(x=>x.typ==='action').length,nE=done.filter(x=>x.typ==='ETF').length;
   $('#sv-sum').textContent=done.length+' faits · '+redo.length+' à refaire · '+todo.length+' à faire';
+  const dt=$('#suivi');if(dt&&!dt.open){B.innerHTML='';return} // bloc replié : on ne fabrique pas ses ~13 000 éléments, ils sont créés à l'ouverture
   const line=(x,extra)=>'<div class="sv-l" data-t="'+esc(x.t)+'"><b>'+esc(x.t)+'</b><span class="nm">'+esc(x.n||'')+'</span><span class="pill" style="font-size:11px">'+esc(x.typ)+'</span><span class="r">'+extra+'</span></div>';
   const dot=l=>'<span style="color:'+(l===2?'var(--down)':'#f0a020')+'">●</span> ';
   const actT=todo.filter(x=>x.typ==='action').map(x=>x.t),etfT=todo.filter(x=>x.typ==='ETF').map(x=>x.t),redoT=redo.map(x=>x.t);
@@ -2795,6 +2796,7 @@ function renderSuivi(){const B=$('#sv-body');if(!B)return;const{done,redo,todo}=
    +'<details style="margin-top:12px"><summary class="small" style="cursor:pointer">Faits : '+done.length+' fiches ('+Object.entries(byDate).sort().reverse().map(([d,n])=>n+' le '+esc(d)).join(', ')+')</summary>'+done.slice().sort((a,b)=>a.t.localeCompare(b.t)).map(x=>line(x,(x.v.statut?'Vérification '+esc(x.v.statut)+' ('+x.v.ok+'/'+x.v.total+') · ':'')+'collectée le '+esc(x.d||'?'))).join('')+'</details>'
    +'<p class="small muted" style="margin-top:10px">Mode d\'emploi : « Copier pour le script » prépare les lignes à coller dans desk_collect.py (listes LIBRARY et ETF_LIST). Pour refaire une fiche, supprime aussi son fichier dans le dossier desk_export_v3 (lib_TICKER.json) avant de relancer. Puis envoie-moi le zip.</p>';
   B.dataset.redo=JSON.stringify(redoT);B.dataset.act=JSON.stringify(actT);B.dataset.etf=JSON.stringify(etfT)}
+{const dt=$('#suivi');if(dt)dt.addEventListener('toggle',()=>{if(dt.open)try{renderSuivi()}catch(e){}})}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-svcopy]');if(!b)return;const B=$('#sv-body');const q=a=>JSON.stringify(JSON.parse(a||'[]'));
   const txt=b.dataset.svcopy==='redo'?'# À refaire : supprime ces fichiers de desk_export_v3 puis lance  python desk_collect.py\n# '+JSON.parse(B.dataset.redo).map(t=>'lib_'+t+'.json').join(' '):
     '# À ajouter dans desk_collect.py, après les listes existantes :\nLIBRARY += '+q(B.dataset.act)+'\nETF_LIST += '+q(B.dataset.etf);
@@ -3069,7 +3071,7 @@ $('#cfg-show')&&($('#cfg-show').onclick=e=>{const f=[...document.querySelectorAl
     let k=0;M.forEach((m,i)=>{const c=document.querySelector(m[2]);if(c&&c.getBoundingClientRect().top<=140)k=i});bs.forEach((b,i)=>b.classList.toggle('act',i===k))}
   bs.forEach((b,i)=>b.onclick=()=>{const c=document.querySelector(M[i][2]);if(c&&c.tagName==='DETAILS')c.open=true;if(c)c.scrollIntoView({behavior:'smooth',block:'start'})});
   addEventListener('scroll',()=>setTimeout(maj,0),{passive:true});addEventListener('hashchange',()=>setTimeout(maj,50));setInterval(maj,1000);setTimeout(maj,300)})();
-const DESK_VER='2026-12-29 u';
+const DESK_VER='2026-12-29 v';
 if('serviceWorker' in navigator&&location.protocol==='https:'){
   const hadCtl=!!navigator.serviceWorker.controller;let reloaded=false;
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadCtl&&!reloaded){reloaded=true;location.reload()}});
@@ -3816,18 +3818,19 @@ function renderBonjour(){const box=$('#bonjour');if(!box)return;
   box.querySelectorAll('[data-bjx]').forEach(el=>el.onclick=()=>{const x=$('#bjx'+el.dataset.bjx);if(x)x.hidden=!x.hidden});
   bjSomClic(box);
   box.querySelectorAll('[data-ag]').forEach(el=>el.onclick=()=>{location.hash='agenda'})}
+const INIT_REST={};document.addEventListener('toggle',e=>{const d=e.target;if(!d||!d.dataset||!d.dataset.irest||!d.open||d.dataset.done)return;d.dataset.done=1;d.insertAdjacentHTML('beforeend',(INIT_REST[d.dataset.irest]||[]).map(s=>initLigne(s,false)).join(''))},true);
 function renderInit(){const box=$('#b-init');if(!box)return;const D=initDoc;
   if(!D||!D.signaux){box.innerHTML='<p class="muted">Premier relevé en cours : la lecture des dépôts de la SEC de l\'année écoulée prend une à deux heures.</p>';return}
   if(D.version!==2){box.innerHTML='<p class="muted">Le nouveau radar (toutes les sociétés cotées aux États-Unis) se construit : premier relevé dans quelques heures.</p>';return}
   const S=D.seuils||{},Rc=D.signaux.filter(s=>!s.ancien),An=D.signaux.filter(s=>s.ancien);
-  const liste=(L,n)=>L.slice(0,n).map(s=>initLigne(s,false)).join('')+(L.length>n?'<details><summary class="small">'+(L.length-n)+' autres</summary>'+L.slice(n).map(s=>initLigne(s,false)).join('')+'</details>':'');
+  const liste=(L,n,key)=>{INIT_REST[key]=L.slice(n);return L.slice(0,n).map(s=>initLigne(s,false)).join('')+(L.length>n?'<details data-irest="'+key+'"><summary class="small">'+(L.length-n)+' autres</summary></details>':'')}; // les « autres » ne sont fabriquées qu'à l'ouverture
   box.innerHTML='<p class="small muted" style="margin-top:0">Dépôts lus jusqu\'au '+esc(shortD(D.lusJusqua))+' · '+Number(D.societes||0).toLocaleString('fr-FR')+' sociétés suivies · '+(D.nGrappesAn||0)+' grappes en un an</p>'
     +initTest(D)
     +'<div class="bj-t" style="font-size:16px;margin:8px 0 2px">🆕 Les '+(S.recentJ||30)+' derniers jours</div>'
-    +(Rc.length?liste(Rc,6):'<p class="small">Aucune grappe sur la période.</p>')
+    +(Rc.length?liste(Rc,6,'rc'):'<p class="small">Aucune grappe sur la période.</p>')
     +'<div class="bj-t" style="font-size:16px;margin:12px 0 2px">⏳ Plus anciennes, cours resté proche du prix payé</div>'
     +'<p class="small muted" style="margin:0 0 4px">Grappes de moins d\'un an dont le cours n\'a pas dépassé de plus de '+(S.ecartMax||10)+' % le prix moyen payé par les initiés'+(D.nAnciens>An.length?' : les '+An.length+' plus solides sur '+D.nAnciens+' (PDG, directeur financier, nombre d\'initiés, montant)':'')+', de la plus basse à la plus haute.</p>'
-    +(An.length?liste(An,6):'<p class="small">Aucune.</p>')
+    +(An.length?liste(An,6,'an'):'<p class="small">Aucune.</p>')
     +'<p class="small muted" style="margin-top:8px">'+esc(D.methode||'')+' Une information, jamais un conseil.</p>'}
 function initFeed(C){const D=initDoc;if(!D||!D.signaux||D.version!==2)return;const L=D.signaux.filter(s=>s.nouveau).slice(0,3);if(!L.length)return;
   C.push(fc('in'+L.map(s=>s.id).join(),'Initiés groupés · dépôts SEC',L.map(s=>initLigne(s,true)).join('')+'<p class="small muted" style="margin:4px 0 0">Testé de 2010 à 2026 : ce signal ne bat pas l\'indice après frais. Une information, pas un conseil.</p>'))}

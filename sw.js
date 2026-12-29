@@ -7,8 +7,14 @@ self.addEventListener('fetch',e=>{
   const u=new URL(e.request.url);if(e.request.method!=='GET')return;
   const shell=u.origin===location.origin||u.hostname==='cdn.jsdelivr.net'||u.hostname==='fonts.googleapis.com'||u.hostname==='fonts.gstatic.com';
   if(!shell)return; // API (GitHub, cours, Claude) : jamais via le cache du service worker
-  const net=u.origin===location.origin?fetch(u.href,{cache:'no-cache',credentials:'same-origin'}):fetch(e.request); // no-cache : revalide toujours auprès de GitHub Pages, pour voir une mise à jour dès le rechargement
-  e.respondWith(net.then(r=>{if(r.ok){const c=r.clone();caches.open(V).then(x=>x.put(e.request,c))}return r}).catch(()=>caches.match(e.request,{ignoreSearch:true}).then(r=>r||caches.match('index.html'))));
+  const net=(u.origin===location.origin?fetch(u.href,{cache:'no-cache',credentials:'same-origin'}):fetch(e.request)).then(r=>{if(r.ok){const c=r.clone();caches.open(V).then(x=>x.put(e.request,c))}return r});
+  // Réseau d'abord (mise à jour visible dès le rechargement), mais sur réseau lent ou coupé on rend la copie en cache après 3 s au lieu de laisser l'écran blanc
+  const cached=()=>caches.match(e.request,{ignoreSearch:true}).then(r=>r||caches.match('index.html'));
+  e.waitUntil(net.catch(()=>{}));
+  e.respondWith(caches.match(e.request,{ignoreSearch:true}).then(hit=>{
+    if(!hit)return net.catch(cached);
+    return Promise.race([net.catch(()=>hit),new Promise(ok=>setTimeout(()=>ok(hit),3000))]);
+  }));
 });
 
 /* Notifications de l'Agenda : envoyées par le serveur Cloudflare (chiffre publié, puis analyse) */
