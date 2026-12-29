@@ -24,6 +24,8 @@ const Local={
   async aimer(id,oui){const d=this.db(),m=this.moi();d.likes=d.likes.filter(l=>!(l.m===id&&l.u===m.id));if(oui)d.likes.push({m:id,u:m.id});ecrire('dsc-local',d)},
   async signaler(id,raison){const d=this.db();d.signal.push(id+'|'+raison);ecrire('dsc-local',d)},
   async bloquer(uid){const d=this.db();if(!d.bloques.includes(uid))d.bloques.push(uid);ecrire('dsc-local',d)},
+  async forum(tri){const d=this.db(),m=this.moi();d.fils=d.fils||{};return Object.keys(d.fils).map(k=>{const ms=d.msgs.filter(x=>x.k===k&&!d.signal.includes(x.id+'|hide')&&!d.bloques.includes(x.uid)),p=ms[0];if(!p)return null;const lk=d.likes.filter(l=>ms.some(x=>x.id===l.m)).length;return{cle:k,titre:d.fils[k].titre,pseudo:p.pseudo,extrait:p.corps.slice(0,160),cree_le:d.fils[k].at,nb:ms.length,likes:lk,dernier:ms[ms.length-1].at}}).filter(Boolean).sort((a,b)=>tri==='recent'?new Date(b.cree_le)-new Date(a.cree_le):(b.likes*3+b.nb)-(a.likes*3+a.nb))},
+  async creer(titre,corps){const d=this.db(),m=this.moi();d.fils=d.fils||{};const k='f:'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);d.fils[k]={titre,at:new Date().toISOString()};ecrire('dsc-local',d);await this.poster(k,titre,'',corps,null);return k},
   async compte(){return{connecte:true,uid:this.moi().id,pseudo:this.moi().pseudo,apercu:true}}};
 const Supa={
   nom:'supabase',
@@ -33,6 +35,8 @@ const Supa={
   async aimer(id,oui){await this.rpc('dsc_aimer',{p_id:id,p_oui:!!oui})},
   async signaler(id,raison){await this.rpc('dsc_signaler',{p_id:id,p_raison:raison})},
   async bloquer(uid){await this.rpc('dsc_bloquer',{p_uid:uid})},
+  async forum(tri){return(await this.rpc('dsc_forum',{p_tri:tri})||[]).map(x=>Object.assign({},x,{pseudo:x.pseudo||'Membre'}))},
+  async creer(titre,corps){return this.rpc('dsc_creer_sujet',{p_titre:titre,p_corps:corps})},
   async compte(){const m=window.COMPTE.moi();return m?{connecte:true,uid:m.id,pseudo:m.pseudo}:{connecte:false}}};
 const S=()=>window.COMPTE&&window.COMPTE.actif?Supa:Local;
 
@@ -72,11 +76,19 @@ const CSS=`
 .dsc-fo button.go{display:block;width:100%;min-height:50px;border:0;border-radius:16px;background:#ffb454;color:#06222e;font:700 16.5px var(--f-d);margin-top:8px}
 .dsc-fo button.no{display:block;width:100%;min-height:44px;border:0;background:transparent;color:var(--ink);font-weight:600;margin-top:2px}
 .dsc-fo button.op{display:block;width:100%;min-height:50px;text-align:left;border:0;border-bottom:1px solid var(--line);background:transparent;color:var(--ink);font:600 16px var(--f-b);border-radius:0}
-.dsc-bt{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:4px 12px;margin-top:6px;border:1px solid var(--line);border-radius:999px;background:var(--card);color:var(--ink);font:600 13px var(--f-b)}
+.dsc-bt{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:4px 12px;margin:10px 0 2px;border:1px solid var(--line);border-radius:999px;background:var(--card);color:var(--ink);font:600 13px var(--f-b)}
+.dsf{position:fixed;inset:0;z-index:9997;display:flex;flex-direction:column;background:var(--bg);color:var(--ink);transform:translateY(100%);transition:transform .26s cubic-bezier(.2,.8,.2,1)}.dsf.ouvert{transform:none}
+.dsf-l{flex:1;overflow:auto;-webkit-overflow-scrolling:touch;padding:10px 12px 96px;overscroll-behavior:contain}
+.dsf-c{display:block;width:100%;text-align:left;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:18px;padding:13px 15px;margin:0 0 10px;white-space:normal;min-height:0;font:inherit}
+.dsf-c b{display:block;font:700 16.5px/1.3 var(--f-d);margin:0 0 4px}.dsf-c p{margin:0 0 8px;font-size:14.5px;line-height:1.4;color:var(--mute);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.dsf-c span{font-size:12.5px;color:var(--mute)}.dsf-c span i{font-style:normal;margin-left:10px}
+.dsf-n{position:absolute;right:16px;bottom:calc(env(safe-area-inset-bottom,0px) + 18px);min-height:54px;padding:0 22px;border:0;border-radius:27px;background:#ffb454;color:#06222e;font:700 16px var(--f-d);box-shadow:0 6px 18px rgba(0,0,0,.28)}
+.dsf-fo input,.dsf-fo textarea{display:block;width:100%;box-sizing:border-box;margin:0 0 10px;border-radius:14px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:12px 14px;font:16px/1.35 var(--f-b)}.dsf-fo textarea{min-height:110px;resize:vertical}
 .dsc-rep[hidden],.dsc-n[hidden]{display:none}
 body.dsc-ouvert{overflow:hidden}`;
 function style(){if(document.getElementById('dsc-css'))return;const s=document.createElement('style');s.id='dsc-css';s.textContent=CSS;document.head.appendChild(s)}
 
+style();
 /* bouton à poser sous une dépêche */
 window.dscBouton=(titre,url,k)=>'<button type="button" class="dsc-bt" data-dsc="'+esc(k||cle(titre,url))+'" data-dsc-t="'+esc(String(titre||'').slice(0,200))+'" data-dsc-u="'+esc(url||'')+'" aria-label="Ouvrir la discussion sur cette actualité">💬 Discuter</button>';
 
@@ -94,8 +106,8 @@ function ouvrir(k,titre,url){style();fermer(true);
   el.querySelector('#dsc-t').addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();envoyer()}});
   S().compte().then(c=>{etat.compte=c;majAp()});
   actualiser(true);minuteur=setInterval(()=>{if(document.visibilityState==='visible'&&!etat.occ)actualiser(false)},6000)}
-function fermer(sansHist){if(minuteur){clearInterval(minuteur);minuteur=null}if(el){el.remove();el=null;document.body.classList.remove('dsc-ouvert')}etat=null}
-window.addEventListener('popstate',()=>{if(el)fermer(true)});
+function fermer(sansHist){if(minuteur){clearInterval(minuteur);minuteur=null}if(el){el.remove();el=null;if(!fo)document.body.classList.remove('dsc-ouvert')}etat=null;if(fo)forumListe()}
+window.addEventListener('popstate',()=>{if(el)fermer(true);else if(fo)forumFermer()});
 function majAp(){const a=el&&el.querySelector('#dsc-ap');if(!a)return;
   if(S()===Local){a.hidden=false;a.textContent="Aperçu : les messages restent sur cet appareil. Ils seront partagés avec tous les membres à l'ouverture des comptes."}
   else if(etat.compte&&!etat.compte.connecte){a.hidden=false;a.textContent='Tu peux lire. Connecte-toi pour écrire, répondre et aimer.'}else a.hidden=true}
@@ -146,6 +158,31 @@ async function clic(e){const b=e.target.closest('[data-d],[data-tri]');if(!b||!e
       if(q.dataset.d==='rs'){f.remove();if(!await pret())return;try{await S().signaler(id,q.dataset.r);if(S()===Local)etat.msgs=etat.msgs.filter(x=>x.id!==id);dessiner(true);toast('Merci. Le message est signalé et sera examiné sous 24 h.')}catch(x){toast('Signalement impossible : '+(x.message||'erreur'))}}})}}
 const CSS_esc=s=>String(s).replace(/["\\]/g,'\\$&');
 
+/* ---------- forum d'idées ---------- */
+let fo=null,foE=null;
+function forumFermer(){if(fo){fo.remove();fo=null;foE=null;if(!el)document.body.classList.remove('dsc-ouvert')}}
+async function forumListe(){const e=foE;if(!e)return;const L=fo.querySelector('#dsf-l');try{const R=await S().forum(e.tri);if(foE!==e)return;
+  L.innerHTML=R.length?R.map(x=>'<button type="button" class="dsf-c" data-k="'+esc(x.cle)+'" data-t="'+esc(x.titre)+'"><b>'+esc(x.titre)+'</b><p>'+esc(x.extrait||'')+'</p><span><strong>'+esc(x.pseudo)+'</strong> · '+esc(depuis(x.cree_le))+'<i>💬 '+(Math.max(0,(+x.nb||1)-1))+'</i><i>♥ '+(+x.likes||0)+'</i></span></button>').join(''):'<div class="dsc-vide"><b>💡</b>Aucune idée partagée pour l\'instant.<br>Lance le premier sujet.</div>'}catch(x){if(foE===e)L.innerHTML='<div class="dsc-vide">Impossible de charger le forum : '+esc(x.message||'réseau')+'.</div>'}}
+function forumOuvrir(){style();if(fo)return;foE={tri:'pert'};fo=document.createElement('div');fo.className='dsf';fo.setAttribute('role','dialog');fo.setAttribute('aria-modal','true');fo.setAttribute('aria-label','Forum d\'idées');
+  fo.innerHTML='<div class="dsc-h"><button type="button" data-f="x" aria-label="Fermer">←</button><div class="dsc-t"><b>Forum d\'idées</b><span>Partage une idée, discute avec les autres membres</span></div></div><div class="dsc-tri" role="group" aria-label="Tri"><button type="button" data-ft="pert" aria-pressed="true">⭐ Pertinent</button><button type="button" data-ft="recent" aria-pressed="false">Récents</button></div><div class="dsc-n" id="dsf-ap" hidden></div><div class="dsf-l" id="dsf-l"></div><button type="button" class="dsf-n" data-f="new">✏️ Nouveau sujet</button>';
+  document.body.appendChild(fo);document.body.classList.add('dsc-ouvert');requestAnimationFrame(()=>fo&&fo.classList.add('ouvert'));history.pushState({dsf:1},'',location.href);
+  if(S()===Local){const a=fo.querySelector('#dsf-ap');a.hidden=false;a.textContent="Aperçu : les sujets restent sur cet appareil."}
+  fo.addEventListener('click',async e=>{const b=e.target.closest('[data-f],[data-ft],[data-k]');if(!b||!foE)return;
+    if(b.dataset.ft){foE.tri=b.dataset.ft;fo.querySelectorAll('[data-ft]').forEach(x=>x.setAttribute('aria-pressed',x===b?'true':'false'));return forumListe()}
+    if(b.dataset.k)return ouvrir(b.dataset.k,b.dataset.t,'');
+    if(b.dataset.f==='x'){history.back();return}
+    if(b.dataset.f==='new')return forumNouveau()});
+  forumListe()}
+async function forumNouveau(){const c=await S().compte();if(!c.connecte){const m=await window.COMPTE.exiger('Lancer un sujet dans le forum');if(!m||!fo)return}
+  if(!lire('dsc-cgu',0)){const ok=await new Promise(res=>{const f=document.createElement('div');f.className='dsc-fo dsf-fo';f.style.zIndex=3;f.innerHTML='<div><h3>Règles de la discussion</h3><ul><li>Reste respectueux : ni insultes, ni harcèlement, ni propos haineux ou illégaux.</li><li>Pas de spam, de publicité ni d\'appel à manipuler un cours.</li><li>Ce que disent les membres n\'est pas un conseil en investissement.</li><li>Tu peux signaler ou bloquer n\'importe quel membre. Les contenus signalés sont examinés sous 24 h.</li></ul>'+(CONTACT?'<p class="small" style="color:var(--mute)">Contact : '+esc(CONTACT)+'</p>':'')+'<button type="button" class="go" data-o="1">J\'accepte et je continue</button><button type="button" class="no" data-o="0">Annuler</button></div>';fo.appendChild(f);f.addEventListener('click',e=>{const b=e.target.closest('[data-o]');if(b){f.remove();if(b.dataset.o==='1')ecrire('dsc-cgu',1);res(b.dataset.o==='1')}})});if(!ok)return}
+  const f=document.createElement('div');f.className='dsc-fo dsf-fo';f.style.zIndex=3;
+  f.innerHTML='<div><h3>Nouveau sujet</h3><input id="dsf-ti" maxlength="120" placeholder="Titre de ton idée" aria-label="Titre"><textarea id="dsf-co" maxlength="'+MAX+'" placeholder="Explique ton idée, ce que tu observes, ta question…" aria-label="Message"></textarea><p class="small" id="dsf-er" style="color:#c0392b;margin:0 0 6px"></p><button type="button" class="go" data-o="go">Publier</button><button type="button" class="no" data-o="no">Annuler</button></div>';
+  fo.appendChild(f);f.addEventListener('click',async e=>{if(e.target===f)return f.remove();const b=e.target.closest('[data-o]');if(!b)return;if(b.dataset.o==='no')return f.remove();
+    const ti=f.querySelector('#dsf-ti').value.trim(),co=f.querySelector('#dsf-co').value.trim(),er=f.querySelector('#dsf-er');
+    if(ti.length<4){er.textContent='Le titre doit faire au moins 4 caractères.';return}if(!co){er.textContent='Écris un message.';return}
+    b.disabled=true;try{const k=await S().creer(ti,co);f.remove();forumListe();ouvrir(k,ti,'')}catch(x){er.textContent=x.message||'Publication impossible';b.disabled=false}});
+  setTimeout(()=>{const t=f.querySelector('#dsf-ti');t&&t.focus()},60)}
+window.dscForum=forumOuvrir;
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-dsc]');if(!b||b.closest('#dsc'))return;e.preventDefault();e.stopPropagation();ouvrir(b.dataset.dsc,b.dataset.dscT,b.dataset.dscU)},true);
 window.dscOuvrir=(titre,url)=>ouvrir(cle(titre,url),titre,url);
 })();

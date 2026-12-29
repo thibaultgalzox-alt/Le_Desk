@@ -30,8 +30,9 @@ async function renouveler(){try{const{data}=await(await client()).auth.refreshSe
    Le bouton n'apparaît que si Google est activé dans Supabase. Pas sur l'appli iPhone : Apple (règle 4.8) y exige aussi « Se connecter avec Apple ». */
 const CAP=()=>{const c=window.Capacitor;return c&&c.isNativePlatform&&c.isNativePlatform()?c:null};
 const appPlug=()=>(CAP()&&((window.NATIF_API||{}).App||(CAP().isPluginAvailable('App')&&CAP().Plugins.App)))||null;
+const APK='https://github.com/thibaultgalzox-alt/le_desk/releases/download/appli-v7/le-desk.apk';   // ancienne coquille sans le greffon App : le bouton propose la mise à jour
 let google=false;
-const voirGoogle=async()=>{if(CAP()&&(CAP().getPlatform()==='ios'||!appPlug()))return;try{const r=await fetch(S.url+'/auth/v1/settings',{headers:{apikey:S.cle}}),j=await r.json();google=!!(j.external&&j.external.google)}catch(e){}};
+const voirGoogle=async()=>{if(CAP()&&CAP().getPlatform()==='ios')return;try{const r=await fetch(S.url+'/auth/v1/settings',{headers:{apikey:S.cle}}),j=await r.json();google=!!(j.external&&j.external.google)}catch(e){}};
 async function parGoogle(){const c=await client(),A=appPlug(),retourA=A?(await A.getInfo()).id+'://connexion':location.origin+location.pathname;
   const{data,error}=await c.auth.signInWithOAuth({provider:'google',options:{redirectTo:retourA,skipBrowserRedirect:true,queryParams:{prompt:'select_account'}}});if(error)throw error;
   try{localStorage.setItem('trady-cnx',String(Date.now()))}catch(e){}if(A)window.open(data.url,'_blank');else location.href=data.url}
@@ -85,7 +86,7 @@ document.addEventListener('click',async e=>{const T=e.target;if(!T.closest)retur
   if(!(x=T.closest('[data-cp]')))return;const a=x.dataset.cp,f=document.querySelector('#cp [name=mail]');if(f&&f.value)mail=f.value.trim();
   if(a==='fermer'){if(etape==='oubli'||etape==='nouveau'||etape==='confirmer'){etape='entrer';return dessiner()}return clore(moi&&moi.pseudo?moi:null)}
   if(a==='sans')return clore('sans');
-  if(a==='google'){x.disabled=true;try{await parGoogle()}catch(z){mess(enFr(z))}x.disabled=false;return}
+  if(a==='google'){if(CAP()&&!appPlug()){const m=document.querySelector('#cp .cp-m');if(m)m.innerHTML='Ton appli Android est une ancienne version, sans la connexion Google. <a href="'+APK+'">Télécharger la version 1.7</a>';return}x.disabled=true;try{await parGoogle()}catch(z){mess(enFr(z))}x.disabled=false;return}
   if(a==='renvoyer'){try{const{error}=await(await client()).auth.resend({type:'signup',email:mail});mess(error?enFr(error):'Un nouveau code est parti.')}catch(z){mess(enFr(z))}return}
   if(a==='ouvrir')return ouvrir('creer');if(a==='profil')return ouvrir('pseudo');
   if(a==='sortir')return sortir();
