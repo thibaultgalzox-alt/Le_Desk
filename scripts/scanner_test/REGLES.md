@@ -64,3 +64,16 @@ de deux semaines (comptes trimestriels de la SEC à leur date de dépôt, secteu
 | V3 | retour face au secteur : mouvement 5 séances moins celui des voisins (code SIC à 2 chiffres, 5 titres au moins), les plus en retard, sans compte déposé depuis 10 séances | 10 |
 | V4 | rattrapage : voisins les plus en hausse sur 5 séances, titre qui a bougé de moins d'un demi écart type | 10 |
 | V5 | modèle appris G9 réappris sur les 300 titres les plus échangés, choix parmi les 100 premiers, avec garde | 10 |
+
+Résultat de la deuxième vague : les 5 perdent aussi sur l'étude (meilleure : V2, +0,36 % avant frais, -0,37 % après). Aucun essai G
+n'ouvre la période cachée. On arrête là : une troisième vague ne ferait qu'augmenter les chances d'un faux positif.
+
+## Ajout à D (29 déc., 12h45, avant toute ouverture de la période cachée)
+La volatilité 60 séances seule fait aussi bien que les modèles (AUC 0,784 contre 0,787 et 0,786) : elle est gardée, selon la règle.
+Un seul complément est essayé, car le scanner connaît cette information : des comptes attendus dans les 10 séances. Date attendue sans regarder le
+futur : dépôt du même trimestre un an avant, plus 364 jours. Modèle : volatilité, comptes attendus (oui ou non), produit des deux. Gardé si,
+sur l'étude, il corrige un écart de calibrage d'au moins un cinquième (en relatif) entre titres avec et sans comptes attendus.
+La période cachée est ensuite ouverte une fois pour ce modèle final et pour la volatilité seule.
+
+Étude : sans ce complément, le risque des titres qui attendent des comptes était annoncé à 7,8 % pour 11,0 % observés ; avec, 11,2 %. Gardé.
+**Code figé ici (12h50). La période cachée est ouverte juste après cet envoi, pour D seulement.**
