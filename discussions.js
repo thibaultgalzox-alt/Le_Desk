@@ -49,21 +49,37 @@ const CSS=`
 .dsc-h button{flex:none;width:44px;height:44px;min-height:44px;padding:0;border-radius:14px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font-size:20px;display:grid;place-items:center}
 .dsc-t{min-width:0;flex:1}.dsc-t b{display:block;font:700 15px/1.3 var(--f-d);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.dsc-t span{font-size:12.5px;color:var(--mute)}
 .dsc-tri{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin:10px 12px 0;padding:4px;border-radius:14px;background:var(--soft)}
-.dsc-tri button{min-height:40px;border:0;border-radius:11px;background:transparent;color:var(--ink);font:700 14.5px var(--f-b)}.dsc-tri button[aria-pressed=true]{background:var(--card);box-shadow:0 1px 4px rgba(0,0,0,.18)}
+.dsc-tri button{display:flex;align-items:center;justify-content:center;text-align:center;min-height:42px;padding:0 8px;border:0;border-radius:11px;background:transparent;color:var(--ink);font:700 14.5px var(--f-b)}.dsc-tri button[aria-pressed=true]{background:var(--card);box-shadow:0 1px 4px rgba(0,0,0,.18)}
 .dsc-n{margin:8px 12px 0;padding:8px 12px;border-radius:12px;background:var(--soft);font-size:12.5px;color:var(--mute);line-height:1.4}
 .dsc-l{flex:1;overflow:auto;-webkit-overflow-scrolling:touch;padding:10px 12px 14px;overscroll-behavior:contain}
 .dsc-vide{text-align:center;color:var(--mute);padding:48px 20px;font-size:15px;line-height:1.5}.dsc-vide b{display:block;font-size:34px;margin-bottom:6px}
-.dsc-m{display:flex;gap:9px;margin:10px 0;align-items:flex-end}.dsc-m.r{margin-left:34px}
-.dsc-a{flex:none;width:30px;height:30px;border-radius:50%;color:#fff;font:700 13px var(--f-d);display:grid;place-items:center}
-.dsc-b{max-width:min(82%,520px);min-width:0}
-.dsc-bulle{background:var(--card);border:1px solid var(--line);border-radius:18px 18px 18px 5px;padding:8px 12px 9px;overflow-wrap:anywhere;white-space:pre-wrap;font-size:15.5px;line-height:1.4}
-.dsc-m.moi{flex-direction:row-reverse}.dsc-m.moi .dsc-b{display:flex;flex-direction:column;align-items:flex-end}.dsc-m.moi .dsc-bulle{background:#0f4a5e;color:#eaf6fa;border-color:#0f4a5e;border-radius:18px 18px 5px 18px}
-.dsc-q{font-size:12.5px;color:var(--mute);border-left:3px solid var(--line);padding:1px 8px;margin:0 0 5px;white-space:normal;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
-.dsc-moi .dsc-q{color:#b9dbe6;border-color:#4b8aa0}
-.dsc-p{display:flex;gap:4px 12px;align-items:center;flex-wrap:wrap;margin:3px 6px 0;font-size:12.5px;color:var(--mute)}.dsc-p b{color:var(--ink);font-weight:700}
-.dsc-p button{min-height:32px;padding:0 6px;border:0;background:transparent;color:var(--mute);font:600 12.5px var(--f-b);border-radius:8px}
-.dsc-p button.like[aria-pressed=true]{color:#d6336c}.dsc-p button.like{font-size:13.5px}
+.dsc-m{display:grid;grid-template-columns:34px minmax(0,1fr);column-gap:8px;margin:0 0 3px;align-items:end;position:relative;touch-action:pan-y}
+.dsc-m.deb{margin-top:12px}.dsc-m.deb:first-child{margin-top:0}
+.dsc-m.moi{grid-template-columns:minmax(0,1fr)}.dsc-m.moi .dsc-a{display:none}
+.dsc-a{width:34px;height:34px;border-radius:50%;color:#fff;font:700 14px var(--f-d);display:grid;place-items:center;align-self:start}.dsc-a.vide{visibility:hidden}
+.dsc-w{position:relative;width:fit-content;max-width:100%}
+.dsc-b{min-width:0;max-width:86%;display:flex;flex-direction:column;align-items:flex-start;position:relative}
+.dsc-m.moi .dsc-b{justify-self:end;align-items:flex-end}
+.dsc-nm{font:700 12.5px/1 var(--f-b);margin:0 0 4px 12px}
+.dsc-bulle{display:flow-root;position:relative;width:fit-content;max-width:100%;box-sizing:border-box;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:8px 12px 7px;overflow-wrap:anywhere;font-size:15.5px;line-height:1.4;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;transition:transform .18s ease}
+.dsc-bulle.glisse{transition:none}
+.dsc-t2{white-space:pre-wrap}
+.dsc-m.deb:not(.moi) .dsc-bulle{border-top-left-radius:5px}.dsc-m.moi .dsc-bulle{background:#0f4a5e;color:#eaf6fa;border-color:#0f4a5e}.dsc-m.moi.deb .dsc-bulle{border-top-right-radius:5px}
+.dsc-h2{display:block;text-align:right;font-size:11px;line-height:1;margin:3px 0 0 14px;color:var(--mute);float:right;clear:none}
+.dsc-m.moi .dsc-h2{color:#9cc5d3}
+.dsc-q{display:block;text-align:left;width:100%;box-sizing:border-box;font-size:12.5px;line-height:1.35;color:var(--mute);background:rgba(127,127,127,.12);border:0;border-left:3px solid #2bb0a3;border-radius:6px;padding:5px 8px;margin:0 0 6px;white-space:normal;min-height:0;overflow:hidden}
+.dsc-qt{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dsc-q b{display:block;font-size:12px;color:var(--ink)}
+.dsc-m.moi .dsc-q{color:#cfe6ee;background:rgba(255,255,255,.12)}.dsc-m.moi .dsc-q b{color:#fff}
+.dsc-lk{position:absolute;bottom:-11px;right:10px;min-height:0;height:22px;padding:0 8px;border:1px solid var(--line);border-radius:11px;background:var(--card);color:var(--mute);font:700 12px/20px var(--f-b);box-shadow:0 1px 3px rgba(0,0,0,.15);display:inline-flex;align-items:center;gap:3px;z-index:1}
+.dsc-lk[aria-pressed=true]{color:#d6336c;border-color:#f3b6cb}.dsc-m.moi .dsc-lk{right:auto;left:10px}
+.dsc-m.avl{margin-bottom:14px}
+.dsc-mn{position:absolute;top:50%;margin-top:-16px;width:32px;height:32px;min-height:0;padding:0;border:0;border-radius:50%;background:transparent;color:var(--mute);font-size:18px;line-height:1;opacity:.4;display:grid;place-items:center}
+.dsc-m:not(.moi) .dsc-mn{left:100%;margin-left:2px}.dsc-m.moi .dsc-mn{right:100%;margin-right:2px}
+.dsc-ic{position:absolute;left:46px;top:50%;margin-top:-14px;width:28px;height:28px;border-radius:50%;background:var(--soft);color:var(--ink);display:grid;place-items:center;font-size:15px;opacity:0;pointer-events:none}.dsc-m.moi .dsc-ic{left:8px}
+@keyframes dscFl{0%,100%{background:transparent}30%{background:rgba(43,176,163,.25)}}.dsc-fl .dsc-bulle{animation:dscFl 1.2s}
 @keyframes dscPop{50%{transform:scale(1.35)}}.dsc-pop{animation:dscPop .28s}
+@keyframes dscCo{0%{transform:scale(.4);opacity:.9}100%{transform:scale(1.6);opacity:0}}.dsc-co{position:absolute;left:50%;top:50%;margin:-16px 0 0 -16px;font-size:32px;line-height:32px;color:#d6336c;pointer-events:none;animation:dscCo .6s ease-out forwards}
 .dsc-c{border-top:1px solid var(--line);background:var(--card);padding:8px 10px calc(env(safe-area-inset-bottom,0px) + 8px)}
 .dsc-rep{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--mute);padding:2px 6px 6px}.dsc-rep span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.dsc-rep button{min-height:30px;border:0;background:transparent;color:var(--ink);font-size:18px}
 .dsc-f{display:flex;gap:8px;align-items:flex-end}
@@ -102,7 +118,7 @@ function ouvrir(k,titre,url){style();fermer(true);
   document.body.appendChild(el);document.body.classList.add('dsc-ouvert');
   requestAnimationFrame(()=>el.classList.add('ouvert'));
   history.pushState({dsc:1},'',location.href);
-  el.addEventListener('click',clic);el.addEventListener('input',saisie);
+  el.addEventListener('click',clic);gestes(el.querySelector('#dsc-l'));el.addEventListener('input',saisie);
   el.querySelector('#dsc-t').addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();envoyer()}});
   S().compte().then(c=>{etat.compte=c;majAp()});
   actualiser(true);minuteur=setInterval(()=>{if(document.visibilityState==='visible'&&!etat.occ)actualiser(false)},6000)}
@@ -119,17 +135,38 @@ function arbre(){const M=etat.msgs,par={},racines=[];M.forEach(m=>par[m.id]=m);
   const score=r=>r.likes*3+(reps[r.id]||[]).reduce((s,x)=>s+1+x.likes,0);
   if(etat.tri==='pert')racines.sort((a,b)=>score(b)-score(a)||new Date(b.at)-new Date(a.at));else racines.sort((a,b)=>new Date(a.at)-new Date(b.at));
   return{racines,reps,par}}
-function bulle(m,r,par){const moi=etat.compte&&etat.compte.uid===m.uid;const q=m.parent&&par[m.parent]&&r?'<div class="dsc-q">↩ '+esc(par[m.parent].pseudo)+' : '+esc(par[m.parent].corps.slice(0,90))+'</div>':'';
-  return'<div class="dsc-m'+(r?' r':'')+(moi?' moi':'')+'" data-id="'+esc(m.id)+'"><div class="dsc-a" style="background:'+couleur(m.pseudo,m.coul)+'" aria-hidden="true">'+esc((m.pseudo||'?').trim().charAt(0).toUpperCase())+'</div><div class="dsc-b"><div class="dsc-bulle'+(moi?' dsc-moi':'')+'">'+q+esc(m.corps)+'</div>'
-   +'<div class="dsc-p"><b>'+esc(moi?'Toi':m.pseudo)+'</b><span>'+esc(depuis(m.at))+'</span><button type="button" class="like" data-d="like" data-id="'+esc(m.id)+'" aria-pressed="'+(m.aime?'true':'false')+'" aria-label="Aimer">'+(m.aime?'♥':'♡')+(m.likes?' '+m.likes:'')+'</button><button type="button" data-d="rep" data-id="'+esc(m.id)+'">Répondre</button>'+(moi?'':'<button type="button" data-d="plus" data-id="'+esc(m.id)+'" aria-label="Signaler ou bloquer">⋯</button>')+'</div></div></div>'}
+function bulle(m,par,deb,fin){const moi=etat.compte&&etat.compte.uid===m.uid;const pm=m.parent&&par[m.parent];
+  const q=pm?'<button type="button" class="dsc-q" data-d="go" data-id="'+esc(pm.id)+'"><b>'+esc(pm.pseudo)+'</b><span class="dsc-qt">'+esc(pm.corps.slice(0,120))+'</span></button>':'';
+  const c=couleur(m.pseudo,m.coul);
+  const av=moi?'':'<div class="dsc-a'+(deb?'':' vide')+'" style="background:'+c+'" aria-hidden="true">'+esc((m.pseudo||'?').trim().charAt(0).toUpperCase())+'</div>';
+  const lk=m.likes>0?'<button type="button" class="dsc-lk" data-d="like" data-id="'+esc(m.id)+'" aria-pressed="'+(m.aime?'true':'false')+'" aria-label="'+m.likes+' j\'aime">'+(m.aime?'♥':'♡')+' '+m.likes+'</button>':'';
+  return'<div class="dsc-m'+(moi?' moi':'')+(deb?' deb':'')+(m.likes>0?' avl':'')+'" data-id="'+esc(m.id)+'"><div class="dsc-ic" aria-hidden="true">↩</div>'+av+'<div class="dsc-b">'+(moi||!deb?'':'<div class="dsc-nm" style="color:'+c+'">'+esc(m.pseudo)+'</div>')
+   +'<div class="dsc-w"><div class="dsc-bulle" data-bl="'+esc(m.id)+'">'+q+'<span class="dsc-t2">'+esc(m.corps)+'</span><span class="dsc-h2">'+esc(depuis(m.at))+'</span></div>'+lk
+   +'<button type="button" class="dsc-mn" data-d="plus" data-id="'+esc(m.id)+'" aria-label="Actions sur ce message : répondre, aimer, copier, signaler">⋯</button></div></div></div>'}
 function dessiner(forcer){const L=el&&el.querySelector('#dsc-l');if(!L)return;const{racines,reps,par}=arbre();
   const n=etat.msgs.length;el.querySelector('#dsc-n').textContent=n?n+(n>1?' messages':' message'):'Aucun message';
   const bas=L.scrollHeight-L.scrollTop-L.clientHeight<80;
   let h='';if(etat.erreur)h+='<div class="dsc-vide">'+esc(etat.erreur)+'</div>';
   else if(!n)h='<div class="dsc-vide"><b>💬</b>Personne n\'a encore réagi à cette actualité.<br>Écris le premier message.</div>';
-  else racines.forEach(m=>{h+=bulle(m,false,par);(reps[m.id]||[]).forEach(r=>{h+=bulle(r,true,par)})});
+  else{const O=[];racines.forEach(m=>{O.push(m);(reps[m.id]||[]).forEach(r=>O.push(r))});
+    O.forEach((m,i)=>{const p=O[i-1],deb=!p||p.uid!==m.uid||!!m.parent||(p.likes>0);h+=bulle(m,par,deb,true)})}
   if(h===etat.html&&!forcer)return;const y=L.scrollTop;etat.html=h;L.innerHTML=h;
   if(forcer||(bas&&etat.tri==='tout'&&n>etat.vus))L.scrollTop=etat.tri==='tout'?L.scrollHeight:0;else L.scrollTop=y;etat.vus=n}
+/* gestes : glisser vers la droite = répondre, double appui = aimer, appui long = menu */
+function gestes(L){let g=null,dernier=0,dernierId='';
+  const fin=()=>{if(g){clearTimeout(g.t);if(g.b){g.b.classList.remove('glisse');g.b.style.transform=''}if(g.ic)g.ic.style.opacity=0}g=null};
+  L.addEventListener('pointerdown',e=>{const b=e.target.closest('.dsc-bulle');if(!b||e.target.closest('.dsc-q'))return;g={b,id:b.dataset.bl,x:e.clientX,y:e.clientY,dx:0,mode:'',ic:b.closest('.dsc-m').querySelector('.dsc-ic'),pt:e.pointerType,moi:b.closest('.dsc-m').classList.contains('moi')};
+    g.t=setTimeout(()=>{if(g&&!g.mode){g.mode='long';if(navigator.vibrate)navigator.vibrate(15);const id=g.id;fin();menu(id)}},480)});
+  L.addEventListener('pointermove',e=>{if(!g||g.mode==='long')return;const dx=e.clientX-g.x,dy=e.clientY-g.y;
+    if(!g.mode){if(Math.abs(dy)>10||Math.abs(dx)>10){clearTimeout(g.t);if(g.pt!=='mouse'&&Math.abs(dx)>Math.abs(dy)*1.4&&dx>0)g.mode='glisse';else{g.mode='non';return}}else return}
+    if(g.mode==='glisse'){g.b.classList.add('glisse');const v=Math.min(70,dx*.6);g.dx=v;g.b.style.transform='translateX('+v+'px)';if(g.ic){g.ic.style.opacity=Math.min(1,v/40);g.ic.style.transform='scale('+(.6+Math.min(.5,v/110))+')'}}});
+  const fini=async e=>{if(!g)return;const m=g.mode,id=g.id,b=g.b,dx=g.dx;clearTimeout(g.t);
+    if(m==='glisse'){const ok=dx>=40;fin();if(ok){if(navigator.vibrate)navigator.vibrate(10);repondre(id)}return}
+    if(m===''&&e.type==='pointerup'){const t=Date.now();fin();if(dernierId===id&&t-dernier<320){dernier=0;dernierId='';doubleAime(id,b)}else{dernier=t;dernierId=id}return}
+    fin()};
+  L.addEventListener('pointerup',fini);L.addEventListener('pointercancel',fini);
+  L.addEventListener('contextmenu',e=>{const b=e.target.closest('.dsc-bulle');if(b){e.preventDefault();clearTimeout(g&&g.t);menu(b.dataset.bl)}})}
+async function doubleAime(id,b){const m=etat.msgs.find(x=>x.id===id);if(!m||m.aime)return;const mm=b.closest('.dsc-m');const c=document.createElement('span');c.className='dsc-co';c.textContent='♥';b.appendChild(c);setTimeout(()=>c.remove(),650);aimer(id)}
 function saisie(e){const t=e.target;if(t.id!=='dsc-t')return;t.style.height='auto';t.style.height=Math.min(132,t.scrollHeight)+'px';el.querySelector('#dsc-s').disabled=!t.value.trim()}
 function fiche(h){const f=document.createElement('div');f.className='dsc-fo';f.innerHTML='<div>'+h+'</div>';f.addEventListener('click',e=>{if(e.target===f)f.remove()});el.appendChild(f);return f}
 async function pret(){const c=await S().compte();etat.compte=c;majAp();
@@ -141,21 +178,29 @@ async function envoyer(){const t=el.querySelector('#dsc-t'),corps=t.value.trim()
   catch(x){toast("Message non envoyé : "+(x.message||'erreur')); b.disabled=false}finally{etat.occ=false}}
 function toast(s){const f=fiche('<p style="margin:0 0 10px">'+esc(s)+'</p><button type="button" class="go" data-d="ferme-f">OK</button>');f.addEventListener('click',e=>{if(e.target.closest('[data-d=ferme-f]'))f.remove()})}
 function majRep(){const r=el.querySelector('#dsc-rep');if(!etat.rep){r.hidden=true;return}const m=etat.msgs.find(x=>x.id===etat.rep);if(!m){etat.rep=null;r.hidden=true;return}r.hidden=false;r.innerHTML='<span>Réponse à <b>'+esc(m.pseudo)+'</b> : '+esc(m.corps.slice(0,70))+'</span><button type="button" data-d="rep-x" aria-label="Annuler la réponse">✕</button>'}
+async function aimer(id){if(!await pret())return;const m=etat.msgs.find(x=>x.id===id);if(!m)return;m.aime=!m.aime;m.likes=Math.max(0,m.likes+(m.aime?1:-1));dessiner(true);const nb=el.querySelector('.like[data-id="'+CSS_esc(id)+'"]');if(nb&&m.aime)nb.classList.add('dsc-pop');
+    try{await S().aimer(id,m.aime)}catch(x){m.aime=!m.aime;m.likes=Math.max(0,m.likes+(m.aime?1:-1));dessiner(true);toast("Like non enregistré.")}}
+async function repondre(id){if(!await pret())return;etat.rep=id;majRep();el.querySelector('#dsc-t').focus()}
 async function clic(e){const b=e.target.closest('[data-d],[data-tri]');if(!b||!etat)return;
   if(b.dataset.tri){etat.tri=b.dataset.tri;el.querySelectorAll('[data-tri]').forEach(x=>x.setAttribute('aria-pressed',x===b?'true':'false'));etat.html='';dessiner(true);return}
   const d=b.dataset.d,id=b.dataset.id;
   if(d==='x'){history.back();return}
   if(d==='env')return envoyer();
   if(d==='cnx'){fermer();window.COMPTE.exiger('Participer à la discussion');return}
-  if(d==='rep'){if(!await pret())return;etat.rep=id;majRep();el.querySelector('#dsc-t').focus();return}
+  if(d==='rep')return repondre(id);
+  if(d==='go'){const t=el.querySelector('.dsc-m[data-id="'+CSS_esc(id)+'"]');if(t){t.scrollIntoView({block:'center',behavior:'smooth'});t.classList.add('dsc-fl');setTimeout(()=>t.classList.remove('dsc-fl'),1300)}return}
   if(d==='rep-x'){etat.rep=null;majRep();return}
-  if(d==='like'){if(!await pret())return;const m=etat.msgs.find(x=>x.id===id);if(!m)return;m.aime=!m.aime;m.likes=Math.max(0,m.likes+(m.aime?1:-1));dessiner(true);const nb=el.querySelector('.like[data-id="'+CSS_esc(id)+'"]');if(nb&&m.aime)nb.classList.add('dsc-pop');
-    try{await S().aimer(id,m.aime)}catch(x){m.aime=!m.aime;m.likes=Math.max(0,m.likes+(m.aime?1:-1));dessiner(true);toast("Like non enregistré.")}return}
-  if(d==='plus'){const m=etat.msgs.find(x=>x.id===id);if(!m)return;const f=fiche('<h3>'+esc(m.pseudo)+'</h3><button type="button" class="op" data-d="sig" data-id="'+esc(id)+'">🚩 Signaler ce message</button><button type="button" class="op" data-d="blq" data-id="'+esc(id)+'">🚫 Bloquer '+esc(m.pseudo)+'</button><button type="button" class="no" data-d="ferme-f">Annuler</button>');
+  if(d==='like')return aimer(id);
+  if(d==='plus')return menu(id);
+}
+function menu(id){const m=etat.msgs.find(x=>x.id===id);if(!m)return;const f=fiche('<h3>'+esc(m.pseudo)+'</h3><button type="button" class="op" data-d="m-rep">↩ Répondre</button><button type="button" class="op" data-d="m-like">'+(m.aime?'♥ Ne plus aimer':'♡ Aimer')+'</button><button type="button" class="op" data-d="m-copy">📋 Copier le texte</button>'+(etat.compte&&etat.compte.uid===m.uid?'':'<button type="button" class="op" data-d="sig" data-id="'+esc(id)+'">🚩 Signaler ce message</button><button type="button" class="op" data-d="blq" data-id="'+esc(id)+'">🚫 Bloquer '+esc(m.pseudo)+'</button>')+'<button type="button" class="no" data-d="ferme-f">Annuler</button>');
     f.addEventListener('click',async ev=>{const q=ev.target.closest('[data-d]');if(!q)return;if(q.dataset.d==='ferme-f')return f.remove();
+      if(q.dataset.d==='m-rep'){f.remove();return repondre(id)}
+      if(q.dataset.d==='m-like'){f.remove();return aimer(id)}
+      if(q.dataset.d==='m-copy'){f.remove();try{await navigator.clipboard.writeText(m.corps);toast('Texte copié.')}catch(x){toast('Copie impossible sur cet appareil.')}return}
       if(q.dataset.d==='blq'){f.remove();if(!await pret())return;try{await S().bloquer(m.uid);etat.msgs=etat.msgs.filter(x=>x.uid!==m.uid);dessiner(true);toast(m.pseudo+' est bloqué. Ses messages ne s\'affichent plus.')}catch(x){toast('Blocage impossible : '+(x.message||'erreur'))}}
       if(q.dataset.d==='sig'){f.querySelector('div').innerHTML='<h3>Pourquoi signaler ?</h3>'+RAISONS.map(r=>'<button type="button" class="op" data-d="rs" data-r="'+r[0]+'">'+esc(r[1])+'</button>').join('')+'<button type="button" class="no" data-d="ferme-f">Annuler</button>'}
-      if(q.dataset.d==='rs'){f.remove();if(!await pret())return;try{await S().signaler(id,q.dataset.r);if(S()===Local)etat.msgs=etat.msgs.filter(x=>x.id!==id);dessiner(true);toast('Merci. Le message est signalé et sera examiné sous 24 h.')}catch(x){toast('Signalement impossible : '+(x.message||'erreur'))}}})}}
+      if(q.dataset.d==='rs'){f.remove();if(!await pret())return;try{await S().signaler(id,q.dataset.r);if(S()===Local)etat.msgs=etat.msgs.filter(x=>x.id!==id);dessiner(true);toast('Merci. Le message est signalé et sera examiné sous 24 h.')}catch(x){toast('Signalement impossible : '+(x.message||'erreur'))}}})}
 const CSS_esc=s=>String(s).replace(/["\\]/g,'\\$&');
 
 /* ---------- forum d'idées ---------- */
