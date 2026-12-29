@@ -1,0 +1,67 @@
+{
+ "V1": {
+  "jours": 358,
+  "du": "2012-04-26",
+  "au": "2019-11-12",
+  "brut_pct": 0.268,
+  "frais_pct": 0.718,
+  "net_pct": -0.45,
+  "t": -1.7,
+  "net_an_pts": -11.3,
+  "moitie1": -0.821,
+  "moitie2": -0.079,
+  "paniers_gagnants": 38.3
+ },
+ "V2": {
+  "jours": 205,
+  "du": "2013-04-26",
+  "au": "2019-11-11",
+  "brut_pct": 0.356,
+  "frais_pct": 0.723,
+  "net_pct": -0.367,
+  "t": -1.14,
+  "net_an_pts": -9.3,
+  "moitie1": -0.501,
+  "moitie2": -0.235,
+  "paniers_gagnants": 39.0
+ },
+ "V3": {
+  "jours": 2001,
+  "du": "2012-01-03",
+  "au": "2019-12-13",
+  "brut_pct": -0.066,
+  "frais_pct": 0.734,
+  "net_pct": -0.8,
+  "t": -3.44,
+  "net_an_pts": -20.2,
+  "moitie1": -0.898,
+  "moitie2": -0.702,
+  "paniers_gagnants": 41.6
+ },
+ "V4": {
+  "jours": 1999,
+  "du": "2012-01-03",
+  "au": "2019-12-13",
+  "brut_pct": -0.105,
+  "frais_pct": 0.713,
+  "net_pct": -0.818,
+  "t": -5.48,
+  "net_an_pts": -20.6,
+  "moitie1": -0.782,
+  "moitie2": -0.855,
+  "paniers_gagnants": 37.2
+ },
+ "V5": {
+  "jours": 1499,
+  "du": "2014-01-02",
+  "au": "2019-12-13",
+  "brut_pct": -0.158,
+  "frais_pct": 0.276,
+  "net_pct": -0.434,
+  "t": -4.21,
+  "net_an_pts": -10.9,
+  "moitie1": -0.489,
+  "moitie2": -0.379,
+  "paniers_gagnants": 39.8
+ }
+}

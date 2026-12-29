@@ -8,6 +8,9 @@ les 3 à 5 titres où se croisent au moins deux familles de signaux parmi
   3. événement proche (résultats dans les 14 jours : lib/T.json cons.next.d, cache/cal2.json),
   4. veille événements (meta/veille.json, écrite chaque soir par le serveur Cloudflare) : réaction aux résultats confirmée
      (dérive post-résultats), achats d'initiés groupés, dépêches inhabituellement nombreuses ou nettement orientées.
+Depuis le 29 déc. 2026, scripts/danger.py passe avant : cours du jour de toute la Bibliothèque (dossier _cours) et risque de chute à 2 semaines
+(meta/danger.json). Le cinquième des titres le plus dangereux et ceux qui s'échangent à peine sont écartés de la liste, et montrés à part.
+C'est la seule partie qui a tenu au test à l'aveugle (scripts/scanner_test/RESULTATS.md) : elle évite des chutes, elle ne prédit pas de gain.
 Aucun conseil : le scanner montre où regarder, la raison en une ligne, et rien d'autre.
 
 Usage : python3 scripts/scanner.py CHEMIN/le_desk_data [AAAA-MM-JJ]
@@ -48,6 +51,14 @@ def rsi14(c):
 def mm(c, n, fin=None):
     s = c[:fin] if fin else c
     return sum(s[-n:]) / n if len(s) >= n else None
+
+
+def graphe(data, t):
+    """Cours d'un titre : le plus frais entre le graphique gardé (data/charts) et le téléchargement du matin (_cours, scripts/danger.py)"""
+    a = lire(os.path.join(data, f"charts/{t}.json"), {}) or {}
+    b = lire(os.path.join(data, "..", "_cours", f"{t}.json"), {}) or {}
+    der = lambda x: (x.get("d") or [[""]])[-1][0]
+    return b if der(b) > der(a) or (b and der(b) == der(a) and len(b["d"]) > len(a["d"])) else a
 
 
 def technique(ch):
@@ -110,10 +121,9 @@ def veille_signaux(V, t, auj):
     R = (V.get("res") or {}).get(t) or {}
     px = R.get("px") or {}
     if px.get("sig") and (px.get("seances") or 99) <= 40 and px.get("au") and px["au"] >= (datetime.date.fromisoformat(auj) - datetime.timedelta(days=5)).isoformat():
-        sens = "hausse" if px["sig"] > 0 else "baisse"
         out.append(("pead_up" if px["sig"] > 0 else "pead_down",
-                    f"résultats du {jour_fr(R['d'])} : surprise de {fr1(R['sp'])} % et réaction de {fr1(px['reaX'])} points contre QQQ, "
-                    f"la recherche observe souvent une dérive dans le même sens ({sens}) ; depuis : {fr1(px['deriveX'])} points en {px['seances']} séances", 3))
+                    f"résultats du {jour_fr(R['d'])} : surprise de {fr1(R['sp'])} % et réaction de {fr1(px['reaX'])} points contre QQQ ; "
+                    f"depuis : {fr1(px['deriveX'])} points en {px['seances']} séances", 1))   # poids 3 jusqu'au 29 déc. 2026 : la dérive après résultats a échoué à tous les tests du projet
     I = (V.get("ins") or {}).get(t) or {}
     if (I.get("acheteurs30") or 0) >= 2 or (I.get("vAch30") or 0) >= 250000:
         v = I["vAch30"]
@@ -137,6 +147,10 @@ def main():
     cal = {r["s"]: r for r in (lire(os.path.join(data, "cache/cal2.json"), {}) or {}).get("rows", []) if r.get("s")}
     wl = lire(os.path.join(data, "watchlist/main.json"), {}) or {}
     V = lire(os.path.join(data, "meta/veille.json"), {}) or {}
+    DG = lire(os.path.join(data, "meta/danger.json"), {}) or {}
+    # un danger de plus de 5 jours ne vaut plus rien : le scanner repasse alors sans tri, et le dit
+    dg = DG.get("items") or {} if (DG.get("au") or "") >= (datetime.date.fromisoformat(auj) - datetime.timedelta(days=5)).isoformat() else {}
+    hors = (DG.get("hors") or {}) if dg else {}   # titres européens : aucun niveau de risque, le test n'a pas atteint la barre
     noms = {i["t"]: i.get("n") for s in wl.get("sections", []) for i in s.get("items", [])}
     titres = sorted(set(idx) | {os.path.basename(p)[:-5] for p in glob.glob(os.path.join(data, "charts/*.json"))}
                     | set(V.get("ins") or {}) | {t for t, r in (V.get("res") or {}).items() if (r.get("px") or {}).get("sig")})
@@ -153,7 +167,7 @@ def main():
             fam.append("fond"); pts += len(sig) * 2
             raisons.append(sig[0]["titre"][0].lower() + sig[0]["titre"][1:] + (f" (+{len(sig) - 1} autre{'s' if len(sig) > 2 else ''})" if len(sig) > 1 else ""))
         # 2. technique
-        ch = lire(os.path.join(data, f"charts/{t}.json"), {}) or {}
+        ch = graphe(data, t)
         tech, info = technique(ch)
         if ch:
             vus += 1
@@ -180,11 +194,16 @@ def main():
                     "signaux": [{"id": x[0], "texte": x[1]} for x in tech + vs] + [{"id": s["id"], "texte": s["titre"], "detail": s.get("texte")} for s in sig],
                     "resultats": nd if nd and auj <= nd <= lim else None, "cours": info.get("c"), "rsi": info.get("rsi"),
                     "e50": info.get("e50"), "e200": info.get("e200"), "coursAu": info.get("d"), "verif": (fiche.get("verif") or {}).get("statut"),
-                    "fiable": fiche.get("fiable"), "type": fiche.get("type")})
+                    "fiable": fiche.get("fiable"), "type": fiche.get("type"),
+                    "danger": dg[t][0] if t in dg else None,
+                    "sansRisque": t in hors, "ecarte": None if not dg else ("peu" if hors[t] else None) if t in hors else "inconnu" if t not in dg else "peu" if dg[t][4] else "danger" if dg[t][2] else None})
     res.sort(key=lambda x: (-len(x["familles"]), -x["points"], x["t"]))
+    tous, res = res, [x for x in res if not x["ecarte"]]
+    ecartes = [x for x in tous if x["ecarte"] in ("danger", "peu")]
     out = {"date": auj, "genereA": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"),
-           "titresScannes": len(titres), "avecCours": vus, "retenus": res[:5], "autres": [{"t": x["t"], "raison": x["raison"]} for x in res[5:15]],
-           "methode": "Au moins deux familles parmi : radar fondamental de la fiche, signal technique (RSI, moyennes 50 jours et 40 semaines, plus haut 3 mois, volume), résultats dans les 14 jours, veille événements (réaction aux résultats confirmée, achats d'initiés groupés, dépêches inhabituelles). Classement par nombre de familles puis par force des signaux. Ce n'est pas un conseil : une liste de titres à regarder de plus près."}
+           "titresScannes": len(titres), "avecCours": vus, "retenus": res[:5], "autres": [{"t": x["t"], "raison": x["raison"], "danger": x["danger"], "sansRisque": x["sansRisque"]} for x in res[5:15]],
+           "tri": bool(dg), "nEcartes": len(ecartes), "ecartes": [{"t": x["t"], "nom": x["nom"], "raison": x["raison"], "danger": x["danger"], "motif": x["ecarte"]} for x in ecartes[:10]],
+           "methode": "Au moins deux familles parmi : radar fondamental de la fiche, signal technique (RSI, moyennes 50 jours et 40 semaines, plus haut 3 mois, volume), résultats dans les 14 jours, veille événements (réaction aux résultats confirmée, achats d'initiés groupés, dépêches inhabituelles). Sont écartés le cinquième des titres le plus exposé à une forte chute sur 2 semaines et ceux qui s'échangent à peine. Classement par nombre de familles puis par force des signaux. Ce n'est pas un conseil : une liste de titres à regarder de plus près."}
     p = os.path.join(data, "meta/scanner.json")
     anc = lire(p, {}) or {}
     hist = [h for h in (anc.get("hist") or []) if h.get("date") != auj][-19:]
@@ -194,14 +213,14 @@ def main():
         json.dump(out, f, ensure_ascii=False, separators=(",", ":"))
         f.write("\n")
     try:
-        n_suivi = suivi(data, auj, res[:15])
+        n_suivi = suivi(data, auj, res[:15], [x for x in ecartes if x["ecarte"] == "danger"][:10])
     except Exception as e:  # le suivi ne doit jamais empêcher le scanner
         n_suivi = "erreur " + str(e)
     try:
         n_arc = archive_agenda(data, auj)
     except Exception as e:  # l'archive de l'agenda ne doit jamais empêcher le scanner
         n_arc = "erreur " + str(e)
-    print(f"Scanner {auj} : {len(titres)} titres, {len(res)} avec au moins deux familles, retenus : " + ", ".join(x["t"] for x in out["retenus"]) + f" ; suivi : {n_suivi} ; archive agenda : {n_arc}")
+    print(f"Scanner {auj} : {len(titres)} titres, {len(res)} avec au moins deux familles, retenus : " + ", ".join(x["t"] for x in out["retenus"]) + f" ; écartés : {len(ecartes)} ; suivi : {n_suivi} ; archive agenda : {n_arc}")
 
 
 # ---------- Archive de l'Agenda (jours passés, affichés par « Voir les 30 derniers jours ») ----------
@@ -285,16 +304,16 @@ def lecture(x):
 
 
 def seances(data, t):
-    ch = lire(os.path.join(data, f"charts/{t}.json"), {}) or {}
+    ch = graphe(data, t)
     return [r for r in (ch.get("d") or []) if r and r[1] is not None and r[4] is not None]
 
 
-def suivi(data, auj, res):
+def suivi(data, auj, res, ecartes=()):
     p = os.path.join(data, "meta/suivi.json")
     S = lire(p, {}) or {}
     sig = S.get("signaux") or []
     vus = {x["id"] for x in sig}
-    for rang, x in enumerate(res):
+    for rang, x in enumerate(list(res) + list(ecartes)):
         if not x.get("coursAu"):
             continue
         k = x["t"] + "|" + x["coursAu"]
@@ -302,7 +321,7 @@ def suivi(data, auj, res):
             continue
         vus.add(k)
         sig.append({"id": k, "t": x["t"], "date": auj, "au": x["coursAu"], "dir": lecture(x), "fam": x["familles"],
-                    "ids": [g["id"] for g in x.get("signaux", [])], "rang": "retenu" if rang < 5 else "autre"})
+                    "ids": [g["id"] for g in x.get("signaux", [])], "rang": "ecarte" if x.get("ecarte") else "retenu" if rang < 5 else "autre", "dg": x.get("danger")})
     bench = {r[0]: r for r in seances(data, BENCH)}
     cache = {}
     for x in sig:
@@ -325,22 +344,27 @@ def suivi(data, auj, res):
                 continue
             r = (f[4] / e[1] - 1) * 100
             b = (bench[f[0]][4] / bench[e[0]][1] - 1) * 100
+            if h == 10:  # pire clôture des 10 séances contre le cours du signal : la chute que le tri du danger cherche à éviter
+                x["pire"] = round((min(r0[4] for r0 in d[i:i + 10]) / d[i - 1][4] - 1) * 100, 2) if i else None
             m[str(h)] = {"d": f[0], "r": round(r, 2), "b": round(b, 2), "x": round(r - b, 2)}
     sig = sig[-600:]
     stats = {}
     for h in HORIZONS:
-        for nom, filtre in (("tous", lambda x: True), ("retenus", lambda x: x["rang"] == "retenu"),
+        for nom, filtre in (("tous", lambda x: x["rang"] != "ecarte"), ("ecartes", lambda x: x["rang"] == "ecarte"), ("retenus", lambda x: x["rang"] == "retenu"),
                             ("hausse", lambda x: x["dir"] == 1), ("baisse", lambda x: x["dir"] == -1),
                             ("fond", lambda x: "fond" in x["fam"]), ("tech", lambda x: "tech" in x["fam"]), ("even", lambda x: "even" in x["fam"]),
                             ("veille", lambda x: "veille" in x["fam"]), ("pead", lambda x: any(i.startswith("pead") for i in x.get("ids", []))),
                             ("inities", lambda x: "inities" in x.get("ids", []))):
-            L = [x for x in sig if filtre(x) and str(h) in (x.get("m") or {})]
+            L = [x for x in sig if filtre(x) and (nom == "ecartes" or x["rang"] != "ecarte") and str(h) in (x.get("m") or {})]
             if not L:
                 continue
             ex = [x["m"][str(h)]["x"] * (x["dir"] or 1) for x in L]  # écart dans le sens de la lecture
             dirs = [v for x, v in zip(L, ex) if x["dir"]]
             stats.setdefault(str(h), {})[nom] = {"n": len(L), "ecart": round(sum(ex) / len(ex), 2),
                                                  "justes": round(100 * sum(1 for v in dirs if v > 0) / len(dirs)) if dirs else None}
+            P = [x["pire"] for x in L if x.get("pire") is not None] if h == 10 else []
+            if P:
+                stats[str(h)][nom]["chutes"] = round(100 * sum(1 for v in P if v <= -10) / len(P))
     S = {"maj": auj, "bench": BENCH, "horizons": list(HORIZONS), "signaux": sig, "stats": stats,
          "methode": "Entrée à l'ouverture de la séance qui suit le signal. Mesure à la clôture de la 1re, 5e et 10e séance, comparée à QQQ sur les mêmes séances. Écart dans le sens de la lecture du signal (haussière ou baissière) ; juste = écart favorable."}
     with open(p, "w", encoding="utf-8") as f:

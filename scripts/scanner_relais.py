@@ -2,14 +2,14 @@
 """Scanner dans GitHub Actions (8 déc. 2026, remplace le miroir Claude supprimé).
 
 Lit le dépôt privé de données en une archive par le relais du serveur Cloudflare (jeton OIDC de ce workflow, aucun secret),
-lance scripts/scanner.py dessus, puis réécrit par le même relais les trois fichiers qu'il produit :
-data/meta/scanner.json, data/meta/suivi.json, data/agenda/archive.json. Zéro IA.
+lance scripts/danger.py (cours du matin, risque de chute à 2 semaines) puis scripts/scanner.py dessus, et réécrit par le même relais
+les fichiers produits : data/meta/danger.json, data/danger/AAAA-MM-JJ.json (une photo par semaine), data/meta/scanner.json, data/meta/suivi.json, data/agenda/archive.json. Zéro IA.
 Usage : python3 scripts/scanner_relais.py [normal|essai]   (essai : calcule et affiche, n'écrit rien)
 """
-import base64, io, json, os, subprocess, sys, tarfile, tempfile, time, urllib.error, urllib.parse, urllib.request
+import base64, glob, io, json, os, subprocess, sys, tarfile, tempfile, time, urllib.error, urllib.parse, urllib.request
 
 SERVEUR = os.environ.get("DESK_SERVEUR", "https://desk-agenda.thibault-galzox-f8f.workers.dev").rstrip("/")
-FICHIERS = ["data/meta/pistes.json", "data/meta/scanner.json", "data/meta/suivi.json", "data/agenda/archive.json"]
+FICHIERS = ["data/meta/danger.json", "data/meta/pistes.json", "data/meta/scanner.json", "data/meta/suivi.json", "data/agenda/archive.json"]
 
 
 def jeton():
@@ -62,16 +62,23 @@ def main():
         t.extractall(dossier, filter="data")
     racine = os.path.join(dossier, os.listdir(dossier)[0])
     avant = {f: open(os.path.join(racine, f), "rb").read() if os.path.exists(os.path.join(racine, f)) else None for f in FICHIERS}
-    subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "scanner.py"), racine], check=True)
+    ici = os.path.dirname(os.path.abspath(__file__))
+    photos = set(glob.glob(os.path.join(racine, "data/danger/*.json")))
+    try:   # cours du matin et danger à 2 semaines, avant le scanner ; un échec laisse le scanner sur les graphiques gardés
+        subprocess.run([sys.executable, os.path.join(ici, "danger.py"), racine], check=True, timeout=1200)
+    except Exception as e:
+        print("::warning::danger : échec", e)
+    nouvelles = ["data/danger/" + os.path.basename(p) for p in glob.glob(os.path.join(racine, "data/danger/*.json")) if p not in photos]
+    subprocess.run([sys.executable, os.path.join(ici, "scanner.py"), racine], check=True)
     try:   # pistes du jour de l'Accueil (scripts/pistes.py), après le scanner ; un échec n'empêche pas d'écrire le scanner
         subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "pistes.py"), racine], check=True)
     except Exception as e:
         print("pistes : échec", e)
-    for f in FICHIERS:
+    for f in FICHIERS + nouvelles:   # photo de la semaine du danger : écrite une fois, jamais réécrite
         if not os.path.exists(os.path.join(racine, f)):
             print(f, ": absent"); continue
         apres = open(os.path.join(racine, f), "rb").read()
-        if apres == avant[f]:
+        if apres == avant.get(f):
             print(f, ": inchangé"); continue
         if mode != "normal":
             print(f, ": calculé (essai, non écrit),", len(apres), "octets"); continue

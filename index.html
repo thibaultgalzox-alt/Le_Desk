@@ -470,7 +470,7 @@ details.tp{position:relative}
     </div>
     <aside>
       <div class="card" hidden><h3>Ta watchlist publie bientôt</h3><div id="b-earn"><p class="muted">Calendrier en cours de chargement…</p></div></div>
-      <details class="tp" id="scan-card" data-k="scan-card"><summary><span class="tp-i" style="background:#1f8a5b">📡</span><span class="tp-x"><b>Scanner du soir</b><small>Après la clôture</small></span><span class="tp-c" aria-hidden="true"></span></summary><div class="tp-b"><div id="b-scan"><p class="muted">Le scanner passe chaque soir après la clôture.</p></div></div></details>
+      <details class="tp" id="scan-card" data-k="scan-card"><summary><span class="tp-i" style="background:#1f8a5b">📡</span><span class="tp-x"><b>Scanner</b><small>Chaque matin, risque de chute compris</small></span><span class="tp-c" aria-hidden="true"></span></summary><div class="tp-b"><div id="b-scan"><p class="muted">Le scanner passe chaque matin à 7h10, du lundi au samedi.</p></div></div></details>
       <details class="tp" id="init-card" data-k="init-card"><summary><span class="tp-i" style="background:#7a4fb5">🕵️</span><span class="tp-x"><b>Initiés groupés</b><small>Dépôts SEC du matin</small></span><span class="tp-c" aria-hidden="true"></span></summary><div class="tp-b"><div id="b-init"><p class="muted">Relevé chaque matin de semaine dans les dépôts de la SEC, avant l'ouverture de New York.</p></div></div></details>
       <details class="tp" id="veille-card" data-k="veille-card"><summary><span class="tp-i" style="background:#c27a1a">👀</span><span class="tp-x"><b>Veille événements</b><small>Relevé du soir</small></span><span class="tp-c" aria-hidden="true"></span></summary><div class="tp-b"><div id="b-veille"><p class="muted">Relevé chaque soir après la clôture de New York.</p></div></div></details>
       <div class="card" hidden><h3>Mouvements notables</h3><div id="b-movers"><p class="muted">Calculés à partir des graphiques stockés.</p></div></div>
@@ -1258,21 +1258,40 @@ function renderEarnWeek(){
 }
 // Scanner du soir (chantier 5) : calculé chaque soir par scripts/scanner.py dans data/meta/scanner.json
 let scanDoc=null,scanPlus=false;
+/* Danger à 2 semaines (data/meta/danger.json, scripts/danger.py, 29 déc. 2026) : trie le risque de forte chute, ne prédit aucun gain. Test : scripts/scanner_test/RESULTATS.md */
+let dgDoc=null,dgP=null;
+const DG_NOM=['','très faible','faible','moyen','élevé','très élevé'],DG_C=['','var(--up)','var(--up)','var(--warn)','var(--down)','var(--down)'];
+function dgLoad(){if(dgDoc)return Promise.resolve(dgDoc);if(dgP)return dgP;if(!db)return Promise.resolve(null);
+  dgP=db.doc('meta/danger').get().then(s=>{const d=s.exists?s.data():null;if(d&&d.items)dgDoc=d;return dgDoc}).catch(()=>null).finally(()=>{dgP=null});return dgP}
+const dgPt=n=>'<span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:'+DG_C[n]+';margin-right:5px"></span>';
+const DG_EU=/\.(?![A-CV]$)[A-Z]+$/;
+const dgTag=(n,sans)=>sans?'<span class="tag" title="Le test n\'a pas été concluant sur les titres européens">Risque non évalué</span>':n?'<span class="tag" title="Risque de perdre au moins 10 % en deux semaines">'+dgPt(n)+'Risque '+DG_NOM[n]+'</span>':'';
+async function dgBox(t){const b=$('#dg-box');if(!b)return;const D=await dgLoad();if(current!==t||!b.isConnected)return;const x=D&&(D.items[t]||D.items[libKey(t)]);
+  if(D&&DG_EU.test(libKey(t)||t)){b.innerHTML='<p class="small" style="margin:0 0 10px">Pas de niveau de risque de chute : la méthode a été testée sur les titres européens, et elle n\'y est pas assez fiable.</p>';return}
+  if(!x||days(D.au)<-7){b.innerHTML='';return}
+  const T=D.test||{},n=x[0];
+  b.innerHTML='<div class="card"><p style="margin:0"><b>'+dgPt(n)+'Risque de chute à deux semaines : '+DG_NOM[n]+'</b></p><p class="small" style="margin:6px 0 0">De 2020 à 2026, <b>'+fmt(T.chute10[n-1],0)+' titres américains sur 100</b> de ce niveau ont perdu au moins 10 % dans les deux semaines suivantes.'
+    +(x[3]?' Des résultats sont attendus dans les 14 jours, ce qui augmente ce risque.':'')+(x[4]?' Il s\'échange peu, donc entrer et sortir coûte plus cher.':'')
+    +' Cela mesure les secousses et non le sens : les titres les plus risqués peuvent aussi bondir.</p></div>'}
 const SCAN_FAM={fond:['Fondamental','Signal du radar de la fiche'],tech:['Technique','Signal sur le graphique'],even:['Événement','Résultats dans les 14 jours'],veille:['Veille','Réaction aux résultats, initiés ou dépêches']};
 function renderScan(d0){
   const box=$('#b-scan');if(!box)return;const d=d0||scanDoc;
-  if(!d||!d.retenus){box.innerHTML='<p class="muted">Le scanner passe chaque soir après la clôture. Premier passage ce soir.</p>';return}
+  if(!d||!d.retenus){box.innerHTML='<p class="muted">Le scanner passe chaque matin à 7h10, du lundi au samedi.</p>';return}
   const fam=f=>'<span class="tag" title="'+esc(SCAN_FAM[f][1])+'">'+esc(SCAN_FAM[f][0])+'</span>';
   const it=x=>'<div style="margin:0 0 12px"><div class="row" style="gap:6px;flex-wrap:wrap;align-items:center"><button class="chip" data-t="'+esc(x.t)+'">'+esc(x.t)+'</button><span class="small">'+esc(x.nom||'')+'</span></div>'
-    +'<div class="small" style="margin:4px 0 2px">'+x.familles.map(fam).join(' ')+'</div><p style="margin:2px 0">'+esc(x.raison)+'</p></div>';
+    +'<div class="small" style="margin:4px 0 2px">'+x.familles.map(fam).join(' ')+dgTag(x.danger,x.sansRisque)+'</div><p style="margin:2px 0">'+esc(x.raison)+'</p></div>';
   const n=d.retenus.length;
-  box.innerHTML='<p class="small muted" style="margin-top:0">'+esc(shortD(d.date))+' · '+d.titresScannes+' titres passés au crible</p>'
-    +(n?d.retenus.map(it).join(''):'<p>Aucun titre ne croise deux familles de signaux ce soir. C\'est une information aussi : rien ne presse.</p>')
-    +((d.autres||[]).length?'<details'+(scanPlus?' open':'')+' id="scan-plus"><summary class="small">'+d.autres.length+' autres titres à deux familles</summary>'+d.autres.map(x=>'<p class="small" style="margin:6px 0"><button class="chip" data-t="'+esc(x.t)+'">'+esc(x.t)+'</button> '+esc(x.raison)+'</p>').join('')+'</details>':'')
-    +suiviScanHtml()+mesureHtml()+retroHtml()+'<p class="small muted">Retenus : les titres où se croisent au moins deux familles (fondamental, technique, résultats proches, veille événements). Une piste à creuser, pas un conseil : ouvre la fiche, puis fais ta fiche de décision.</p>';
+  box.innerHTML='<p class="small muted" style="margin-top:0">'+esc(shortD(d.date))+' · '+d.titresScannes.toLocaleString('fr-FR')+' titres passés au crible'+(d.tri?(d.nEcartes?', '+d.nEcartes+' écarté'+(d.nEcartes>1?'s':''):''):d.tri===false?' · risque de chute non calculé aujourd\'hui, donc aucun tri':'')+'</p>'
+    +(n?d.retenus.map(it).join(''):'<p>Aucun titre gardé ne croise deux familles de signaux ce matin. C\'est une information aussi : rien ne presse.</p>')
+    +((d.autres||[]).length?'<details'+(scanPlus?' open':'')+' id="scan-plus"><summary class="small">'+d.autres.length+' autres titres à deux familles</summary>'+d.autres.map(x=>'<p class="small" style="margin:6px 0"><button class="chip" data-t="'+esc(x.t)+'">'+esc(x.t)+'</button> '+dgTag(x.danger,x.sansRisque)+esc(x.raison)+'</p>').join('')+'</details>':'')
+    +((d.ecartes||[]).length?'<details class="fc-more"><summary class="small">'+d.nEcartes+' titre'+(d.nEcartes>1?'s écartés':' écarté')+' malgré de bons signaux</summary><p class="small" style="margin:6px 0">Ces titres croisaient aussi deux familles, mais ils font partie du cinquième le plus exposé à une forte chute, ou s\'échangent trop peu.</p>'+d.ecartes.map(x=>'<p class="small" style="margin:6px 0"><button class="chip" data-t="'+esc(x.t)+'">'+esc(x.t)+'</button> '+(x.motif==='peu'?'<span class="tag">S\'échange trop peu</span>':dgTag(x.danger))+esc(x.raison)+'</p>').join('')+'</details>':'')
+    +scanTest(d)+suiviScanHtml()+mesureHtml()+retroHtml()+'<p class="small muted">Retenus : les titres où se croisent au moins deux familles (fondamental, technique, résultats proches, veille événements). Une piste à creuser, pas un conseil : ouvre la fiche, puis fais ta fiche de décision.</p>';
   const pl=$('#scan-plus');if(pl)pl.ontoggle=()=>{scanPlus=pl.open};
   retroBind(box);
 }
+function scanTest(d){return d.tri==null?'':'<details class="fc-more"><summary class="small">Ce que le scanner sait faire, et ce qu\'il ne sait pas faire</summary>'
+  +'<p class="small" style="margin:6px 0"><b>Il repère les titres dangereux.</b> Dans un test à l\'aveugle sur 4 500 sociétés américaines, de 2020 à 2026, 41 % des titres du cinquième écarté ont perdu au moins 10 % en deux semaines, contre 12 % des autres. Le classement a tenu chaque année, mais pendant un krach presque tout chute, y compris les titres jugés calmes. Sur les titres européens, le test n\'a pas été assez concluant : ils apparaissent donc sans niveau de risque.</p>'
+  +'<p class="small" style="margin:6px 0"><b>Il ne repère pas les gagnants.</b> Le 29 décembre 2026, 17 nouvelles façons de choisir des titres pour deux semaines ont été essayées, et aucune ne bat le Nasdaq 100 une fois les frais payés. La liste sert donc à savoir quoi regarder, pas à savoir ce qui va monter.</p></details>'}
 async function renderMovers(){
   const box=$('#b-movers');const ts=cIdx?Object.keys(cIdx):[];if(!ts.length){box.innerHTML='<p class="muted">Pas encore de graphiques stockés.</p>';return}
   const rows=ts.map(t=>({t,...cIdx[t]})).filter(r=>r.ch!=null);
@@ -1983,6 +2002,7 @@ function renderTitre(t,it,C,F){whyFor='';
   $('#t-body').innerHTML=`
   ${titreHead(t,it,nm,A)}
   <div id="et-box"></div>
+  <div id="dg-box"></div>
   <div id="con-st"></div>
   <div id="id-st"></div>
   <div id="why-box"></div>
@@ -2002,7 +2022,7 @@ function renderTitre(t,it,C,F){whyFor='';
   if(sub==='tv')renderTV(t);
   ficheLive(t);
   $('#dec-go').onclick=e=>decision(t,e.target);
-  rxTitre(t);renderGraph(t,C,A,isMkt);renderFondTab(t,F,A,isMkt);renderThese(t,F,A);renderHist(t);renderCons(t,isMkt,it);if(window.conRendre)conRendre(t);if(window.etRendre)etRendre(t);if(window.idBande)idBande($('#id-st'),t);
+  rxTitre(t);renderGraph(t,C,A,isMkt);renderFondTab(t,F,A,isMkt);renderThese(t,F,A);renderHist(t);renderCons(t,isMkt,it);if(window.conRendre)conRendre(t);if(window.etRendre)etRendre(t);dgBox(t);if(window.idBande)idBande($('#id-st'),t);
 }
 function renderGraph(t,C,A,isMkt){
   const box=$('#sub-graph');
@@ -3043,7 +3063,7 @@ $('#cfg-show')&&($('#cfg-show').onclick=e=>{const f=[...document.querySelectorAl
     let k=0;M.forEach((m,i)=>{const c=document.querySelector(m[2]);if(c&&c.getBoundingClientRect().top<=140)k=i});bs.forEach((b,i)=>b.classList.toggle('act',i===k))}
   bs.forEach((b,i)=>b.onclick=()=>{const c=document.querySelector(M[i][2]);if(c&&c.tagName==='DETAILS')c.open=true;if(c)c.scrollIntoView({behavior:'smooth',block:'start'})});
   addEventListener('scroll',()=>setTimeout(maj,0),{passive:true});addEventListener('hashchange',()=>setTimeout(maj,50));setInterval(maj,1000);setTimeout(maj,300)})();
-const DESK_VER='2026-12-29 b';
+const DESK_VER='2026-12-29 d';
 if('serviceWorker' in navigator&&location.protocol==='https:'){
   const hadCtl=!!navigator.serviceWorker.controller;let reloaded=false;
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadCtl&&!reloaded){reloaded=true;location.reload()}});
@@ -3583,8 +3603,8 @@ function suiviScanHtml(){const S=suiviDoc&&suiviDoc.stats||{};const hs=HZ_IDEE.f
   if(!hs.length)return'<p class="small muted">Suivi des signaux lancé le 3 déc. : '+(nSig?nSig+' signaux notés. ':'')+'Chaque signal est mesuré à J+1, J+5 et J+10 contre QQQ, entrée à l\'ouverture du lendemain. Premiers résultats après la prochaine séance.</p>';
   const row=(lab,x)=>x?'<tr><td>'+lab+'</td><td class="num">'+x.n+'</td><td class="num '+cls(x.ecart)+'">'+pct(x.ecart,2)+'</td><td class="num">'+(x.justes!=null?x.justes+' %':'n.d.')+'</td></tr>':'';
   return'<details class="fc-more"><summary class="small">Le scanner bat-il le marché ? '+hs.map(h=>'J+'+h+' <b class="'+cls(S[h].tous.ecart)+'">'+pct(S[h].tous.ecart,1)+'</b>').join(' · ')+'</summary><div class="scroll"><table class="tbl"><thead><tr><th>Signaux</th><th class="num">Mesures</th><th class="num">Écart vs QQQ</th><th class="num">Justes</th></tr></thead><tbody>'
-    +hs.map(h=>'<tr><td colspan="4"><b>J+'+h+'</b></td></tr>'+row('Tous',S[h].tous)+row('Les 5 retenus',S[h].retenus)+row('Lecture haussière',S[h].hausse)+row('Lecture baissière',S[h].baisse)+row('Avec fondamental',S[h].fond)+row('Avec technique',S[h].tech)+row('Avec résultats proches',S[h].even)+row('Avec veille événements',S[h].veille)+row('Dérive après résultats',S[h].pead)+row('Achats d\'initiés',S[h].inities)).join('')
-    +'</tbody></table></div><p class="small muted">'+esc(suiviDoc.methode||'')+' Il faut des dizaines de mesures avant de conclure : un écart sur 10 signaux peut être du hasard.</p></details>'}
+    +hs.map(h=>'<tr><td colspan="4"><b>J+'+h+'</b></td></tr>'+row('Tous',S[h].tous)+row('Les 5 retenus',S[h].retenus)+row('Lecture haussière',S[h].hausse)+row('Lecture baissière',S[h].baisse)+row('Avec fondamental',S[h].fond)+row('Avec technique',S[h].tech)+row('Avec résultats proches',S[h].even)+row('Avec veille événements',S[h].veille)+row('Dérive après résultats',S[h].pead)+row('Achats d\'initiés',S[h].inities)+row('Écartés pour leur risque',S[h].ecartes)).join('')
+    +'</tbody></table></div>'+(S[10]&&S[10].ecartes&&S[10].ecartes.chutes!=null&&S[10].tous.chutes!=null?'<p class="small">En dix séances, '+S[10].tous.chutes+' % des titres gardés et '+S[10].ecartes.chutes+' % des titres écartés sont passés au moins 10 % sous leur cours de départ.</p>':'')+'<p class="small muted">'+esc(suiviDoc.methode||'')+' Il faut des dizaines de mesures avant de conclure : un écart sur 10 signaux peut être du hasard.</p></details>'}
 
 /* ---------- mesure honnête (data/meta/mesure.json, calculée chaque matin par scripts/mesure.py dans GitHub Actions) ----------
    Portefeuilles fictifs du scanner, des idées et des initiés : rapport QuantStats contre QQQ et décomposition par facteurs Ken French. */

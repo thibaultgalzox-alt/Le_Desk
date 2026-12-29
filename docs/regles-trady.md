@@ -49,7 +49,7 @@ Fiche unique, rédigée le 18 déc. 2026 à partir du lisez-moi, de la mémoire 
 9. Ordre des cartes d'un jour (demandé par tHIBS le 22 déc. 2026) : ce qui est tombé dans la nuit (de 0h à 6h, heure de Paris) est toujours tout en haut, dans l'ordre des heures ; ensuite 3/3, 2/3, 1/3, puis l'heure. Une carte sans heure sûre garde sa place.
 
 ## 6. Scanner, initiés, mesure honnête
-1. Scanner : GitHub Actions 7h10, du lundi au samedi, sans IA. Initiés groupés : 11h20 et 13h50 en semaine (formulaire 4, achats code P, au moins 10 k$, hors plans 10b5-1, grappe de 30 jours). Mesure honnête : 7h30 du mardi au samedi. Le veilleur du journal : toutes les 5 min de 8h à 22h30, puis jusqu'à 4h.
+1. Scanner : GitHub Actions 7h10, du lundi au samedi, sans IA. Avant lui, danger.py écarte le cinquième des titres le plus exposé à une chute de 10 % en 2 semaines ; afficher un niveau de risque, jamais une chance exacte ni un gain attendu. Initiés groupés : 11h20 et 13h50 en semaine (formulaire 4, achats code P, au moins 10 k$, hors plans 10b5-1, grappe de 30 jours). Mesure honnête : 7h30 du mardi au samedi. Le veilleur du journal : toutes les 5 min de 8h à 22h30, puis jusqu'à 4h.
 2. Ce sont des radars d'information, sans promesse : les tests à l'aveugle les ont déclarés non prouvés après frais. Pistes de l'Accueil EN PAUSE jusqu'à ce que tHIBS dise de les remettre (lui rappeler).
 3. Tout test de signal : seuils fixés avant, sans regarder le futur, frais 0,6 %, correction Benjamini-Hochberg, contre un indice bas coût comme référence.
 4. Notifications : seulement Firebase (FCM) ; Web Push coupé. Alerte initiés seulement pour PDG, dir. financier ou au moins 3 initiés.
