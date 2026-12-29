@@ -44,7 +44,7 @@ h = change(h, '<link rel="preconnect" href="https://fonts.googleapis.com">\n', '
 h = h.replace(/<link href="https:\/\/fonts\.googleapis\.com[^>]*>\n/, () => ''); if (h.includes('fonts.googleapis.com')) throw new Error('Polices Google encore présentes');
 h = change(h, 'https://cdn.jsdelivr.net/npm/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js', 'graphiques.js');
 h = change(h, "if('serviceWorker' in navigator&&location.protocol==='https:'){", 'if(false){');                       // l'appli embarque déjà ses fichiers
-h = change(h, 'Bonjour Thibault,', 'Bonjour,', '+');
+h = change(h, 'Bonjour Thibault,', 'Bonjour', '+');
 h = change(h, "Le lecteur est étudiant en master finance et investit lui-même (semis, tech, logiciel, biotech, quantique, énergie de l'IA).", 'Le lecteur apprend la finance.');
 h = change(h, "(nsc==null?'–':nsc)+' · '+(nin==null?'–':nin),'titres · signaux'", "OFFRE.rang()<2?'Découvrir':(nsc==null?'–':nsc)+' · '+(nin==null?'–':nin),OFFRE.rang()<2?'avec TRADY Pro':'titres · signaux'");
 h = change(h, 'Claude réfléchit…', "L’assistant réfléchit…");

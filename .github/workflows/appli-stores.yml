@@ -69,9 +69,10 @@ jobs:
           cp appli-stores/android/app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/trady-essai.apk"
           gh release upload stores-essai "$RUNNER_TEMP/trady-essai.apk" /tmp/android.png --clobber
   iphone:
-    runs-on: macos-26
+    runs-on: macos-15   # macos-26 reste souvent sans machine libre ; Xcode 26, exigé par Apple, est aussi installé ici
     timeout-minutes: 40
     steps:
+      - run: sudo xcode-select -s "$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)" && xcodebuild -version
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: '22' }
@@ -87,17 +88,24 @@ jobs:
       - name: Ouvrir l'appli dans le simulateur
         if: ${{ !inputs.envoyer }}
         run: |
-          ID=$(xcrun simctl list devices available | grep -m1 'iPhone' | grep -oE '[0-9A-F-]{36}')
-          xcrun simctl boot "$ID" && xcrun simctl bootstatus "$ID" -b
-          xcrun simctl install "$ID" "$RUNNER_TEMP/dd/Build/Products/Debug-iphonesimulator/App.app"
-          xcrun simctl launch "$ID" io.github.thibaultgalzox.trady && sleep 25
-          xcrun simctl io "$ID" screenshot "$RUNNER_TEMP/iphone.png"
-      - uses: actions/upload-artifact@v4
-        if: ${{ !inputs.envoyer }}
-        with: { name: trady-iphone-ecran, path: '${{ runner.temp }}/iphone.png' }
+          xcrun simctl list devices available | grep iPhone
+          ID=$(xcrun simctl list devices available | grep -E 'iPhone 1[5-9]' | tail -1 | grep -oE '[0-9A-F-]{36}')
+          APP="$RUNNER_TEMP/dd/Build/Products/Debug-iphonesimulator/App.app"
+          xcrun simctl boot "$ID" && xcrun simctl bootstatus "$ID" -b | tail -1
+          cp "$APP/public/index.html" "$RUNNER_TEMP/index.html"
+          # un écran par passage : la page copiée dans l'appli d'essai s'ouvre directement au bon endroit
+          for V in jour offres biblio apprendre; do
+            { printf "<script>location.hash='%s'</script>" "$V"; cat "$RUNNER_TEMP/index.html"; } > "$APP/public/index.html"
+            sed -i '' "1s#^\(<script>[^<]*</script>\)\(<!doctype html>\)#\2\1#" "$APP/public/index.html"
+            xcrun simctl install "$ID" "$APP"
+            xcrun simctl launch --terminate-running-process "$ID" io.github.thibaultgalzox.trady; sleep 25
+            xcrun simctl io "$ID" screenshot "$RUNNER_TEMP/iphone-$V.png"
+          done
+          xcrun simctl spawn "$ID" launchctl list | grep trady
+          mv "$RUNNER_TEMP/iphone-jour.png" "$RUNNER_TEMP/iphone.png"
       - if: ${{ !inputs.envoyer }}
         env: { GH_TOKEN: '${{ github.token }}' }
-        run: gh release upload stores-essai "$RUNNER_TEMP/iphone.png" --repo "$GITHUB_REPOSITORY" --clobber
+        run: gh release upload stores-essai "$RUNNER_TEMP"/iphone*.png --repo "$GITHUB_REPOSITORY" --clobber
       - name: Signer et envoyer à App Store Connect
         if: inputs.envoyer
         working-directory: appli-stores/ios/App
