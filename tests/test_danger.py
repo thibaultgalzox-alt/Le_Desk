@@ -36,14 +36,16 @@ class Danger(unittest.TestCase):
     def test_scanner_ecarte(self):
         base = tempfile.mkdtemp(); d = os.path.join(base, "data")
         sig = [{"id": "accel", "titre": "Croissance", "texte": ""}, {"id": "valo", "titre": "Bas", "texte": ""}]
-        it = {t: {"nom": t, "signaux": sig, "fiable": True, "type": "action"} for t in ("SUR", "RISQ", "PETIT")}
+        it = {t: {"nom": t, "signaux": sig, "fiable": True, "type": "action"} for t in ("SUR", "RISQ", "PETIT", "EU.PA", "PEU.L")}
         D.ecrire(os.path.join(d, "meta/libIndex.json"), {"items": it})
         D.ecrire(os.path.join(d, "cache/cal2.json"), {"rows": [{"s": t, "d": "2027-01-04"} for t in it]})
-        D.ecrire(os.path.join(d, "meta/danger.json"), {"au": "2026-12-28", "items": {"SUR": [2, 5.0, 0, 1, 0], "RISQ": [5, 45.0, 1, 1, 0], "PETIT": [2, 5.0, 0, 1, 1]}})
+        D.ecrire(os.path.join(d, "meta/danger.json"), {"au": "2026-12-28", "items": {"SUR": [2, 5.0, 0, 1, 0], "RISQ": [5, 45.0, 1, 1, 0], "PETIT": [2, 5.0, 0, 1, 1]}, "hors": {"EU.PA": 0, "PEU.L": 1}})
         sys.argv = ["scanner.py", base, "2026-12-29"]; S.main()
         o = json.load(open(os.path.join(d, "meta/scanner.json")))
-        self.assertEqual([x["t"] for x in o["retenus"]], ["SUR"])
-        self.assertEqual({x["t"] for x in o["ecartes"]}, {"RISQ", "PETIT"})
+        self.assertEqual([x["t"] for x in o["retenus"]], ["EU.PA", "SUR"])
+        self.assertEqual({x["t"] for x in o["ecartes"]}, {"RISQ", "PETIT", "PEU.L"})
+        self.assertEqual([x["t"] for x in o["retenus"] if x["sansRisque"]], ["EU.PA"])
+        self.assertEqual([bool(D.EUROPE.search(t)) for t in ("AIR.PA", "AZN.L", "BRK.B", "BIO.B", "NVDA")], [True, True, False, False, False])
 
 
 if __name__ == "__main__":

@@ -25,5 +25,16 @@ le scanner utilise pour écarter ; l'appli montre un niveau et ce qui est arriv�
 Sociétés disparues comprises (cours SEC, 2020 à 2026) : même ordre, de 3,0 % de chutes (cinquième calme) à 26,7 % (dangereux), un cours tous les 15 jours environ.
 
 ## Limites
-Titres américains seulement. Volatilité = secousses, pas sens. Univers principal sans les sociétés disparues. Coefficients figés dans scripts/danger.py (appris jusqu'à fin 2025).
+Volatilité = secousses, pas sens. Univers principal sans les sociétés disparues. Coefficients figés dans scripts/danger.py (appris jusqu'à fin 2025).
 Preuve suivante : le suivi réel (data/danger, une photo par semaine ; signaux « écartés » dans meta/suivi.json).
+
+## Titres européens : barre NON atteinte, niveau retiré (29 déc., 13h)
+521 titres assez échangés (sur 748), 682 710 cas, janvier 2020 au 11 déc. 2026, coefficients américains tels quels, volatilité seule.
+- AUC globale 0,666 pour 0,70 exigés : RATÉ. C'est le critère qui décide du retrait, fixé avant de télécharger l'historique.
+- Classement du jour : AUC de 0,69 (2022) à 0,79 (2024), barre de 0,65 tenue chaque année. Cinquième dangereux 16,6 % de chutes contre 5,6 % pour les autres,
+  au moins deux fois plus chaque année (le plus juste : 2020, 24,6 % contre 11,9 %). Tenus.
+- Autres critères de D : AUC par année sous 0,65 en 2020 (0,49) et 2022 (0,62) ; dernier dixième annoncé 24,5 %, observé 18,8 % (écart d'un peu moins d'un quart, tenu).
+- Le classement existe donc aussi en Europe, mais moins net, et les niveaux élevés y exagèrent le risque (niveau 5 : 41,7 % annoncés, 29,0 % observés).
+- Conséquence : plus de niveau pour ces titres, le scanner les montre avec « Risque non évalué », et le cinquième écarté se calcule sur les seuls titres américains.
+- Limites : sociétés cotées aujourd'hui seulement ; effet des résultats non testé en Europe, faute de dates passées gratuites.
+Une relance devrait apprendre des coefficients européens et se juger sur des données futures : 2020 à 2026 est maintenant connu pour l'Europe.

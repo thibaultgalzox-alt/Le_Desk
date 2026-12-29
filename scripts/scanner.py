@@ -150,6 +150,7 @@ def main():
     DG = lire(os.path.join(data, "meta/danger.json"), {}) or {}
     # un danger de plus de 5 jours ne vaut plus rien : le scanner repasse alors sans tri, et le dit
     dg = DG.get("items") or {} if (DG.get("au") or "") >= (datetime.date.fromisoformat(auj) - datetime.timedelta(days=5)).isoformat() else {}
+    hors = (DG.get("hors") or {}) if dg else {}   # titres européens : aucun niveau de risque, le test n'a pas atteint la barre
     noms = {i["t"]: i.get("n") for s in wl.get("sections", []) for i in s.get("items", [])}
     titres = sorted(set(idx) | {os.path.basename(p)[:-5] for p in glob.glob(os.path.join(data, "charts/*.json"))}
                     | set(V.get("ins") or {}) | {t for t, r in (V.get("res") or {}).items() if (r.get("px") or {}).get("sig")})
@@ -195,12 +196,12 @@ def main():
                     "e50": info.get("e50"), "e200": info.get("e200"), "coursAu": info.get("d"), "verif": (fiche.get("verif") or {}).get("statut"),
                     "fiable": fiche.get("fiable"), "type": fiche.get("type"),
                     "danger": dg[t][0] if t in dg else None,
-                    "ecarte": None if not dg else "inconnu" if t not in dg else "peu" if dg[t][4] else "danger" if dg[t][2] else None})
+                    "sansRisque": t in hors, "ecarte": None if not dg else ("peu" if hors[t] else None) if t in hors else "inconnu" if t not in dg else "peu" if dg[t][4] else "danger" if dg[t][2] else None})
     res.sort(key=lambda x: (-len(x["familles"]), -x["points"], x["t"]))
     tous, res = res, [x for x in res if not x["ecarte"]]
     ecartes = [x for x in tous if x["ecarte"] in ("danger", "peu")]
     out = {"date": auj, "genereA": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"),
-           "titresScannes": len(titres), "avecCours": vus, "retenus": res[:5], "autres": [{"t": x["t"], "raison": x["raison"], "danger": x["danger"]} for x in res[5:15]],
+           "titresScannes": len(titres), "avecCours": vus, "retenus": res[:5], "autres": [{"t": x["t"], "raison": x["raison"], "danger": x["danger"], "sansRisque": x["sansRisque"]} for x in res[5:15]],
            "tri": bool(dg), "nEcartes": len(ecartes), "ecartes": [{"t": x["t"], "nom": x["nom"], "raison": x["raison"], "danger": x["danger"], "motif": x["ecarte"]} for x in ecartes[:10]],
            "methode": "Au moins deux familles parmi : radar fondamental de la fiche, signal technique (RSI, moyennes 50 jours et 40 semaines, plus haut 3 mois, volume), résultats dans les 14 jours, veille événements (réaction aux résultats confirmée, achats d'initiés groupés, dépêches inhabituelles). Sont écartés le cinquième des titres le plus exposé à une forte chute sur 2 semaines et ceux qui s'échangent à peine. Classement par nombre de familles puis par force des signaux. Ce n'est pas un conseil : une liste de titres à regarder de plus près."}
     p = os.path.join(data, "meta/scanner.json")

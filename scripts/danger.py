@@ -14,7 +14,7 @@ Test à l'aveugle : scripts/scanner_test/REGLES.md et RESULTATS.md. Le tri tient
 est trop bas pendant un krach. L'appli montre donc le niveau et ce qui est arrivé aux titres de ce niveau, pas une chance exacte.
 Ce n'est PAS une prévision de baisse : un titre dangereux peut aussi beaucoup monter.
 """
-import datetime, glob, json, math, os, sys, threading, time, urllib.error, urllib.parse, urllib.request
+import datetime, glob, json, math, os, re, sys, threading, time, urllib.error, urllib.parse, urllib.request
 from concurrent.futures import ThreadPoolExecutor
 
 COEF = {"v": 1.71956, "ev": 0.58448, "vev": -0.34349, "c": -2.16747}   # avec date de résultats connue
@@ -27,6 +27,7 @@ TEST = {"du": "2020-01", "au": "2026-12", "chute10": [3.6, 5.4, 11.7, 26.1, 43.1
 PART_ECARTEE = 0.20       # le cinquième le plus dangereux de l'univers du jour (règle testée)
 LIQ_MIN = 1e6             # dollars échangés par jour, moyenne 20 séances
 USD = {"USD": 1, "EUR": 1.1, "GBP": 1.3, "GBp": .013, "CHF": 1.2, "DKK": .15, "SEK": .1, "NOK": .1, "CAD": .72}  # ordre de grandeur, pour le seuil de liquidité seulement
+EUROPE = re.compile(r"\.(?![A-CV]$)[A-Z]+$")   # AIR.PA, AZN.L... : test du 29 déc. 2026 sous la barre fixée d'avance (AUC 0,67), donc aucun niveau
 TYPES_NON = ("dette", "fonds_ferme", "fiducie")
 
 
@@ -157,7 +158,7 @@ def suivi(data, cours):
     for p in sorted(glob.glob(os.path.join(data, "danger/*.json"))):
         S = lire(p) or {}; n0 = tri["ecartes"][0] + tri["gardes"][0]; prem = prem or S.get("au")
         for t, x in (S.get("items") or {}).items():
-            C = cours.get(t)
+            C = None if EUROPE.search(t) else cours.get(t)   # la première photo contenait encore des titres européens
             c = chute(C["adj"], [r[0] for r in C["d"]], S["au"]) if C else None
             if c is None:
                 continue
@@ -190,13 +191,15 @@ def main():
     if len(cours) < .6 * len(titres):
         raise SystemExit("trop de cours manquants : danger et signaux graphiques du jour laissés tels quels")
     au = max((c["d"][-1][0] for c in cours.values()), key=lambda d: sum(c["d"][-1][0] == d for c in cours.values())) if cours else None
-    items = {}
+    items, hors = {}, {}
     for t, c in cours.items():
         c["w"] = semaines(c["d"]); c["t"] = t
         ecrire(os.path.join(base, "_cours", t + ".json"), c)
         # cours figé depuis plus de 5 jours (radiation, suspension) ou fonds indiciel : pas de note
         if t == "QQQ" or (idx.get(t) or {}).get("type") == "etf" or c["d"][-1][0] < (datetime.date.fromisoformat(au) - datetime.timedelta(days=5)).isoformat():
             continue
+        if EUROPE.search(t):
+            hors[t] = int(liquidite(c["d"], c["dev"]) < LIQ_MIN); continue
         v = vol60(c["adj"])
         if v is None or v < .001:
             continue
@@ -217,7 +220,7 @@ def main():
     n = [sum(x[0] == k for x in I.values()) for k in range(1, 6)]
     ecrire(os.path.join(data, "meta/danger.json"), {
         "au": au, "maj": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"), "seuil": round(seuil * 100, 1), "noms": NOMS, "test": TEST,
-        "compte": n, "suivi": suivi(data, cours), "items": I,
+        "compte": n, "suivi": suivi(data, cours), "items": I, "hors": hors,   # hors : titres européens sans niveau, 1 si trop peu échangé
         "methode": "Volatilité des 60 dernières séances et résultats attendus dans les 14 jours. Chute : une clôture au moins 10 % plus bas dans les 10 séances."})
     print(f"Danger au {au} : {len(I)} titres, par niveau {n}, écartés à partir de {seuil * 100:.1f} %")
 

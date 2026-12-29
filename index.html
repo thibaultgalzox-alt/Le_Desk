@@ -1264,12 +1264,14 @@ const DG_NOM=['','très faible','faible','moyen','élevé','très élevé'],DG_C
 function dgLoad(){if(dgDoc)return Promise.resolve(dgDoc);if(dgP)return dgP;if(!db)return Promise.resolve(null);
   dgP=db.doc('meta/danger').get().then(s=>{const d=s.exists?s.data():null;if(d&&d.items)dgDoc=d;return dgDoc}).catch(()=>null).finally(()=>{dgP=null});return dgP}
 const dgPt=n=>'<span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:'+DG_C[n]+';margin-right:5px"></span>';
-const dgTag=n=>n?'<span class="tag" title="Risque de perdre au moins 10 % en deux semaines">'+dgPt(n)+'Risque '+DG_NOM[n]+'</span>':'';
+const DG_EU=/\.(?![A-CV]$)[A-Z]+$/;
+const dgTag=(n,sans)=>sans?'<span class="tag" title="Le test n\'a pas été concluant sur les titres européens">Risque non évalué</span>':n?'<span class="tag" title="Risque de perdre au moins 10 % en deux semaines">'+dgPt(n)+'Risque '+DG_NOM[n]+'</span>':'';
 async function dgBox(t){const b=$('#dg-box');if(!b)return;const D=await dgLoad();if(current!==t||!b.isConnected)return;const x=D&&(D.items[t]||D.items[libKey(t)]);
+  if(D&&DG_EU.test(libKey(t)||t)){b.innerHTML='<p class="small" style="margin:0 0 10px">Pas de niveau de risque de chute : la méthode a été testée sur les titres européens, et elle n\'y est pas assez fiable.</p>';return}
   if(!x||days(D.au)<-7){b.innerHTML='';return}
-  const T=D.test||{},n=x[0],eu=/\.(?![A-CV]$)[A-Z]+$/.test(libKey(t)||t);
+  const T=D.test||{},n=x[0];
   b.innerHTML='<div class="card"><p style="margin:0"><b>'+dgPt(n)+'Risque de chute à deux semaines : '+DG_NOM[n]+'</b></p><p class="small" style="margin:6px 0 0">De 2020 à 2026, <b>'+fmt(T.chute10[n-1],0)+' titres américains sur 100</b> de ce niveau ont perdu au moins 10 % dans les deux semaines suivantes.'
-    +(x[3]?' Des résultats sont attendus dans les 14 jours, ce qui augmente ce risque.':'')+(x[4]?' Il s\'échange peu, donc entrer et sortir coûte plus cher.':'')+(eu?' Ce test ne portait pas sur les titres européens.':'')
+    +(x[3]?' Des résultats sont attendus dans les 14 jours, ce qui augmente ce risque.':'')+(x[4]?' Il s\'échange peu, donc entrer et sortir coûte plus cher.':'')
     +' Cela mesure les secousses et non le sens : les titres les plus risqués peuvent aussi bondir.</p></div>'}
 const SCAN_FAM={fond:['Fondamental','Signal du radar de la fiche'],tech:['Technique','Signal sur le graphique'],even:['Événement','Résultats dans les 14 jours'],veille:['Veille','Réaction aux résultats, initiés ou dépêches']};
 function renderScan(d0){
@@ -1277,18 +1279,18 @@ function renderScan(d0){
   if(!d||!d.retenus){box.innerHTML='<p class="muted">Le scanner passe chaque matin à 7h10, du lundi au samedi.</p>';return}
   const fam=f=>'<span class="tag" title="'+esc(SCAN_FAM[f][1])+'">'+esc(SCAN_FAM[f][0])+'</span>';
   const it=x=>'<div style="margin:0 0 12px"><div class="row" style="gap:6px;flex-wrap:wrap;align-items:center"><button class="chip" data-t="'+esc(x.t)+'">'+esc(x.t)+'</button><span class="small">'+esc(x.nom||'')+'</span></div>'
-    +'<div class="small" style="margin:4px 0 2px">'+x.familles.map(fam).join(' ')+dgTag(x.danger)+'</div><p style="margin:2px 0">'+esc(x.raison)+'</p></div>';
+    +'<div class="small" style="margin:4px 0 2px">'+x.familles.map(fam).join(' ')+dgTag(x.danger,x.sansRisque)+'</div><p style="margin:2px 0">'+esc(x.raison)+'</p></div>';
   const n=d.retenus.length;
   box.innerHTML='<p class="small muted" style="margin-top:0">'+esc(shortD(d.date))+' · '+d.titresScannes.toLocaleString('fr-FR')+' titres passés au crible'+(d.tri?(d.nEcartes?', '+d.nEcartes+' écarté'+(d.nEcartes>1?'s':''):''):d.tri===false?' · risque de chute non calculé aujourd\'hui, donc aucun tri':'')+'</p>'
     +(n?d.retenus.map(it).join(''):'<p>Aucun titre gardé ne croise deux familles de signaux ce matin. C\'est une information aussi : rien ne presse.</p>')
-    +((d.autres||[]).length?'<details'+(scanPlus?' open':'')+' id="scan-plus"><summary class="small">'+d.autres.length+' autres titres à deux familles</summary>'+d.autres.map(x=>'<p class="small" style="margin:6px 0"><button class="chip" data-t="'+esc(x.t)+'">'+esc(x.t)+'</button> '+dgTag(x.danger)+esc(x.raison)+'</p>').join('')+'</details>':'')
+    +((d.autres||[]).length?'<details'+(scanPlus?' open':'')+' id="scan-plus"><summary class="small">'+d.autres.length+' autres titres à deux familles</summary>'+d.autres.map(x=>'<p class="small" style="margin:6px 0"><button class="chip" data-t="'+esc(x.t)+'">'+esc(x.t)+'</button> '+dgTag(x.danger,x.sansRisque)+esc(x.raison)+'</p>').join('')+'</details>':'')
     +((d.ecartes||[]).length?'<details class="fc-more"><summary class="small">'+d.nEcartes+' titre'+(d.nEcartes>1?'s écartés':' écarté')+' malgré de bons signaux</summary><p class="small" style="margin:6px 0">Ces titres croisaient aussi deux familles, mais ils font partie du cinquième le plus exposé à une forte chute, ou s\'échangent trop peu.</p>'+d.ecartes.map(x=>'<p class="small" style="margin:6px 0"><button class="chip" data-t="'+esc(x.t)+'">'+esc(x.t)+'</button> '+(x.motif==='peu'?'<span class="tag">S\'échange trop peu</span>':dgTag(x.danger))+esc(x.raison)+'</p>').join('')+'</details>':'')
     +scanTest(d)+suiviScanHtml()+mesureHtml()+retroHtml()+'<p class="small muted">Retenus : les titres où se croisent au moins deux familles (fondamental, technique, résultats proches, veille événements). Une piste à creuser, pas un conseil : ouvre la fiche, puis fais ta fiche de décision.</p>';
   const pl=$('#scan-plus');if(pl)pl.ontoggle=()=>{scanPlus=pl.open};
   retroBind(box);
 }
 function scanTest(d){return d.tri==null?'':'<details class="fc-more"><summary class="small">Ce que le scanner sait faire, et ce qu\'il ne sait pas faire</summary>'
-  +'<p class="small" style="margin:6px 0"><b>Il repère les titres dangereux.</b> Dans un test à l\'aveugle sur 4 500 sociétés américaines, de 2020 à 2026, 41 % des titres du cinquième écarté ont perdu au moins 10 % en deux semaines, contre 12 % des autres. Le classement a tenu chaque année, mais pendant un krach presque tout chute, y compris les titres jugés calmes.</p>'
+  +'<p class="small" style="margin:6px 0"><b>Il repère les titres dangereux.</b> Dans un test à l\'aveugle sur 4 500 sociétés américaines, de 2020 à 2026, 41 % des titres du cinquième écarté ont perdu au moins 10 % en deux semaines, contre 12 % des autres. Le classement a tenu chaque année, mais pendant un krach presque tout chute, y compris les titres jugés calmes. Sur les titres européens, le test n\'a pas été assez concluant : ils apparaissent donc sans niveau de risque.</p>'
   +'<p class="small" style="margin:6px 0"><b>Il ne repère pas les gagnants.</b> Le 29 décembre 2026, 17 nouvelles façons de choisir des titres pour deux semaines ont été essayées, et aucune ne bat le Nasdaq 100 une fois les frais payés. La liste sert donc à savoir quoi regarder, pas à savoir ce qui va monter.</p></details>'}
 async function renderMovers(){
   const box=$('#b-movers');const ts=cIdx?Object.keys(cIdx):[];if(!ts.length){box.innerHTML='<p class="muted">Pas encore de graphiques stockés.</p>';return}
@@ -3061,7 +3063,7 @@ $('#cfg-show')&&($('#cfg-show').onclick=e=>{const f=[...document.querySelectorAl
     let k=0;M.forEach((m,i)=>{const c=document.querySelector(m[2]);if(c&&c.getBoundingClientRect().top<=140)k=i});bs.forEach((b,i)=>b.classList.toggle('act',i===k))}
   bs.forEach((b,i)=>b.onclick=()=>{const c=document.querySelector(M[i][2]);if(c&&c.tagName==='DETAILS')c.open=true;if(c)c.scrollIntoView({behavior:'smooth',block:'start'})});
   addEventListener('scroll',()=>setTimeout(maj,0),{passive:true});addEventListener('hashchange',()=>setTimeout(maj,50));setInterval(maj,1000);setTimeout(maj,300)})();
-const DESK_VER='2026-12-29 c';
+const DESK_VER='2026-12-29 d';
 if('serviceWorker' in navigator&&location.protocol==='https:'){
   const hadCtl=!!navigator.serviceWorker.controller;let reloaded=false;
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadCtl&&!reloaded){reloaded=true;location.reload()}});
