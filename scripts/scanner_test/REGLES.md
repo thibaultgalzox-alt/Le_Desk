@@ -52,3 +52,15 @@ sont abandonnés sans la regarder. En période cachée, un essai tient si l'éca
   H = 10, avec et sans le cinquième le plus dangereux de l'univers. Utile si la part de chutes baisse d'au moins un tiers
   et si l'écart net avec QQQ ne se dégrade pas de façon significative (t > -2). « Améliore le gain » seulement si t >= 2, BH sur 5 signaux.
 - Contrôle disparues : même tri fait avec les seuls cours de la SEC, sociétés disparues comprises ; l'ordre des cinquièmes doit rester le même.
+
+## Deuxième vague de G (29 déc., 12h30, écrite après l'échec des 12 premières sur l'étude, avant tout calcul de celle-ci)
+Aucun des 12 premiers essais n'ouvre la période cachée. Cinq pistes de plus, avec des données jamais utilisées ici pour un signal
+de deux semaines (comptes trimestriels de la SEC à leur date de dépôt, secteurs). Mêmes univers, frais, périodes et barrière. Total : 17 essais.
+
+| essai | règle | H |
+|---|---|---|
+| V1 | surprise de bénéfice : BPA du trimestre moins celui du même trimestre un an avant, divisé par l'écart type des 8 derniers écarts (4 au moins), plus fortes surprises parmi les 10-Q déposés dans les 3 dernières séances | 10 |
+| V2 | V1 parmi les titres qui ont battu QQQ sur 5 séances et hors du cinquième le plus dangereux | 10 |
+| V3 | retour face au secteur : mouvement 5 séances moins celui des voisins (code SIC à 2 chiffres, 5 titres au moins), les plus en retard, sans compte déposé depuis 10 séances | 10 |
+| V4 | rattrapage : voisins les plus en hausse sur 5 séances, titre qui a bougé de moins d'un demi écart type | 10 |
+| V5 | modèle appris G9 réappris sur les 300 titres les plus échangés, choix parmi les 100 premiers, avec garde | 10 |

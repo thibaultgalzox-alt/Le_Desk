@@ -1,0 +1,113 @@
+{
+ "mode": "etude",
+ "du": "2012-01-03",
+ "au": "2019-12-31",
+ "univers_G": 816,
+ "univers_D": 1829,
+ "G": {
+  "G1": {
+   "jours": 296,
+   "du": "2014-04-10",
+   "au": "2019-09-11",
+   "brut_pct": -0.194,
+   "frais_pct": 0.6,
+   "net_pct": -0.794,
+   "t": -3.05,
+   "net_an_pts": -40.0,
+   "moitie1": -0.875,
+   "moitie2": -0.714,
+   "paniers_gagnants": 35.1
+  },
+  "G2": {
+   "jours": 296,
+   "du": "2014-04-10",
+   "au": "2019-09-11",
+   "brut_pct": -0.309,
+   "frais_pct": 0.6,
+   "net_pct": -0.909,
+   "t": -1.66,
+   "net_an_pts": -22.9,
+   "moitie1": -1.431,
+   "moitie2": -0.387,
+   "paniers_gagnants": 36.8
+  },
+  "G3": {
+   "jours": 2001,
+   "du": "2012-01-03",
+   "au": "2019-12-13",
+   "brut_pct": 0.103,
+   "frais_pct": 0.744,
+   "net_pct": -0.641,
+   "t": -2.47,
+   "net_an_pts": -16.1,
+   "moitie1": -0.703,
+   "moitie2": -0.579,
+   "paniers_gagnants": 41.2
+  },
+  "G4": {
+   "jours": 1999,
+   "du": "2012-01-03",
+   "au": "2019-12-13",
+   "brut_pct": -0.254,
+   "frais_pct": 0.731,
+   "net_pct": -0.985,
+   "t": -6.98,
+   "net_an_pts": -24.8,
+   "moitie1": -1.093,
+   "moitie2": -0.878,
+   "paniers_gagnants": 34.3
+  },
+  "G5": {
+   "jours": 1899,
+   "du": "2012-05-30",
+   "au": "2019-12-13",
+   "brut_pct": -0.262,
+   "frais_pct": 0.743,
+   "net_pct": -1.005,
+   "t": -4.92,
+   "net_an_pts": -25.3,
+   "moitie1": -1.016,
+   "moitie2": -0.993,
+   "paniers_gagnants": 37.7
+  },
+  "G6": {
+   "jours": 2001,
+   "du": "2012-01-03",
+   "au": "2019-12-13",
+   "brut_pct": -0.256,
+   "frais_pct": 0.104,
+   "net_pct": -0.36,
+   "t": -2.25,
+   "net_an_pts": -9.1,
+   "moitie1": -0.364,
+   "moitie2": -0.355,
+   "paniers_gagnants": 45.4
+  },
+  "G7": {
+   "jours": 2001,
+   "du": "2012-01-03",
+   "au": "2019-12-13",
+   "brut_pct": -0.615,
+   "frais_pct": 0.129,
+   "net_pct": -0.744,
+   "t": -4.18,
+   "net_an_pts": -18.8,
+   "moitie1": -0.863,
+   "moitie2": -0.625,
+   "paniers_gagnants": 40.7
+  },
+  "G8": {
+   "jours": 2001,
+   "du": "2012-01-03",
+   "au": "2019-12-13",
+   "brut_pct": -0.078,
+   "frais_pct": 0.743,
+   "net_pct": -0.821,
+   "t": -2.75,
+   "net_an_pts": -20.7,
+   "moitie1": -1.1,
+   "moitie2": -0.542,
+   "paniers_gagnants": 42.0
+  }
+ }
+}

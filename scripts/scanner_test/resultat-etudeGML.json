@@ -1,0 +1,61 @@
+{
+ "mode": "etude",
+ "du": "2012-01-03",
+ "au": "2019-12-31",
+ "univers_G": 816,
+ "univers_D": 1829,
+ "G": {
+  "G9": {
+   "jours": 1499,
+   "du": "2014-01-02",
+   "au": "2019-12-13",
+   "brut_pct": -0.045,
+   "frais_pct": 0.72,
+   "net_pct": -0.765,
+   "t": -3.86,
+   "net_an_pts": -19.3,
+   "moitie1": -0.817,
+   "moitie2": -0.712,
+   "paniers_gagnants": 38.4
+  },
+  "G10": {
+   "jours": 1499,
+   "du": "2014-01-02",
+   "au": "2019-12-13",
+   "brut_pct": -0.043,
+   "frais_pct": 0.56,
+   "net_pct": -0.603,
+   "t": -3.05,
+   "net_an_pts": -15.2,
+   "moitie1": -0.619,
+   "moitie2": -0.588,
+   "paniers_gagnants": 41.3
+  },
+  "G11": {
+   "jours": 1499,
+   "du": "2014-01-02",
+   "au": "2019-12-13",
+   "brut_pct": -0.072,
+   "frais_pct": 0.714,
+   "net_pct": -0.786,
+   "t": -5.74,
+   "net_an_pts": -19.8,
+   "moitie1": -0.91,
+   "moitie2": -0.662,
+   "paniers_gagnants": 35.8
+  },
+  "G12": {
+   "jours": 1751,
+   "du": "2013-01-02",
+   "au": "2019-12-13",
+   "brut_pct": -0.423,
+   "frais_pct": 0.14,
+   "net_pct": -0.563,
+   "t": -3.52,
+   "net_an_pts": -14.2,
+   "moitie1": -0.322,
+   "moitie2": -0.803,
+   "paniers_gagnants": 40.3
+  }
+ }
+}
