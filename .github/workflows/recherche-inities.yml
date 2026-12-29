@@ -1,10 +1,10 @@
-name: Recherche initiés v2 (collecte)
+name: Recherche initiés v3 (collecte)
 # Collecte l'historique complet (formulaires 4 de 2007 à aujourd'hui, cours Yahoo) pour le test à l'aveugle
-# du modèle initiés groupés v2, et le dépose dans la branche recherche-inities-donnees (scripts/recherche_inities.py).
+# du modèle initiés v3, et le dépose dans la branche recherche-inities3-donnees (scripts/recherche_inities3.py).
 on:
   push:
-    branches: ['claude/project-thread-jyh1ve']
-    paths: ['scripts/recherche_inities.py', '.github/workflows/recherche-inities.yml']
+    branches: ['claude/project-thread-m88eil']
+    paths: ['scripts/recherche_inities3.py', '.github/workflows/recherche-inities.yml']
   workflow_dispatch:
 permissions:
   contents: write
@@ -24,26 +24,26 @@ jobs:
       - uses: actions/cache/restore@v4
         with:
           path: ri-cache
-          key: ri-${{ github.run_id }}
-          restore-keys: ri-
+          key: ri3-${{ github.run_id }}
+          restore-keys: ri3-
       - name: Collecte
         id: col
         env:
           SEC_CONTACT: ${{ secrets.SEC_CONTACT || vars.SEC_CONTACT }}
         run: |
-          python3 -u scripts/recherche_inities.py collecte ri-cache ri-sortie | tee journal.txt
+          python3 -u scripts/recherche_inities3.py ri-cache ri-sortie | tee journal.txt
           grep -q COLLECTE_COMPLETE journal.txt && echo "ok=1" >> $GITHUB_OUTPUT || true
       - uses: actions/cache/save@v4
         if: always()
         with:
           path: ri-cache
-          key: ri-${{ github.run_id }}
-      - name: Dépôt dans la branche recherche-inities-donnees
+          key: ri3-${{ github.run_id }}
+      - name: Dépôt dans la branche recherche-inities3-donnees
         if: steps.col.outputs.ok == '1'
         run: |
           ls -la ri-sortie
           cd ri-sortie
-          git init -q -b recherche-inities-donnees
+          git init -q -b recherche-inities3-donnees
           git config user.name "github-actions"; git config user.email "github-actions@users.noreply.github.com"
-          git add -A; git commit -qm "Données de recherche initiés v2 $(date -u +%F)"
-          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" recherche-inities-donnees
+          git add -A; git commit -qm "Données de recherche initiés v3 $(date -u +%F)"
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" recherche-inities3-donnees
