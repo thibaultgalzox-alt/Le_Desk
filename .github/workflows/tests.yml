@@ -13,6 +13,8 @@ on:
       - scripts/inities_test.py
       - scripts/reactions.py
       - scripts/macro.py
+      - scripts/danger.py
+      - scripts/scanner.py
       - scripts/journal.py
       - scripts/agenda_bilan.py
       - cloudflare/agenda-worker.js

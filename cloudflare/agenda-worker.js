@@ -2278,7 +2278,7 @@ async function donneesMesure(env) {
   if (!env.GH_TOKEN) return { erreur: "pas de jeton GitHub" };
   const lit = async p => { const r = await gh(env, p); if (!r.ok) return null; const j = await r.json(); try { return JSON.parse(b64d(j.content || "")); } catch (e) { return null; } };
   const [S, I] = await Promise.all([lit("data/meta/suivi.json"), lit("data/idees/main.json")]);
-  const scanner = ((S && S.signaux) || []).map(x => ({ t: x.t, au: x.au, dir: x.dir, rang: x.rang }));
+  const scanner = ((S && S.signaux) || []).filter(x => x.rang !== "ecarte").map(x => ({ t: x.t, au: x.au, dir: x.dir, rang: x.rang }));
   const idees = ((I && I.items) || []).filter(e => e && e.t && e.at).map(e => ({ t: e.y || e.t, at: e.at, dir: e.sens < 0 ? -1 : 1, h: Math.max(1, Math.round((e.jours || 30) * 5 / 7)), p: (e.e && e.e.p) || null }));
   return { scanner, idees };
 }
@@ -3836,8 +3836,8 @@ async function fondations(env, now, chaud) {
 // le-desk-veilleur) que ce serveur vérifie (signature de GitHub, dépôt Le_Desk, workflow journal.yml, branche main ou claude/…)
 // avant de relayer la lecture ou l'écriture d'une courte liste de fichiers du dépôt de données. Le contenu passe tel quel.
 const R_JWKS = { cles: null, a: 0 };
-const R_LIRE = /^data\/(macro\/latest\.json|meta\/(agenda_bilan|libIndex|liens|pistes|pistes_stats|inities|veilleur|veilleur_essai|officiel|officiel_essai|sauts|scanner|suivi|regles)\.json|reactions\/(\d{4}-\d{2}|stats|stats-appli|essai)\.json|agenda\/archive\.json|watchlist\/main\.json|briefs\/latest\.json|journal\/\d{4}-\d{2}-\d{2}\.json|idees\/(main|mesures)\.json)$/;
-const R_ECRIRE = /^data\/(macro\/latest\.json|briefs\/latest\.json|meta\/(agenda_bilan|pistes|pistes_stats|veilleur|veilleur_essai|officiel|officiel_essai|scanner|suivi|regles)\.json|reactions\/(\d{4}-\d{2}|stats|stats-appli|essai)\.json|agenda\/archive\.json|journal\/\d{4}-\d{2}-\d{2}\.json|idees\/mesures\.json)$/;
+const R_LIRE = /^data\/(macro\/latest\.json|danger\/\d{4}-\d{2}-\d{2}\.json|meta\/(agenda_bilan|danger|libIndex|liens|pistes|pistes_stats|inities|veilleur|veilleur_essai|officiel|officiel_essai|sauts|scanner|suivi|regles)\.json|reactions\/(\d{4}-\d{2}|stats|stats-appli|essai)\.json|agenda\/archive\.json|watchlist\/main\.json|briefs\/latest\.json|journal\/\d{4}-\d{2}-\d{2}\.json|idees\/(main|mesures)\.json)$/;
+const R_ECRIRE = /^data\/(macro\/latest\.json|briefs\/latest\.json|danger\/\d{4}-\d{2}-\d{2}\.json|meta\/(agenda_bilan|danger|pistes|pistes_stats|veilleur|veilleur_essai|officiel|officiel_essai|scanner|suivi|regles)\.json|reactions\/(\d{4}-\d{2}|stats|stats-appli|essai)\.json|agenda\/archive\.json|journal\/\d{4}-\d{2}-\d{2}\.json|idees\/mesures\.json)$/;
 const rB64 = s => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((s.length + 3) % 4)), c => c.charCodeAt(0));
 const R_WF = ["journal", "officiel", "scanner", "pistes", "reactions", "macro", "controle-regles", "idees"];
 // Adresses protégées (28 déc. 2026) : essais et relances (« -go », « -test »...) dépensent des appels d'IA ou écrivent des données.
@@ -3905,7 +3905,7 @@ const PUB_T = "[A-Za-z0-9._\\-]{1,24}", PUB_J = "\\d{4}-\\d{2}-\\d{2}";
 const PUB_REGLES = [
   [0, new RegExp(`^(briefs/latest|macro/(latest|lecture)|agenda/archive|cache/cal2|meta/(liens|library|libIndex|bourses|meteo|chartsIndex|etfIndex|fondIndex|veille|audit|coince|agenda_bilan)|journal/${PUB_J}|charts/${PUB_T}|lib/${PUB_T}|fond/${PUB_T})$`)],
   [1, new RegExp(`^(briefs/soir|scenarios/semaine|theses/${PUB_T}|meta/(etoiles|etoiles_ev)|reactions/(\\d{4}-\\d{2}|stats|stats-appli)|pourquoi/${PUB_J})$`)],
-  [2, new RegExp(`^(meta/(inities|scanner|suivi|retro|concurrents)|concurrents/${PUB_T})$`)]];
+  [2, new RegExp(`^(meta/(danger|inities|scanner|suivi|retro|concurrents)|concurrents/${PUB_T})$`)]];
 const PUB_NIV = ["gratuit", "plus", "pro"], PUB_ID = /^\$RCAnonymousID:[0-9a-f]{32}$/;
 const PUB_ABO = new Map(), PUB_IA = new Map(), PUB_IA_JOUR = 20;
 // Textes réservés aux abonnés, retirés à toute profondeur du brief, de l'Agenda et du journal en gratuit
