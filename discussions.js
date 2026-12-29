@@ -6,7 +6,7 @@
      bloquer, masquage automatique au-delà de 3 signalements, contact affiché. */
 (function(){
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const CONTACT=window.DSC_CONTACT||'';
+const CONTACT=window.DSC_CONTACT||'assistance.trady@gmail.com';
 const MAX=1000, RAISONS=[['spam','Spam ou publicité'],['abus','Insultes ou harcèlement'],['illegal','Contenu illégal ou dangereux'],['escroquerie','Escroquerie ou manipulation de cours'],['autre','Autre']];
 const lire=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))||d}catch(e){return d}},ecrire=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 const sid=s=>{let h=5381;for(let i=0;i<s.length;i++)h=((h<<5)+h+s.charCodeAt(i))>>>0;return h.toString(36)};
