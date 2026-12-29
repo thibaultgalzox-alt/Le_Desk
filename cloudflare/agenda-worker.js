@@ -100,7 +100,8 @@ export default {
   async fetch(req, env, ctx) {
     CPJ.req++; if (Date.now() - CPT_A > CPT_PAS) ctx.waitUntil(compteursFlush(env));
     const url = new URL(req.url);
-    if (url.pathname === "/ia") return assistantIA(req, env, ctx);
+    // /ia sert l'appli du propriétaire (GitHub Pages) ; l'édition des stores passe par /pub/ia, qui vérifie l'offre
+    if (url.pathname === "/ia") return req.method === "POST" && req.headers.get("Origin") !== IA_ORIG[0] ? Response.json({ erreur: "niveau", requis: "pro", message: "L'assistant fait partie de TRADY Pro." }, { status: 402, headers: iaCors(req, env).h }) : assistantIA(req, env, ctx);
     if (url.pathname.startsWith("/pub/")) return editionPublique(req, env, ctx, url);
     if (url.pathname === "/essai" || url.pathname.startsWith("/essai/")) return essaiStores(url, ctx, env);
     if (req.method !== "OPTIONS") { const refus = await accesRefuse(req, env, url); if (refus) return refus; }
@@ -3907,7 +3908,10 @@ const PUB_REGLES = [
   [1, new RegExp(`^(briefs/soir|scenarios/semaine|theses/${PUB_T}|meta/(etoiles|etoiles_ev)|reactions/(\\d{4}-\\d{2}|stats|stats-appli)|pourquoi/${PUB_J})$`)],
   [2, new RegExp(`^(meta/(danger|inities|scanner|suivi|retro|concurrents)|concurrents/${PUB_T})$`)]];
 const PUB_NIV = ["gratuit", "plus", "pro"], PUB_ID = /^\$RCAnonymousID:[0-9a-f]{32}$/;
-const PUB_ABO = new Map(), PUB_IA = new Map(), PUB_IA_JOUR = 20;
+// Comptes (29 déc. 2026) : projet Supabase, adresse et clé publique (sb_publishable_, faite pour être visible). Les mêmes que dans compte.js.
+const SUPA = { url: "", cle: "" };
+const PUB_FICHES = 3, PUB_FICHES_IP = 60, PUB_VU = new Map(), PUB_CPT = new Map();
+const PUB_ABO = new Map(), PUB_IA_JOUR = 20;
 // Textes réservés aux abonnés, retirés à toute profondeur du brief, de l'Agenda et du journal en gratuit
 const PUB_PAYANT = new Set(["analyse", "lecture", "siPlusHaut", "siPlusBas", "pourquoi"]);
 function pubSans(v) {
@@ -3929,7 +3933,7 @@ function pubFiltre(p, v, niv) {
 // Les textes écrits pour le propriétaire (« ta watchlist », son nom) deviennent neutres
 const pubTexte = t => t.replace(/ depuis le PC de tHIBS/g, "").replace(/([Dd])ans (?:ta|la) watchlist/g, (m, d) => (d === "D" ? "P" : "p") + "armi les titres suivis").replace(/ (sur|de) (ta|la) watchlist/g, " $1 les titres suivis").replace(/de les titres/g, "des titres").replace(/sur les titres/g, "parmi les titres").replace(/tHIBS|Thibault/g, "TRADY");
 async function pubNiveau(env, id) {
-  if (!env.RC_KEY || !PUB_ID.test(id || "")) return 0;
+  if (!env.RC_KEY || !id) return 0;
   const vu = PUB_ABO.get(id), now = Date.now(); if (vu && now - vu.a < (vu.n ? 10 : 1) * 60e3) return vu.n;
   const r = await fetch("https://api.revenuecat.com/v1/subscribers/" + encodeURIComponent(id), { headers: { Authorization: "Bearer " + env.RC_KEY, Accept: "application/json" } });
   if (!r.ok) { if (vu && now - vu.a < 24 * 3600e3) return vu.n; throw new Error("abonnement illisible (" + r.status + ")"); }   // panne : le dernier niveau connu tient 24 h
@@ -3937,6 +3941,36 @@ async function pubNiveau(env, id) {
   const actif = k => { const e = E[k]; return !!e && (e.expires_date === null || Math.max(Date.parse(e.expires_date) || 0, Date.parse(e.grace_period_expires_date || 0) || 0) > now); };
   const n = actif("pro") ? 2 : actif("plus") ? 1 : 0;
   if (PUB_ABO.size > 5000) PUB_ABO.clear(); PUB_ABO.set(id, { n, a: now }); return n;
+}
+const supaDe = env => env.SUPABASE_URL ? { url: env.SUPABASE_URL, cle: env.SUPABASE_CLE } : SUPA;
+async function supaRpc(env, jeton, nom, corps) {
+  const S = supaDe(env);
+  return fetch(S.url + "/rest/v1/rpc/" + nom, { method: "POST", headers: { apikey: S.cle, Authorization: "Bearer " + jeton, "Content-Type": "application/json" }, body: JSON.stringify(corps || {}) });
+}
+// Qui appelle ? Un compte connecté (jeton vérifié par Supabase) ou, à défaut, l'identifiant d'achat anonyme de l'appareil.
+// L'identifiant d'un compte n'est jamais accepté dans X-Trady-Id : il est visible dans les discussions, chacun pourrait l'emprunter.
+async function pubQui(req, env) {
+  const jeton = (/^Bearer ([\w-]+\.[\w-]+\.[\w-]+)$/.exec(req.headers.get("Authorization") || "") || [])[1];
+  if (jeton && supaDe(env).url) {
+    const now = Date.now(); let c = PUB_CPT.get(jeton);
+    if (!c || now - c.a > 60e3) {
+      const r = await supaRpc(env, jeton, "mon_compte");
+      if (r.status === 401 || r.status === 403) return { refus: "session" };
+      if (!r.ok) throw new Error("compte illisible (" + r.status + ")");
+      const m = await r.json(); if (!m || !m.id) return { refus: "session" };
+      c = { a: now, m }; if (PUB_CPT.size > 5000) PUB_CPT.clear(); PUB_CPT.set(jeton, c);
+    }
+    return { id: c.m.id, jeton, pseudo: c.m.pseudo, niv: c.m.niveau >= 2 ? 2 : Math.max(c.m.niveau || 0, await pubNiveau(env, c.m.id)) };
+  }
+  const id = req.headers.get("X-Trady-Id") || "", bon = PUB_ID.test(id);
+  return { id: bon ? id : "", niv: bon ? await pubNiveau(env, id) : 0 };
+}
+// Limite du jour : par compte dans Supabase, sinon par adresse, en mémoire (garde-fou contre l'aspiration, l'appli compte elle-même sur le téléphone)
+async function pubLimite(req, env, q, genre, cle, max) {
+  if (q.jeton) { const r = await supaRpc(env, q.jeton, "compter", { p_genre: genre, p_cle: cle, p_max: max }); if (!r.ok) throw new Error("compteur illisible (" + r.status + ")"); return Number(await r.json()); }
+  const k = iaJour() + genre + (genre === "ia" ? q.id : req.headers.get("CF-Connecting-IP") || "?"), m = genre === "ia" ? max : PUB_FICHES_IP;
+  let S = PUB_VU.get(k); if (!S) { if (PUB_VU.size > 5000) PUB_VU.clear(); PUB_VU.set(k, S = new Set()); }
+  if (!S.has(cle)) { if (S.size >= m) return -1; S.add(cle); } return m - S.size;
 }
 // Version d'essai de l'édition des stores dans un navigateur (iPhone sans compte Apple) : fichiers du dossier essai-stores du dépôt public.
 // Servie d'ici, et non de GitHub Pages, pour ne pas partager la mémoire du navigateur avec l'appli personnelle.
@@ -3959,26 +3993,31 @@ async function essaiStores(url, ctx, env) {
   const h = new Headers(r.headers); h.set("Cache-Control", "no-store"); return new Response(r.body, { headers: h });
 }
 async function editionPublique(req, env, ctx, url) {
-  const h = Object.assign({}, iaCors(req, env).h, { "Access-Control-Allow-Headers": "Content-Type, X-Trady-Id", "Cache-Control": "no-store" });
+  const h = Object.assign({}, iaCors(req, env).h, { "Access-Control-Allow-Headers": "Content-Type, X-Trady-Id, Authorization", "Cache-Control": "no-store" });
   const json = (o, s) => Response.json(o, { status: s || 200, headers: h });
   if (req.method === "OPTIONS") return new Response(null, { headers: h });
-  const id = req.headers.get("X-Trady-Id") || ""; let niv = 0;
-  try { niv = await pubNiveau(env, id); } catch (e) { return json({ erreur: "abonnement", message: "L'abonnement n'a pas pu être vérifié. Réessaie dans un instant." }, 503); }
-  if (url.pathname === "/pub/moi" && req.method === "GET") return json({ niveau: PUB_NIV[niv] });
+  let q;
+  try { q = await pubQui(req, env); } catch (e) { return json({ erreur: "abonnement", message: "L'abonnement n'a pas pu être vérifié. Réessaie dans un instant." }, 503); }
+  if (q.refus) return json({ erreur: q.refus, message: "Ta connexion a expiré. Reconnecte-toi." }, 401);
+  const niv = q.niv;
+  if (url.pathname === "/pub/moi" && req.method === "GET") return json({ niveau: PUB_NIV[niv], compte: !!q.jeton, pseudo: q.pseudo || undefined });
   if (url.pathname === "/pub/ia" && req.method === "POST") {
     if (niv < 2) return json({ erreur: "niveau", requis: "pro", message: "L'assistant fait partie de TRADY Pro." }, 402);
-    const cle = iaJour() + id, n = PUB_IA.get(cle) || 0;
-    if (n >= PUB_IA_JOUR) return json({ erreur: "jour", message: "Tes " + PUB_IA_JOUR + " questions du jour sont utilisées. Elles reviennent à minuit, heure de Paris." }, 429);
-    if (PUB_IA.size > 5000) PUB_IA.clear(); PUB_IA.set(cle, n + 1);
+    let reste; try { reste = await pubLimite(req, env, q, "ia", String(Date.now()) + Math.random(), PUB_IA_JOUR); } catch (e) { return json({ erreur: "ia", message: "L'assistant ne répond pas. Réessaie dans un instant." }, 503); }
+    if (reste < 0) return json({ erreur: "jour", message: "Tes " + PUB_IA_JOUR + " questions du jour sont utilisées. Elles reviennent à minuit, heure de Paris." }, 429);
     // Gemini gratuit est interdit pour des utilisateurs européens (conditions de l'API) : jamais pour l'édition publique
     const a = await assistantIA(req, Object.assign({}, env, { GEMINI_KEY: "", IA_PUBLIC: " Si la question porte sur la situation, l'argent ou le portefeuille de la personne, réponds que tu ne peux pas la conseiller, puis explique le mécanisme général." }), ctx), ah = new Headers(a.headers);
-    if (!a.ok) { PUB_IA.set(cle, n); return json({ erreur: "ia", message: "L'assistant est très demandé en ce moment. Réessaie dans quelques minutes." }, a.status === 429 ? 429 : 502); }
-    ah.set("X-Restant", String(PUB_IA_JOUR - n - 1)); return new Response(a.body, { headers: ah });
+    if (!a.ok) { return json({ erreur: "ia", message: "L'assistant est très demandé en ce moment. Réessaie dans quelques minutes." }, a.status === 429 ? 429 : 502); }
+    ah.set("X-Restant", String(reste)); return new Response(a.body, { headers: ah });
   }
   if (url.pathname !== "/pub/d" || req.method !== "GET") return json({ erreur: "adresse inconnue" }, 404);
   const p = url.searchParams.get("p") || "", R = PUB_REGLES.find(([, re]) => re.test(p));
   if (!R || p.includes("..")) return json({ erreur: "donnée inconnue" }, 404);
   if (niv < R[0]) return json({ erreur: "niveau", requis: PUB_NIV[R[0]] }, 402);
+  if (!niv && p.startsWith("lib/")) {
+    let reste; try { reste = await pubLimite(req, env, q, "fiche", p.slice(4), PUB_FICHES); } catch (e) { return json({ erreur: "compteur" }, 503); }
+    if (reste < 0) return json({ erreur: "jour", requis: "plus", message: "Tu as ouvert tes " + PUB_FICHES + " fiches gratuites du jour. Elles reviennent demain." }, 402);
+  }
   const C = caches.default, cle = new Request("https://cache.trady/pub/" + p); let r = await C.match(cle);
   if (!r) {
     const g = await ghBrut(env, "data/" + p + ".json");

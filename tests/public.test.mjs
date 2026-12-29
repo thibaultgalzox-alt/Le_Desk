@@ -20,12 +20,19 @@ const DOCS = {
   "meta/library": { source: "collecte depuis le PC de tHIBS" }, "meta/mesure": { x: 1 }, "watchlist/main": { x: 1 },
 };
 let appelsRC = 0;
-globalThis.fetch = async u => {
+const A = "11111111-1111-4111-8111-111111111111", B = "22222222-2222-4222-8222-222222222222", C3 = "33333333-3333-4333-8333-333333333333", J = { "a.a.a": { id: A, niveau: 0 }, "b.b.b": { id: B, niveau: 2, pseudo: "Bob" }, "c.c.c": { id: C3, niveau: 0 } }, VU = {};
+const SB = { RC_KEY: "x", SUPABASE_URL: "https://sb.test", SUPABASE_CLE: "pub" };
+globalThis.fetch = async (u, o) => {
   u = String(u);
+  if (u.startsWith("https://sb.test/rest/v1/rpc/")) {
+    const j = J[o.headers.Authorization.slice(7)]; if (!j) return new Response("", { status: 401 });
+    if (u.endsWith("mon_compte")) return Response.json(j);
+    const b = JSON.parse(o.body), S = VU[j.id + b.p_genre] ||= new Set(); if (!S.has(b.p_cle) && S.size >= b.p_max) return Response.json(-1); S.add(b.p_cle); return Response.json(b.p_max - S.size);
+  }
   if (u.includes("revenuecat")) {
     appelsRC++; const q = decodeURIComponent(u.split("/").pop());
     if (q === PANNE) return new Response("", { status: 500 });
-    const E = q === PLUS ? { plus: { expires_date: demain } } : q === PRO ? { pro: { expires_date: demain } } : q === FINI ? { pro: { expires_date: hier } } : {};
+    const E = q === PLUS ? { plus: { expires_date: demain } } : q === PRO ? { pro: { expires_date: demain } } : q === C3 ? { plus: { expires_date: demain } } : q === FINI ? { pro: { expires_date: hier } } : {};
     return Response.json({ subscriber: { entitlements: E } });
   }
   const p = u.split("/contents/data/")[1].replace(".json", "");
@@ -73,4 +80,27 @@ test("version d'essai : seuls les fichiers de l'appli sont servis", async () => 
   const e = async p => (await W.essaiStores(new URL("https://x.dev" + p), { waitUntil() {} }, {})).status;
   assert.equal(await e("/essai"), 302);
   for (const p of ["/essai/a.json", "/essai/x", "/essai/a..js"]) assert.equal(await e(p), 404, p);
+});
+
+const jet = j => ({ headers: { Authorization: "Bearer " + j, Origin: "https://localhost" } });
+test("compte : l'offre suit la personne, pas l'appareil", async () => {
+  assert.deepEqual((await appel("/pub/moi", null, SB, jet("b.b.b"))).j, { niveau: "pro", compte: true, pseudo: "Bob" });   // accès offert
+  assert.equal((await appel("/pub/moi", null, SB, jet("c.c.c"))).j.niveau, "plus");                                       // achat rattaché au compte
+  assert.equal((await appel("/pub/moi", null, SB, jet("a.a.a"))).j.niveau, "gratuit");
+  assert.equal((await appel("/pub/moi", null, SB, jet("z.z.z"))).s, 401);
+  assert.equal((await appel("/pub/moi", C3, SB)).j.niveau, "gratuit", "l'identifiant public d'un abonné ne suffit pas");
+  assert.equal((await appel("/pub/moi", null, SB, { headers: { Authorization: "Bearer a.a.a", "X-Trady-Id": PRO } })).j.niveau, "gratuit");
+});
+test("compte gratuit : trois fiches par jour, une fiche déjà ouverte reste lisible", async () => {
+  const f = async t => (await appel("/pub/d?p=lib/" + t, null, SB, jet("a.a.a"))).s;
+  assert.equal(await f("NVDA"), 200); await f("X1"); await f("X2"); assert.equal(await f("X3"), 402); assert.equal(await f("NVDA"), 200);
+  for (let i = 0; i < 5; i++) assert.notEqual((await appel("/pub/d?p=lib/Y" + i, null, SB, jet("c.c.c"))).s, 402);
+});
+test("chaque donnée payante est refusée sans l'offre", async () => {
+  for (const p of ["briefs/soir", "scenarios/semaine", "theses/NVDA", "meta/etoiles", "meta/etoiles_ev", "reactions/2026-12", "reactions/stats", "pourquoi/2026-12-28"]) assert.equal((await d(p)).s, 402, p);
+  for (const p of ["meta/danger", "meta/inities", "meta/scanner", "meta/suivi", "meta/retro", "meta/concurrents", "concurrents/NVDA"]) { assert.equal((await d(p)).s, 402, p); assert.equal((await d(p, PLUS)).s, 402, p); assert.notEqual((await d(p, PRO)).s, 402, p); }
+});
+test("l'assistant du propriétaire ne sert pas l'édition des stores", async () => {
+  const w = (await import(f)).default;
+  for (const o of ["https://localhost", "capacitor://localhost", "https://x.dev"]) assert.equal((await w.fetch(new Request("https://x.dev/ia", { method: "POST", headers: { Origin: o }, body: "{}" }), {}, { waitUntil() {} })).status, 402, o);
 });
