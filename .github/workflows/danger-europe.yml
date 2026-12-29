@@ -1,0 +1,20 @@
+name: Test du danger en Europe
+# Test à l'aveugle du risque de chute sur les titres européens (scripts/scanner_test/REGLES.md). N'écrit rien : résultat dans le journal du run.
+on:
+  workflow_dispatch:
+  push:
+    branches: ['claude/**']
+    paths: ['scripts/scanner_test/europe.py']
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install --quiet numpy scipy
+      - run: python3 scripts/scanner_test/europe.py

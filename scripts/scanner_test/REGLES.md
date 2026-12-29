@@ -77,3 +77,14 @@ La période cachée est ensuite ouverte une fois pour ce modèle final et pour l
 
 Étude : sans ce complément, le risque des titres qui attendent des comptes était annoncé à 7,8 % pour 11,0 % observés ; avec, 11,2 %. Gardé.
 **Code figé ici (12h50). La période cachée est ouverte juste après cet envoi, pour D seulement.**
+
+## Titres européens (29 déc., 13h, écrit avant tout téléchargement d'historique européen)
+Question : le niveau de risque appris sur des titres américains vaut-il aussi en Europe ? Rien n'est réappris.
+- Titres : univers_eu.txt (Bibliothèque, sociétés cotées en Europe). Cours quotidiens Yahoo, 10 ans, dividendes compris. Sociétés cotées aujourd'hui seulement.
+- Modèle : volatilité 60 séances seule, avec les coefficients américains de chaque année (resultat-danger-finale.json, « vol »), donc connus avant l'année jugée.
+  Les dates de résultats passées ne sont pas disponibles gratuitement en Europe : cet effet n'est PAS testé.
+- Même univers du jour (1 M$ par jour, 60 séances) et même chute (10 % en 10 séances). Janvier 2020 au dernier cours complet.
+- Nettoyage fixé d'avance : une clôture isolée, à plus de 20 % de ses deux voisines qui sont elles à moins de 5 % l'une de l'autre, est une erreur de Yahoo et saute.
+- Critères : ceux de D sont tous donnés, tenus ou non. Décision d'affichage : le niveau reste pour l'Europe seulement si
+  (1) AUC globale >= 0,70, (2) AUC du classement du jour >= 0,65 chaque année, (3) le cinquième le plus dangereux du jour chute au moins deux fois plus que les autres, chaque année.
+  Sinon il est retiré pour ces titres. S'il reste, l'appli montre les fréquences observées EN EUROPE, pour les niveaux qui ont au moins 1 000 cas.
