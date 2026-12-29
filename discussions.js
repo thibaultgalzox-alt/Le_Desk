@@ -72,11 +72,12 @@ const CSS=`
 .dsc-fo button.go{display:block;width:100%;min-height:50px;border:0;border-radius:16px;background:#ffb454;color:#06222e;font:700 16.5px var(--f-d);margin-top:8px}
 .dsc-fo button.no{display:block;width:100%;min-height:44px;border:0;background:transparent;color:var(--ink);font-weight:600;margin-top:2px}
 .dsc-fo button.op{display:block;width:100%;min-height:50px;text-align:left;border:0;border-bottom:1px solid var(--line);background:transparent;color:var(--ink);font:600 16px var(--f-b);border-radius:0}
-.dsc-bt{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:4px 12px;margin-top:6px;border:1px solid var(--line);border-radius:999px;background:var(--card);color:var(--ink);font:600 13px var(--f-b)}
+.dsc-bt{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:4px 12px;margin:10px 0 2px;border:1px solid var(--line);border-radius:999px;background:var(--card);color:var(--ink);font:600 13px var(--f-b)}
 .dsc-rep[hidden],.dsc-n[hidden]{display:none}
 body.dsc-ouvert{overflow:hidden}`;
 function style(){if(document.getElementById('dsc-css'))return;const s=document.createElement('style');s.id='dsc-css';s.textContent=CSS;document.head.appendChild(s)}
 
+style();
 /* bouton à poser sous une dépêche */
 window.dscBouton=(titre,url,k)=>'<button type="button" class="dsc-bt" data-dsc="'+esc(k||cle(titre,url))+'" data-dsc-t="'+esc(String(titre||'').slice(0,200))+'" data-dsc-u="'+esc(url||'')+'" aria-label="Ouvrir la discussion sur cette actualité">💬 Discuter</button>';
 
