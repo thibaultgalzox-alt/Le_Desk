@@ -1,0 +1,54 @@
+# Rendre le scanner utile : règles du test, écrites AVANT tout calcul (29 déc. 2026)
+
+Deux questions séparées, sur 1 jour à 2 semaines :
+- **G (gains)** : une liste courte de titres peut-elle battre le Nasdaq 100 (QQQ, dividendes compris) après les frais de Trade Republic ?
+- **D (danger)** : le scanner peut-il dire à l'avance quels titres risquent une forte chute dans les 2 semaines, et les écarter sert-il à quelque chose ?
+
+## Données
+Branche recherche-inities-donnees (collecte du 10 déc. 2026) : 4 530 sociétés cotées aux États-Unis, ouverture, clôture et montant
+échangé chaque séance, 1er juin 2009 au 9 déc. 2026. Limites connues d'avance : sociétés cotées AUJOURD'HUI (les disparues manquent)
+et ayant eu au moins un achat d'initié depuis 2007. Contrôle sur les disparues : cours de la SEC (« fails to deliver », deux par mois).
+
+## Périodes
+- Étude : signaux de janvier 2012 à décembre 2019. Période cachée : janvier 2020 au 9 déc. 2026, ouverte UNE fois, code figé.
+- Modèles appris : réappris chaque 1er janvier sur le passé seul (3 ans au moins), 10 séances d'écart entre apprentissage et usage.
+- Aveu : d'autres idées ont déjà été testées sur 2020-2026 dans ce projet. Ces douze-ci, non.
+
+## Règles communes de G
+- Univers du jour : montant échangé moyen (20 séances) d'au moins 20 M$ par jour, au moins 252 séances d'historique.
+- Signal à la clôture, entrée à l'ouverture suivante, sortie à l'ouverture H séances plus tard, 10 titres à parts égales.
+- Un panier chaque jour (paniers chevauchants) ; écart moyen avec QQQ sur les mêmes ouvertures ; t de Newey-West (au moins H retards).
+- Frais : scripts/mesure_commune.py (1 € par ordre, ligne de 400 €, écart selon la liquidité), soit 0,6 à 0,8 % par aller-retour.
+  « Avec garde » : un titre reste tant qu'il est dans les 30 premiers (révision toutes les 10 séances), frais payés sur les seuls changements.
+
+| essai | règle | H |
+|---|---|---|
+| G1 | jours de peur (volatilité 20 j de QQQ au-dessus du 80e centile de son passé) : plus fortes baisses sur 5 séances, titres à 100 M$ par jour | 5 |
+| G2 | même règle | 10 |
+| G3 | baisse sans volume : baisse propre (hors marché) sur 5 séances la plus forte, volume 5 j sous la moyenne 60 j | 10 |
+| G4 | afflux de volume sans mouvement : volume 5 j / 60 j le plus haut, mouvement 5 j inférieur à un écart type | 10 |
+| G5 | saisonnalité : rendement moyen des mêmes 10 séances du calendrier les années passées (3 ans au moins) | 10 |
+| G6 | tendance calme : hausse 12 mois hors dernier mois dans le meilleur cinquième, puis part de séances en hausse la plus forte, avec garde | 10 |
+| G7 | tendance propre (hausse 12 mois hors dernier mois, marché retiré, divisée par sa volatilité), avec garde | 10 |
+| G8 | hausse de nuit moins hausse de jour, 20 séances, la plus forte | 10 |
+| G9 | modèle appris (LightGBM, rang du rendement 10 séances, tous les critères ci-dessus et ceux de D) | 10 |
+| G10 | G9 avec garde | 10 |
+| G11 | G9 parmi les titres hors du cinquième le plus dangereux (D) | 10 |
+| G12 | G7 parmi la moitié la moins dangereuse (D), avec garde | 10 |
+
+Verdict G : seuls les essais positifs après frais avec t >= 1,5 sur l'étude ont le droit d'ouvrir la période cachée. Les autres
+sont abandonnés sans la regarder. En période cachée, un essai tient si l'écart net est positif, passe Benjamini-Hochberg à 5 %
+(unilatéral, nombre d'essais ouverts) et reste positif dans chacune des deux moitiés.
+
+## Règles de D
+- Chute = une clôture au moins 10 % sous le cours du signal dans les 10 séances suivantes. Chute grave : 20 %.
+- Univers : au moins 1 M$ par jour, 60 séances d'historique (tout ce que le scanner peut montrer).
+- Trois candidats : volatilité 60 séances seule ; régression logistique ; LightGBM. Critères : volatilités 5, 20, 60, 250 séances, pire et plus
+  forte séance sur 60, mouvements 5, 20, 60, 250 séances, écart au plus haut 250, montant échangé, afflux de volume, bêta, volatilité de QQQ,
+  mouvement de QQQ sur 20 séances. Le plus simple est gardé si le suivant gagne moins de 0,01 d'AUC sur l'étude.
+- D tient si, en période cachée : AUC >= 0,70, AUC >= 0,65 chaque année, et, par dixième, fréquence observée à moins d'un quart
+  (en relatif) du risque annoncé pour les dixièmes où le risque annoncé dépasse 5 %.
+- Utilité : signaux graphiques du scanner actuel (RSI bas, passage de la moyenne 50 j, de la moyenne 200 j, plus haut 3 mois, volume double),
+  H = 10, avec et sans le cinquième le plus dangereux de l'univers. Utile si la part de chutes baisse d'au moins un tiers
+  et si l'écart net avec QQQ ne se dégrade pas de façon significative (t > -2). « Améliore le gain » seulement si t >= 2, BH sur 5 signaux.
+- Contrôle disparues : même tri fait avec les seuls cours de la SEC, sociétés disparues comprises ; l'ordre des cinquièmes doit rester le même.
