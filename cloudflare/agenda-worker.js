@@ -3909,7 +3909,7 @@ const PUB_REGLES = [
   [2, new RegExp(`^(meta/(danger|inities|scanner|suivi|retro|concurrents)|concurrents/${PUB_T})$`)]];
 const PUB_NIV = ["gratuit", "plus", "pro"], PUB_ID = /^\$RCAnonymousID:[0-9a-f]{32}$/;
 // Comptes (29 déc. 2026) : projet Supabase, adresse et clé publique (sb_publishable_, faite pour être visible). Les mêmes que dans compte.js.
-const SUPA = { url: "", cle: "" };
+const SUPA = { url: "https://mhnzhilujuwkfosfahem.supabase.co", cle: "sb_publishable_qmj0nWX6GHd3HNcdFalzzg_lFQbwgKm" };
 const PUB_FICHES = 3, PUB_FICHES_IP = 60, PUB_VU = new Map(), PUB_CPT = new Map();
 const PUB_ABO = new Map(), PUB_IA_JOUR = 20;
 // Textes réservés aux abonnés, retirés à toute profondeur du brief, de l'Agenda et du journal en gratuit

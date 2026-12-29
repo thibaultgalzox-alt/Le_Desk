@@ -104,3 +104,7 @@ test("l'assistant du propriétaire ne sert pas l'édition des stores", async () 
   const w = (await import(f)).default;
   for (const o of ["https://localhost", "capacitor://localhost", "https://x.dev"]) assert.equal((await w.fetch(new Request("https://x.dev/ia", { method: "POST", headers: { Origin: o }, body: "{}" }), {}, { waitUntil() {} })).status, 402, o);
 });
+test("l'appli et le serveur visent le même projet Supabase, avec une clé publique", () => {
+  const c = readFileSync(new URL("../compte.js", import.meta.url), "utf8"), [, u, k] = /const URL_='([^']*)',CLE='([^']*)'/.exec(c);
+  assert.ok(src.includes(`const SUPA = { url: "${u}", cle: "${k}" };`)); assert.ok(!k || k.startsWith("sb_publishable_"));
+});
