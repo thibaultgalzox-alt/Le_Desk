@@ -121,10 +121,9 @@ def veille_signaux(V, t, auj):
     R = (V.get("res") or {}).get(t) or {}
     px = R.get("px") or {}
     if px.get("sig") and (px.get("seances") or 99) <= 40 and px.get("au") and px["au"] >= (datetime.date.fromisoformat(auj) - datetime.timedelta(days=5)).isoformat():
-        sens = "hausse" if px["sig"] > 0 else "baisse"
         out.append(("pead_up" if px["sig"] > 0 else "pead_down",
-                    f"résultats du {jour_fr(R['d'])} : surprise de {fr1(R['sp'])} % et réaction de {fr1(px['reaX'])} points contre QQQ, "
-                    f"la recherche observe souvent une dérive dans le même sens ({sens}) ; depuis : {fr1(px['deriveX'])} points en {px['seances']} séances", 3))
+                    f"résultats du {jour_fr(R['d'])} : surprise de {fr1(R['sp'])} % et réaction de {fr1(px['reaX'])} points contre QQQ ; "
+                    f"depuis : {fr1(px['deriveX'])} points en {px['seances']} séances", 1))   # poids 3 jusqu'au 29 déc. 2026 : la dérive après résultats a échoué à tous les tests du projet
     I = (V.get("ins") or {}).get(t) or {}
     if (I.get("acheteurs30") or 0) >= 2 or (I.get("vAch30") or 0) >= 250000:
         v = I["vAch30"]
