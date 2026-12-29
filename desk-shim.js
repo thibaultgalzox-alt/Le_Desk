@@ -20,9 +20,22 @@ function ghHead(raw){const c=cfg();return{'Authorization':'Bearer '+c.ghToken,'A
    tout est écrit d'un coup si la page se ferme ou passe en arrière-plan, et une lecture voit tout de suite la valeur en attente. */
 const PEND={};let pendT=0;
 function cacheGet(p){try{if(p in PEND)return JSON.parse(JSON.stringify(PEND[p]));const v=localStorage.getItem('desk-doc:'+p);return v?JSON.parse(v):undefined}catch(e){return undefined}}
-function cacheEcrire(p,v){try{const s=JSON.stringify(v);if(s.length<300000)localStorage.setItem('desk-doc:'+p,s);else localStorage.removeItem('desk-doc:'+p)}catch(e){}}
-function cacheSuite(){pendT=0;const k=Object.keys(PEND)[0];if(k===undefined)return;const v=PEND[k];delete PEND[k];cacheEcrire(k,v);if(Object.keys(PEND).length)pendT=setTimeout(cacheSuite,40)}
-function cacheTout(){clearTimeout(pendT);pendT=0;for(const k of Object.keys(PEND)){const v=PEND[k];delete PEND[k];cacheEcrire(k,v)}}
+/* Place : la copie des documents ne doit jamais prendre celle de la session du compte (29 déc. 2026). Budget fixe, copies les plus anciennes retirées d'abord,
+   et si le navigateur refuse quand même une écriture on libère de la place puis on réessaie (avant : l'erreur était avalée en silence). */
+const BUDGET=1400000,GARDE=/^desk-doc:(cache\/|watchlist\/|learn\/|plans\/|idees\/|routine\/|portfolio\/|alerts\/|etiquettes\/|profils\/|journal\/main$|meta\/(push|serveur)$)/; // GARDE : documents à toi ou qui n'existent qu'ici, jamais retirés pour faire de la place
+let TS=null,STO_ERR=null;
+const tsLire=()=>{if(!TS)try{TS=JSON.parse(localStorage.getItem('desk-doc-t')||'{}')}catch(e){TS={}}return TS};
+const tsEcrire=()=>{try{localStorage.setItem('desk-doc-t',JSON.stringify(TS||{}))}catch(e){}};
+function docsTaille(){let t=0;try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&k.startsWith('desk-doc:'))t+=(localStorage.getItem(k)||'').length}}catch(e){}return t}
+function liberer(voulu,sauf){let lib=0;try{const ts=tsLire(),ks=[];for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&k.startsWith('desk-doc:')&&k!==sauf&&!GARDE.test(k))ks.push(k)}
+  ks.sort((x,y)=>(ts[x]||0)-(ts[y]||0));for(const k of ks){if(lib>=voulu)break;lib+=(localStorage.getItem(k)||'').length;localStorage.removeItem(k);delete ts[k]}tsEcrire()}catch(e){}return lib}
+function cacheEcrire(p,v){const k='desk-doc:'+p;try{const s=JSON.stringify(v);if(s.length>=300000){localStorage.removeItem(k);return}
+  const ts=tsLire(),dej=(localStorage.getItem(k)||'').length,exces=docsTaille()-dej+s.length-BUDGET;if(exces>0)liberer(exces,k);
+  try{localStorage.setItem(k,s)}catch(e){liberer(s.length*2+200000,k);try{localStorage.setItem(k,s)}catch(e2){STO_ERR={t:Date.now(),m:String(e2&&e2.name||e2)}}}
+  ts[k]=Date.now()}catch(e){STO_ERR={t:Date.now(),m:String(e&&e.name||e)}}}
+window.DESK_STO={liberer,taille:()=>{let t=0;try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);t+=k.length+(localStorage.getItem(k)||'').length}}catch(e){}return t*2},docs:docsTaille,erreur:()=>STO_ERR,noter:e=>{STO_ERR={t:Date.now(),m:String(e&&e.name||e)}}};
+function cacheSuite(){pendT=0;const k=Object.keys(PEND)[0];if(k===undefined)return;const v=PEND[k];delete PEND[k];cacheEcrire(k,v);if(Object.keys(PEND).length)pendT=setTimeout(cacheSuite,40);else tsEcrire()}
+function cacheTout(){clearTimeout(pendT);pendT=0;for(const k of Object.keys(PEND)){const v=PEND[k];delete PEND[k];cacheEcrire(k,v)}tsEcrire()}
 function cachePut(p,v){PEND[p]=v;if(!pendT)pendT=setTimeout(cacheSuite,300)}
 addEventListener('pagehide',cacheTout);document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')cacheTout()});
 /* ---------- essai d'une offre (propriétaire, Réglages) ----------
