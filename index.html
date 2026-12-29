@@ -3665,7 +3665,7 @@ function veFeed(C){const V=veilleDoc;if(!V||!V.etat)return;
   const R=veRes().filter(x=>(x.p.sig||x.p.brouille)&&x.p.seances<=10&&(x.wl||x.p.sig)).slice(0,3);
   if(R.length)C.push(fc('veR'+R.map(x=>x.t).join(),'Veille · après résultats',R.map(x=>veResLigne(x,true)).join('')+'<p class="small muted" style="margin:4px 0 0">'+esc(VE_SRC.pead.split('. ')[0])+'.</p>'));
   const I=veIns().filter(x=>x.sig&&days(x.i.dernierAchat)>=-14).slice(0,3);
-  if(I.length)C.push(fc('veI'+I.map(x=>x.t).join(),'Veille · achats d\'initiés',I.map(x=>veInsLigne(x,false)).join('')+'<p class="small muted" style="margin:4px 0 0">Des dirigeants qui investissent leur propre argent : l\'un des rares signaux d\'initiés documentés. Les cessions disent peu.</p>'));
+  if(I.length)C.push(fc('veI'+I.map(x=>x.t).join(),'Veille · achats d\'initiés',I.map(x=>veInsLigne(x,false)).join('')+'<p class="small muted" style="margin:4px 0 0">Des dirigeants qui investissent leur propre argent : une information utile, mais qui ne bat pas l\'indice après frais dans nos tests.</p>'));
   const N=veNews().filter(x=>(x.att>=2&&x.n.n>=5)||Math.abs(x.n.ton||0)>=1).slice(0,2);
   if(N.length)C.push(fc('veN'+N.map(x=>x.t).join(),'Veille · dépêches',N.map(x=>veNewsLigne(x,2)).join('')))}
 /* bloc de la fiche Analyse */
@@ -3689,6 +3689,7 @@ function initBadges(s){const B=[];
   if(s.pdg)B.push(['PDG','#2f5fb3']);if(s.daf)B.push(['Dir. financier','#1f7a6d']);
   if(s.personnes>=2)B.push([s.personnes+' initiés','#4b3f8f']);if(s.fonds)B.push(['Fonds actionnaire','#6b7480']);
   if(s.part!=null&&s.part>=20)B.push(['Part +'+s.part+' %','#a3542a']);
+  if(s.libre)B.push(['Sans habitude de calendrier','#8a3a6b']);
   return B.map(b=>'<span class="tag" style="background:'+b[1]+';color:#fff">'+esc(b[0])+'</span>').join('')}
 function initLigne(s,detail){
   const e=s.ecart,prix=s.prix!=null?'Prix moyen payé par les initiés : <b>'+inUsd(s.prix)+'</b>'+(s.cours!=null?', cours du '+esc(shortD(s.coursLe))+' : <b>'+inUsd(s.cours)+'</b> (<b class="'+cls(e)+'">'+(e>0?'+':'')+fmt(e,1)+' %</b>)':''):'Cours pas encore lu.';
@@ -3698,7 +3699,13 @@ function initLigne(s,detail){
     +'<p class="small" style="margin:3px 0">'+s.personnes+' initié'+(s.personnes>1?'s ont':' a')+' acquis pour <b>'+veMoney(s.montant||0)+'</b> d\'actions sur le marché. '+quand+'.<br>'+prix+'</p>'
     +(detail?'<ul class="small" style="margin:2px 0 6px">'+(s.achats||[]).map(a=>'<li>'+esc(a.nom||'n.d.')+(a.q?' ('+esc(a.q)+')':'')+' : '+veMoney(a.v||0)+(a.px?' à '+inUsd(a.px):'')+(a.dT?', opération du '+esc(shortD(a.dT)):'')+', déposé le '+esc(shortD(a.dep))+'</li>').join('')+'</ul>':'')+'</div>'}
 function initTest(D){const T=D.test||{};if(!T.texte)return'';
-  return'<div class="att att-c" style="margin:6px 0 10px"><b>🧪 Testé sur 16 ans : pas de quoi battre l\'indice</b><div>'+esc(T.texte)+'</div></div>'}
+  return'<div class="att att-c" style="margin:6px 0 10px"><b>🧪 Testé sur 16 ans : pas de quoi battre l\'indice</b><div>'+esc(T.texte)+'</div></div>'+initSuivi(D)}
+/* 29 déc. 2026 : seule piste du test v3 (docs/inities-v3-regles.md), panier figé chaque mois par scripts/inities_suivi.py */
+function initSuivi(D){const T=D.test||{},S=D.suivi;if(!T.piste||!S)return'';const p=v=>(v>0?'+':'')+fmt(v,1)+' %';
+  return'<details style="margin:0 0 10px"><summary class="small"><b>Une piste à suivre : l\'initié sans habitude de calendrier</b></summary>'
+    +'<p class="small">Certains dirigeants opèrent chaque année au même mois, par routine. D\'autres sont actifs tous les ans, mais sans mois fixe : selon une étude américaine de 2012, leurs gestes en disent plus. '+esc(T.piste)+'</p>'
+    +'<p class="small">'+(S.mois?'<b>Mesuré en direct depuis janvier 2027, sur '+S.mois+' mois :</b> panier '+p(S.net)+' après frais, Nasdaq 100 '+p(S.qqq)+'.'+(S.mois<24?' Trop court pour conclure : il faut au moins 24 mois.':''):'<b>Mesure en direct à partir de janvier 2027.</b> Le panier est figé au début de chaque mois et jamais corrigé ensuite.')+(S.titres&&S.titres.length?' Panier du mois : '+S.titres.length+' titres.':'')+'</p>'
+    +'<p class="small muted">'+esc(T.limite||'')+'</p></details>'}
 /* Accueil « Bonjour Thibault, » (9 déc. 2026) : pistes du jour triées par le serveur (scripts/pistes.py, data/meta/pistes.json),
    chacune avec le taux de réussite MESURÉ de son signal. En tête : seulement les signaux qui ont fait leurs preuves. */
 let pistesDoc=null;

@@ -252,8 +252,8 @@ def tableau(R, P, garde, noms=NOMS):
         o = {"mois": int(m.sum()), "titres_moy": round(float(R[n][2][m].mean()), 1), "net_an": round(100 * (np.prod(1 + R[n][3][m]) ** (1 / an) - 1), 1),
              "qqq_an": round(100 * (np.prod(1 + q) ** (1 / an) - 1), 1)}
         for j, c in ((0, "A"), (1, "B")):
-            x = R[n][j][m]; et = x.std(ddof=1) / math.sqrt(len(x))
-            o[c] = {"pts_an": round(1200 * x.mean(), 2), "ic90": [round(1200 * (x.mean() - 1.645 * et), 1), round(1200 * (x.mean() + 1.645 * et), 1)],
+            x = np.asarray(R[n][j][m], float); et = x.std(ddof=1) / math.sqrt(len(x))
+            o[c] = {"pts_an": round(1200 * x.mean(), 2), "ic90": [float(round(1200 * (x.mean() - 1.645 * et), 1)), float(round(1200 * (x.mean() + 1.645 * et), 1))],
                     "t": round(res[c][0][z], 2), "p": round(res[c][1][z], 3), "p_corr": round(res[c][2][z], 3)}
         out[n] = o
     return out
@@ -300,4 +300,4 @@ if __name__ == "__main__":
         import pickle
         pickle.dump((R, [p["mois"] for p in P]), open("/tmp/v3.pkl", "wb"))
     if len(sys.argv) > 3:
-        json.dump(out, open(sys.argv[3], "w"), ensure_ascii=False, indent=1)
+        json.dump(out, open(sys.argv[3], "w"), ensure_ascii=False, indent=1, default=float)

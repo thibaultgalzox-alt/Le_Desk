@@ -40,3 +40,39 @@ S9 : contre une exposition constante de même moyenne, emprunt à 3 % par an, 0,
 
 Réserve : la période cachée 2019 à 2026 a déjà servi aux tests v2, on sait donc que les grappes simples y échouent.
 Elle est cachée pour ces 9 règles, pas vierge. Contrôles du moteur : signaux tirés au sort (doit donner 0) et signal truqué (doit être détecté).
+
+
+---
+
+# Résultats (29 déc. 2026, calculés une seule fois après l'envoi des règles)
+
+353 285 acquisitions et 530 345 lignes de cessions, cours jusqu'au 28 déc. 2026. Écarts en points par an.
+A : net contre QQQ. B : brut contre des titres comparables. p : corrigée pour 9 essais.
+
+| N° | Titres | A 2010-2018 | A 2019-2026 | B 2010-2018 | B 2019-2026 | p de B (cachée) | Verdict |
+|---|---|---|---|---|---|---|---|
+| S1 | 21,8 | -17,48 | -19,79 | -2,44 | 2,09 | 0,93 | échec |
+| S2 | 97,1 | -4,76 | -6,96 | 1,01 | 4,9 | 0,138 | échec |
+| S3 | 62,4 | -4,32 | -3,08 | 0,33 | 5,26 | 0,042 | piste |
+| S4 | 105,8 | -6,39 | -9,27 | -0,68 | 2,28 | 0,494 | échec |
+| S5 | 98,0 | -2,92 | -10,37 | 2,44 | 1,9 | 0,796 | échec |
+| S6 | 253,6 | -3,96 | -9,05 | 0,88 | 3,18 | 0,301 | échec |
+| S7 | 183,6 | -1,46 | -14,04 | 3,88 | -1,59 | 1,0 | échec |
+| S8 | 92,8 | -5,48 | -6,49 | -0,03 | -0,16 | 1,0 | échec |
+| S9 | 1,3 | -1,39 | 7,13 | -1,39 | 7,13 | 0,184 | échec |
+
+**Rien ne tient** : aucune règle ne bat QQQ en période cachée avec une preuve suffisante. S9 (baromètre) fait mieux en 2019-2026,
+mais perdait avant, et l'essentiel vient du rebond de 2020 (sans 2020 : t 0,9).
+
+**Une piste, fragile : S3.** Vérifications faites après coup (scripts/recherche/r7_v3_solidite.py), qui ne changent pas le verdict :
+- effet nul de 2010 à 2018 (+0,3 pt, t 0,2) ; p corrigée 4,2 % sur le seul critère B, donc au-dessus de 5 % si l'on compte aussi le critère A ;
+- les réglages voisins vont presque tous dans le même sens (garde 126 à 504 séances), mais avec des t de 1,1 à 2,5 ;
+- sans ses 5 meilleurs titres sur 391, l'écart passe de 5,3 à 2,8 pts (t 1,5) ; sans les 10 meilleurs, 1,5 pt ;
+- les initiés routiniers font +3,4 pts (t 1,2) : la différence entre les deux groupes n'est pas établie ;
+- net de frais : 16,7 % par an, contre 21,4 % pour QQQ et 16,4 % pour SPY.
+
+**Biais de survivance, mesuré ici** : 68 % des sociétés ayant eu des acquisitions d'initiés en 2010 ne sont plus dans la liste
+des sociétés cotées aujourd'hui (46 % pour 2018, 20 % pour 2025). Les vrais résultats seraient sans doute plus faibles, surtout avant 2019.
+
+**Suite** : scripts/inities_suivi.py fige chaque mois le panier S3 à partir de janvier 2027 et le compare à QQQ. Ne rien conclure avant 24 mois.
+Chaque décembre : relancer la collecte (recherche-inities.yml) puis scripts/recherche/classer_inities.py pour l'année suivante.

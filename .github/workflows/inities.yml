@@ -10,7 +10,7 @@ on:
   workflow_dispatch:
   push:
     branches: ['claude/**']
-    paths: ['scripts/inities.py', 'scripts/jeton_serveur.py', '.github/workflows/inities.yml']
+    paths: ['scripts/inities.py', 'scripts/inities_suivi.py', 'scripts/jeton_serveur.py', '.github/workflows/inities.yml']
 permissions:
   contents: write      # état gardé dans la branche donnees-inities de ce dépôt
   id-token: write     # jeton OIDC : le serveur Cloudflare vérifie que l'appel vient bien de ce workflow

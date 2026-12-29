@@ -23,7 +23,7 @@ Usage : python3 scripts/inities.py              (GITHUB_TOKEN de l'Action et sec
 import base64, bisect, csv, datetime, io, json, os, re, sys, threading, time, urllib.error, urllib.parse, urllib.request, zipfile
 import xml.etree.ElementTree as ET
 from concurrent.futures import ThreadPoolExecutor
-import jeton_serveur
+import inities_suivi, jeton_serveur
 
 ICI = os.path.dirname(os.path.abspath(__file__))
 TOK = os.environ.get("GITHUB_TOKEN", "")
@@ -44,11 +44,14 @@ SERVEUR = os.environ.get("DESK_SERVEUR", "https://desk-agenda.thibault-galzox-f8
 TEST = {"periode": "2010 à 2026", "societes": 6032, "achats": 342000,
         "j1": 0.36, "frais": 1.1, "regles": 3312, "parOperation": -0.8,
         "pf2019": {"v1": -13.1, "ancre": 6.6, "spy": 16.0, "qqq": 20.7},
-        "texte": ("Testé à l'aveugle de 2010 à 2026 sur 6 032 sociétés américaines : le lendemain de l'annonce, le titre fait en moyenne "
-                  "0,36 point de mieux que le S&P 500, puis plus rien, et les frais (1,1 % aller-retour en moyenne sur ces valeurs) effacent l'écart. "
-                  "L'effet était net de 2010 à 2014 et a disparu depuis 2019. Garder les grappes anciennes dont le cours est resté proche du prix "
-                  "payé ne fait pas mieux : aucun seuil ne gagne après frais. De 2019 à 2026, un portefeuille de 10 lignes construit ainsi a fait "
-                  "+6,6 % par an contre +16 % pour le S&P 500. Un radar d'information, pas un signal ni un conseil.")}
+        "texte": ("Testé à l'aveugle sur les dépôts de 2006 à 2026, avec les frais réels de Trade Republic. Grappes simples : +0,36 point le lendemain, "
+                  "puis plus rien, et les frais effacent l'écart. Neuf autres idées, testées le 29 décembre 2026 (bon palmarès de l'initié, "
+                  "vendeur devenu acquéreur, premier geste depuis 3 ans…) : aucune ne bat le Nasdaq 100."),
+        "piste": ("Une seule mérite d'être suivie : les initiés sans habitude de calendrier, sur des titres très échangés. De 2019 à 2026, "
+                  "ce panier a fait +16,7 % par an après frais, contre +21,4 % pour le Nasdaq 100 et +16,4 % pour le S&P 500. "
+                  "Il a dépassé des titres comparables d'environ 5 points par an, mais de 0,3 point seulement de 2010 à 2018, et une bonne part "
+                  "du gain vient de quelques titres."),
+        "limite": ("Ces chiffres sont flattés : seules les sociétés encore cotées aujourd'hui sont comptées. Un radar d'information, pas un signal ni un conseil.")}
 METHODE = ("Formulaires 4 de la SEC, toutes les sociétés cotées aux États-Unis, opérations sur le marché d'au moins 10 000 $, hors plans programmés. "
            "Grappe : au moins 2 initiés, ou 250 000 $, sur 30 jours. Prix payé : moyenne des prix déclarés pondérée par les montants. "
            "Restent affichées les grappes de moins de 30 jours, et celles de moins d'un an dont le cours n'a pas dépassé de plus de 10 % le prix payé.")
@@ -385,6 +388,24 @@ def yahoo(t, p1):
         return None
 
 
+def lire_seances(titres):
+    """séances des 80 derniers jours : [date, ouverture ajustée, clôture ajustée, clôture, volume]"""
+    p1 = int(time.time()) - 80 * 86400
+
+    def un(t):
+        b = get(SERVEUR + "/yh?" + urllib.parse.urlencode({"s": t.replace(".", "-"), "d": p1}), essais=3)
+        try:
+            r = json.loads(b)["chart"]["result"][0]
+            off, q = r["meta"].get("gmtoffset", 0), r["indicators"]["quote"][0]
+            adj = r["indicators"].get("adjclose", [{}])[0].get("adjclose") or q["close"]
+            return [[datetime.datetime.utcfromtimestamp(ts + off).strftime("%Y-%m-%d"), o * a / c, a, c, v or 0]
+                    for ts, o, a, c, v in zip(r.get("timestamp") or [], q["open"], adj, q["close"], q["volume"]) if o and a and c]
+        except Exception:
+            return None
+    with ThreadPoolExecutor(3) as pool:
+        return dict(zip(titres, pool.map(un, titres)))
+
+
 def facteur_division(sp, dT):
     """nombre d'actions d'aujourd'hui pour une action détenue le jour dT (divisions et regroupements après dT)"""
     f = 1.0
@@ -429,6 +450,7 @@ def grappes(faits, auj):
                         "pdg": int("C" in codes), "daf": int("F" in codes),
                         "dirigeants": len({f[2] for f in ep if any(c in f[8] for c in "OCF")}),
                         "fonds": int(all(f[8] == "T" for f in ep)), "part": round(100 * min(max(parts), 10)) if parts else None,
+                        "libre": int(any(f[8] != "T" and inities_suivi.sans_habitude(t, f[2], f[1]) for f in ep)),
                         "achats": [{"nom": f[4], "q": f[5], "v": f[3], "dT": f[6], "dep": f[1], "px": f[10]} for f in sorted(ep, key=lambda f: -f[3])][:8],
                         "_ep": ep})
     return out
@@ -564,7 +586,12 @@ def main():
     for g in anciens:
         g["achats"] = g["achats"][:3]
     R = recents + anciens
-    P = {"version": VERSION, "maj": datetime.datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%SZ"), "lusJusqua": max(lus) if lus else None,
+    # suivi en direct de la piste du test v3 ; une panne ici ne doit jamais bloquer le radar
+    try:
+        inities_suivi.maj(E, auj, lire_seances)
+    except Exception as e:
+        print("Suivi impossible :", repr(e), flush=True)
+    P = {"version": VERSION, "suivi": inities_suivi.resume(E.get("suivi", [])), "maj": datetime.datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%SZ"), "lusJusqua": max(lus) if lus else None,
          "societes": len(soc), "nGrappesAn": len(G), "nAnciens": nA, "test": TEST, "methode": METHODE,
          "seuils": {"recentJ": RECENT_J, "ageMaxJ": AGE_MAX_J, "ecartMax": round(100 * ECART_MAX)},
          "signaux": R, "nouveaux": notif}
