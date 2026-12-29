@@ -24,6 +24,7 @@ const Local={
   async aimer(id,oui){const d=this.db(),m=this.moi();d.likes=d.likes.filter(l=>!(l.m===id&&l.u===m.id));if(oui)d.likes.push({m:id,u:m.id});ecrire('dsc-local',d)},
   async signaler(id,raison){const d=this.db();d.signal.push(id+'|'+raison);ecrire('dsc-local',d)},
   async bloquer(uid){const d=this.db();if(!d.bloques.includes(uid))d.bloques.push(uid);ecrire('dsc-local',d)},
+  async estModo(){return false},
   async forum(tri){const d=this.db(),m=this.moi();d.fils=d.fils||{};return Object.keys(d.fils).map(k=>{const ms=d.msgs.filter(x=>x.k===k&&!d.signal.includes(x.id+'|hide')&&!d.bloques.includes(x.uid)),p=ms[0];if(!p)return null;const lk=d.likes.filter(l=>ms.some(x=>x.id===l.m)).length;return{cle:k,titre:d.fils[k].titre,pseudo:p.pseudo,extrait:p.corps.slice(0,160),cree_le:d.fils[k].at,nb:ms.length,likes:lk,dernier:ms[ms.length-1].at}}).filter(Boolean).sort((a,b)=>tri==='recent'?new Date(b.cree_le)-new Date(a.cree_le):(b.likes*3+b.nb)-(a.likes*3+a.nb))},
   async creer(titre,corps){const d=this.db(),m=this.moi();d.fils=d.fils||{};const k='f:'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);d.fils[k]={titre,at:new Date().toISOString()};ecrire('dsc-local',d);await this.poster(k,titre,'',corps,null);return k},
   async compte(){return{connecte:true,uid:this.moi().id,pseudo:this.moi().pseudo,apercu:true}}};
@@ -35,11 +36,18 @@ const Supa={
   async aimer(id,oui){await this.rpc('dsc_aimer',{p_id:id,p_oui:!!oui})},
   async signaler(id,raison){await this.rpc('dsc_signaler',{p_id:id,p_raison:raison})},
   async bloquer(uid){await this.rpc('dsc_bloquer',{p_uid:uid})},
+  async canal(nom,f){const c=await window.COMPTE.client();const ch=c.channel(nom,{config:{broadcast:{self:false}}});ch.on('broadcast',{event:'maj'},f);await new Promise(ok=>{ch.subscribe(s=>{if(s==='SUBSCRIBED'||s==='CHANNEL_ERROR'||s==='TIMED_OUT'||s==='CLOSED')ok()});setTimeout(ok,4000)});ch._c=c;return ch},
+  async estModo(){try{return!!await this.rpc('dsc_est_modo',{})}catch(e){return false}},
+  async signales(){return await this.rpc('dsc_modo_signales',{})||[]},
+  async agir(id,a){await this.rpc('dsc_modo_agir',{p_id:id,p_action:a})},
   async forum(tri){return(await this.rpc('dsc_forum',{p_tri:tri})||[]).map(x=>Object.assign({},x,{pseudo:x.pseudo||'Membre'}))},
   async creer(titre,corps){return this.rpc('dsc_creer_sujet',{p_titre:titre,p_corps:corps})},
   async compte(){const m=window.COMPTE.moi();return m?{connecte:true,uid:m.id,pseudo:m.pseudo}:{connecte:false}}};
 const S=()=>window.COMPTE&&window.COMPTE.actif?Supa:Local;
 
+/* temps réel : un message « maj » est diffusé sur le canal du fil, les autres appareils rechargent aussitôt */
+const ping=ch=>{try{ch&&ch.send({type:'broadcast',event:'maj',payload:{}})}catch(e){}};
+const quitter=ch=>{try{ch&&ch._c&&ch._c.removeChannel(ch)}catch(e){}};
 /* ---------- interface ---------- */
 let el=null,etat=null,minuteur=null;
 const CSS=`
@@ -98,6 +106,7 @@ const CSS=`
 .dsf-c{display:block;width:100%;text-align:left;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:18px;padding:13px 15px;margin:0 0 10px;white-space:normal;min-height:0;font:inherit}
 .dsf-c b{display:block;font:700 16.5px/1.3 var(--f-d);margin:0 0 4px}.dsf-c p{margin:0 0 8px;font-size:14.5px;line-height:1.4;color:var(--mute);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .dsf-c span{font-size:12.5px;color:var(--mute)}.dsf-c span i{font-style:normal;margin-left:10px}
+.dsm-c{border-bottom:1px solid var(--line);padding:10px 0}.dsm-b{display:flex;gap:8px;flex-wrap:wrap}.dsm-b button{min-height:40px;padding:0 14px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink);font:600 14px var(--f-b)}.dsm-b button:disabled{opacity:.4}
 .dsf-n{position:absolute;right:16px;bottom:calc(env(safe-area-inset-bottom,0px) + 18px);min-height:54px;padding:0 22px;border:0;border-radius:27px;background:#ffb454;color:#06222e;font:700 16px var(--f-d);box-shadow:0 6px 18px rgba(0,0,0,.28)}
 .dsf-fo input,.dsf-fo textarea{display:block;width:100%;box-sizing:border-box;margin:0 0 10px;border-radius:14px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:12px 14px;font:16px/1.35 var(--f-b)}.dsf-fo textarea{min-height:110px;resize:vertical}
 .dsc-rep[hidden],.dsc-n[hidden]{display:none}
@@ -121,8 +130,10 @@ function ouvrir(k,titre,url){style();fermer(true);
   el.addEventListener('click',clic);gestes(el.querySelector('#dsc-l'));el.addEventListener('input',saisie);
   el.querySelector('#dsc-t').addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();envoyer()}});
   S().compte().then(c=>{etat.compte=c;majAp()});
-  actualiser(true);minuteur=setInterval(()=>{if(document.visibilityState==='visible'&&!etat.occ)actualiser(false)},6000)}
-function fermer(sansHist){if(minuteur){clearInterval(minuteur);minuteur=null}if(el){el.remove();el=null;if(!fo)document.body.classList.remove('dsc-ouvert')}etat=null;if(fo)forumListe()}
+  actualiser(true);const e0=etat;
+  if(S()===Supa)Supa.canal('dsc:'+k,()=>{if(etat===e0)actualiser(false)}).then(ch=>{if(etat===e0)e0.ch=ch;else quitter(ch)}).catch(()=>{});
+  minuteur=setInterval(()=>{if(document.visibilityState==='visible'&&!etat.occ)actualiser(false)},etat.ch?30000:8000)}
+function fermer(sansHist){if(minuteur){clearInterval(minuteur);minuteur=null}if(etat&&etat.ch){quitter(etat.ch);etat.ch=null}if(el){el.remove();el=null;if(!fo)document.body.classList.remove('dsc-ouvert')}etat=null;if(fo)forumListe()}
 window.addEventListener('popstate',()=>{if(el)fermer(true);else if(fo)forumFermer()});
 function majAp(){const a=el&&el.querySelector('#dsc-ap');if(!a)return;
   if(S()===Local){a.hidden=false;a.textContent="Aperçu : les messages restent sur cet appareil. Ils seront partagés avec tous les membres à l'ouverture des comptes."}
@@ -174,12 +185,12 @@ async function pret(){const c=await S().compte();etat.compte=c;majAp();
   if(!lire('dsc-cgu',0)){return new Promise(ok=>{const f=fiche('<h3>Règles de la discussion</h3><ul><li>Reste respectueux : ni insultes, ni harcèlement, ni propos haineux ou illégaux.</li><li>Pas de spam, de publicité ni d\'appel à manipuler un cours.</li><li>Ce que disent les membres n\'est pas un conseil en investissement. Fais tes propres vérifications.</li><li>Tu peux signaler ou bloquer n\'importe quel membre. Les contenus signalés sont examinés sous 24 h et les comptes abusifs sont exclus.</li></ul>'+(CONTACT?'<p class="small" style="color:var(--mute)">Contact : '+esc(CONTACT)+'</p>':'')+'<button type="button" class="go" data-d="cgu">J\'accepte et je continue</button><button type="button" class="no" data-d="ferme-f">Annuler</button>');f.addEventListener('click',e=>{const b=e.target.closest('[data-d]');if(!b)return;if(b.dataset.d==='cgu'){ecrire('dsc-cgu',1);f.remove();ok(true)}else if(b.dataset.d==='ferme-f'){f.remove();ok(false)}})})}
   return true}
 async function envoyer(){const t=el.querySelector('#dsc-t'),corps=t.value.trim();if(!corps||etat.occ)return;if(!await pret())return;etat.occ=true;const b=el.querySelector('#dsc-s');b.disabled=true;
-  try{const m=await S().poster(etat.k,etat.titre,etat.url,corps,etat.rep);etat.msgs.push(Object.assign({likes:0,aime:false},m));t.value='';t.style.height='auto';etat.rep=null;majRep();if(etat.tri==='pert'&&!m.parent){}dessiner(false);const L=el.querySelector('#dsc-l');if(etat.tri==='tout')L.scrollTop=L.scrollHeight;if(navigator.vibrate)navigator.vibrate(8)}
+  try{const m=await S().poster(etat.k,etat.titre,etat.url,corps,etat.rep);ping(etat.ch);etat.msgs.push(Object.assign({likes:0,aime:false},m));t.value='';t.style.height='auto';etat.rep=null;majRep();if(etat.tri==='pert'&&!m.parent){}dessiner(false);const L=el.querySelector('#dsc-l');if(etat.tri==='tout')L.scrollTop=L.scrollHeight;if(navigator.vibrate)navigator.vibrate(8)}
   catch(x){toast("Message non envoyé : "+(x.message||'erreur')); b.disabled=false}finally{etat.occ=false}}
 function toast(s){const f=fiche('<p style="margin:0 0 10px">'+esc(s)+'</p><button type="button" class="go" data-d="ferme-f">OK</button>');f.addEventListener('click',e=>{if(e.target.closest('[data-d=ferme-f]'))f.remove()})}
 function majRep(){const r=el.querySelector('#dsc-rep');if(!etat.rep){r.hidden=true;return}const m=etat.msgs.find(x=>x.id===etat.rep);if(!m){etat.rep=null;r.hidden=true;return}r.hidden=false;r.innerHTML='<span>Réponse à <b>'+esc(m.pseudo)+'</b> : '+esc(m.corps.slice(0,70))+'</span><button type="button" data-d="rep-x" aria-label="Annuler la réponse">✕</button>'}
 async function aimer(id){if(!await pret())return;const m=etat.msgs.find(x=>x.id===id);if(!m)return;m.aime=!m.aime;m.likes=Math.max(0,m.likes+(m.aime?1:-1));dessiner(true);const nb=el.querySelector('.like[data-id="'+CSS_esc(id)+'"]');if(nb&&m.aime)nb.classList.add('dsc-pop');
-    try{await S().aimer(id,m.aime)}catch(x){m.aime=!m.aime;m.likes=Math.max(0,m.likes+(m.aime?1:-1));dessiner(true);toast("Like non enregistré.")}}
+    try{await S().aimer(id,m.aime);ping(etat&&etat.ch)}catch(x){m.aime=!m.aime;m.likes=Math.max(0,m.likes+(m.aime?1:-1));dessiner(true);toast("Like non enregistré.")}}
 async function repondre(id){if(!await pret())return;etat.rep=id;majRep();el.querySelector('#dsc-t').focus()}
 async function clic(e){const b=e.target.closest('[data-d],[data-tri]');if(!b||!etat)return;
   if(b.dataset.tri){etat.tri=b.dataset.tri;el.querySelectorAll('[data-tri]').forEach(x=>x.setAttribute('aria-pressed',x===b?'true':'false'));etat.html='';dessiner(true);return}
@@ -204,8 +215,8 @@ function menu(id){const m=etat.msgs.find(x=>x.id===id);if(!m)return;const f=fich
 const CSS_esc=s=>String(s).replace(/["\\]/g,'\\$&');
 
 /* ---------- forum d'idées ---------- */
-let fo=null,foE=null;
-function forumFermer(){if(fo){fo.remove();fo=null;foE=null;if(!el)document.body.classList.remove('dsc-ouvert')}}
+let fo=null,foE=null,foCh=null;
+function forumFermer(){if(foCh){quitter(foCh);foCh=null}if(fo){fo.remove();fo=null;foE=null;if(!el)document.body.classList.remove('dsc-ouvert')}}
 async function forumListe(){const e=foE;if(!e)return;const L=fo.querySelector('#dsf-l');try{const R=await S().forum(e.tri);if(foE!==e)return;
   L.innerHTML=R.length?R.map(x=>'<button type="button" class="dsf-c" data-k="'+esc(x.cle)+'" data-t="'+esc(x.titre)+'"><b>'+esc(x.titre)+'</b><p>'+esc(x.extrait||'')+'</p><span><strong>'+esc(x.pseudo)+'</strong> · '+esc(depuis(x.cree_le))+'<i>💬 '+(Math.max(0,(+x.nb||1)-1))+'</i><i>♥ '+(+x.likes||0)+'</i></span></button>').join(''):'<div class="dsc-vide"><b>💡</b>Aucune idée partagée pour l\'instant.<br>Lance le premier sujet.</div>'}catch(x){if(foE===e)L.innerHTML='<div class="dsc-vide">Impossible de charger le forum : '+esc(x.message||'réseau')+'.</div>'}}
 function forumOuvrir(){style();if(fo)return;foE={tri:'pert'};fo=document.createElement('div');fo.className='dsf';fo.setAttribute('role','dialog');fo.setAttribute('aria-modal','true');fo.setAttribute('aria-label','Forum d\'idées');
@@ -216,8 +227,17 @@ function forumOuvrir(){style();if(fo)return;foE={tri:'pert'};fo=document.createE
     if(b.dataset.ft){foE.tri=b.dataset.ft;fo.querySelectorAll('[data-ft]').forEach(x=>x.setAttribute('aria-pressed',x===b?'true':'false'));return forumListe()}
     if(b.dataset.k)return ouvrir(b.dataset.k,b.dataset.t,'');
     if(b.dataset.f==='x'){history.back();return}
+    if(b.dataset.f==='modo')return modoOuvrir();
     if(b.dataset.f==='new')return forumNouveau()});
-  forumListe()}
+  forumListe();const e1=foE;
+  if(S()===Supa){Supa.canal('dsc:forum',()=>{if(foE===e1)forumListe()}).then(ch=>{if(foE===e1)foCh=ch;else quitter(ch)}).catch(()=>{});
+    Supa.estModo().then(ok=>{if(ok&&foE===e1){const h=fo.querySelector('.dsc-h');const b=document.createElement('button');b.type='button';b.dataset.f='modo';b.setAttribute('aria-label','Modération');b.textContent='🛡';h.appendChild(b)}})}}
+async function modoOuvrir(){const f=document.createElement('div');f.className='dsc-fo dsf-fo';f.style.zIndex=4;f.innerHTML='<div style="max-height:86vh;overflow:auto"><h3>Modération</h3><div id="dsm-l"><p class="small">Chargement…</p></div><button type="button" class="no" data-m="x">Fermer</button></div>';fo.appendChild(f);
+  const L=f.querySelector('#dsm-l');
+  const charger=async()=>{try{const R=await Supa.signales();L.innerHTML=R.length?R.map(x=>'<div class="dsm-c" data-id="'+esc(x.id)+'"><p class="small" style="margin:0;color:var(--mute)">'+esc(x.titre||'')+'</p><p style="margin:4px 0"><b>'+esc(x.pseudo)+'</b> : '+esc(x.corps)+'</p><p class="small" style="margin:0 0 6px;color:var(--mute)">'+x.nb+' signalement'+(x.nb>1?'s':'')+' ('+esc(x.raisons||'')+')'+(x.masque?' · masqué':'')+(x.exclu?' · exclu':'')+'</p><div class="dsm-b">'+(x.masque?'<button type="button" data-m="retablir">Rétablir</button>':'<button type="button" data-m="masquer">Masquer</button>')+'<button type="button" data-m="ignorer">Ignorer</button>'+(x.user_id&&!x.exclu?'<button type="button" data-m="exclure">Exclure</button>':'')+'</div></div>').join(''):'<p>Aucun signalement en attente.</p>'}catch(e){L.innerHTML='<p class="err">'+esc(e.message||'Erreur')+'</p>'}};
+  f.addEventListener('click',async e=>{const b=e.target.closest('[data-m]');if(!b){if(e.target===f)f.remove();return}if(b.dataset.m==='x')return f.remove();
+    const c=b.closest('.dsm-c');b.disabled=true;try{await Supa.agir(c.dataset.id,b.dataset.m);await charger()}catch(x){b.disabled=false;c.insertAdjacentHTML('beforeend','<p class="err">'+esc(x.message||'Erreur')+'</p>')}});
+  charger()}
 async function forumNouveau(){const c=await S().compte();if(!c.connecte){const m=await window.COMPTE.exiger('Lancer un sujet dans le forum');if(!m||!fo)return}
   if(!lire('dsc-cgu',0)){const ok=await new Promise(res=>{const f=document.createElement('div');f.className='dsc-fo dsf-fo';f.style.zIndex=3;f.innerHTML='<div><h3>Règles de la discussion</h3><ul><li>Reste respectueux : ni insultes, ni harcèlement, ni propos haineux ou illégaux.</li><li>Pas de spam, de publicité ni d\'appel à manipuler un cours.</li><li>Ce que disent les membres n\'est pas un conseil en investissement.</li><li>Tu peux signaler ou bloquer n\'importe quel membre. Les contenus signalés sont examinés sous 24 h.</li></ul>'+(CONTACT?'<p class="small" style="color:var(--mute)">Contact : '+esc(CONTACT)+'</p>':'')+'<button type="button" class="go" data-o="1">J\'accepte et je continue</button><button type="button" class="no" data-o="0">Annuler</button></div>';fo.appendChild(f);f.addEventListener('click',e=>{const b=e.target.closest('[data-o]');if(b){f.remove();if(b.dataset.o==='1')ecrire('dsc-cgu',1);res(b.dataset.o==='1')}})});if(!ok)return}
   const f=document.createElement('div');f.className='dsc-fo dsf-fo';f.style.zIndex=3;
@@ -225,7 +245,7 @@ async function forumNouveau(){const c=await S().compte();if(!c.connecte){const m
   fo.appendChild(f);f.addEventListener('click',async e=>{if(e.target===f)return f.remove();const b=e.target.closest('[data-o]');if(!b)return;if(b.dataset.o==='no')return f.remove();
     const ti=f.querySelector('#dsf-ti').value.trim(),co=f.querySelector('#dsf-co').value.trim(),er=f.querySelector('#dsf-er');
     if(ti.length<4){er.textContent='Le titre doit faire au moins 4 caractères.';return}if(!co){er.textContent='Écris un message.';return}
-    b.disabled=true;try{const k=await S().creer(ti,co);f.remove();forumListe();ouvrir(k,ti,'')}catch(x){er.textContent=x.message||'Publication impossible';b.disabled=false}});
+    b.disabled=true;try{const k=await S().creer(ti,co);ping(foCh);f.remove();forumListe();ouvrir(k,ti,'')}catch(x){er.textContent=x.message||'Publication impossible';b.disabled=false}});
   setTimeout(()=>{const t=f.querySelector('#dsf-ti');t&&t.focus()},60)}
 window.dscForum=forumOuvrir;
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-dsc]');if(!b||b.closest('#dsc'))return;e.preventDefault();e.stopPropagation();ouvrir(b.dataset.dsc,b.dataset.dscT,b.dataset.dscU)},true);
