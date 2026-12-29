@@ -3969,6 +3969,8 @@ async function pubQui(req, env) {
       const m = await r.json(); if (!m || !m.id) return { refus: "session" };
       c = { a: now, m }; if (PUB_CPT.size > 5000) PUB_CPT.clear(); PUB_CPT.set(jeton, c);
     }
+    // essai d'une offre par le propriétaire : le niveau essayé vaut tel quel, sans relire ses achats
+    if (c.m.essai != null) return { id: c.m.id, jeton, pseudo: c.m.pseudo, niv: c.m.niveau, essai: true };
     return { id: c.m.id, jeton, pseudo: c.m.pseudo, niv: c.m.niveau >= 2 ? 2 : Math.max(c.m.niveau || 0, await pubNiveau(env, c.m.id)) };
   }
   const id = req.headers.get("X-Trady-Id") || "", bon = PUB_ID.test(id);
@@ -3977,7 +3979,7 @@ async function pubQui(req, env) {
 // Limite du jour : par compte dans Supabase, sinon par adresse, en mémoire (garde-fou contre l'aspiration, l'appli compte elle-même sur le téléphone)
 async function pubLimite(req, env, q, genre, cle, max) {
   // Des comptes jetables (confirmation par e-mail pas encore exigée) ne doivent pas multiplier les fiches gratuites : plafond par adresse en plus du compte
-  if (q.jeton && genre === "fiche") { const ki = iaJour() + "ficheIP" + (req.headers.get("CF-Connecting-IP") || "?"); let Si = PUB_VU.get(ki); if (!Si) { if (PUB_VU.size > 5000) PUB_VU.clear(); PUB_VU.set(ki, Si = new Set()); } if (!Si.has(cle) && Si.size >= PUB_FICHES_IP) return -1; Si.add(cle); }
+  if (q.jeton && genre === "fiche" && !q.essai) { const ki = iaJour() + "ficheIP" + (req.headers.get("CF-Connecting-IP") || "?"); let Si = PUB_VU.get(ki); if (!Si) { if (PUB_VU.size > 5000) PUB_VU.clear(); PUB_VU.set(ki, Si = new Set()); } if (!Si.has(cle) && Si.size >= PUB_FICHES_IP) return -1; Si.add(cle); }
   if (q.jeton) { const r = await supaRpc(env, q.jeton, "compter", { p_genre: genre, p_cle: cle, p_max: max }); if (!r.ok) throw new Error("compteur illisible (" + r.status + ")"); return Number(await r.json()); }
   const k = iaJour() + genre + (genre === "ia" ? q.id : req.headers.get("CF-Connecting-IP") || "?"), m = genre === "ia" ? max : PUB_FICHES_IP;
   let S = PUB_VU.get(k); if (!S) { if (PUB_VU.size > 5000) PUB_VU.clear(); PUB_VU.set(k, S = new Set()); }

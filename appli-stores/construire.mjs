@@ -47,10 +47,8 @@ h = change(h, 'https://cdn.jsdelivr.net/npm/lightweight-charts@4.2.0/dist/lightw
 h = change(h, "if('serviceWorker' in navigator&&location.protocol==='https:'){", 'if(false){');                       // l'appli embarque déjà ses fichiers
 h = change(h, 'Bonjour Thibault,', 'Bonjour', '+');
 h = change(h, "Le lecteur est étudiant en master finance et investit lui-même (semis, tech, logiciel, biotech, quantique, énergie de l'IA).", 'Le lecteur apprend la finance.');
-h = change(h, "(nsc==null?'–':nsc)+' · '+(nin==null?'–':nin),'titres · signaux'", "OFFRE.rang()<2?'Découvrir':(nsc==null?'–':nsc)+' · '+(nin==null?'–':nin),OFFRE.rang()<2?'avec TRADY Pro':'titres · signaux'");
 h = change(h, 'Claude réfléchit…', "L’assistant réfléchit…");
 h = change(h, 'Analyse par Claude', "Analyse par l’assistant"); h = change(h, 'Claude croise', "L’assistant croise"); h = change(h, 'Claude cherche les failles', "L’assistant cherche les failles"); h = change(h, 'Assemblée par Claude', "Assemblée par l’assistant");
-h = change(h, 'async function openTicker(t){', 'async function openTicker(t){if(!OFFRE.fiche(t))return;');
 // Réglages : la version des abonnés devant ; l'ancienne reste dans la page, cachée, parce que le code de l'appli y branche ses boutons
 const a = h.indexOf('<section class="view band rg" id="v-reglages">'), z = h.indexOf('</section>', a) + 10; if (a < 0) throw new Error('Réglages introuvables');
 const ancienne = h.slice(a, z).replace('<section class="view band rg" id="v-reglages">', '<div hidden>').replace(/<\/section>$/, '</div>').replace(/<details class="card">|<p class="rg-h">Aide<\/p>[\s\S]*$/, m => m.startsWith('<p') ? '</div>' : m);

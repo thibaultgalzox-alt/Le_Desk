@@ -317,7 +317,7 @@ body.ap-open{overflow:hidden}
 .ap-go button,.ap-go button.hot{--gc:#1864ab;position:relative;overflow:hidden;min-height:104px;justify-content:flex-end;gap:3px;padding:14px;border-radius:16px;background:var(--gc);color:#fff;border:0;box-shadow:0 3px 0 color-mix(in srgb,var(--gc) 60%,#000);transition:transform .1s,box-shadow .1s}
 .ap-go button.hot{--gc:#ff2e7e}.ap-go button:nth-child(2){--gc:#0e8a8a}.ap-go button:nth-child(3){--gc:#d9480f}
 .ap-go button b{font-size:16px}.ap-go button span,.ap-go button.hot span{color:rgba(255,255,255,.85);opacity:1}
-.ap-go button svg{position:absolute;right:-8px;top:-8px;width:64px;height:64px;opacity:.22}
+.ap-go button svg{position:absolute;right:-10px;top:-10px;width:54px;height:54px;opacity:.16;pointer-events:none}.ap-go button b{padding-right:14px}
 .ap-go button:active{transform:translateY(3px);box-shadow:none}
 .ap-pc{background:color-mix(in srgb,var(--pc) 9%,var(--card));border-color:color-mix(in srgb,var(--pc) 32%,var(--line));padding-top:38px;min-height:150px;border-radius:18px}
 .ap-pc:before{left:14px;width:20px;height:30px}

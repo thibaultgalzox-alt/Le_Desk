@@ -108,3 +108,9 @@ test("l'appli et le serveur visent le même projet Supabase, avec une clé publi
   const c = readFileSync(new URL("../compte.js", import.meta.url), "utf8"), [, u, k] = /const URL_='([^']*)',CLE='([^']*)'/.exec(c);
   assert.ok(src.includes(`const SUPA = { url: "${u}", cle: "${k}" };`)); assert.ok(!k || k.startsWith("sb_publishable_"));
 });
+test("essai d'une offre : le niveau essayé l'emporte sur les achats, jusqu'à son arrêt", async () => {
+  J["p.p.p"] = { id: C3, niveau: 0, essai: 0, essayer: true }; J["q.q.q"] = { id: B, niveau: 1, essai: 1, essayer: true }; J["r.r.r"] = { id: B, niveau: 2, essai: null, essayer: true };
+  const n = async j => (await appel("/pub/moi", null, SB, jet(j))).j.niveau;
+  assert.equal(await n("p.p.p"), "gratuit", "un achat ne lève pas l'essai"); assert.equal(await n("q.q.q"), "plus"); assert.equal(await n("r.r.r"), "pro");
+  assert.equal((await appel("/pub/d?p=meta/scanner", null, SB, jet("q.q.q"))).s, 402); assert.equal((await appel("/pub/d?p=scenarios/semaine", null, SB, jet("p.p.p"))).s, 402);
+});

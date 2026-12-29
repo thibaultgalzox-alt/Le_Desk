@@ -25,7 +25,29 @@ function cacheSuite(){pendT=0;const k=Object.keys(PEND)[0];if(k===undefined)retu
 function cacheTout(){clearTimeout(pendT);pendT=0;for(const k of Object.keys(PEND)){const v=PEND[k];delete PEND[k];cacheEcrire(k,v)}}
 function cachePut(p,v){PEND[p]=v;if(!pendT)pendT=setTimeout(cacheSuite,300)}
 addEventListener('pagehide',cacheTout);document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')cacheTout()});
+/* ---------- essai d'une offre (propriétaire, Réglages) ----------
+   Tant que l'essai dure, les données communes viennent du serveur public (/pub/d), qui applique les vraies limites de l'offre au compte connecté.
+   Ce qui est à toi (watchlist, idées, progression…) reste lu et écrit dans ton dépôt. Rien de commun n'est écrit ni gardé en copie :
+   une version réduite ne doit jamais remplacer la complète. */
+const ESSAI=(()=>{try{return/^[012]$/.test(localStorage.getItem('trady-essai')||'')}catch(e){return false}})();
+const SRV='https://desk-agenda.thibault-galzox-f8f.workers.dev';
+const A_MOI=/^((watchlist|learn|plans|idees|routine|portfolio|alerts|etiquettes|profils)\/|journal\/main$|cache\/(live|yahoo|f_|f2_)|meta\/(push|serveur)$)/;
+const parServeur=p=>ESSAI&&!A_MOI.test(p);
+async function serveur(chemin,o){const K=window.COMPTE,va=j=>fetch0(SRV+chemin,Object.assign({},o,{headers:Object.assign(j?{Authorization:'Bearer '+j}:{},(o&&o.headers)||{})}));
+  const j=K&&K.idLocal()?await K.jeton():'';let r=await va(j);if(r.status===401&&j)r=await va(await K.renouveler());return r}
+const fetch0=window.fetch.bind(window),enCours={};
+function pubGet(path){return enCours[path]=enCours[path]||(async()=>{let r;
+  try{r=await serveur('/pub/d?p='+encodeURIComponent(path))}catch(e){window.DESK_LASTERR='Pas de connexion au serveur';throw ERR('offline','Hors ligne')}
+  if(r.status===402){const j=await r.json().catch(()=>({}));if(j.erreur==='jour')OFFRE.ouvrir('plus',j.message);return null}
+  if(r.status===404)return null;
+  if(!r.ok){window.DESK_LASTERR='Le serveur a répondu '+r.status;throw ERR('srv_'+r.status,'Serveur '+r.status)}
+  return r.json()})().finally(()=>{delete enCours[path]})}
+if(ESSAI)window.fetch=(u,o)=>{if(typeof u!=='string'||u!==SRV+'/ia')return fetch0(u,o);
+  if(OFFRE.rang()<2){OFFRE.ouvrir('pro','L\'assistant fait partie de TRADY Pro.');return Promise.resolve(new Response(JSON.stringify({message:'L\'assistant fait partie de TRADY Pro.'}),{status:402,headers:{'Content-Type':'application/json'}}))}
+  return serveur('/pub/ia',o)};
+window.TRADY_DONNEES={titres:()=>{const w=mem['watchlist/main'];return w&&w.sections?w.sections.reduce((n,s)=>n+s.items.length,0):0},oublierCopies:()=>{}};
 async function ghGet(path){
+  if(parServeur(path))return pubGet(path);
   if(LOCAL.test(path)){const v=cacheGet(path);return v===undefined?null:v}
   const c=cfg();if(!c.ghToken)throw ERR('no_token','Jeton GitHub manquant (Réglages)');
   let r;try{r=await fetch(ghUrl(path),{headers:ghHead(false),cache:'no-store'})}catch(e){window.DESK_LASTERR='GitHub injoignable (réseau) en lisant '+path;const v=cacheGet(path);if(v!==undefined)return v;throw ERR('offline','Hors ligne')}
@@ -38,6 +60,7 @@ async function ghGet(path){
 }
 const wq={};
 async function ghPut(path,val){
+  if(parServeur(path)){mem[path]=val;return}   // essai d'une offre : une donnée commune ne s'écrit pas
   mem[path]=val;cachePut(path,val);
   if(LOCAL.test(path))return;
   // une écriture à la fois par document, la plus récente gagne
@@ -62,7 +85,7 @@ function doc(path){
     get:async()=>{if(path in mem&&LOCAL.test(path))return snap(mem[path]);const v=await ghGet(path);mem[path]=v;return snap(v)},
     set:async v=>{await ghPut(path,JSON.parse(JSON.stringify(v)));(subs[path]||[]).forEach(f=>f(snap(mem[path])))},
     onSnapshot:(cb,err)=>{(subs[path]=subs[path]||[]).push(cb);
-      const c=cacheGet(path);if(c!==undefined)try{cb(snap(c))}catch(e){}
+      const c=parServeur(path)?undefined:cacheGet(path);if(c!==undefined)try{cb(snap(c))}catch(e){}
       const load=()=>ghGet(path).then(v=>{(window.DESK_READAT=window.DESK_READAT||{})[path]=Date.now();const s=JSON.stringify(v);if(s!==JSON.stringify(mem[path])||c===undefined){mem[path]=v;cb(snap(v))}}).catch(e=>{if(c===undefined&&err)err(e)});
       (LOADERS[path]=LOADERS[path]||[]).push(load);
       load();const t=setInterval(()=>{if(document.visibilityState==='visible')load()},300000);
@@ -105,6 +128,10 @@ const mcp={callTool:async(server,tool,input,opts)=>{
 
 /* ---------- Claude ---------- */
 async function sample(prompt,o){
+  if(ESSAI){o=o||{};if(prompt.length>8800)prompt=prompt.slice(0,5600)+'\n[…]\n'+prompt.slice(-3100);
+    const r=await fetch(SRV+'/ia',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({q:prompt,h:[]}),signal:o.signal});
+    if(!r.ok){let m='';try{m=(await r.json()).message}catch(e){}throw ERR('ia',m||'l\'assistant ne répond pas')}
+    const text=await r.text();o.onText&&o.onText({text});return{text,stop:'end_turn'}}
   o=o||{};const c=cfg();if(!c.anKey)throw ERR('not_granted','Clé API Claude manquante (Réglages)');
   const body={model:c.model,max_tokens:16000,stream:true,messages:[{role:'user',content:prompt}],output_config:{effort:c.effort||'medium'}};
   const head={'content-type':'application/json','x-api-key':c.anKey,'anthropic-version':'2026-10-21','anthropic-dangerous-direct-browser-access':'true'};

@@ -721,7 +721,7 @@ document.querySelectorAll('details.tp').forEach(d=>{const k=d.dataset.k,b=d.quer
 <section class="view band rg" id="v-reglages">
   <h2>Réglages</h2>
   <p class="rg-h">Abonnement</p>
-  <div class="rg-card"><div class="rg-row"><div class="rg-tx"><b class="rg-t">TRADY Pro</b><span class="rg-s">Accès complet, sans limite.</span></div><button type="button" data-offres="">Voir les offres</button></div></div>
+  <div class="rg-card"><div class="rg-row"><div class="rg-tx" id="of-perso"><b class="rg-t">TRADY Pro</b><span class="rg-s">Accès complet, sans limite.</span></div><button type="button" data-offres="">Voir les offres</button></div><div class="rg-row" id="of-essai" hidden></div></div>
   <div data-compte></div>
   <p class="rg-h">Application</p>
   <div class="rg-card rg-vis">
@@ -2006,7 +2006,7 @@ document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.tar
 let chartObj=null,rsiObj=null,tf='d',sub='graph',ctype=(()=>{try{return localStorage.getItem('desk_ctype')||'bougies'}catch(e){return'bougies'}})();
 const CTYPES=[['bougies','Bougies'],['ha','Heikin-Ashi'],['barres','Barres'],['ligne','Ligne'],['aire','Aire']];
 function tvUrl(t){return'https://www.tradingview.com/symbols/'+encodeURIComponent(tvSym(t.replace(/_B$/,'')).replace(':','-'))+'/'}
-async function openTicker(t){
+async function openTicker(t){if(window.OFFRE&&!OFFRE.fiche(t))return;
   t=String(t).trim().toUpperCase();if(!t)return;current=t;
   if(location.hash!=='#titre')location.hash='titre';
   $('#t-in').value=t;const body=$('#t-body');const it=findItem(t);try{window.scrollTo({top:0})}catch(e){}
@@ -3804,7 +3804,7 @@ function tuilesHtml(){
    +T('#2f5fb3',lab,pc,'Nasdaq 100','#macro-tp')
    +T(ni!=null?MT_COUL[ni]:'#5f7f9a','Météo',m?(MT_EMO[ni]||m.emoji)+' '+(MT_TIT[ni]||m.nom).replace('Journée ',''):'n.d.',vx&&typeof vx.valeur==='number'?'VIX '+String(vx.valeur).replace('.',','):'','#macro-tp')
    +T('#c27a1a','Heure clé',m&&m.cle?m.cle.heure:'Rien de prévu',m&&m.cle?m.cle.quoi:'à fort enjeu','#b-title')
-   +T('#7a4fb5','Scanner · Initiés',(nsc==null?'–':nsc)+' · '+(nin==null?'–':nin),'titres · signaux','#scan-card')
+   +T('#7a4fb5','Scanner · Initiés',window.OFFRE&&OFFRE.rang()<2?'Découvrir':(nsc==null?'–':nsc)+' · '+(nin==null?'–':nin),window.OFFRE&&OFFRE.rang()<2?'avec TRADY Pro':'titres · signaux','#scan-card')
    +'</div>'}
 function renderBonjour(){const box=$('#bonjour');if(!box)return;
   // 9 déc. 2026 (demande de tHIBS) : plus de « Pistes du jour » ni « En tête » ; sous le sommaire, une simple liste
