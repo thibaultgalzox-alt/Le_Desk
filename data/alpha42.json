@@ -29,10 +29,37 @@
    "cout": 0.00755,
    "retard": false,
    "entree": "2026-12-17"
+  },
+  {
+   "signal": "2026-12-31",
+   "titres": [
+    "CABO",
+    "BBAI",
+    "VRRM",
+    "WIT",
+    "SOUN",
+    "NIO",
+    "GRAB",
+    "ACHR",
+    "UAA",
+    "RXRX",
+    "SMR",
+    "STLA",
+    "MARA",
+    "CLSK",
+    "AI",
+    "JOBY",
+    "SNAP",
+    "LYG",
+    "ITUB",
+    "RIG"
+   ],
+   "cout": 0.0007,
+   "retard": false
   }
  ],
  "bilan": {
-  "maj": "2026-12-30",
+  "maj": "2026-12-31",
   "paniers_finis": 0,
   "net_moyen": null,
   "net_cumule": null,
